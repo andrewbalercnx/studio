@@ -6,6 +6,7 @@
  */
 import type { Firestore } from 'firebase-admin/firestore';
 import type { ArcStep, StoryTypePromptConfig } from '@/lib/types';
+import { ledgerConfigFrom } from './ledger';
 
 export const STORY_TYPES_COLLECTION = 'storyTypes';
 
@@ -42,6 +43,7 @@ function asPromptConfig(raw: unknown): StoryTypePromptConfig | null {
   if (!raw || typeof raw !== 'object') return null;
   const config = raw as Partial<StoryTypePromptConfig>;
   if (typeof config.roleDefinition !== 'string') return null;
+  const ledger = ledgerConfigFrom(config.ledger);
   return {
     roleDefinition: config.roleDefinition,
     behaviorRules: Array.isArray(config.behaviorRules) ? config.behaviorRules.filter((r) => typeof r === 'string') : [],
@@ -52,6 +54,7 @@ function asPromptConfig(raw: unknown): StoryTypePromptConfig | null {
     warmupInstructions: config.warmupInstructions,
     storyBeatInstructions: config.storyBeatInstructions ?? '',
     endingInstructions: config.endingInstructions,
+    ...(ledger ? { ledger } : {}),
     model: { name: config.model?.name ?? '', temperature: config.model?.temperature, maxOutputTokens: config.model?.maxOutputTokens },
   };
 }

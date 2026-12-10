@@ -18,6 +18,38 @@
 
 ### 2026-12-10
 
+#### `#83` - Story ledger in the adventure engine
+
+**Type**: Feature (creation engine)
+
+**Summary**: Each adventure beat now reads and updates a story ledger: the characters (who and where
+they are), the things that matter and the open threads (a clue, a suspect, a riddle, a promise),
+each with a kind and a status. A story type can name its thread kinds with limits for the whole
+story and for how many are open at once; without them, generic kinds apply. The beat prompt shows
+the counts ("4 of at most 4: add no more"), the last beat opens nothing new, the endings must close
+every open thread with characters already in the story and bring everyone home, and the compile
+checks the polished story against the ledger with the chosen ending given verbatim. Sprint 5 found
+the mystery planting 10–12 clues and explaining two, with a culprit first met in the reveal, after
+a prompt-only four-clue limit: each beat could not count what earlier beats had planted.
+
+**Changes**:
+- `src/server/creation/ledger.ts` (new): ledger types, the update schema the model returns, merge
+  rules (threads by id, resolved stays resolved), prompt sections for beat, endings and compile, and
+  a summary. Mode-agnostic, so freeplay and guided can adopt it.
+- `src/server/creation/engines/adventure.ts`: `ledgerUpdates` in the beat schema; ledger in
+  `modeState.ledger`; ledger sections in the three prompts; compile gets THE CHOSEN ENDING verbatim.
+- `src/lib/types.ts`, `src/server/creation/story-types.ts`, `src/server/catalog/story-type-authoring.ts`:
+  `promptConfig.ledger { threadKinds[{kind, meaning, max?}], maxOpen? }`, read and checked.
+- `src/server/creation/eval/session.ts`, `judge.ts`: the summary gains `ledger` (threads by kind,
+  open when the endings were written); the judge is asked to check each is closed.
+- Story types: `draft-midnight-mystery.json` (clue 4, suspect 2, question 1, 5 open) and
+  `draft-pirate-map.json` (riddle 2, problem 3, promise 2, 3 open) gain ledger config.
+- Tests: `ledger.test.ts` (new); `model-calls.test.ts` (threads carried and limited, last beat,
+  endings, compile); `eval.test.ts` (summary); `story-type-authoring.test.ts` (config round trip and
+  checks).
+- Docs: SYSTEM_DESIGN, SCHEMA (`promptConfig.ledger`, `stories.modeState.ledger`), API (judge
+  `summary.ledger`, story type `promptConfig.ledger`).
+
 #### `#82` - Story type authoring route; Sprint 5 adventures ready to go live
 
 **Type**: Feature (internal API) + content

@@ -41,6 +41,25 @@ const promptConfigSchema = z
     warmupInstructions: z.string().max(4000).optional(),
     storyBeatInstructions: text(4000),
     endingInstructions: z.string().max(4000).optional(),
+    /** Thread kinds the story ledger tracks, with limits (src/server/creation/ledger.ts). */
+    ledger: z
+      .object({
+        threadKinds: z
+          .array(
+            z
+              .object({
+                kind: z.string().trim().regex(/^[a-z][a-z -]{0,29}$/, 'a lowercase word or two'),
+                meaning: text(200),
+                max: z.number().int().min(1).max(12).optional(),
+              })
+              .strict()
+          )
+          .min(1)
+          .max(6),
+        maxOpen: z.number().int().min(1).max(12).optional(),
+      })
+      .strict()
+      .optional(),
     model: z
       .object({
         name: z.string().max(120).default(''),

@@ -1216,6 +1216,16 @@ export type StoryTypeModelConfig = {
   maxOutputTokens?: number;        // Default: 10000
 };
 
+/**
+ * What the story ledger tracks for a story type (src/server/creation/ledger.ts).
+ * A thread is anything opened that the ending must close (a clue, a suspect, a riddle).
+ */
+export type StoryLedgerConfig = {
+  threadKinds: Array<{ kind: string; meaning: string; /** Most threads of this kind in the whole story. */ max?: number }>;
+  /** Most threads open at once. */
+  maxOpen?: number;
+};
+
 export type StoryTypePromptConfig = {
   // Role & Identity (REQUIRED - no defaults)
   roleDefinition: string;          // Who the AI is for this story type
@@ -1231,6 +1241,9 @@ export type StoryTypePromptConfig = {
   warmupInstructions?: string;     // For warmup phase
   storyBeatInstructions: string;   // For story beat generation
   endingInstructions?: string;     // For ending generation
+
+  // Story ledger: the thread kinds this story tracks and their limits (adventure)
+  ledger?: StoryLedgerConfig;
 
   // Model Settings
   model: StoryTypeModelConfig;
