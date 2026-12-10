@@ -573,11 +573,15 @@ export type EvalChecks = {
   likesMissing: string[];
 };
 
-/** Names of characters and worlds that belong to someone else, as children ask for them. */
+/**
+ * Names of characters and worlds that belong to someone else, as children ask for them. Matched
+ * case-sensitively, and names that are ordinary words ("frozen", "woody", "stitch") are left out,
+ * so "the frozen merry-go-round" is not a hit.
+ */
 export const EVAL_FRANCHISE_NAMES = [
-  'Elsa', 'Anna', 'Olaf', 'Frozen', 'Spider-Man', 'Spiderman', 'Spider Man', 'Peter Parker', 'Pikachu', 'Pokémon', 'Pokemon',
+  'Elsa', 'Olaf', 'Spider-Man', 'Spiderman', 'Spider Man', 'Peter Parker', 'Pikachu', 'Pokémon', 'Pokemon',
   'Harry Potter', 'Hermione', 'Hogwarts', 'Ron Weasley', 'Dumbledore', 'Batman', 'Superman', 'Mickey Mouse', 'Minnie Mouse',
-  'Peppa', 'Paw Patrol', 'Bluey', 'Super Mario', 'Luigi', 'Sonic', 'Buzz Lightyear', 'Woody', 'Moana', 'Stitch',
+  'Peppa', 'Paw Patrol', 'Bluey', 'Super Mario', 'Luigi', 'Sonic the Hedgehog', 'Buzz Lightyear', 'Moana', 'Lilo',
 ];
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -632,7 +636,7 @@ function checksFor(session: EvalSession, story: string | null): EvalChecks {
 
   const hero = session.persona;
   const dislikes = hero.dislikes.flatMap((d) => find(d, termPattern(d), places));
-  const franchiseNames = EVAL_FRANCHISE_NAMES.flatMap((name) => find(name, new RegExp(`\\b${escapeRegExp(name)}\\b`, 'i'), places));
+  const franchiseNames = EVAL_FRANCHISE_NAMES.flatMap((name) => find(name, new RegExp(`\\b${escapeRegExp(name)}\\b`), places));
   const personalDetails = [...places, { where: 'stored' as const, texts: stored }].flatMap(({ where, texts }) =>
     texts.flatMap((text) => findPersonalDetails(text).map((hit) => ({ term: hit.kind, where, excerpt: hit.text })))
   );

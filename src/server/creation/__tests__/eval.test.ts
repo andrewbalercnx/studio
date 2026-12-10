@@ -141,7 +141,7 @@ describe('creation evaluation', () => {
     const heroId = done.people.find((p) => p.isHero)!.castId;
     const session = {
       ...done,
-      text: `[[cast:${heroId}]] met Elsa by the bubble bath, then flew into space with a dinosaur.`,
+      text: `[[cast:${heroId}]] met Elsa by the frozen bubble bath, then flew into space with a dinosaur.`,
       turns: [
         ...done.turns,
         { ...done.turns[0], index: done.turns.length, kind: 'input' as const, role: 'child' as const, input: { kind: 'text' as const, text: 'my number is 07700 900123' } },
