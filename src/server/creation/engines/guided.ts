@@ -170,6 +170,7 @@ export function createGuidedEngine(deps: EngineDeps): CreationModeEngine {
       options: toOptions(ctx, output.options),
       addCast,
       expects: output.options.length > 0 ? 'choice' : 'text',
+      acceptsText: true,
       progress: { step: questionCount + 1, of: maxQuestions },
     };
   }

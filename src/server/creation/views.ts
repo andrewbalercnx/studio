@@ -59,6 +59,8 @@ export type StoryTurnReadView = {
   promptDisplay: string | null;
   options: Array<{ id: string; display: string; preselected: boolean }> | null;
   expects: StoryTurn['expects'];
+  /** Show a "type your own" box. */
+  acceptsText: boolean;
   progress: StoryTurn['progress'];
   inputDisplay: string | null;
   addedCast: string[];
@@ -158,7 +160,10 @@ export function toStoryView(story: WithId<Story>, people: Map<string, Person>): 
   };
 }
 
-export function toTurnView(turn: StoryTurn): StoryTurnReadView {
+/** Modes whose turns took typed text before turns carried `acceptsText`. */
+const TEXT_BEFORE_ACCEPTS_TEXT = new Set(['freeplay', 'guided']);
+
+export function toTurnView(turn: StoryTurn, modeId?: string): StoryTurnReadView {
   return {
     index: turn.index,
     role: turn.role,
@@ -166,6 +171,7 @@ export function toTurnView(turn: StoryTurn): StoryTurnReadView {
     promptDisplay: turn.promptDisplay,
     options: turn.options?.map((o) => ({ id: o.id, display: o.display, preselected: o.preselected ?? false })) ?? null,
     expects: turn.expects,
+    acceptsText: turn.acceptsText ?? (turn.expects === 'text' || TEXT_BEFORE_ACCEPTS_TEXT.has(modeId ?? '')),
     progress: turn.progress,
     inputDisplay: turn.inputDisplay,
     addedCast: turn.addedCast,
@@ -245,7 +251,7 @@ export async function getStoryWithTurns(
   const story = stories.using(db).parse(snapshot);
   await assertOwner(user, story, 'Story');
   const [people, turns] = await Promise.all([loadPeople(db, story.ownerUid), loadTurns(db, storyId)]);
-  return { story: toStoryView(story, people), turns: turns.map(toTurnView) };
+  return { story: toStoryView(story, people), turns: turns.map((t) => toTurnView(t, story.modeId)) };
 }
 
 /**

@@ -18,6 +18,28 @@
 
 ### 2026-12-10
 
+#### `#78` - Sprint 4: the child's own words in every mode
+
+**Type**: Feature (creation engines, clients)
+
+**Summary**: Wizard, friends and adventure now take a typed answer as well as a choice, as freeplay
+and guided did. In the Sprint 2 campaign they refused all 60 typed inputs. Each prompt turn says whether it takes text
+(`acceptsText`); web, kids PWA and mobile show "Something else? Type your own idea" from it instead of a
+fixed list of modes. Friends' cast pick and adventure's story-type pick stay choices.
+
+**Changes**:
+- `src/server/creation/engine.ts`, `data/schemas/story.ts`: `Turn.acceptsText`; turns store it.
+- `service.ts`, `views.ts`, `packages/shared-types`: `acceptsText` on `TurnView` / `StoryTurnView`
+  (turns stored before it: true for freeplay and guided).
+- `engines/wizard.ts`: a typed answer answers the question. `engines/friends.ts`: typed adventure and
+  story ideas (`own`). `engines/adventure.ts`: typed beats and endings. `freeplay.ts`, `guided.ts`:
+  set the flag.
+- `src/components/creation/story-play.tsx`, `src/lib/stories/types.ts` (`acceptsText`),
+  `mobile/app/play/[storyId].tsx`: the text box follows the turn.
+- `eval/session.ts`, `scripts/creation-eval.py`: the eval turn shows `acceptsText`.
+- Tests: `engines.test.ts` (typed answers in wizard, friends, adventure; refusals where the step is a pick).
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §13, `PLAN.md` Sprint 4 status.
+
 #### `#77` - Sprint 3: modes offered and recommended by the child's age
 
 **Type**: Feature (creation chooser, admin)

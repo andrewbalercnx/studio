@@ -328,6 +328,7 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
       options: output.options.map((o) => ({ id: o.id, text: normalizeText(ctx, o.text) })),
       addCast,
       expects: 'choice',
+      acceptsText: true,
       progress: { step: safeIndex + 1, of: total + 1 },
     };
   }
@@ -359,7 +360,7 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     const { total } = arcOf(type);
     ctx.modeState.phase = 'ending';
     ctx.modeState.endings = list;
-    return { prompt: 'How should the story end?', options: list, addCast, expects: 'choice', progress: { step: total + 1, of: total + 1 } };
+    return { prompt: 'How should the story end?', options: list, addCast, expects: 'choice', acceptsText: true, progress: { step: total + 1, of: total + 1 } };
   }
 
   async function compile(ctx: StoryContext, type: StoryTypeConfig, endingText: string): Promise<Done> {
@@ -452,6 +453,18 @@ Your entire response must be a single raw JSON object. No markdown. No code fenc
     },
     async respond(ctx, input: ChildInput) {
       const phase = (ctx.modeState.phase as string | undefined) ?? 'storyType';
+      // Beats and endings take the child's own words as well as a choice; the story type is a choice.
+      if (input.kind === 'text' && (phase === 'beat' || phase === 'ending')) {
+        const type = await requireType(ctx);
+        const words = input.text.trim();
+        if (phase === 'ending') {
+          ctx.modeState.selectedEndingId = 'own';
+          return compile(ctx, type, words);
+        }
+        const next = ((ctx.modeState.arcStepIndex as number | undefined) ?? 0) + 1;
+        if (next > arcOf(type).total - 1) return endings(ctx, type, words, []);
+        return beat(ctx, type, next, words, [], ctx.nextTurnIndex + 1);
+      }
       const chosen = chosenOption(ctx, input);
       if (phase === 'storyType') {
         const type = await deps.storyTypes.load(chosen.id);

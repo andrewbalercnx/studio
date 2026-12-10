@@ -200,6 +200,9 @@ export function friendsFixtureStory(ctx: StoryContext): string {
   ].join('\n\n');
 }
 
+/** The id of an adventure or story the child typed themselves. */
+const OWN_ID = 'own';
+
 export function createFriendsEngine(deps: EngineDeps): CreationModeEngine {
   async function proposeCast(ctx: StoryContext): Promise<Turn> {
     const available = ctx.roster.map((p, i) => `${i + 1}. ${describePerson(p)}`).join('\n\n');
@@ -251,6 +254,7 @@ export function createFriendsEngine(deps: EngineDeps): CreationModeEngine {
       options: list.map((s) => ({ id: s.id, text: `${s.title}: ${s.description}` })),
       addCast,
       expects: 'choice',
+      acceptsText: true,
       progress: { step: 2, of: 4 },
     };
   }
@@ -288,6 +292,7 @@ export function createFriendsEngine(deps: EngineDeps): CreationModeEngine {
       prompt: 'Which story sounds the most fun?',
       options: [...list.map((s) => ({ id: s.id, text: `${s.title}: ${s.summary}` })), { id: MORE_SYNOPSES_ID, text: 'Show me different stories' }],
       expects: 'choice',
+      acceptsText: true,
       progress: { step: 3, of: 4 },
     };
   }
@@ -327,10 +332,23 @@ export function createFriendsEngine(deps: EngineDeps): CreationModeEngine {
         return scenarios(ctx, addCast);
       }
       if (phase === 'scenario') {
+        if (input.kind === 'text') {
+          // The child's own adventure instead of the ones on offer.
+          const own: Scenario = { id: OWN_ID, title: 'My own idea', description: input.text.trim() };
+          ctx.modeState.scenarios = [...((ctx.modeState.scenarios as Scenario[] | undefined) ?? []).filter((s) => s.id !== OWN_ID), own];
+          ctx.modeState.selectedScenarioId = OWN_ID;
+          return synopses(ctx, false);
+        }
         ctx.modeState.selectedScenarioId = chosenOption(ctx, input).id;
         return synopses(ctx, false);
       }
       if (phase === 'synopsis') {
+        if (input.kind === 'text') {
+          // The child's own story idea: written straight away.
+          const own: Synopsis = { id: OWN_ID, title: 'My own story', summary: input.text.trim() };
+          ctx.modeState.selectedSynopsisId = OWN_ID;
+          return story(ctx, own);
+        }
         const chosen = chosenOption(ctx, input);
         if (chosen.id === MORE_SYNOPSES_ID) return synopses(ctx, true);
         const synopsis = ((ctx.modeState.synopses as Synopsis[] | undefined) ?? []).find((s) => s.id === chosen.id);

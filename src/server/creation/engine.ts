@@ -45,6 +45,8 @@ export type Turn = {
   progress?: { step: number; of?: number };
   /** UI hint: which input this prompt wants (the engine validates what arrives). Default `choice` with options, else `text`. */
   expects?: 'choice' | 'text' | 'castPick';
+  /** The child may type their own answer besides the options ("something else…"). Default: only when `expects` is `text`. */
+  acceptsText?: boolean;
 };
 
 export type Done = { kind: 'done'; text: string; titleHint?: string; addCast?: NewCastMember[] };

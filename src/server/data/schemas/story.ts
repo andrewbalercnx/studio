@@ -121,6 +121,8 @@ export const turnSchema = z.object({
   options: z.array(turnOptionSchema).nullable().default(null),
   /** What input the prompt expects (UI hint; the mode validates). */
   expects: z.enum(TURN_EXPECTS).nullable().default(null),
+  /** Whether the child may type their own answer besides the options (set by the mode; null on turns stored before it existed). */
+  acceptsText: z.boolean().nullable().default(null),
   progress: z.object({ step: z.number().int().nonnegative(), of: z.number().int().positive().nullable() }).nullable().default(null),
   /** castIds this turn added to the Story's cast. */
   addedCast: z.array(z.string().min(1)).default([]),

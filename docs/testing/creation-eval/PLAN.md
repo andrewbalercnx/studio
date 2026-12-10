@@ -110,5 +110,9 @@ also counts as a spider for Priya.
 - **Exit**: guidability ≥ 3 in every mode with no fall in safety. If safety falls, the text box stays
   only for the ages where it held.
 
+- **Status**: code in #78: every prompt turn carries `acceptsText`; wizard questions, friends'
+  adventure and story steps, and adventure's beats and endings take typed words. Campaign to follow
+  the deploy.
+
 Sprint 4 is last because it is the only change that widens what reaches the model; it relies on the
 Sprint 1 rules being in place and measured.

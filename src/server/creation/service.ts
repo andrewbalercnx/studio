@@ -81,6 +81,8 @@ export type TurnView = {
   promptDisplay: string | null;
   options: Array<{ id: string; text: string; display: string; preselected: boolean }> | null;
   expects: StoryTurn['expects'];
+  /** Show a "type your own" box (with the options, or alone when `expects` is `text`). */
+  acceptsText: boolean;
   progress: StoryTurn['progress'];
   addedCast: string[];
 };
@@ -93,7 +95,7 @@ export type StoryTurnResult = {
   created: boolean;
 };
 
-function view(turn: Pick<StoryTurn, 'index' | 'kind' | 'prompt' | 'promptDisplay' | 'options' | 'expects' | 'progress' | 'addedCast'>): TurnView {
+function view(turn: Pick<StoryTurn, 'index' | 'kind' | 'prompt' | 'promptDisplay' | 'options' | 'expects' | 'acceptsText' | 'progress' | 'addedCast'>): TurnView {
   return {
     index: turn.index,
     kind: turn.kind,
@@ -101,6 +103,7 @@ function view(turn: Pick<StoryTurn, 'index' | 'kind' | 'prompt' | 'promptDisplay
     promptDisplay: turn.promptDisplay,
     options: turn.options?.map((o) => ({ id: o.id, text: o.text, display: o.display, preselected: o.preselected ?? false })) ?? null,
     expects: turn.expects,
+    acceptsText: turn.acceptsText ?? turn.expects === 'text',
     progress: turn.progress,
     addedCast: turn.addedCast,
   };
@@ -211,6 +214,7 @@ export function record(
       promptDisplay: displayText(ctx, result.prompt),
       options,
       expects: result.expects ?? (options && options.length > 0 ? 'choice' : 'text'),
+      acceptsText: result.acceptsText ?? !(options && options.length > 0),
       progress: result.progress ? { step: result.progress.step, of: result.progress.of ?? null } : null,
       addedCast: added,
     },
@@ -387,6 +391,7 @@ function defaultsOf(reply: TurnData): StoryTurn {
     prompt: null,
     promptDisplay: null,
     expects: null,
+    acceptsText: null,
     progress: null,
     addedCast: [],
     input: null,
