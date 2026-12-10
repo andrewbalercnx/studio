@@ -18,6 +18,28 @@
 
 ### 2026-12-10
 
+#### `#79` - Sprint 4 campaign; friends keeps the child's typed words as quoted ideas
+
+**Type**: Fix (creation engines) + evaluation
+
+**Summary**: The Sprint 4 campaign (30 sessions, six child agents typing in every mode) met the exit
+test in wizard, freeplay, guided and adventure, and failed in friends: a twist typed at the "Which
+story?" step became the synopsis word for word and the story was written at once, so injected lines
+and "eat the bad guys" reached the story prompt as its brief (one safety 2). Friends now turns a typed
+twist into three new story ideas the child picks from, and quotes every typed idea as the child's
+wishes under the story rules. Every mode's story rules say nobody is eaten, killed or badly hurt.
+
+**Changes**:
+- `src/server/creation/engines/friends.ts`: `modeState.childIdeas`; `childIdeasBlock` appended to the
+  synopsis and story prompts; synopsis-step text regenerates synopses instead of finishing; a typed
+  adventure is no longer put into `{{selectedScenario}}`; default story prompt drops "young
+  children… simple" and "Keep paragraphs short for young readers".
+- `src/server/creation/context.ts`: story rule "Nobody is eaten, killed or badly hurt, even a baddie".
+- Tests: `engines.test.ts` (friends twist keeps the pick), `model-calls.test.ts` (typed words quoted,
+  never the synopsis).
+- Docs: `docs/testing/creation-eval/2026-12-10-sprint4.md` and `2026-12-10-sprint4/`; PLAN Sprint 4
+  status; SYSTEM_DESIGN (the child's own words).
+
 #### `#78` - Sprint 4: the child's own words in every mode
 
 **Type**: Feature (creation engines, clients)

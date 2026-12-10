@@ -243,10 +243,15 @@ describe("the child's own words in every mode (Sprint 4)", () => {
     let story = await stories.using(bench.db).require(created.storyId);
     expect(story.modeState).toMatchObject({ selectedScenarioId: 'own' });
     expect((story.modeState.scenarios as Array<{ id: string; description: string }>).find((s) => s.id === 'own')?.description).toBe('a picnic on the moon');
-    const done = await say(created.storyId, 'the moon cheese is missing');
+    // A twist typed at the story step makes new story ideas that use it; the child still picks.
+    const twist = await say(created.storyId, 'the moon cheese is missing');
+    expect(twist.turn.kind).not.toBe('done');
+    expect(twist.turn.acceptsText).toBe(true);
+    story = await stories.using(bench.db).require(created.storyId);
+    expect(story.modeState).toMatchObject({ phase: 'synopsis', childIdeas: ['a picnic on the moon', 'the moon cheese is missing'] });
+    const done = await choose(created.storyId, 'A');
     expect(done.turn.kind).toBe('done');
-    story = await finished(created.storyId);
-    expect(story).toMatchObject({ status: 'complete', title: 'My own story' });
+    expect((await finished(created.storyId)).status).toBe('complete');
   });
 
   it('adventure: the story type is a choice; beats and the ending take typed words', async () => {
