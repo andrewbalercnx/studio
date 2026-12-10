@@ -21,7 +21,8 @@ import { BadRequestError, NotFoundError } from '../errors';
 import { assertOwner, type VerifiedUser } from '../http';
 import { isTargetStory } from '../books/story-source';
 import { loadTurns } from './context';
-import { listCreationModes, type CreationMode } from './modes';
+import { ageInYears } from './context';
+import { listCreationModes, offeredAtAge, recommendedAtAge, type CreationMode } from './modes';
 import { HERO_ALIASES, normalizeModelText, renderCastTokens } from './tokens';
 
 export type StoryCastView = {
@@ -177,6 +178,12 @@ export function toTurnView(turn: StoryTurn): StoryTurnReadView {
 
 /** The child's Stories (the caller's child, persona scope applied), newest first. Abandoned ones are left out. */
 export async function listStoriesForChild(db: Firestore, user: VerifiedUser, childId: string): Promise<StoryView[]> {
+  const { ownerUid } = await requireOwnChild(db, user, childId);
+  return listStoryViews(db, ownerUid, childId);
+}
+
+/** The caller's child (persona scope applied); 400 without an id, 404 when missing or soft-deleted. */
+async function requireOwnChild(db: Firestore, user: VerifiedUser, childId: string): Promise<{ ownerUid: string; data: Record<string, unknown> }> {
   if (!childId || childId.includes('/')) throw new BadRequestError('childId is required', { code: 'INVALID_QUERY' });
   const childSnap = await db.collection('children').doc(childId).get();
   const child = childSnap.data();
@@ -185,8 +192,18 @@ export async function listStoriesForChild(db: Firestore, user: VerifiedUser, chi
   }
   const ownerUid = child.ownerUid as string;
   await assertOwner(user, { ownerUid, childId }, 'Child');
+  return { ownerUid, data: child };
+}
 
-  return listStoryViews(db, ownerUid, childId);
+/**
+ * The modes for one child: `listChoosableModes` at the child's age (from
+ * `dateOfBirth`). Without a child, or with no date of birth, every mode is
+ * offered and the configured recommendation stands.
+ */
+export async function listChoosableModesForChild(db: Firestore, user: VerifiedUser, childId: string | null, now = new Date()): Promise<CreationModeView[]> {
+  if (!childId) return listChoosableModes(db);
+  const { data } = await requireOwnChild(db, user, childId);
+  return listChoosableModes(db, { age: ageInYears(data.dateOfBirth, now) });
 }
 
 /**
@@ -237,10 +254,19 @@ export async function getStoryWithTurns(
  * else the wizard, else the first). The chooser is a child surface on every
  * client, so the same list goes to all of them.
  */
-export async function listChoosableModes(db: Firestore): Promise<CreationModeView[]> {
-  const modes = (await listCreationModes(db)).filter((mode: CreationMode) => mode.status === 'live' && mode.enabledForKids);
+export async function listChoosableModes(db: Firestore, options: { age?: number | null } = {}): Promise<CreationModeView[]> {
+  const age = options.age ?? null;
+  const offered = (await listCreationModes(db)).filter(
+    (mode: CreationMode) => mode.status === 'live' && mode.enabledForKids && offeredAtAge(mode, age)
+  );
   const recommendedId =
-    modes.find((m) => m.presentation.recommended)?.modeId ?? modes.find((m) => m.modeId === 'wizard')?.modeId ?? modes[0]?.modeId ?? null;
+    offered.find((m) => recommendedAtAge(m, age))?.modeId ??
+    offered.find((m) => m.presentation.recommended)?.modeId ??
+    offered.find((m) => m.modeId === 'wizard')?.modeId ??
+    offered[0]?.modeId ??
+    null;
+  // The recommended mode leads; the rest keep their display order.
+  const modes = [...offered.filter((m) => m.modeId === recommendedId), ...offered.filter((m) => m.modeId !== recommendedId)];
   return modes.map((mode) => ({
     modeId: mode.modeId,
     name: mode.presentation.name,

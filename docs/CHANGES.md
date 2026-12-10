@@ -18,6 +18,30 @@
 
 ### 2026-12-10
 
+#### `#77` - Sprint 3: modes offered and recommended by the child's age
+
+**Type**: Feature (creation chooser, admin)
+
+**Summary**: The mode chooser is now per child. `GET /api/creation-modes?childId=` leaves out modes
+outside their offered ages and puts the mode recommended for the child's age first; web, kids PWA and
+mobile pass the child. Each mode's bands are four `storyGenerators` fields, edited on a new "Ages" tab
+(admin), with defaults from the Sprint 2 campaign: guided recommended up to 4, freeplay from 5
+(wizard was recommended at every age and scored best at none), friends and adventure offered from 6.
+
+**Changes**:
+- `src/lib/creation-mode-ages.ts` (new): `ModeAgeBands`, `DEFAULT_AGE_BANDS`.
+- `src/server/creation/modes.ts`: `CreationMode.ages`; `offeredAtAge`, `recommendedAtAge`.
+- `src/server/creation/views.ts`: `listChoosableModes(db, { age })` filters and orders;
+  `listChoosableModesForChild` (child checked as in `GET /api/stories`).
+- `src/app/api/creation-modes/route.ts`: optional `childId`.
+- `packages/api-client`: `stories.listModes(childId?)`; `src/hooks/use-stories.ts`,
+  `src/components/creation/mode-chooser.tsx`, `mobile/app/create.tsx` pass the child.
+- `src/components/admin/story-generators/age-bands-editor.tsx` (new), `generator-card.tsx`,
+  `src/app/admin/storyGenerators/page.tsx`: "Ages" tab.
+- Tests: `read-routes.test.ts` (filter, recommendation, stored overrides, ownership), api-client
+  query; regression `API_STORIES_READ` checks a missing child is 404.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §13, `PLAN.md` Sprint 3 status.
+
 #### `#76` - Sprint 2 campaign: 26 of 30 stories at the reader's level
 
 **Type**: Testing results, fix (creation tokens, reading guidance)

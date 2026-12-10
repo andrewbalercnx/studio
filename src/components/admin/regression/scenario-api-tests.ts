@@ -147,6 +147,7 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
           { path: '/api/stories?childId=regression-missing-child', authed: 404 },
           { path: '/api/stories/regression-missing-story', authed: 404 },
           { path: '/api/creation-modes', authed: 200 },
+          { path: '/api/creation-modes?childId=regression-missing-child', authed: 404 },
       ];
       for (const read of reads) {
           const anonymous = await fetch(read.path, { cache: 'no-store' });

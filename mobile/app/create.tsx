@@ -37,12 +37,12 @@ export default function CreateScreen() {
 
   useEffect(() => {
     loadModes();
-  }, []);
+  }, [childId]);
 
   const loadModes = async () => {
     setLoading(true);
     try {
-      setModes(await apiClient.stories.listModes());
+      setModes(await apiClient.stories.listModes(childId));
       setError(null);
     } catch (e) {
       console.error('Error loading modes:', e);

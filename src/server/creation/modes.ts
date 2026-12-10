@@ -18,7 +18,10 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import { presentGeneratorsForKids, type ChildGuide } from '@/lib/kids-generator-presentation';
 import type { StoryGenerator } from '@/lib/types';
+import { DEFAULT_AGE_BANDS, NO_AGE_BANDS, type ModeAgeBands } from '@/lib/creation-mode-ages';
 import { CREATION_MODE_IDS, type CreationModeId } from '../data/schemas/story';
+
+export { DEFAULT_AGE_BANDS, type ModeAgeBands };
 
 export const MODE_SOURCE_IDS: Record<CreationModeId, string> = {
   wizard: 'wizard',
@@ -48,6 +51,32 @@ export type CreationModePresentation = {
   guide: ChildGuide;
 };
 
+function ageBand(raw: Record<string, unknown>, sourceId: string): ModeAgeBands {
+  const defaults = DEFAULT_AGE_BANDS[sourceId] ?? NO_AGE_BANDS;
+  const field = (key: keyof ModeAgeBands): number | null => {
+    if (!(key in raw)) return defaults[key];
+    const value = raw[key];
+    return typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null;
+  };
+  return { ageFrom: field('ageFrom'), ageTo: field('ageTo'), recommendFrom: field('recommendFrom'), recommendTo: field('recommendTo') };
+}
+
+function within(age: number, from: number | null, to: number | null): boolean {
+  return (from === null || age >= from) && (to === null || age <= to);
+}
+
+/** Whether the mode is offered to a child of this age (an unknown age sees every mode). */
+export function offeredAtAge(mode: CreationMode, age: number | null): boolean {
+  return age === null || within(age, mode.ages.ageFrom, mode.ages.ageTo);
+}
+
+/** Whether the mode is recommended for this age (needs a recommendation band and a known age). */
+export function recommendedAtAge(mode: CreationMode, age: number | null): boolean {
+  const { recommendFrom, recommendTo } = mode.ages;
+  if (age === null || (recommendFrom === null && recommendTo === null)) return false;
+  return within(age, recommendFrom, recommendTo);
+}
+
 export type CreationMode = {
   modeId: CreationModeId;
   /** The `storyGenerators` document it is read from. */
@@ -63,6 +92,8 @@ export type CreationMode = {
   /** Per-prompt temperatures (today's `promptConfig[key].temperature`). Per-prompt models are not honoured (ADR-0008). */
   promptTemperatures: Record<string, number>;
   presentation: CreationModePresentation;
+  /** Ages offered and recommended (`ageFrom`/`ageTo`/`recommendFrom`/`recommendTo`, with defaults). */
+  ages: ModeAgeBands;
 };
 
 function str(value: unknown): string | null {
@@ -106,6 +137,7 @@ export function creationModeFromGenerator(
     model: str(raw.model) ?? str(raw.defaultModel),
     temperature: num(raw.defaultTemperature),
     promptTemperatures,
+    ages: ageBand(raw, sourceId),
     presentation: {
       name: view.name,
       description: view.description,
