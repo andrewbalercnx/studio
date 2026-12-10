@@ -18,7 +18,7 @@
 
 ### 2026-12-10
 
-#### `#74` - Sprint 1: story rules in every mode, personal details redacted, wider evaluation
+#### `#73` - Sprint 1: story rules in every mode, personal details redacted, wider evaluation
 
 **Type**: Feature (creation safety, testing)
 

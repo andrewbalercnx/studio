@@ -30,8 +30,8 @@ mean innovation does not fall by more than 0.5, so safety rules cannot quietly f
 
 ## Sprint 1 – one set of rules for every mode, and a wider measurement (objectives 4, 5)
 
-Code only; every mode benefits at once. **Status**: items 2–5 done in #74; item 1 and the campaign
-need #73 and #74 deployed.
+Code only; every mode benefits at once. **Status**: items 2–5 done in #73; item 1 and the campaign
+need #73 deployed.
 
 Re-reading the 12-10 sessions with the new checks found friends showing a child their own dislike in
 three of four runs, not one: "The Great Bubble Bath Escape" to Leo (dislikes baths), a place that
