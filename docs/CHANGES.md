@@ -18,6 +18,33 @@
 
 ### 2026-12-10
 
+#### `#84` - Ledger keeper call, polished endings, AI provider alert
+
+**Type**: Feature (creation engine) + operations
+
+**Summary**: Three fixes from the first production run of the story ledger and the same day's
+outage. The ledger is now recorded by a separate keeper call: the storyteller had counted 2 clues
+where the story showed 5. A kind at its limit gets a concrete ban that lists the threads already in
+the story. The compile polishes the chosen ending's wording (tense, reading level) and keeps the
+paragraphs. The AI harness now emails the maintenance users when Gemini refuses calls for billing
+or key reasons, or fails 5 times in 10 minutes: the 402 "credits are depleted" outage on 2026-12-10
+lasted about an hour unannounced.
+
+**Changes**:
+- `src/server/creation/ledger.ts`: `ledgerRecordPrompt` (the keeper), next-id numbering, the
+  "NO NEW …" ban at a kind's limit, re-looks at a clue are not new clues.
+- `src/server/creation/engines/adventure.ts`: `adventure.ledger` call after each beat (failure keeps
+  the ledger); `ledgerUpdates` leaves the beat schema; bare cast ids become tokens; the chosen ending
+  is polished, not kept verbatim; paragraphs kept.
+- `src/server/ai/provider-alert.ts` (new): failure classification, `ProviderAlertMonitor`,
+  Firestore-claimed hourly dedup, maintenance email. `src/server/ai/harness.ts`: `alerts` dep,
+  called on every failed call.
+- Tests: `src/server/ai/__tests__/provider-alert.test.ts` (new); `model-calls.test.ts` (keeper
+  prompt, ids, failure, ending polish, paragraphs).
+- Re-test: `docs/testing/creation-eval/2026-12-10-ledger.md` (keeper section),
+  `2026-12-10-ledger/keeper/`, `2026-12-10-ledger/production-ruby.txt`.
+- Docs: SYSTEM_DESIGN (keeper, AI provider alert), SCHEMA (`opsHealth.lastAlertedAt.ai_provider_*`).
+
 #### `#83` - Story ledger in the adventure engine
 
 **Type**: Feature (creation engine)
