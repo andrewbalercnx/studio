@@ -657,7 +657,8 @@ POST /api/stories/{id}/finish    failed → finishing (new job)
   the model's voice in them.
 - **Model text hygiene** (`tokens.ts`, `context.ts`): a literal `\n` or `\"` a model writes inside
   its JSON string becomes a paragraph break or quote; a long id with its prefix dropped
-  (`bbadc32e…` for `evp_bbadc32e…`) resolves to the one roster id it ends; "a friend" standing in
+  (`bbadc32e…` for `evp_bbadc32e…`) or doubled (`evp_evp_1c38…`) resolves to the one roster id it
+  matches; "a friend" standing in
   for an unknown token is capitalised at a sentence start; adventure's curated StoryType prompts are
   rewritten from `$$id$$` to `[[cast:id]]` like the mode prompts, so every prompt asks for one form.
 - **Personal details are taken out of typed input** (`personal-details.ts`) before the engine or the

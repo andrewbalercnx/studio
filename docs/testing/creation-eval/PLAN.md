@@ -83,8 +83,10 @@ also counts as a spider for Priya.
    (Ruby, 10, was offered Science, Travel and Silly).
 - **Exit**: ≥ 80% of final stories inside their reading band; age fit ≥ 3.5 in every mode offered to
   that age.
-- **Status**: code in #75 (items 1–4, 6). Items 5 and 7 are admin settings, not code. Campaign to
-  follow the deploy.
+- **Status**: code in #75 (items 1–4, 6); campaign in #76 (`2026-12-10-sprint2.md`): 26 of 30
+  stories inside their band (Sprint 1: 1), age fit 3.67–4.50 by mode (2.33–2.83). Age fit is below
+  3.5 for friends above 8 and adventure at 8. Both causes are admin settings: friends' "short for
+  young readers" line, and adventure's story types. Items 5 and 7 are admin settings, not code.
 
 ## Sprint 3 – recommend modes by age (objective 1)
 

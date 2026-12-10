@@ -261,9 +261,10 @@ export function tokenResolver(ctx: Pick<StoryContext, 'roster' | 'hero'>): (raw:
     if (HERO_ALIASES.has(raw)) return ctx.hero.castId;
     const byId = ctx.roster.find((p) => p.castId === raw);
     if (byId) return byId.castId;
-    // Models drop an id's prefix ("bbadc32e…" for "evp_bbadc32e…"): a long, unique suffix is that id.
+    // Models drop an id's prefix ("bbadc32e…" for "evp_bbadc32e…") or double it ("evp_evp_1c38…"):
+    // a long id that is a unique suffix of a roster id, or that a roster id uniquely ends, is that id.
     if (raw.length >= 12) {
-      const bySuffix = ctx.roster.filter((p) => p.castId.endsWith(raw));
+      const bySuffix = ctx.roster.filter((p) => p.castId.endsWith(raw) || (p.castId.length >= 12 && raw.endsWith(p.castId)));
       if (bySuffix.length === 1) return bySuffix[0].castId;
     }
     const lower = raw.toLowerCase();

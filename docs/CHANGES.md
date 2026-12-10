@@ -18,6 +18,24 @@
 
 ### 2026-12-10
 
+#### `#76` - Sprint 2 campaign: 26 of 30 stories at the reader's level
+
+**Type**: Testing results, fix (creation tokens, reading guidance)
+
+**Summary**: Six children (3–11) played all five modes on production after #75
+(`docs/testing/creation-eval/2026-12-10-sprint2.md`). 26 of 30 final stories read inside the child's
+band, against 1 of 30 in Sprint 1, and the judge's age fit rose in every mode (2.33–2.83 → 3.67–4.50)
+with innovation within 0.5. Friends above 8 and adventure at 8 still miss age fit, for reasons in
+admin settings. The three choice-only modes refused all 60 typed inputs (Sprint 4). Fixes: a
+doubled id prefix (`evp_evp_…`) now resolves, and the reading rule says "an 8-year-old".
+
+**Changes**:
+- `src/server/creation/context.ts`: `tokenResolver` accepts a long id that ends in a roster id.
+- `src/server/creation/reading.ts`: "an" before 8, 11, 18 and 80s.
+- Tests: `tokens.test.ts`, `reading.test.ts`.
+- Docs: `docs/testing/creation-eval/2026-12-10-sprint2.md` and `2026-12-10-sprint2/` (scores,
+  transcripts, verdicts), `PLAN.md` Sprint 2 status, `SYSTEM_DESIGN.md` §13.
+
 #### `#75` - Child guide for each creation mode, editable by writers
 
 **Type**: Feature (creation chooser, admin, catalog permissions)
