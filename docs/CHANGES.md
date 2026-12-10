@@ -26,12 +26,18 @@
 install Chromium there (`Playwright does not support chromium on ubuntu26.04-x64`). The
 `E2E (emulator + TEST_MODE)` job has failed on `main` and every PR since. Every job in `ci.yml`
 and the nightly UX probe (`probe.yml`, same `npx playwright install --with-deps chromium` step)
-now runs on `ubuntu-24.04`. No tests were skipped or changed. Move off the pin when the pinned
-Playwright supports 26.04.
+now runs on `ubuntu-24.04`. Move off the pin when the pinned Playwright supports 26.04.
+
+The pin uncovered an older failure that had kept the job red since #59 (2026-11-11):
+`e2e/order.spec.ts` opened a seeded Book with no print template and expected "Order a printed
+copy", but since #59 a parent must choose a template and wait for the print copies of the pictures
+first. The test now does that on the parent Book page (`/parent/books/{id}`, #60), then orders as
+before. No test was skipped or loosened.
 
 **Modified files**:
 - `.github/workflows/ci.yml`
 - `.github/workflows/probe.yml`
+- `e2e/order.spec.ts`
 - `docs/CHANGES.md`
 
 ### 2026-11-12
