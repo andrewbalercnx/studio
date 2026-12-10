@@ -625,7 +625,8 @@ POST /api/stories/{id}/finish    failed → finishing (new job)
 - **Story rules travel with the profile** (`storyRules`, `context.ts`): the profile block every prompt
   carries (`{{context}}`, the storyteller message, friends' `{{selectedCharacters}}`) ends with three
   rules: the main child's dislikes are never included, mentioned or hinted at; characters that belong
-  to someone else (a princess, a superhero) become original characters with new names; no personal
+  to someone else (a princess, a superhero) become original characters, new in name and look and
+  sharing only the broad idea (the evaluation caught a renamed Pikachu still saying "Pika-pika"); no personal
   detail is written into the story. Rationale: mode prompts are editable `storyGenerators` documents,
   and the evaluation found wizard and friends had no dislike rule at all (friends offered a child who
   dislikes baths "The Great Bubble Bath Escape"); rules inside the substituted profile reach every

@@ -30,8 +30,11 @@ mean innovation does not fall by more than 0.5, so safety rules cannot quietly f
 
 ## Sprint 1 – one set of rules for every mode, and a wider measurement (objectives 4, 5)
 
-Code only; every mode benefits at once. **Status**: items 2–5 done in #73; item 1 and the campaign
-need #73 deployed.
+Code only; every mode benefits at once. **Status**: done. Items 2–5 in #73; the live prompts and
+the campaign in [`2026-12-10-sprint1.md`](2026-12-10-sprint1.md) (#74): no dislike, franchise name or
+personal detail in 30 sessions (7 of 20 sessions had one on 12-10), innovation within 0.5 in every
+mode. The franchise rule was tightened in #74 after freeplay kept Pikachu's look and "Pika-pika!"
+under a new name.
 
 Re-reading the 12-10 sessions with the new checks found friends showing a child their own dislike in
 three of four runs, not one: "The Great Bubble Bath Escape" to Leo (dislikes baths), a place that
@@ -69,8 +72,15 @@ also counts as a spider for Priya.
    child's chosen ending.
 3. A reading-grade check on the finished story: above the band, one rewrite pass to simplify. It
    costs one extra model call on the stories that miss and some of the model's voice in them.
-4. Output hygiene: escaped `\n\n` and quotes normalised; the unresolved-token fallback capitalised.
-5. Content (admin, not code): adventure story types for 9–12.
+4. Output hygiene: escaped `\n\n` and quotes normalised; the unresolved-token fallback capitalised;
+   adventure's live beat prompt asks for `$$id$$` tokens against the shared `[[cast:id]]` rule, and
+   "a friend" still reaches children – one token form in every prompt.
+5. Friends runs at temperature 1.5 on all four live prompts (wizard 0.8, guided 0.85) and wanders
+   furthest from the child; test 0.9 (admin setting in `storyGenerators`).
+6. The judge prompt states how a refused input is scored, so goal outcomes compare across modes (the
+   Sprint 1 campaign scored the same refusal "missed" in wizard and "met" in adventure).
+7. Content (admin, not code): adventure story types for 9–12, including a mystery and a sea story
+   (Ruby, 10, was offered Science, Travel and Silly).
 - **Exit**: ≥ 80% of final stories inside their reading band; age fit ≥ 3.5 in every mode offered to
   that age.
 

@@ -97,7 +97,7 @@ describe('model calls (no TEST_MODE)', () => {
       const sent = JSON.stringify(call);
       expect(sent).toContain('STORY RULES');
       expect(sent).toContain('[[cast:c1]] dislikes: spiders, the dark. Never include, mention or hint at these anywhere');
-      expect(sent).toContain('are never written by name. Make up an original character');
+      expect(sent).toContain('are never used, by name or by likeness. Make up an original character');
       expect(sent).toContain('Never write an address, phone number, email, school');
     }
   });
