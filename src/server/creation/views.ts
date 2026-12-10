@@ -72,6 +72,8 @@ export type CreationModeView = {
   darkGradient: string | null;
   loadingMessage: string | null;
   recommended: boolean;
+  /** Advice for the child: what this mode is for and how to get the best story from it. */
+  guide: { about: string | null; howTo: string | null };
 };
 
 // ---------------------------------------------------------------------------
@@ -248,5 +250,6 @@ export async function listChoosableModes(db: Firestore): Promise<CreationModeVie
     darkGradient: mode.presentation.darkGradient,
     loadingMessage: mode.presentation.loadingMessage,
     recommended: mode.modeId === recommendedId,
+    guide: mode.presentation.guide,
   }));
 }

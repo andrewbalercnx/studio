@@ -18,6 +18,29 @@
 
 ### 2026-12-10
 
+#### `#75` - Child guide for each creation mode, editable by writers
+
+**Type**: Feature (creation chooser, admin, catalog permissions)
+
+**Summary**: Each way of making a story now tells the child what it is for and how to get the best
+story from it, under its name in the chooser on web, kids PWA and mobile. Admins and writers edit the
+two lines on `/admin/storyGenerators`; writers may change those fields and nothing else on a
+generator. Each built-in mode ships a default, so the chooser shows a guide before anyone edits one.
+
+**Changes**:
+- `src/lib/kids-generator-presentation.ts`: `ChildGuide`, `DEFAULT_CHILD_GUIDES`, `presentChildGuide`;
+  views carry `guide`.
+- `src/server/creation/modes.ts`, `views.ts`, `packages/shared-types/src/stories.ts`:
+  `CreationModeView.guide { about, howTo }`.
+- `src/server/catalog/writes.ts`: `WRITER_FIELDS` – writers may `PATCH` `storyGenerators.childGuide*` only.
+- `src/components/admin/story-generators/child-guide-editor.tsx` (new), `generator-card.tsx`,
+  `src/app/admin/storyGenerators/page.tsx`: "Child guide" tab; writers see only that editor.
+- `src/components/creation/mode-chooser.tsx`, `mobile/app/create.tsx`: show the guide.
+- `src/lib/types.ts`: `StoryGenerator.childGuide`.
+- Tests: `writes.test.ts` (writer may patch the guide, nothing else), `kids-generator-presentation.test.ts`,
+  `read-routes.test.ts`; regression `API_STORIES_READ` checks every mode has a guide.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §13.
+
 #### `#75` - Sprint 2: stories pitched at the reader's age
 
 **Type**: Feature, fix (creation prompts, engines, evaluation)

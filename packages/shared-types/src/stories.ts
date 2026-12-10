@@ -19,6 +19,8 @@ export type CreationModeView = {
   darkGradient: string | null;
   loadingMessage: string | null;
   recommended: boolean;
+  /** Advice for the child: what this mode is for (`about`) and how to get the best story from it (`howTo`). */
+  guide: { about: string | null; howTo: string | null };
 };
 
 export type StoryCastView = {

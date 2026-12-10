@@ -28,6 +28,17 @@ describe('configuration writes', () => {
     expect(() => catalogCollection('users')).toThrow();
   });
 
+  it('lets writers change only the child guide on a story generator', async () => {
+    await setCatalogDoc(deps, admin, 'storyGenerators', 'wizard', { data: { name: 'Wizard', prompts: { a: 'x' } } });
+    await updateCatalogDoc(deps, writer, 'storyGenerators', 'wizard', { data: { 'childGuide.about': 'For a quick story.', 'childGuide.howTo': 'Tap what you like.' } });
+    await updateCatalogDoc(deps, writer, 'storyGenerators', 'wizard', { data: { childGuide: { about: 'Fast stories.', howTo: 'Tap.' } } });
+    expect((await fake.collection('storyGenerators').doc('wizard').get()).data()).toMatchObject({ name: 'Wizard', childGuide: { about: 'Fast stories.', howTo: 'Tap.' } });
+    await expect(updateCatalogDoc(deps, writer, 'storyGenerators', 'wizard', { data: { 'childGuide.about': 'x', prompts: {} } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(updateCatalogDoc(deps, writer, 'storyGenerators', 'wizard', { data: { childGuideExtra: 'x' } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(setCatalogDoc(deps, writer, 'storyGenerators', 'wizard', { data: { childGuide: { about: 'x' } } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(updateCatalogDoc(deps, parent, 'storyGenerators', 'wizard', { data: { 'childGuide.about': 'x' } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
   it('stamps createdAt and updatedAt, ignoring the stamps the client sends', async () => {
     await setCatalogDoc(deps, writer, 'storyPhases', 'warmup', { data: { name: 'Warm-up', createdAt: 'yesterday' } });
     const doc = (await fake.collection('storyPhases').doc('warmup').get()).data()!;

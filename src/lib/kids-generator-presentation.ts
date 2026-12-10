@@ -33,7 +33,50 @@ export type KidsGeneratorView = {
   };
   /** True for exactly one generator: the best default for first-time users. */
   recommended: boolean;
+  /** Advice for the child: what this way of making a story is for and how to get the best from it. */
+  guide: ChildGuide;
 };
+
+/** The child guide on a mode (`storyGenerators.childGuide`), editable by writers and admins. */
+export type ChildGuide = {
+  /** What this way of making a story is for. */
+  about: string | null;
+  /** How to get the best story from it. */
+  howTo: string | null;
+};
+
+/** Each built-in mode's guide until an editor writes one. */
+export const DEFAULT_CHILD_GUIDES: Record<string, ChildGuide> = {
+  wizard: {
+    about: 'For a quick story when you want to make one fast.',
+    howTo: 'Tap the answer you like best each time. There are no wrong answers!',
+  },
+  gemini3: {
+    about: 'For when you already have an idea, or want anything at all to happen.',
+    howTo: 'Tap a choice or type your own idea. Tell it who is in your story and where it happens.',
+  },
+  gemini4: {
+    about: 'For building a story your way, one step at a time.',
+    howTo: 'Answer in your own words. Little ideas are great: a name, a place, a favourite animal.',
+  },
+  beat: {
+    about: 'For when you want to pick a kind of story, like a mystery or a space trip.',
+    howTo: 'Choose what happens next at each turn, then pick the ending you like best.',
+  },
+  friends: {
+    about: 'For a story starring you and the people and pets you love.',
+    howTo: 'Pick who comes along first, then choose what you all do together.',
+  },
+};
+
+/** The stored guide, field by field, falling back to the mode's default. */
+export function presentChildGuide(gen: { id: string; childGuide?: unknown }): ChildGuide {
+  const stored = (gen.childGuide && typeof gen.childGuide === 'object' ? gen.childGuide : {}) as Record<string, unknown>;
+  const fallback = DEFAULT_CHILD_GUIDES[gen.id] ?? { about: null, howTo: null };
+  const text = (value: unknown, otherwise: string | null) =>
+    typeof value === 'string' && value.trim() ? scrubModelJargon(value.trim()) || otherwise : otherwise;
+  return { about: text(stored.about, fallback.about), howTo: text(stored.howTo, fallback.howTo) };
+}
 
 /**
  * Optional admin-configurable presentation fields on a generator doc.
@@ -163,5 +206,6 @@ export function presentGeneratorsForKids(rawGenerators: StoryGenerator[]): KidsG
       ...(presentLoadingMessage(gen) && { loadingMessage: presentLoadingMessage(gen) }),
     },
     recommended: gen.id === recommendedId,
+    guide: presentChildGuide(gen),
   }));
 }

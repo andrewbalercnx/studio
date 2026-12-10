@@ -16,7 +16,7 @@
  * uses), `status` and `enabledForKids`.
  */
 import type { Firestore } from 'firebase-admin/firestore';
-import { presentGeneratorsForKids } from '@/lib/kids-generator-presentation';
+import { presentGeneratorsForKids, type ChildGuide } from '@/lib/kids-generator-presentation';
 import type { StoryGenerator } from '@/lib/types';
 import { CREATION_MODE_IDS, type CreationModeId } from '../data/schemas/story';
 
@@ -44,6 +44,8 @@ export type CreationModePresentation = {
   loadingMessage: string | null;
   order: number | null;
   recommended: boolean;
+  /** Advice for the child (`childGuide`, editable by writers), with each mode's default. */
+  guide: ChildGuide;
 };
 
 export type CreationMode = {
@@ -113,6 +115,7 @@ export function creationModeFromGenerator(
       loadingMessage: view.styling?.loadingMessage ?? null,
       order: view.order ?? null,
       recommended: false,
+      guide: view.guide,
       ...presentation,
     },
   };

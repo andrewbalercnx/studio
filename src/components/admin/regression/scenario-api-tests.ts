@@ -159,9 +159,10 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
               if (!Array.isArray(modes)) throw new Error('creation-modes: data.modes is not an array');
               if (modes.some((m: any) => !m.modeId || !m.name || 'prompts' in m)) throw new Error('creation-modes: a mode has the wrong shape');
               if (modes.length > 0 && modes.filter((m: any) => m.recommended).length !== 1) throw new Error('creation-modes: expected exactly one recommended mode');
+              if (modes.some((m: any) => !m.guide || !('about' in m.guide) || !('howTo' in m.guide))) throw new Error('creation-modes: a mode has no child guide');
           }
       }
-      updateTestResult('API_STORIES_READ', { status: 'PASS', message: 'Story list, story and mode list refuse anonymous calls; missing ids are 404; modes have the kid-safe shape.' });
+      updateTestResult('API_STORIES_READ', { status: 'PASS', message: 'Story list, story and mode list refuse anonymous calls; missing ids are 404; modes have the kid-safe shape and a child guide.' });
   } catch (e: any) {
       updateTestResult('API_STORIES_READ', { status: 'ERROR', message: e.message });
   }

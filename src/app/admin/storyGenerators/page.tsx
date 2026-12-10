@@ -105,6 +105,14 @@ export default function AdminStoryGeneratorsPage() {
     });
   };
 
+  /** The only change a writer may make to a generator (`WRITER_FIELDS` in src/server/catalog/writes.ts). */
+  const handleUpdateGuide = async (generatorId: string, data: { about: string; howTo: string }) => {
+    await api.catalog.admin.update('storyGenerators', generatorId, {
+      'childGuide.about': data.about,
+      'childGuide.howTo': data.howTo,
+    });
+  };
+
   const handleUpdateAISettings = async (
     generatorId: string,
     data: { defaultModel?: AIModelName; defaultTemperature?: number; promptConfig?: Record<string, StoryGeneratorPromptConfig> }
@@ -174,6 +182,8 @@ export default function AdminStoryGeneratorsPage() {
             onUpdatePrompts={handleUpdatePrompts}
             onUpdateInfo={handleUpdateInfo}
             onUpdateAISettings={handleUpdateAISettings}
+            onUpdateGuide={handleUpdateGuide}
+            canEditAll={isAdmin}
           />
         ))}
       </div>

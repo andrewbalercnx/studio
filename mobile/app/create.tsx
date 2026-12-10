@@ -170,6 +170,8 @@ export default function CreateScreen() {
                   {mode.description}
                 </Text>
               )}
+              {!!mode.guide?.about && <Text style={styles.generatorDescription}>{mode.guide.about}</Text>}
+              {!!mode.guide?.howTo && <Text style={styles.generatorDescription}>💡 {mode.guide.howTo}</Text>}
               {isCreating && !!mode.loadingMessage && <Text style={styles.generatorDescription}>{mode.loadingMessage}</Text>}
             </TouchableOpacity>
           );
