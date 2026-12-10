@@ -83,6 +83,8 @@ also counts as a spider for Priya.
    (Ruby, 10, was offered Science, Travel and Silly).
 - **Exit**: ≥ 80% of final stories inside their reading band; age fit ≥ 3.5 in every mode offered to
   that age.
+- **Status**: code in #75 (items 1–4, 6). Items 5 and 7 are admin settings, not code. Campaign to
+  follow the deploy.
 
 ## Sprint 3 – recommend modes by age (objective 1)
 

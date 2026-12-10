@@ -8,6 +8,7 @@ import { Cpu } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AISettingsEditor } from './ai-settings-editor';
 import { BackgroundMusicEditor } from './background-music-editor';
+import { ChildGuideEditor, type ChildGuideInput } from './child-guide-editor';
 import { GeneralInfoEditor } from './general-info-editor';
 import { PromptsEditor } from './prompts-editor';
 import { DEFAULT_GENERATOR_INFO } from './shared';
@@ -19,12 +20,17 @@ export function GeneratorCard({
   onUpdatePrompts,
   onUpdateInfo,
   onUpdateAISettings,
+  onUpdateGuide,
+  canEditAll = true,
 }: {
   generator: StoryGenerator;
   onUpdateMusic: (generatorId: string, prompt: string) => Promise<void>;
   onUpdatePrompts: (generatorId: string, prompts: Record<string, string>) => Promise<void>;
   onUpdateInfo: (generatorId: string, data: { name: string; description: string; enabledForKids?: boolean; order?: number }) => Promise<void>;
   onUpdateAISettings: (generatorId: string, data: { defaultModel?: AIModelName; defaultTemperature?: number; promptConfig?: Record<string, StoryGeneratorPromptConfig> }) => Promise<void>;
+  onUpdateGuide: (generatorId: string, data: ChildGuideInput) => Promise<void>;
+  /** Admins edit everything; writers only the child guide. */
+  canEditAll?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const defaultInfo = DEFAULT_GENERATOR_INFO[generator.id] || { name: generator.id, description: '' };
@@ -68,11 +74,18 @@ export function GeneratorCard({
         </div>
       </CardHeader>
 
-      {expanded && (
+      {expanded && !canEditAll && (
+        <CardContent className="border-t pt-4">
+          <ChildGuideEditor generator={generator} onSave={(data) => onUpdateGuide(generator.id, data)} />
+        </CardContent>
+      )}
+
+      {expanded && canEditAll && (
         <CardContent className="border-t pt-4">
           {isConfigurable ? (
-            <Tabs defaultValue="info">
+            <Tabs defaultValue="guide">
               <TabsList className="mb-4">
+                <TabsTrigger value="guide">Child guide</TabsTrigger>
                 <TabsTrigger value="info" className="flex items-center gap-1">
                   <Pencil className="h-4 w-4" /> General
                 </TabsTrigger>
@@ -84,6 +97,10 @@ export function GeneratorCard({
                   <Cpu className="h-4 w-4" /> AI Settings
                 </TabsTrigger>
               </TabsList>
+
+              <TabsContent value="guide">
+                <ChildGuideEditor generator={generator} onSave={(data) => onUpdateGuide(generator.id, data)} />
+              </TabsContent>
 
               <TabsContent value="info">
                 <GeneralInfoEditor
@@ -115,6 +132,7 @@ export function GeneratorCard({
             </Tabs>
           ) : (
             <div className="space-y-4">
+              <ChildGuideEditor generator={generator} onSave={(data) => onUpdateGuide(generator.id, data)} />
               <GeneralInfoEditor
                 generator={generator}
                 onSave={(data) => onUpdateInfo(generator.id, data)}

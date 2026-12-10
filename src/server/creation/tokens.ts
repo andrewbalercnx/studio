@@ -39,7 +39,20 @@ export function extractCastIds(text: string | null | undefined): string[] {
 
 /** Replace every `[[cast:id]]` with `name(id)`; an unknown id reads as "a friend". */
 export function renderCastTokens(text: string | null | undefined, name: (castId: string) => string | null | undefined): string {
-  return (text ?? '').replace(CAST_TOKEN, (_match, id: string) => name(id.trim()) || 'a friend');
+  return capitaliseFallback((text ?? '').replace(CAST_TOKEN, (_match, id: string) => name(id.trim()) || 'a friend'));
+}
+
+/** "a friend" standing in for an unknown token starts a sentence with a capital. */
+function capitaliseFallback(text: string): string {
+  return text.replace(/(^|[.!?]["'\u201D]?\s+|\n\s*)a friend\b/g, '$1A friend');
+}
+
+/**
+ * JSON escapes a model wrote as text: a literal backslash-n where a paragraph
+ * break was meant, and backslash-quote for a quote.
+ */
+export function unescapeModelText(text: string): string {
+  return text.replace(/\\n/g, '\n').replace(/\\"/g, '"');
 }
 
 /** A raw token that is plainly a name ("Bramble"), not an id: kept as words when it resolves to nobody. */
@@ -55,7 +68,7 @@ function looksLikeName(raw: string): boolean {
  * family's id).
  */
 export function normalizeModelText(text: string | null | undefined, resolve: (raw: string) => string | null): string {
-  let result = text ?? '';
+  let result = unescapeModelText(text ?? '');
   const placeholders: string[] = [];
   for (const pattern of MODEL_TOKEN_PATTERNS) {
     result = result.replace(pattern, (_match, raw: string) => {
@@ -67,7 +80,7 @@ export function normalizeModelText(text: string | null | undefined, resolve: (ra
       return `\u0000${placeholders.length - 1}\u0000`;
     });
   }
-  return result.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => placeholders[Number(i)]);
+  return capitaliseFallback(result.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => placeholders[Number(i)]));
 }
 
 function escapeRegExp(text: string): string {

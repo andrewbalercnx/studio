@@ -25,6 +25,21 @@ export const CATALOG_COLLECTIONS = {
 } as const;
 
 export type CatalogCollection = keyof typeof CATALOG_COLLECTIONS;
+
+/**
+ * Fields a writer may change on an admin-only collection, through
+ * `updateCatalogDoc` only (create, replace, delete and batch stay admin).
+ * A writer's patch must touch nothing else.
+ */
+export const WRITER_FIELDS: Partial<Record<CatalogCollection, readonly string[]>> = {
+  storyGenerators: ['childGuide'],
+};
+
+function writerMayPatch(collection: CatalogCollection, data: CatalogData): boolean {
+  const fields = WRITER_FIELDS[collection];
+  if (!fields) return false;
+  return Object.keys(data).every((key) => fields.some((field) => key === field || key.startsWith(`${field}.`)));
+}
 export type CatalogData = Record<string, unknown>;
 
 const MAX_BYTES = 256 * 1024;
@@ -95,9 +110,10 @@ export async function setCatalogDoc(deps: CatalogDeps, user: VerifiedUser, colle
 
 /** Change some fields of an existing document; dotted paths (`layoutHints.pageCount`) reach nested fields. */
 export async function updateCatalogDoc(deps: CatalogDeps, user: VerifiedUser, collection: CatalogCollection, id: string, body: { data: unknown }): Promise<{ id: string }> {
-  assertMayWrite(user, collection);
+  if (!isPrivileged(user)) assertMayWrite(user, collection);
   assertId(id);
   const data = cleanData(body.data, { dotted: true });
+  if (!writerMayPatch(collection, data)) assertMayWrite(user, collection);
   if (Object.keys(data).length === 0) throw new BadRequestError('Nothing to change', { code: 'EMPTY_PATCH' });
   const ref = deps.db.collection(collection).doc(id);
   if (!(await ref.get()).exists) throw new NotFoundError('Document not found', { code: 'NOT_FOUND' });

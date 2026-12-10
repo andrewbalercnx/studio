@@ -67,6 +67,13 @@ function ModeCard({ mode, onClick, disabled }: { mode: CreationModeView; onClick
           )}
           <h3 className="text-xl font-bold text-gray-900">{mode.name}</h3>
           <p className="text-gray-600 text-sm mt-1">{mode.description}</p>
+          {mode.guide?.about && <p className="text-amber-900 text-sm mt-2">{mode.guide.about}</p>}
+          {mode.guide?.howTo && (
+            <p className="text-amber-800 text-sm mt-1">
+              <span aria-hidden="true">💡 </span>
+              {mode.guide.howTo}
+            </p>
+          )}
         </div>
       </div>
     </button>

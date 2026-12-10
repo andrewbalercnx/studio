@@ -158,6 +158,8 @@ describe('GET /api/creation-modes', () => {
     expect(modes.filter((m) => m.recommended).map((m) => m.modeId)).toEqual(['wizard']);
     expect(modes.map((m) => m.name).join(' ')).not.toMatch(/gemini/i);
     expect(modes[0]).not.toHaveProperty('prompts');
+    const guided = response.body.data.modes.find((m: { modeId: string }) => m.modeId === 'guided');
+    expect(guided.guide).toEqual({ about: expect.stringMatching(/one step at a time/), howTo: expect.stringMatching(/own words/) });
 
     await bench.db.collection('storyGenerators').doc('wizard').set({ status: 'draft', enabledForKids: true }, { merge: true });
     const later = (await call(modesRoute(get('/api/creation-modes')))).body.data.modes as Array<{ modeId: string; recommended: boolean }>;

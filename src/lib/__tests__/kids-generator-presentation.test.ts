@@ -171,3 +171,19 @@ describe('sortGenerators', () => {
     expect(input.map(g => g.id)).toEqual(['b', 'c', 'a']);
   });
 });
+
+describe('child guide', () => {
+  it('each built-in mode has a default guide; a stored field wins, field by field', () => {
+    const [wizard] = presentGeneratorsForKids([makeGenerator({ id: 'wizard' })]);
+    expect(wizard.guide.about).toMatch(/quick story/);
+    expect(wizard.guide.howTo).toMatch(/no wrong answers/);
+    const [edited] = presentGeneratorsForKids([makeGenerator({ id: 'wizard', childGuide: { howTo: 'Tap the funniest answer.' } })]);
+    expect(edited.guide).toEqual({ about: wizard.guide.about, howTo: 'Tap the funniest answer.' });
+  });
+
+  it('a mode with no default and no guide has none; model names are scrubbed', () => {
+    expect(presentGeneratorsForKids([makeGenerator({ id: 'custom' })])[0].guide).toEqual({ about: null, howTo: null });
+    const [g] = presentGeneratorsForKids([makeGenerator({ id: 'custom', childGuide: { about: 'Gemini makes it up with you' } })]);
+    expect(g.guide.about).toBe('makes it up with you');
+  });
+});

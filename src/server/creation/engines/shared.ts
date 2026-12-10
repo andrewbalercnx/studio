@@ -113,18 +113,18 @@ export async function generate<O>(deps: EngineDeps, ctx: StoryContext, request: 
 function ageAppropriateGuidance(age: number | null): string {
   if (age === null) return 'Use simple language and gentle themes suitable for young children.';
   if (age <= 3) {
-    return 'Use very simple words, short sentences, and familiar concepts. Focus on sensory experiences, simple emotions, and comforting themes. Repetition is good.';
+    return 'Use familiar concepts. Focus on sensory experiences, simple emotions, and comforting themes. Repetition is good.';
   }
   if (age <= 5) {
-    return 'Use simple vocabulary with some new words to learn. Include mild adventure and problem-solving. Characters can face small challenges but always succeed with kindness and creativity.';
+    return 'Include mild adventure and problem-solving. Characters can face small challenges but always succeed with kindness and creativity.';
   }
   if (age <= 7) {
-    return 'Can include more complex plots and vocabulary. Characters can face bigger challenges. Include themes of friendship, bravery, and learning from mistakes.';
+    return 'Can include more complex plots. Characters can face bigger challenges. Include themes of friendship, bravery, and learning from mistakes.';
   }
   if (age <= 10) {
-    return 'Can handle more sophisticated narratives with plot twists. Include moral complexity and character growth. Vocabulary can be more advanced.';
+    return 'Can handle more sophisticated narratives with plot twists. Include moral complexity and character growth.';
   }
-  return 'Can include complex themes, nuanced characters, and challenging vocabulary. Stories can explore deeper emotions and more complex problem-solving.';
+  return 'Can include complex themes and nuanced characters. Stories can explore deeper emotions and more complex problem-solving.';
 }
 
 export function ageWords(age: number | null): string {
@@ -202,9 +202,8 @@ Character ideas that work well in children's stories:
 
 === TONE & STYLE ===
 • Warm, engaging, and filled with wonder
-• Use simple vocabulary appropriate for a ${age} child
+• Follow the READING LEVEL in the story rules above: it is a hard limit, not a style
 • Encourage imagination, curiosity, and positive values
-• Keep sentences short and rhythmic for young listeners
 • Include sensory details that bring the story to life
 
 ${TOKEN_RULE}

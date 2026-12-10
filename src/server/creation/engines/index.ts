@@ -8,17 +8,18 @@ import { createAdventureEngine, type AdventureCatalog } from './adventure';
 import { createFreeplayEngine } from './freeplay';
 import { createFriendsEngine } from './friends';
 import { createGuidedEngine } from './guided';
+import { withSimplify } from './simplify';
 import { createWizardEngine } from './wizard';
 
 export type EngineSetDeps = EngineDeps & { storyTypes: AdventureCatalog };
 
 export function createEngines(deps: EngineSetDeps): Record<CreationModeId, CreationModeEngine> {
   return {
-    wizard: createWizardEngine(deps),
-    freeplay: createFreeplayEngine(deps),
-    guided: createGuidedEngine(deps),
-    friends: createFriendsEngine(deps),
-    adventure: createAdventureEngine(deps),
+    wizard: withSimplify(createWizardEngine(deps), deps),
+    freeplay: withSimplify(createFreeplayEngine(deps), deps),
+    guided: withSimplify(createGuidedEngine(deps), deps),
+    friends: withSimplify(createFriendsEngine(deps), deps),
+    adventure: withSimplify(createAdventureEngine(deps), deps),
   };
 }
 

@@ -1984,6 +1984,10 @@ export type StoryGenerator = {
   // Whether this generator is available in the /kids endpoint
   enabledForKids?: boolean;
 
+  // Advice shown to the child in the mode chooser: what it is for and how to get the best story.
+  // Writers may edit these two fields (and nothing else on the document); empty = the built-in default.
+  childGuide?: { about?: string; howTo?: string };
+
   // Background music (optional, extended config)
   backgroundMusic?: StoryGeneratorBackgroundMusic;
 

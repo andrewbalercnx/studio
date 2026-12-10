@@ -9,7 +9,7 @@ import { BadRequestError } from '../../errors';
 export * from './session';
 export * from './judge';
 export * from './personas';
-export { readability, targetGradeFor, type Readability } from './readability';
+export { readability, targetGradeFor, type Readability } from '../reading';
 export { EVAL_STORY_TYPES } from './story-types';
 export { defaultEvalDeps, directAIHarness } from './deps';
 export { assertEvalCaller } from './auth';
