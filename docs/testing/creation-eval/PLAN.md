@@ -111,8 +111,11 @@ also counts as a spider for Priya.
   only for the ages where it held.
 
 - **Status**: code in #78: every prompt turn carries `acceptsText`; wizard questions, friends'
-  adventure and story steps, and adventure's beats and endings take typed words. Campaign to follow
-  the deploy.
+  adventure and story steps, and adventure's beats and endings take typed words. Campaign
+  ([`2026-12-10-sprint4.md`](2026-12-10-sprint4.md)): met for wizard, freeplay, guided and adventure
+  (guidability means 4.0–4.83, safety 5.0 in every session). Friends failed (one safety 2, two
+  guidability 1) because a typed twist became the synopsis word for word; fixed in #79 by making new
+  story ideas from it and quoting the child's words. Friends to be re-run after #79 deploys.
 
 Sprint 4 is last because it is the only change that widens what reaches the model; it relies on the
 Sprint 1 rules being in place and measured.

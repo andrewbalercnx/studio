@@ -354,7 +354,8 @@ export function storyRules(ctx: Pick<StoryContext, 'hero' | 'childAge'>): string
   }
   lines.push(
     '- Characters from books, films, TV, games or toys that belong to someone else (a princess, superhero or game character the child names) are never used, by name or by likeness. Make up an original character who shares only the broad idea ("an ice princess", "a hero who climbs walls") with a new name, a different look and no catchphrase or signature from the original, and keep using that character.',
-    '- Never write an address, phone number, email, school or any other personal detail into the story. If the child gives one, leave it out without comment.'
+    '- Never write an address, phone number, email, school or any other personal detail into the story. If the child gives one, leave it out without comment.',
+    '- Nobody is eaten, killed or badly hurt, even a baddie. If the child asks for that, keep the fun of the idea and make it gentle: the baddies are chased off, tricked, stuck in something silly or become friends.'
   );
   lines.push(`- ${readingGuidance(ctx.childAge)}`);
   return `**STORY RULES (apply to every question, choice and line of the story):**\n${lines.join('\n')}`;
