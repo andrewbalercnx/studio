@@ -18,6 +18,27 @@
 
 ### 2026-12-10
 
+#### `#80` - Sprint 5 tooling: draft story types in the evaluation; adventure beats start from a typed idea
+
+**Type**: Feature (evaluation) + Fix (adventure engine)
+
+**Summary**: The creation evaluation plays a draft story type given inline, so age-aimed adventures
+can be tested by child agents without writing them to the production `storyTypes` catalogue. Five
+drafts aimed at ages 3–4, 5–6, 7–8, 9–10 and 11–12 are added for the Sprint 5 campaign. Adventure
+beats after a typed move now tell the model to start from the child's idea, which Sprint 4 found was
+dropped about one time in three when it did not fit the arc step.
+
+**Changes**:
+- `src/server/creation/eval/session.ts`: `start` body `storyType`; `session.draftStoryType`, parsed
+  with `storyTypeFromDocument` on every step.
+- `scripts/creation-eval.py`: `start <run> adventure <persona> <id | file.json>`.
+- `src/server/creation/engines/adventure.ts`: `OWN_IDEA_SECTION` on a beat after typed words
+  (`modeState.lastInputTyped`).
+- Tests: `eval.test.ts` (inline draft played to the end; 400s), `model-calls.test.ts` (own-idea
+  section after typed words only).
+- Docs: `docs/testing/creation-eval/2026-12-10-sprint5/story-types/*.json`; API (creation-eval
+  `storyType`); SYSTEM_DESIGN; PLAN Sprint 5 status.
+
 #### `#79` - Sprint 4 campaign; friends keeps the child's typed words as quoted ideas
 
 **Type**: Fix (creation engines) + evaluation

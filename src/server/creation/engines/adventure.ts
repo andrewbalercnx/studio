@@ -171,6 +171,14 @@ function worldStateSection(world: WorldState): string {
   return lines.join('\n');
 }
 
+/**
+ * Added when the child typed their own move instead of choosing. Without it the
+ * step guidance won and a typed idea that did not fit the beat was dropped
+ * (Sprint 4: "a space cat wiv a jetpak comes too" never appeared).
+ */
+export const OWN_IDEA_SECTION = `=== THE CHILD'S OWN IDEA ===
+The child typed their own idea for what happens next (the last message) instead of choosing an option. Start this beat by making their idea happen, plainly enough that they can see it, then let the step guidance shape the rest. Keep any new character or thing they added in the story from now on. If the idea breaks the story rules, keep its fun and make it fit them.`;
+
 const SCENE_SECTION = `=== SCENE ANNOTATION ===
 scene.presentActors must include ALL characters in this scene — explicit, grammatically collapsed ("they both"), and implied ("everyone"). A missing id means a missing character in the illustration. Always include the main child's id.`;
 
@@ -291,6 +299,7 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
 
     const world = (ctx.modeState.worldState as WorldState | undefined) ?? null;
     let system = buildBeatPrompt(ctx, type, step, progress, world);
+    if (ctx.modeState.lastInputTyped === true && childWords) system += `\n\n${OWN_IDEA_SECTION}`;
     if (earlier.length > 0) {
       system += `\n\n=== STORY SO FAR (earlier beats for continuity) ===\n${earlier.map((h) => h.text).join('\n\n')}\n\n(The most recent conversation follows in the messages below.)`;
     }
@@ -457,6 +466,7 @@ Your entire response must be a single raw JSON object. No markdown. No code fenc
       if (input.kind === 'text' && (phase === 'beat' || phase === 'ending')) {
         const type = await requireType(ctx);
         const words = input.text.trim();
+        ctx.modeState.lastInputTyped = true;
         if (phase === 'ending') {
           ctx.modeState.selectedEndingId = 'own';
           return compile(ctx, type, words);
@@ -466,6 +476,7 @@ Your entire response must be a single raw JSON object. No markdown. No code fenc
         return beat(ctx, type, next, words, [], ctx.nextTurnIndex + 1);
       }
       const chosen = chosenOption(ctx, input);
+      ctx.modeState.lastInputTyped = false;
       if (phase === 'storyType') {
         const type = await deps.storyTypes.load(chosen.id);
         if (!type || type.status !== 'live') throw inputNotExpected('That kind of story is not available.');

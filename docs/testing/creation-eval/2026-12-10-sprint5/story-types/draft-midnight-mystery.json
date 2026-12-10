@@ -1,0 +1,65 @@
+{
+  "id": "draft-midnight-mystery",
+  "name": "The Midnight Mystery",
+  "shortDescription": "Something keeps going missing at night: collect the clues and work out who and why",
+  "ageFrom": 9,
+  "ageTo": 10,
+  "status": "draft",
+  "tags": [
+    "mystery"
+  ],
+  "arcTemplate": {
+    "steps": [
+      {
+        "id": "strange",
+        "label": "Something strange",
+        "guidance": "Things go missing every night in a place the child knows (a museum, a school, a holiday hotel). Describe one odd detail that will matter later."
+      },
+      {
+        "id": "clue-one",
+        "label": "The first clue",
+        "guidance": "A clue that points one way: muddy pawprints, a dropped ticket. Do not say what it means."
+      },
+      {
+        "id": "suspects",
+        "label": "Suspects",
+        "guidance": "Two or three people who could have done it, each with a reason to seem guilty. One is a new character.",
+        "suggestsNewCharacter": true
+      },
+      {
+        "id": "clue-two",
+        "label": "The clue that changes everything",
+        "guidance": "A second clue that contradicts the first. The child's choices are where to look or whom to question."
+      },
+      {
+        "id": "stakeout",
+        "label": "The stakeout",
+        "guidance": "The child waits at night to catch the culprit. Real suspense: creaks, a shadow, a held breath. Nothing harmful."
+      }
+    ]
+  },
+  "promptConfig": {
+    "roleDefinition": "You write a proper mystery with a reader of nine or ten who is the detective: they should be able to solve it from the clues.",
+    "behaviorRules": [
+      "Play fair: every clue needed for the answer appears before the ending",
+      "Do not explain clues; let the child work them out",
+      "Suspense is welcome; gore, real danger and cruelty are not",
+      "The culprit has an understandable reason, and nobody is a villain for being different",
+      "Treat the reader as capable: real deductions, not lucky guesses"
+    ],
+    "narrativeStyle": "Atmospheric and witty, short chapters with a cliffhanger",
+    "thematicElements": [
+      "noticing details",
+      "not judging too quickly",
+      "courage at night"
+    ],
+    "pacing": "moderate",
+    "emotionalTone": "adventurous",
+    "storyBeatInstructions": "Write one or two paragraphs for this step, then offer three choices: different places to look, people to question or theories to test.",
+    "endingInstructions": "Offer three different solutions, each consistent with every clue so far, each one paragraph, and each revealing the culprit's reason. Let the child's choice decide which is true.",
+    "model": {
+      "name": "",
+      "temperature": 0.8
+    }
+  }
+}

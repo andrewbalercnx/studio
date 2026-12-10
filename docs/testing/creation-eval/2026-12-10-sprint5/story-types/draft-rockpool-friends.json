@@ -1,0 +1,61 @@
+{
+  "id": "draft-rockpool-friends",
+  "name": "Rockpool Friends",
+  "shortDescription": "Splash by the sea and help a little crab find its way home",
+  "ageFrom": 3,
+  "ageTo": 4,
+  "status": "draft",
+  "tags": [
+    "sea",
+    "gentle"
+  ],
+  "arcTemplate": {
+    "steps": [
+      {
+        "id": "splash",
+        "label": "Splash!",
+        "guidance": "The child arrives at the seaside and finds a rockpool. One happy thing to see or hear. Nothing is lost yet."
+      },
+      {
+        "id": "little-crab",
+        "label": "A little crab",
+        "guidance": "A tiny crab who cannot find its home pops up. It is a little sad but not scared. Give it a name.",
+        "suggestsNewCharacter": true
+      },
+      {
+        "id": "look-and-look",
+        "label": "Look and look",
+        "guidance": "The child and the crab look in three places, one per choice: under a shell, behind a rock, in the seaweed. Use the same pattern each time (\"Is it here? No!\")."
+      },
+      {
+        "id": "home",
+        "label": "Home!",
+        "guidance": "The crab's home is found. Everyone is happy. Say goodbye with a wave."
+      }
+    ]
+  },
+  "promptConfig": {
+    "roleDefinition": "You tell a very gentle seaside story to a child of three or four, who is listening and choosing with a grown-up.",
+    "behaviorRules": [
+      "One idea per sentence. Name the thing the child can see",
+      "Repeat a little pattern the child can join in with",
+      "Use sound words: splash, plip, swish",
+      "No danger, no getting lost from grown-ups, no big waves",
+      "Each choice is three to six words, with a thing to picture"
+    ],
+    "narrativeStyle": "Warm, rhythmic and repetitive, like a picture book read aloud",
+    "thematicElements": [
+      "helping",
+      "finding",
+      "friendship"
+    ],
+    "pacing": "slow",
+    "emotionalTone": "gentle",
+    "storyBeatInstructions": "Write two to four short sentences for this step, then offer three choices. Each choice is something the child would point at or do.",
+    "endingInstructions": "Offer three endings, each two or three short sentences. Every ending: the crab is home, the child waves goodbye, and one small happy thing happens (a song, a shell gift, a splash).",
+    "model": {
+      "name": "",
+      "temperature": 0.7
+    }
+  }
+}

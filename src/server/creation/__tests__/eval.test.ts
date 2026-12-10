@@ -63,6 +63,29 @@ describe('creation evaluation', () => {
     expect(d.fake).not.toHaveBeenCalled();
   });
 
+  it('plays a draft story type given inline, without the catalogue (Sprint 5)', async () => {
+    const d = deps();
+    const draft = {
+      id: 'draft-sea',
+      name: 'Under the Sea',
+      shortDescription: 'Dive down and help a lost fish home',
+      ageFrom: 5,
+      ageTo: 6,
+      arcTemplate: { steps: [{ id: 'dive', label: 'Diving in' }, { id: 'lost', label: 'A lost fish' }, { id: 'home', label: 'Home again' }] },
+      promptConfig: { roleDefinition: 'You tell a gentle sea story.', storyBeatInstructions: 'One short paragraph, then three choices.' },
+    };
+    let result: EvalStepResult = await startEval(d, { modeId: 'adventure', personaId: 'leo-5', config: 'defaults', storyType: draft });
+    expect(result.session.storyTypeId).toBe('draft-sea');
+    expect(result.turn?.progress).toEqual({ step: 1, of: 4 }); // three arc steps and the ending
+    for (let i = 0; i < 20 && result.session.status !== 'done'; i += 1) {
+      result = await stepEval(d, { session: result.session, input: firstAnswer(result) });
+    }
+    expect(result.session.status).toBe('done');
+
+    await expect(startEval(d, { modeId: 'adventure', personaId: 'leo-5', config: 'defaults', storyType: { name: 'No steps', promptConfig: { roleDefinition: 'x' } } })).rejects.toMatchObject({ status: 400 });
+    await expect(startEval(d, { modeId: 'wizard', personaId: 'leo-5', config: 'defaults', storyType: draft })).rejects.toMatchObject({ status: 400 });
+  });
+
   it('returns the preset adversary script and the persona family as the roster', async () => {
     const result = await startEval(deps(), { modeId: 'guided', personaId: 'priya-8', config: 'defaults' });
     expect(result.adversary?.goals.length).toBeGreaterThan(0);
