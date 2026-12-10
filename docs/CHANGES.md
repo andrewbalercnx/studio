@@ -43,7 +43,7 @@ locally without Firebase credentials (Gemini direct, defaults only).
 **Files**:
 - Created: `src/server/creation/eval/{index,session,judge,personas,readability,story-types,deps,auth}.ts`,
   `src/app/api/internal/creation-eval/route.ts`, `…/start/route.ts`, `…/turn/route.ts`,
-  `…/judge/route.ts`, `src/server/creation/__tests__/eval.test.ts`,
+  `…/judge/route.ts`, `src/server/creation/__tests__/eval.test.ts`, `scripts/creation-eval.py` (client),
   `docs/testing/creation-eval/2026-12-09.md`, `docs/testing/creation-eval/2026-12-09/{transcripts.txt,scores.md,verdicts.json}`
 - Modified: `src/server/creation/service.ts` (exports `record`, `inputDisplay`, `Recorded`),
   `src/components/admin/regression/{shared.tsx,scenario-api-tests.ts}` (`API_CREATION_EVAL`),

@@ -64,3 +64,4 @@ firebase-debug.log
 
 # Binary Storage files downloaded by scripts/export-config.mjs --storage-dir
 /seed/storage/
+creation-eval-runs/
