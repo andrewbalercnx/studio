@@ -73,6 +73,34 @@ describe('AIHarness.generateText', () => {
     ]);
   });
 
+  it('logs the conversation and generation settings with the prompt', async () => {
+    const generate = vi.fn<GenerateFn>().mockResolvedValue({ text: '{}', output: {} });
+    await harness(generate).generateText({
+      purpose: 'creation.text',
+      flowName: 'freeplay.beat',
+      system: 'You are a storyteller',
+      messages: [
+        { role: 'model', content: [{ text: 'Where shall we go?' }] },
+        { role: 'user', content: [{ text: 'The moon' }, { media: { url: 'data:image/png;base64,AA' } }] },
+      ],
+      config: { temperature: 0.9, maxOutputTokens: 800 },
+    });
+
+    expect(logs[0].prompt).toBe('[system] You are a storyteller');
+    expect(logs[0].messages).toEqual([
+      { role: 'model', content: 'Where shall we go?' },
+      { role: 'user', content: 'The moon\n[media]' },
+    ]);
+    expect(logs[0].config).toEqual({ temperature: 0.9, maxOutputTokens: 800 });
+  });
+
+  it('leaves messages and settings out of the log when there are none', async () => {
+    const generate = vi.fn<GenerateFn>().mockResolvedValue({ text: 'ok' });
+    await harness(generate).generateText({ purpose: 'creation.text', flowName: 'wizard.askQuestion', prompt: 'Ask' });
+    expect(logs[0]).not.toHaveProperty('messages');
+    expect(logs[0]).not.toHaveProperty('config');
+  });
+
   it('passes the CreationMode override through to the registry', async () => {
     const generate = vi.fn<GenerateFn>().mockResolvedValue({ text: 'hi' });
     const result = await harness(generate).generateText({

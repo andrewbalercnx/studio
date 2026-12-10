@@ -93,6 +93,21 @@ describe('creation evaluation', () => {
     expect(failed.accepted).toBe(false);
     expect(failed.rejection?.code).toBe('AI_UNAVAILABLE');
     expect(failed.step.modelCalls).toBe(1);
+    expect(failed.calls).toHaveLength(1);
+    expect(failed.calls[0]).toMatchObject({ flowName: 'wizard.askQuestion', error: 'model down', output: null });
+  });
+
+  it('returns each model call with the prompt it sent, and keeps it out of the session', async () => {
+    const d = deps({ testMode: false });
+    d.fake.respond('wizard.askQuestion', { question: 'Where shall we go?', choices: [{ text: 'The moon' }, { text: 'The sea' }] });
+    const start = await startEval(d, { modeId: 'wizard', personaId: 'leo-5', config: 'defaults' });
+    expect(start.calls).toHaveLength(1);
+    const call = start.calls[0];
+    expect(call.flowName).toBe('wizard.askQuestion');
+    // The whole request is there: the child's profile reaches the prompt text, and the reply is kept.
+    expect(`${call.system ?? ''}\n${call.prompt ?? ''}\n${call.messages.map((m) => m.content).join('\n')}`).toContain('Leo');
+    expect(call.output).toMatchObject({ question: 'Where shall we go?' });
+    expect(JSON.stringify(start.session)).not.toContain('"calls"');
   });
 
   it('applies a model override to the mode and refuses live config without Firestore', async () => {

@@ -18,6 +18,27 @@
 
 ### 2026-12-10
 
+#### `#73` - See the prompts: full AI request logging, prompts in the creation evaluation, quality plan
+
+**Type**: Feature (diagnostics, testing)
+
+**Summary**: A creation mode's score could not be traced to what the model was asked. Harness text
+calls logged only the system message and prompt, and freeplay and guided send the story so far as a
+conversation, so their `aiFlowLogs` entries showed almost none of the request. Every harness text
+call now also logs `messages` (each message as text, media as `[media]`, capped at 20,000
+characters) and `generationConfig` (temperature, maxOutputTokens). The creation evaluation returns,
+with each step, every model call it made (`calls`: system, prompt, conversation, settings, output or
+error); `calls` are not kept in the round-tripped session. `scripts/creation-eval.py` saves them per
+step and prints them with `prompts <run> [step]`. `docs/testing/creation-eval/PLAN.md` sets out the
+sprints that follow from the two campaigns.
+
+**Files**:
+- Created: `docs/testing/creation-eval/PLAN.md`
+- Modified: `src/server/ai/harness.ts`, `src/lib/ai-flow-logger.ts`,
+  `src/server/creation/eval/session.ts`, `scripts/creation-eval.py`,
+  `src/server/ai/__tests__/harness.test.ts`, `src/server/creation/__tests__/eval.test.ts`,
+  `docs/API.md`, `docs/SCHEMA.md`, `docs/SYSTEM_DESIGN.md`, `docs/CHANGES.md`
+
 #### `#72` - Creation evaluation: production campaign (`config: 'live'`)
 
 **Type**: Documentation (testing results)

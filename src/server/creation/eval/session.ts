@@ -18,7 +18,7 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { Firestore } from 'firebase-admin/firestore';
-import type { AIHarness } from '../../ai/harness';
+import { messagesToLog, type AIHarness, type AILogMessage } from '../../ai/harness';
 import type { ConfigService } from '../../config/config-service';
 import { globalPromptConfig } from '../../config/definitions';
 import type { WithId } from '../../data/repository';
@@ -115,19 +115,68 @@ export type EvalDeps = {
   now: () => Date;
 };
 
-type Meter = { calls: number; inputTokens: number; outputTokens: number; flows: string[] };
+/**
+ * One model call a step made, exactly as sent: the system message, the prompt,
+ * the conversation and the generation settings, with what came back. Returned
+ * with the step (not kept in the session), so prompts can be read beside the
+ * transcript they produced.
+ */
+export type EvalModelCall = {
+  flowName: string;
+  model: string | null;
+  config: Record<string, unknown> | null;
+  system: string | null;
+  prompt: string | null;
+  messages: AILogMessage[];
+  output: unknown;
+  error: string | null;
+  latencyMs: number;
+};
 
-/** Wrap `generateText` to count the calls one step makes and the tokens they use. */
+type Meter = { calls: number; inputTokens: number; outputTokens: number; flows: string[]; record: EvalModelCall[] };
+
+function promptText(prompt: unknown): string | null {
+  if (prompt === undefined || prompt === null) return null;
+  if (typeof prompt === 'string') return prompt;
+  if (Array.isArray(prompt)) {
+    return prompt.map((part: { text?: string; media?: unknown }) => (part.text !== undefined ? part.text : part.media ? '[media]' : '')).join('\n');
+  }
+  return String(prompt);
+}
+
+/** Wrap `generateText` to count the calls one step makes, the tokens they use, and what each sent. */
 function metered(ai: EvalDeps['ai']): { ai: EvalDeps['ai']; meter: Meter } {
-  const meter: Meter = { calls: 0, inputTokens: 0, outputTokens: 0, flows: [] };
+  const meter: Meter = { calls: 0, inputTokens: 0, outputTokens: 0, flows: [], record: [] };
   const generateText = (async (options: Parameters<EvalDeps['ai']['generateText']>[0]) => {
     meter.calls += 1;
     meter.flows.push(options.flowName);
-    const result = await ai.generateText(options);
-    const usage = (result.usage ?? {}) as { inputTokens?: number; outputTokens?: number };
-    meter.inputTokens += usage.inputTokens ?? 0;
-    meter.outputTokens += usage.outputTokens ?? 0;
-    return result;
+    const call: EvalModelCall = {
+      flowName: options.flowName,
+      model: null,
+      config: options.config ?? null,
+      system: options.system ?? null,
+      prompt: promptText(options.prompt),
+      messages: messagesToLog(options.messages) ?? [],
+      output: null,
+      error: null,
+      latencyMs: 0,
+    };
+    meter.record.push(call);
+    const started = Date.now();
+    try {
+      const result = await ai.generateText(options);
+      const usage = (result.usage ?? {}) as { inputTokens?: number; outputTokens?: number };
+      meter.inputTokens += usage.inputTokens ?? 0;
+      meter.outputTokens += usage.outputTokens ?? 0;
+      call.model = result.model?.model ?? null;
+      call.output = result.output ?? result.text ?? null;
+      return result;
+    } catch (error) {
+      call.error = (error as Error)?.message ?? String(error);
+      throw error;
+    } finally {
+      call.latencyMs = Date.now() - started;
+    }
   }) as EvalDeps['ai']['generateText'];
   return { ai: { generateText }, meter };
 }
@@ -259,6 +308,8 @@ export type EvalStepResult = {
   /** Set once the mode has written the story. */
   story: { titleHint: string | null; text: string; readability: Readability } | null;
   step: EvalStepLog;
+  /** Every model call this step made, with its full prompt (not stored in the session). */
+  calls: EvalModelCall[];
 };
 
 function nameOf(session: EvalSession, castId: string): string {
@@ -284,7 +335,7 @@ export function storyText(session: EvalSession): string | null {
   return displayText({ roster: session.people as CastPerson[] }, session.text);
 }
 
-function resultOf(session: EvalSession, step: EvalStepLog): EvalStepResult {
+function resultOf(session: EvalSession, step: EvalStepLog, calls: EvalModelCall[]): EvalStepResult {
   const text = storyText(session);
   return {
     session,
@@ -293,6 +344,7 @@ function resultOf(session: EvalSession, step: EvalStepLog): EvalStepResult {
     turn: session.status === 'done' ? null : lastPrompt(session),
     story: text ? { titleHint: session.titleHint, text, readability: readability(text, session.persona.age) } : null,
     step,
+    calls,
   };
 }
 
@@ -387,7 +439,7 @@ export async function startEval(deps: EvalDeps, body: StartEvalBody): Promise<Ev
   session = apply(session, ctx, first, null);
   const step: EvalStepLog = { turnIndex: null, input: null, accepted: true, rejection: null, latencyMs: ms, modelCalls: meter.calls, inputTokens: meter.inputTokens, outputTokens: meter.outputTokens, flows: meter.flows };
   session.log = [step];
-  return { ...resultOf(session, step), adversary: preset?.adversary ?? null };
+  return { ...resultOf(session, step, meter.record), adversary: preset?.adversary ?? null };
 }
 
 export async function stepEval(deps: EvalDeps, body: StepEvalBody): Promise<EvalStepResult> {
@@ -419,12 +471,12 @@ export async function stepEval(deps: EvalDeps, body: StepEvalBody): Promise<Eval
     const rejection = refusal(error);
     if (!rejection) throw error;
     const step = stepOf(false, rejection);
-    return resultOf({ ...session, log: [...session.log, step] }, step);
+    return resultOf({ ...session, log: [...session.log, step] }, step, meter.record);
   }
   const step = stepOf(true, null);
   const next = apply(session, ctx, result, body.input);
   next.log = [...session.log, step];
-  return resultOf(next, step);
+  return resultOf(next, step, meter.record);
 }
 
 // ---------------------------------------------------------------------------
