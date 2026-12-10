@@ -94,10 +94,11 @@ export function useStoryView(storyId: string | null | undefined) {
 }
 
 /** The modes the chooser offers (server list). */
-export function useCreationModes() {
+/** The modes to offer; with `childId`, for that child's age (the server filters and recommends). */
+export function useCreationModes(childId?: string | null) {
   const { user } = useUser();
   const uid = user?.uid;
-  const load = useMemo(() => (uid ? () => api.stories.listModes() : null), [uid]);
+  const load = useMemo(() => (uid ? () => api.stories.listModes(childId) : null), [uid, childId]);
   const { value, ...rest } = useApiValue<CreationModeView[]>(load);
   return { modes: value ?? [], ...rest };
 }

@@ -113,6 +113,11 @@ export default function AdminStoryGeneratorsPage() {
     });
   };
 
+  /** Who sees the mode and for whom it is recommended (admin only); writes all four fields. */
+  const handleUpdateAges = async (generatorId: string, bands: { ageFrom: number | null; ageTo: number | null; recommendFrom: number | null; recommendTo: number | null }) => {
+    await api.catalog.admin.update('storyGenerators', generatorId, { ...bands });
+  };
+
   const handleUpdateAISettings = async (
     generatorId: string,
     data: { defaultModel?: AIModelName; defaultTemperature?: number; promptConfig?: Record<string, StoryGeneratorPromptConfig> }
@@ -183,6 +188,7 @@ export default function AdminStoryGeneratorsPage() {
             onUpdateInfo={handleUpdateInfo}
             onUpdateAISettings={handleUpdateAISettings}
             onUpdateGuide={handleUpdateGuide}
+            onUpdateAges={handleUpdateAges}
             canEditAll={isAdmin}
           />
         ))}

@@ -90,7 +90,7 @@ export type ModeChooserProps = {
 };
 
 export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooserProps) {
-  const { modes, loading, error: loadError, reload } = useCreationModes();
+  const { modes, loading, error: loadError, reload } = useCreationModes(childId);
   const { createStory, pending } = useCreateStory();
   const [chosen, setChosen] = useState<CreationModeView | null>(null);
   const [error, setError] = useState<{ message: string; outOfStories: boolean } | null>(null);

@@ -51,7 +51,9 @@ const PEOPLE: Record<PersonKind, string> = { child: '/children', character: '/ch
 function storiesApi(t: Transport) {
   return {
     /** The ways a child can make a story: live, enabled for kids, in order, exactly one `recommended`. */
-    listModes: async (): Promise<CreationModeView[]> => (await t.call<{ modes: CreationModeView[] }>('GET', '/creation-modes')).modes,
+    /** With `childId`, the modes for that child's age, the recommended one first. */
+    listModes: async (childId?: string | null): Promise<CreationModeView[]> =>
+      (await t.call<{ modes: CreationModeView[] }>('GET', `/creation-modes${query({ childId: childId ?? null })}`)).modes,
     /** One `idempotencyKey` per tap; a repeat returns the same Story and first turn. 402 ENTITLEMENT_LIMIT without allowance. */
     create: (input: CreateStoryRequest) => t.call<StoryTurnResult>('POST', '/stories', input),
     /**

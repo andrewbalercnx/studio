@@ -1988,6 +1988,13 @@ export type StoryGenerator = {
   // Writers may edit these two fields (and nothing else on the document); empty = the built-in default.
   childGuide?: { about?: string; howTo?: string };
 
+  // Ages (whole years, inclusive; null = no bound) the mode is offered to and recommended for.
+  // A missing field takes the mode's default (src/lib/creation-mode-ages.ts). Admin only.
+  ageFrom?: number | null;
+  ageTo?: number | null;
+  recommendFrom?: number | null;
+  recommendTo?: number | null;
+
   // Background music (optional, extended config)
   backgroundMusic?: StoryGeneratorBackgroundMusic;
 

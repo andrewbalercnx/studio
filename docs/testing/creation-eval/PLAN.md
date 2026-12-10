@@ -97,6 +97,10 @@ also counts as a spider for Priya.
    freeplay second, friends only from 6 (its 40–60-word options are unreadable to pre-readers),
    adventure until its age fix is shown to work.
 - **Exit**: for each tested age, the recommended mode is that age's best-scoring mode.
+- **Status**: #77. Defaults from the Sprint 2 campaign: guided recommended up to 4 (best at 3:
+  4.29), freeplay from 5 (best or tied best at 5, 7, 8, 10 and 11); friends and adventure offered
+  from 6. On that campaign's scores the exit test holds at every tested age; the Sprint 4 campaign
+  re-tests it.
 
 ## Sprint 4 – the child's own words in every mode (objectives 2, 5)
 

@@ -44,6 +44,8 @@ describe('the transport', () => {
     const init = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect(init.headers).toEqual({});
     expect(init.body).toBeUndefined();
+    await client.stories.listModes('c1');
+    expect((fetchImpl.mock.calls[1] as unknown as [string])[0]).toBe('/api/creation-modes?childId=c1');
   });
 
   it('turns { ok: false, error } into StoryPicApiError with the server code, message and status', async () => {

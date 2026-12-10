@@ -149,6 +149,44 @@ describe('GET /api/admin/stories', () => {
 });
 
 describe('GET /api/creation-modes', () => {
+  const modesFor = async (childId: string) => call(modesRoute(get(`/api/creation-modes?childId=${childId}`)));
+  const born = (age: number) => `${new Date().getFullYear() - age}-01-01`; // `age` since 1 January
+  const setAge = (age: number) => bench.db.collection('children').doc('c1').set({ dateOfBirth: born(age) }, { merge: true });
+
+  it('with a child: modes outside their ages are left out and the mode for the age leads', async () => {
+    await bench.db.collection('storyGenerators').doc('beat').set({ enabledForKids: true }, { merge: true });
+    await setAge(3);
+    let modes = (await modesFor('c1')).body.data.modes as Array<{ modeId: string; recommended: boolean }>;
+    expect(modes.map((m) => m.modeId)).not.toContain('friends'); // offered from 6
+    expect(modes.map((m) => m.modeId)).not.toContain('adventure');
+    expect(modes[0]).toMatchObject({ modeId: 'guided', recommended: true }); // recommended to 4
+    expect(modes.filter((m) => m.recommended)).toHaveLength(1);
+
+    await setAge(9);
+    modes = (await modesFor('c1')).body.data.modes;
+    expect(modes.map((m) => m.modeId)).toEqual(expect.arrayContaining(['friends', 'adventure']));
+    expect(modes[0]).toMatchObject({ modeId: 'freeplay', recommended: true }); // recommended from 5
+  });
+
+  it('stored bands replace the defaults, field by field; null removes a bound', async () => {
+    await setAge(3);
+    await bench.db.collection('storyGenerators').doc('friends').set({ ageFrom: null }, { merge: true });
+    await bench.db.collection('storyGenerators').doc('wizard').set({ recommendFrom: 0, recommendTo: 3 }, { merge: true });
+    await bench.db.collection('storyGenerators').doc('gemini4').set({ recommendTo: null }, { merge: true });
+    const modes = (await modesFor('c1')).body.data.modes as Array<{ modeId: string; recommended: boolean }>;
+    expect(modes.map((m) => m.modeId)).toContain('friends');
+    expect(modes[0]).toMatchObject({ modeId: 'wizard', recommended: true });
+  });
+
+  it("someone else's child, or a missing one, is refused; no date of birth offers every mode", async () => {
+    expect((await modesFor('k2')).status).toBe(403);
+    expect((await modesFor('nobody')).status).toBe(404);
+    await bench.db.collection('children').doc('c1').update({ dateOfBirth: null });
+    const modes = (await modesFor('c1')).body.data.modes as Array<{ modeId: string; recommended: boolean }>;
+    expect(modes.map((m) => m.modeId).sort()).toEqual(['freeplay', 'friends', 'guided', 'wizard']);
+    expect(modes.find((m) => m.recommended)?.modeId).toBe('wizard');
+  });
+
   it('lists live modes enabled for kids, kid-safe, with exactly one recommended', async () => {
     const response = await call(modesRoute(get('/api/creation-modes')));
     expect(response.status).toBe(200);

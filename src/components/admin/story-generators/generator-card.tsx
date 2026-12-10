@@ -8,7 +8,9 @@ import { Cpu } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AISettingsEditor } from './ai-settings-editor';
 import { BackgroundMusicEditor } from './background-music-editor';
+import { AgeBandsEditor } from './age-bands-editor';
 import { ChildGuideEditor, type ChildGuideInput } from './child-guide-editor';
+import type { ModeAgeBands } from '@/lib/creation-mode-ages';
 import { GeneralInfoEditor } from './general-info-editor';
 import { PromptsEditor } from './prompts-editor';
 import { DEFAULT_GENERATOR_INFO } from './shared';
@@ -21,6 +23,7 @@ export function GeneratorCard({
   onUpdateInfo,
   onUpdateAISettings,
   onUpdateGuide,
+  onUpdateAges,
   canEditAll = true,
 }: {
   generator: StoryGenerator;
@@ -29,6 +32,7 @@ export function GeneratorCard({
   onUpdateInfo: (generatorId: string, data: { name: string; description: string; enabledForKids?: boolean; order?: number }) => Promise<void>;
   onUpdateAISettings: (generatorId: string, data: { defaultModel?: AIModelName; defaultTemperature?: number; promptConfig?: Record<string, StoryGeneratorPromptConfig> }) => Promise<void>;
   onUpdateGuide: (generatorId: string, data: ChildGuideInput) => Promise<void>;
+  onUpdateAges: (generatorId: string, bands: ModeAgeBands) => Promise<void>;
   /** Admins edit everything; writers only the child guide. */
   canEditAll?: boolean;
 }) {
@@ -86,6 +90,7 @@ export function GeneratorCard({
             <Tabs defaultValue="guide">
               <TabsList className="mb-4">
                 <TabsTrigger value="guide">Child guide</TabsTrigger>
+                <TabsTrigger value="ages">Ages</TabsTrigger>
                 <TabsTrigger value="info" className="flex items-center gap-1">
                   <Pencil className="h-4 w-4" /> General
                 </TabsTrigger>
@@ -100,6 +105,10 @@ export function GeneratorCard({
 
               <TabsContent value="guide">
                 <ChildGuideEditor generator={generator} onSave={(data) => onUpdateGuide(generator.id, data)} />
+              </TabsContent>
+
+              <TabsContent value="ages">
+                <AgeBandsEditor generator={generator} onSave={(bands) => onUpdateAges(generator.id, bands)} />
               </TabsContent>
 
               <TabsContent value="info">
@@ -133,6 +142,7 @@ export function GeneratorCard({
           ) : (
             <div className="space-y-4">
               <ChildGuideEditor generator={generator} onSave={(data) => onUpdateGuide(generator.id, data)} />
+              <AgeBandsEditor generator={generator} onSave={(bands) => onUpdateAges(generator.id, bands)} />
               <GeneralInfoEditor
                 generator={generator}
                 onSave={(data) => onUpdateInfo(generator.id, data)}
