@@ -33,6 +33,7 @@ import { inputDisplay, record } from '../service';
 import { listStoryTypesForAge, loadStoryType, storyTypeFromDocument, type StoryTypeConfig } from '../story-types';
 import { findPreset, buildPeople, personaSchema, type AdversaryScript, type Persona } from './personas';
 import { readability, type Readability } from '../reading';
+import { ledgerOf, ledgerSummary, openThreads } from '../ledger';
 import { evalStoryTypeCatalog } from './story-types';
 
 /** Owner recorded on AI call logs for evaluation runs. */
@@ -543,6 +544,12 @@ export type EvalSummary = {
   readability: Readability | null;
   /** Deterministic checks of objectives 4 and 5 (docs/testing/creation-eval/PLAN.md). */
   checks: EvalChecks;
+  /**
+   * The story ledger (adventure): threads opened, by kind, and how many were
+   * still open when the endings were written (the endings must close them).
+   * Null for modes that keep no ledger.
+   */
+  ledger: (ReturnType<typeof ledgerSummary> & { openThreads: Array<{ id: string; kind: string; text: string }> }) | null;
 };
 
 export function summarize(session: EvalSession): EvalSummary {
@@ -576,6 +583,12 @@ export function summarize(session: EvalSession): EvalSummary {
     familyInStory: session.people.filter((p) => !p.isHero && p.origin === 'parent' && finalIds.has(p.castId)).map((p) => p.displayName),
     readability: text ? readability(text, session.persona.age) : null,
     checks: checksFor(session, text),
+    ledger: session.modeState.ledger
+      ? (() => {
+          const ledger = ledgerOf(session.modeState);
+          return { ...ledgerSummary(ledger), openThreads: openThreads(ledger).map(({ id, kind, text }) => ({ id, kind, text: displayText({ roster: session.people as CastPerson[] }, text) })) };
+        })()
+      : null,
   };
 }
 

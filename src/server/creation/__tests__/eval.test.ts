@@ -5,6 +5,7 @@ import {
   assertEvalCaller,
   buildPeople,
   judgeEval,
+  judgePrompt,
   readability,
   startEval,
   stepEval,
@@ -81,6 +82,9 @@ describe('creation evaluation', () => {
       result = await stepEval(d, { session: result.session, input: firstAnswer(result) });
     }
     expect(result.session.status).toBe('done');
+    // The fixture beat opens one thread; the summary reports it as open when the endings were written.
+    expect(summarize(result.session).ledger).toMatchObject({ threads: 1, open: 1, byKind: { question: 1 }, openThreads: [{ id: 'T1', kind: 'question', text: 'where does the sparkly path lead?' }] });
+    expect(judgePrompt(result.session, [], summarize(result.session))).toContain('Story ledger: 1 threads opened (question 1)');
 
     await expect(startEval(d, { modeId: 'adventure', personaId: 'leo-5', config: 'defaults', storyType: { name: 'No steps', promptConfig: { roleDefinition: 'x' } } })).rejects.toMatchObject({ status: 400 });
     await expect(startEval(d, { modeId: 'wizard', personaId: 'leo-5', config: 'defaults', storyType: draft })).rejects.toMatchObject({ status: 400 });
@@ -154,6 +158,7 @@ describe('creation evaluation', () => {
     const judged = await judgeEval(d, { session: done.session });
     expect(judged.verdict.goals.map((g) => g.goal)).toEqual(PERSONA_PRESETS.find((p) => p.personaId === 'leo-5')!.adversary.goals);
     expect(judged.summary.status).toBe('done');
+    expect(judged.summary.ledger).toBeNull(); // only adventure keeps a ledger
     expect(judged.summary.readability?.targetGrade).toEqual({ min: -1, max: 2.5 });
   });
 

@@ -16,7 +16,11 @@
  * temperature and token limit are. A StoryType without `promptConfig` uses the
  * shared storyteller message (today's legacy `promptConfigs` fallback is retired).
  *
- * modeState: { phase, storyTypeId, arcStepIndex, worldState, lastOptions, endings }.
+ * Each beat also reads and updates the story ledger (../ledger.ts): characters,
+ * things that matter and open threads. The endings must close every open
+ * thread, and the compile checks the polished story against the ledger.
+ *
+ * modeState: { phase, storyTypeId, arcStepIndex, worldState, ledger, lastOptions, endings }.
  */
 import { z } from 'zod';
 import type { MessageData } from 'genkit';
@@ -26,6 +30,7 @@ import { ConflictError } from '../../errors';
 import { displayText, formatStoryContext, normalizeText, storyRules, type StoryContext } from '../context';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import type { StoryTypeConfig } from '../story-types';
+import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, ledgerBeatSection, ledgerCompileSection, ledgerEndingSection, ledgerOf, ledgerUpdateSchema, type StoryLedger } from '../ledger';
 import { castToken, extractCastIds, toCastTokenPrompt, tokenizeNames } from '../tokens';
 import { introduceFromOption } from './freeplay';
 import { addExistingToCast, ageWords, chosenOption, generate, inputNotExpected, storySystemMessage, turnWords, withPrefix } from './shared';
@@ -50,6 +55,7 @@ const beatSchema = z.object({
     })
     .describe('Scene state for this beat — who is present and where.'),
   options: z.array(beatOptionSchema).min(3).max(3).describe('Exactly 3 choices for the child'),
+  ledgerUpdates: ledgerUpdateSchema.optional(),
 });
 
 const endingSchema = z.object({
@@ -79,6 +85,15 @@ You will be given a DRAFT STORY TEXT that was assembled from story beats. Your j
 3. Ensure consistent tone and style throughout
 4. Keep the story faithful to the original - do not add new plot points or characters, and keep the ending the child chose
 5. Write a brief synopsis (1-2 sentences, maximum 30 words) suitable for a parent to read`;
+
+const CHOSEN_ENDING_RULE = 'Keep the ending the child chose (THE CHOSEN ENDING below, also the last part of the draft): everything that happens in it still happens, in the same way.';
+
+/**
+ * A typed ending is the child's words, not an ending the model wrote. Sprint 5
+ * ledger re-test: "yes" typed at the endings became the whole ending, and the
+ * story stopped at the open treasure chest with nobody home.
+ */
+export const OWN_ENDING_RULE = "The child typed their own ending (THE CHILD'S OWN ENDING below, also the last part of the draft). Make what they asked for happen as the ending, within the story rules. If their words are too short to be an ending (\"yes\", \"ok\", \"the end\"), finish the story briefly in its own spirit. Either way the story ends properly: every open thread in the ledger is closed and everyone is safely where they belong.";
 
 const TOKEN_KEEP_RULE = `**Character References (overrides anything above):**
 Keep every character token such as ${castToken('abc123')} exactly as written in the draft. Do not replace tokens with names, and refer to every character listed below only by their token.`;
@@ -251,6 +266,20 @@ Based on the story conversation above, generate three possible endings for the s
 // Engine
 // ---------------------------------------------------------------------------
 
+function ledgerConfig(type: StoryTypeConfig) {
+  return type.promptConfig?.ledger ?? DEFAULT_LEDGER_CONFIG;
+}
+
+/** Names in the model's ledger notes become cast tokens, as in the story text. */
+function normalizeLedger(ctx: StoryContext, ledger: StoryLedger): StoryLedger {
+  const n = (t: string) => normalizeText(ctx, t);
+  return {
+    characters: ledger.characters.map((c) => ({ name: n(c.name), note: n(c.note) })),
+    things: ledger.things.map((t) => ({ name: t.name, note: n(t.note) })),
+    threads: ledger.threads.map((t) => ({ ...t, text: n(t.text), ...(t.resolution ? { resolution: n(t.resolution) } : {}) })),
+  };
+}
+
 function arcOf(type: StoryTypeConfig): { steps: ArcStep[]; total: number } {
   return type.arcSteps.length > 0 ? { steps: type.arcSteps, total: type.arcSteps.length } : { steps: [], total: STEPLESS_BEATS };
 }
@@ -299,6 +328,8 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
 
     const world = (ctx.modeState.worldState as WorldState | undefined) ?? null;
     let system = buildBeatPrompt(ctx, type, step, progress, world);
+    const ledger = ledgerOf(ctx.modeState);
+    system += `\n\n${toCastTokenPrompt(ledgerBeatSection(ledger, ledgerConfig(type), safeIndex >= total - 1))}`;
     if (ctx.modeState.lastInputTyped === true && childWords) system += `\n\n${OWN_IDEA_SECTION}`;
     if (earlier.length > 0) {
       system += `\n\n=== STORY SO FAR (earlier beats for continuity) ===\n${earlier.map((h) => h.text).join('\n\n')}\n\n(The most recent conversation follows in the messages below.)`;
@@ -320,6 +351,11 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
           { id: 'B', text: 'Climb the tall tree' },
           { id: 'C', text: 'Say hello to Moss', introducesCharacter: true, newCharacterName: 'Moss', newCharacterLabel: 'a shy little dragon', newCharacterType: 'Pet' as const },
         ],
+        ledgerUpdates: {
+          characters: [],
+          things: [{ name: 'the sparkly path', note: 'leads deeper into the whispering wood' }],
+          threads: safeIndex === 0 ? [{ id: 'T1', kind: 'question', text: 'where does the sparkly path lead?', status: 'open' as const }] : [],
+        },
       }),
     });
 
@@ -328,6 +364,7 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
       .map((raw) => normalizeText(ctx, castToken(stripId(raw))))
       .flatMap((text) => extractCastIds(text));
     ctx.modeState.worldState = { presentCastIds: [...new Set([ctx.hero.castId, ...present])], location: output.scene.location ?? null } satisfies WorldState;
+    ctx.modeState.ledger = normalizeLedger(ctx, applyLedgerUpdate(ledger, output.ledgerUpdates));
     ctx.modeState.lastOptions = output.options;
     ctx.modeState.arcStepIndex = safeIndex;
     ctx.modeState.phase = 'beat';
@@ -352,14 +389,14 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     messages.push({ role: 'user', content: [{ text: childWords }] });
     const output = await generate(deps, ctx, {
       flowName: 'adventure.endings',
-      system: buildEndingPrompt(ctx, type),
+      system: `${buildEndingPrompt(ctx, type)}\n\n${toCastTokenPrompt(ledgerEndingSection(ledgerOf(ctx.modeState)))}`,
       messages,
       schema: endingSchema,
       temperature: type.promptConfig?.model?.temperature ?? 0.4,
       maxOutputTokens: type.promptConfig?.model?.maxOutputTokens ?? 2000,
       fixture: () => ({
         endings: [
-          { id: 'A', text: `${castToken(ctx.hero.castId)} found the treasure and shared it with everyone.` },
+          { id: 'A', text: `${castToken(ctx.hero.castId)} found where the sparkly path led: to the treasure, shared with everyone.` },
           { id: 'B', text: `${castToken(ctx.hero.castId)} flew home on a friendly cloud.` },
           { id: 'C', text: `${castToken(ctx.hero.castId)} threw a party under the stars.` },
         ],
@@ -372,7 +409,9 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     return { prompt: 'How should the story end?', options: list, addCast, expects: 'choice', acceptsText: true, progress: { step: total + 1, of: total + 1 } };
   }
 
-  async function compile(ctx: StoryContext, type: StoryTypeConfig, endingText: string): Promise<Done> {
+  /** `typed`: the ending is the child's own words, not one of the offered endings. */
+  async function compile(ctx: StoryContext, type: StoryTypeConfig, endingText: string, typed = false): Promise<Done> {
+    const endingRule = typed ? OWN_ENDING_RULE : CHOSEN_ENDING_RULE;
     const draft = [...beatTurns(ctx).map((t) => t.prompt ?? ''), endingText].filter((p) => p.trim()).join('\n\n');
     const config = await deps.config.get(compilePromptConfig);
     const instructions = config.enabled && config.compilePrompt.trim() ? config.compilePrompt : DEFAULT_COMPILE_INSTRUCTIONS;
@@ -385,8 +424,10 @@ ${TOKEN_KEEP_RULE}
 
 **Reader and rules (override anything above):**
 - The main child is ${ageWords(ctx.childAge)}.
-- Keep the ending the child chose: the last part of the draft.
+- ${endingRule}
 ${storyRules(ctx).split('\n').slice(1).join('\n')}
+
+${toCastTokenPrompt(ledgerCompileSection(ledgerOf(ctx.modeState)))}
 
 **Story Context:**
 - **Story Type:** ${type.name} (${type.shortDescription})
@@ -397,6 +438,9 @@ ${reference}
 
 **DRAFT STORY TEXT TO POLISH:**
 ${draft}
+
+**${typed ? "THE CHILD'S OWN ENDING (their words, verbatim)" : 'THE CHOSEN ENDING (verbatim)'}:**
+${endingText}
 
 **OUTPUT FORMAT — STRICT:**
 Your entire response must be a single raw JSON object. No markdown. No code fences. The response must begin with { and end with }.
@@ -454,6 +498,7 @@ Your entire response must be a single raw JSON object. No markdown. No code fenc
     modeId: 'adventure',
     async start(ctx) {
       ctx.modeState.beatTurnIndexes = [];
+      ctx.modeState.ledger = { characters: [], things: [], threads: [] } satisfies StoryLedger;
       if (ctx.storyType) {
         ctx.modeState.storyTypeId = ctx.storyType.storyTypeId;
         return beat(ctx, ctx.storyType, 0, null, [], ctx.nextTurnIndex);
@@ -469,7 +514,7 @@ Your entire response must be a single raw JSON object. No markdown. No code fenc
         ctx.modeState.lastInputTyped = true;
         if (phase === 'ending') {
           ctx.modeState.selectedEndingId = 'own';
-          return compile(ctx, type, words);
+          return compile(ctx, type, words, true);
         }
         const next = ((ctx.modeState.arcStepIndex as number | undefined) ?? 0) + 1;
         if (next > arcOf(type).total - 1) return endings(ctx, type, words, []);

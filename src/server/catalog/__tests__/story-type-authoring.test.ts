@@ -24,6 +24,7 @@ describe('story type authoring (/api/internal/story-types)', () => {
     expect(engine?.arcSteps.length).toBeGreaterThan(0);
     expect(engine?.promptConfig?.roleDefinition).toBeTruthy();
     expect(engine?.status).toBe(doc.status);
+    expect(engine?.promptConfig?.ledger).toEqual((doc.promptConfig as { ledger?: unknown }).ledger);
     // A child inside the band is offered it once it is live.
     const forAge = await listStoryTypesForAge(d, doc.ageFrom as number);
     expect(forAge.some((t) => t.storyTypeId === doc.id)).toBe(doc.status === 'live');
@@ -50,6 +51,8 @@ describe('story type authoring (/api/internal/story-types)', () => {
     await bad({ ...doc, ageFrom: 9, ageTo: 5 });
     await bad({ ...doc, surprise: true }); // unknown fields are refused
     await bad({ ...doc, promptConfig: { ...(doc.promptConfig as object), pacing: 'zippy' } });
+    await bad({ ...doc, promptConfig: { ...(doc.promptConfig as object), ledger: { threadKinds: [] } } });
+    await bad({ ...doc, promptConfig: { ...(doc.promptConfig as object), ledger: { threadKinds: [{ kind: 'Clue!', meaning: 'x' }] } } });
     await expect(putStoryType(d, 'other-id', { storyType: doc, replace: false }, 'x')).rejects.toMatchObject({ status: 409, code: 'ID_MISMATCH' });
   });
 

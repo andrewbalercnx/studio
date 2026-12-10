@@ -59,6 +59,26 @@
     "emotionalTone": "adventurous",
     "storyBeatInstructions": "Write one paragraph for this step and end on a small cliffhanger, then offer three choices that are genuinely different plans.",
     "endingInstructions": "Offer three different endings: what is in the chest, what the child does with it, and what happens to the rival crew (always friendly).",
+    "ledger": {
+      "threadKinds": [
+        {
+          "kind": "riddle",
+          "meaning": "a riddle or puzzle on the map; the crew must solve it",
+          "max": 2
+        },
+        {
+          "kind": "problem",
+          "meaning": "something in the way: a storm, a rival crew, a lost oar",
+          "max": 3
+        },
+        {
+          "kind": "promise",
+          "meaning": "something a character promised or set out to do, like sharing the treasure",
+          "max": 2
+        }
+      ],
+      "maxOpen": 3
+    },
     "model": {
       "name": "",
       "temperature": 0.8

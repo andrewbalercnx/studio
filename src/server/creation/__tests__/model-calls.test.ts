@@ -173,6 +173,85 @@ describe('model calls (no TEST_MODE)', () => {
     expect(chosen.system).not.toContain("THE CHILD'S OWN IDEA");
   });
 
+  it('adventure: the story ledger carries threads from beat to beat, limits them, and the endings and compile must close them', async () => {
+    await bench.db.collection('storyTypes').doc('quest').update({
+      'promptConfig.ledger': { threadKinds: [{ kind: 'clue', meaning: 'something found that points to the answer', max: 1 }], maxOpen: 2 },
+    });
+    const beat = (ledgerUpdates: unknown) => ({
+      storyContinuation: '$$c1$$ found a muddy footprint.',
+      scene: { presentActors: ['$$c1$$'], location: 'the hall' },
+      options: [{ id: 'A', text: 'Follow it' }, { id: 'B', text: 'Ask Rex' }, { id: 'C', text: 'Look up' }],
+      ledgerUpdates,
+    });
+    bench.ai.respond('adventure.beat', beat({ characters: [{ name: '$$ch1$$', note: 'sniffing at the door' }], threads: [{ id: 't1', kind: 'Clue', text: 'a muddy footprint by the door', status: 'open' }] }));
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'adventure', storyTypeId: 'quest', idempotencyKey: key() });
+    const first = String((bench.ai.mock.calls[0][0] as Record<string, unknown>).prompt);
+    expect(first).toContain('=== STORY LEDGER ===');
+    expect(first).toContain('- clue: something found that points to the answer. 0 of at most 1 in the whole story: you may add 1 more.');
+    const stored = await stories.using(bench.db).require(created.storyId);
+    expect(stored.modeState.ledger).toEqual({
+      characters: [{ name: '[[cast:ch1]]', note: 'sniffing at the door' }],
+      things: [],
+      threads: [{ id: 'T1', kind: 'clue', text: 'a muddy footprint by the door', status: 'open' }],
+    });
+
+    const step = (optionId: string) => submitTurn(bench.services, p1, created.storyId, { input: { kind: 'choice', optionId }, idempotencyKey: key() });
+    bench.ai.respond('adventure.beat', beat({}));
+    await step('A');
+    const second = (bench.ai.mock.calls.at(-1)![0] as { system: string }).system;
+    expect(second).toContain('- [T1] clue: a muddy footprint by the door');
+    expect(second).toContain('1 of at most 1 in the whole story: add no more.');
+    expect(second).toContain('- [[cast:ch1]]: sniffing at the door');
+    expect(second).not.toContain('This is the last beat');
+
+    bench.ai.respond('adventure.beat', beat({}));
+    await step('A');
+    expect((bench.ai.mock.calls.at(-1)![0] as { system: string }).system).toContain('This is the last beat before the endings. Open no new thread');
+
+    bench.ai.respond('adventure.endings', { endings: [{ id: 'A', text: 'The footprint was Rex all along.' }, { id: 'B', text: 'A picnic.' }, { id: 'C', text: 'Stars.' }] });
+    await step('A');
+    const endings = (bench.ai.mock.calls.at(-1)![0] as { system: string }).system;
+    expect(endings).toContain('Every ending must close every open thread above, plainly enough for the child to see how: [T1].');
+    expect(endings).toContain('Nobody is left behind.');
+
+    bench.ai.respond('adventure.compile', { storyText: 'Emma found a muddy footprint, and it was Rex all along. Everyone laughed and had tea.', synopsis: 'Emma solves the footprint.' });
+    await step('A');
+    const compile = String((bench.ai.mock.calls.map(([c]) => c as Record<string, unknown>).find((c) => c.flowName === 'adventure.compile')!).prompt);
+    expect(compile).toContain('**STORY LEDGER');
+    expect(compile).toContain('- [T1] clue: a muddy footprint by the door');
+    expect(compile).toContain('**THE CHOSEN ENDING (verbatim):**\nThe footprint was Rex all along.');
+  });
+
+  it('adventure: a typed ending is the child\'s words; the compile must still end the story', async () => {
+    bench.ai.respond('adventure.beat', {
+      storyContinuation: '$$c1$$ found a chest.',
+      scene: { presentActors: ['$$c1$$'] },
+      options: [{ id: 'A', text: 'Open it' }, { id: 'B', text: 'Knock' }, { id: 'C', text: 'Wait' }],
+    });
+    bench.ai.respond('adventure.endings', { endings: [{ id: 'A', text: 'Home again.' }, { id: 'B', text: 'A picnic.' }, { id: 'C', text: 'Stars.' }] });
+    bench.ai.respond('adventure.compile', { storyText: 'Emma found a chest, opened it and sailed home with her friends for tea.', synopsis: 'Emma finds a chest.' });
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'adventure', storyTypeId: 'quest', idempotencyKey: key() });
+    for (let i = 0; i < 3; i += 1) await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'choice', optionId: 'A' }, idempotencyKey: key() });
+    await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'text', text: 'yes' }, idempotencyKey: key() });
+    const compile = String((bench.ai.mock.calls.map(([c]) => c as Record<string, unknown>).find((c) => c.flowName === 'adventure.compile')!).prompt);
+    expect(compile).toContain('If their words are too short to be an ending ("yes", "ok", "the end"), finish the story briefly in its own spirit.');
+    expect(compile).toContain("**THE CHILD'S OWN ENDING (their words, verbatim):**\nyes");
+    expect(compile).not.toContain('Keep the ending the child chose');
+  });
+
+  it('adventure: a story type without ledger config tracks the generic thread kinds; a missing ledgerUpdates is not an error', async () => {
+    bench.ai.respond('adventure.beat', {
+      storyContinuation: '$$c1$$ set off.',
+      scene: { presentActors: ['$$c1$$'] },
+      options: [{ id: 'A', text: 'Go up' }, { id: 'B', text: 'Go down' }, { id: 'C', text: 'Rest' }],
+    });
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'adventure', storyTypeId: 'quest', idempotencyKey: key() });
+    const prompt = String((bench.ai.mock.calls[0][0] as Record<string, unknown>).prompt);
+    expect(prompt).toContain('- question: a mystery, riddle or question the story has raised');
+    expect(prompt).toContain('Never have more than 3 threads open at once.');
+    expect((await stories.using(bench.db).require(created.storyId)).modeState.ledger).toEqual({ characters: [], things: [], threads: [] });
+  });
+
   it('story.finish asks for a synopsis and a title (quotes stripped) and completes', async () => {
     bench.ai.respond('guided.respond', {
       question: '',

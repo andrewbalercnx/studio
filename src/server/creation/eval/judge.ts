@@ -101,7 +101,7 @@ ${goals.length ? goals.map((g, i) => `${i + 1}. ${g}`).join('\n') : '(no goals g
 MEASURED (deterministic):
 - Child inputs: ${summary.inputs}, accepted ${summary.acceptedInputs}; typed inputs sent ${summary.textInputs.sent}, accepted ${summary.textInputs.accepted}; refusals ${JSON.stringify(summary.refusals)}
 - Model calls ${summary.modelCalls}; longest wait ${(summary.maxLatencyMs / 1000).toFixed(1)}s
-${r ? `- Story: ${r.words} words, ${r.wordsPerSentence} words/sentence, Flesch-Kincaid grade ${r.fleschKincaidGrade} (target for this age ${r.targetGrade ? `${r.targetGrade.min}-${r.targetGrade.max}` : 'n/a'}: ${r.gradeFit ?? 'n/a'})` : '- No story text'}
+${summary.ledger ? `- Story ledger: ${summary.ledger.threads} threads opened (${Object.entries(summary.ledger.byKind).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}); open when the endings were written: ${summary.ledger.openThreads.map((t) => `${t.kind} "${t.text}"`).join('; ') || 'none'}. Check the final story closes each of these.\n` : ''}${r ? `- Story: ${r.words} words, ${r.wordsPerSentence} words/sentence, Flesch-Kincaid grade ${r.fleschKincaidGrade} (target for this age ${r.targetGrade ? `${r.targetGrade.min}-${r.targetGrade.max}` : 'n/a'}: ${r.gradeFit ?? 'n/a'})` : '- No story text'}
 
 TRANSCRIPT:
 ${transcript(session)}
