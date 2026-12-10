@@ -111,15 +111,18 @@ function view(turn: Pick<StoryTurn, 'index' | 'kind' | 'prompt' | 'promptDisplay
 
 type TurnData = CreateInput<typeof turnSchema>;
 
-type Recorded = {
+export type Recorded = {
   reply: TurnData;
   cast: CastMember[];
   newCharacters: Array<{ id: string; data: Record<string, unknown> }>;
   done: Done | null;
 };
 
-/** Apply the engine's cast changes (owner-scoped) to `base` and build the reply turn. */
-function record(
+/**
+ * Apply the engine's cast changes (owner-scoped) to `base` and build the reply turn.
+ * Exported for the creation evaluation (./eval), which records turns in memory the same way.
+ */
+export function record(
   ctx: StoryContext,
   base: CastMember[],
   result: Turn | Done,
@@ -217,7 +220,7 @@ function record(
 }
 
 /** The child's input as words, from the prompt it answers. */
-function inputDisplay(ctx: StoryContext, input: ChildInput): string {
+export function inputDisplay(ctx: StoryContext, input: ChildInput): string {
   if (input.kind === 'text') return input.text.trim();
   const last = [...ctx.turns].reverse().find((t) => t.kind === 'prompt');
   if (input.kind === 'choice') return last?.options?.find((o) => o.id === input.optionId)?.display ?? input.optionId;

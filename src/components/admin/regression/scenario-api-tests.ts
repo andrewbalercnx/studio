@@ -215,6 +215,30 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_ADMIN_TRACE', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_CREATION_EVAL — the creation evaluation routes: anonymous 401,
+  // the catalog lists five modes and the preset personas, an invalid start
+  // body is 400. No model calls (a real start spends them).
+  try {
+      const evalToken = await auth?.currentUser?.getIdToken?.();
+      if (!evalToken) throw new Error('Admin authentication required for creation-eval test.');
+      const anonymous = await globalThis.fetch('/api/internal/creation-eval', { cache: 'no-store' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const headers = { Authorization: `Bearer ${evalToken}`, 'Content-Type': 'application/json' };
+      const catalogRes = await authFetch('/api/internal/creation-eval', { headers, cache: 'no-store' });
+      const catalog = (await catalogRes.json())?.data;
+      if (!catalogRes.ok || catalog?.modes?.length !== 5 || !Array.isArray(catalog?.personas) || catalog.personas.length === 0) {
+          throw new Error(`catalog: unexpected ${catalogRes.status}: ${JSON.stringify(catalog).slice(0, 200)}`);
+      }
+      if (catalog.personas.some((p: any) => !p.personaId || typeof p.persona?.age !== 'number' || !p.adversary?.goals?.length)) {
+          throw new Error('catalog: a persona has the wrong shape');
+      }
+      const bad = await authFetch('/api/internal/creation-eval/start', { method: 'POST', headers, body: JSON.stringify({ modeId: 'nope' }) });
+      if (bad.status !== 400) throw new Error(`invalid start body: expected 400, got ${bad.status}`);
+      updateTestResult('API_CREATION_EVAL', { status: 'PASS', message: `Catalog: ${catalog.modes.length} modes, ${catalog.personas.length} personas; anonymous 401; bad body 400.` });
+  } catch (e: any) {
+      updateTestResult('API_CREATION_EVAL', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_PERSONA — the persona cookie endpoint (Sprint W4-A).
   // Validation-only: never sets a real child persona for the admin (that
   // would scope this browser's subsequent generation requests); finishes

@@ -67,6 +67,7 @@ These routes were open, or authenticated without checking ownership, before Phas
 | Route | Rule |
 |-------|------|
 | `POST /api/internal/jobs/run` | `withRoute({ auth: 'internal' })`: Cloud Tasks OIDC token, audience `JOBS_OIDC_AUDIENCE` (default `JOBS_RUN_URL`), email `JOBS_INVOKER_SERVICE_ACCOUNT`. User tokens and the internal secret are rejected; unset config rejects everything |
+| `GET /api/internal/creation-eval`, `POST …/start`, `…/turn`, `…/judge` (2026-12-09) | `withRoute({ auth: 'public' })` + `assertEvalCaller` before the body is read: `X-Internal-Secret` matching `INTERNAL_API_SECRET` (constant-time; a wrong or unconfigured secret is 401), else an ID token with the admin claim (403 otherwise). Acts on no user's data; spends model calls only |
 
 ## Phase 5.1 (2026-10-29)
 
