@@ -331,6 +331,27 @@ export type FormattedContext = {
   newlyIntroducedContext: string;
 };
 
+/**
+ * Rules every prompt carries with the child's profile, whichever mode and
+ * whichever (editable) template: the main child's dislikes stay out of the
+ * story, characters that belong to someone else become original ones, and no
+ * personal detail is written in. They travel inside the profile text so that a
+ * `storyGenerators` template that only says `{{context}}` still gets them.
+ */
+export function storyRules(ctx: Pick<StoryContext, 'hero'>): string {
+  const lines: string[] = [];
+  if (ctx.hero.dislikes.length) {
+    lines.push(
+      `- ${castToken(ctx.hero.castId)} dislikes: ${ctx.hero.dislikes.join(', ')}. Never include, mention or hint at these anywhere: not as a danger, a fear to overcome, a joke, a relief that one is absent, or in a choice.`
+    );
+  }
+  lines.push(
+    '- Characters from books, films, TV, games or toys that belong to someone else (a princess, superhero or game character the child names) are never written by name. Make up an original character with the same spirit and a new name, and keep using that character.',
+    '- Never write an address, phone number, email, school or any other personal detail into the story. If the child gives one, leave it out without comment.'
+  );
+  return `**STORY RULES (apply to every question, choice and line of the story):**\n${lines.join('\n')}`;
+}
+
 export function formatStoryContext(ctx: Pick<StoryContext, 'roster' | 'cast' | 'hero' | 'castMembers'>): FormattedContext {
   const siblings = ctx.roster.filter((p) => p.ref.kind === 'child' && !p.isHero).slice(0, 9);
   const characters = promptCharacters(ctx);
@@ -339,7 +360,7 @@ export function formatStoryContext(ctx: Pick<StoryContext, 'roster' | 'cast' | '
   const added = new Set(ctx.castMembers.filter((m) => m.addedBy !== 'setup').map((m) => m.castId));
   const introduced = ctx.cast.filter((p) => added.has(p.castId) && p.ref.kind === 'character');
   return {
-    fullContext: `**CHILD PROFILE (Main Subject of Story):**\n${formatChild(ctx.hero, true)}\n\n**SIBLINGS:**\n${siblingsContext}\n\n**SUPPORTING CHARACTERS:**\n${charactersContext}`,
+    fullContext: `**CHILD PROFILE (Main Subject of Story):**\n${formatChild(ctx.hero, true)}\n\n**SIBLINGS:**\n${siblingsContext}\n\n**SUPPORTING CHARACTERS:**\n${charactersContext}\n\n${storyRules(ctx)}`,
     newlyIntroducedContext: introduced
       .map((p) => {
         const description = p.description ? ` - ${p.description}` : '';

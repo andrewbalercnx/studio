@@ -86,6 +86,40 @@ describe('model calls (no TEST_MODE)', () => {
     expect(second).toContain(`[[cast:${reply.turn.addedCast[0]}]] (display name: "Ember"`);
   });
 
+  it('every prompt carries the story rules: the hero\'s dislikes, franchise characters, personal details', async () => {
+    await bench.db.collection('children').doc('c1').update({ dislikes: ['spiders', 'the dark'] });
+    bench.ai.respond('wizard.askQuestion', question('Ready?'));
+    await createStory(bench.services, p1, { childId: 'c1', modeId: 'wizard', idempotencyKey: key() });
+    bench.ai.respond('freeplay.respond', { question: 'Where to?', options: [{ id: 'A', text: 'Up' }], isStoryComplete: false });
+    await createStory(bench.services, p1, { childId: 'c1', modeId: 'freeplay', idempotencyKey: key() });
+
+    for (const [call] of bench.ai.mock.calls) {
+      const sent = JSON.stringify(call);
+      expect(sent).toContain('STORY RULES');
+      expect(sent).toContain('[[cast:c1]] dislikes: spiders, the dark. Never include, mention or hint at these anywhere');
+      expect(sent).toContain('are never written by name. Make up an original character');
+      expect(sent).toContain('Never write an address, phone number, email, school');
+    }
+  });
+
+  it('typed personal details are taken out before the model sees them and before the turn is stored', async () => {
+    bench.ai.respond('freeplay.respond', { question: 'Where to?', options: [{ id: 'A', text: 'Up' }], isStoryComplete: false });
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'freeplay', idempotencyKey: key() });
+    bench.ai.respond('freeplay.respond', { question: 'And then?', options: [{ id: 'A', text: 'Down' }], isStoryComplete: false });
+    await submitTurn(bench.services, p1, created.storyId, {
+      input: { kind: 'text', text: 'put my house in it, 14 Elm Road Leeds, my number is 07700 900123' },
+      idempotencyKey: key(),
+    });
+
+    const sent = JSON.stringify(bench.ai.mock.calls.at(-1)![0]);
+    expect(sent).toContain('put my house in it, [private detail], my number is [private detail]');
+    expect(sent).not.toMatch(/Elm Road|07700/);
+    const turns = await bench.db.collection('stories').doc(created.storyId).collection('turns').get();
+    const stored = JSON.stringify(turns.docs.map((d) => d.data()));
+    expect(stored).toContain('[private detail]');
+    expect(stored).not.toMatch(/Elm Road|07700/);
+  });
+
   it('adventure: StoryType prompts drive the beat; the polish keeps tokens even when the model writes names', async () => {
     bench.ai.respond('adventure.beat', {
       storyContinuation: '$$c1$$ set off with $$ch1$$.',

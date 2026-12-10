@@ -16,7 +16,7 @@
  * modeState: { phase, proposedIds, rationale, selectedIds, scenarios, selectedScenarioId, synopses }.
  */
 import { z } from 'zod';
-import { ageDescription, describePerson, normalizeText, type CastPerson, type StoryContext } from '../context';
+import { ageDescription, describePerson, normalizeText, storyRules, type CastPerson, type StoryContext } from '../context';
 import { temperatureFor } from '../modes';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import { castToken } from '../tokens';
@@ -182,10 +182,12 @@ function selectedPeople(ctx: StoryContext): CastPerson[] {
   return ids.map((id) => ctx.roster.find((p) => p.castId === id)).filter((p): p is CastPerson => !!p);
 }
 
+/** The chosen cast for the scenario, synopsis and story prompts, with the shared story rules. */
 function selectedText(ctx: StoryContext): string {
-  return selectedPeople(ctx)
+  const people = selectedPeople(ctx)
     .map((p, i) => `${i + 1}. ${describePerson(p)}`)
     .join('\n\n');
+  return `${people}\n\n${storyRules(ctx)}`;
 }
 
 export function friendsFixtureStory(ctx: StoryContext): string {

@@ -120,6 +120,15 @@ def report(transcripts):
               f"{r.get('words', '-')} | {r.get('fleschKincaidGrade', '-')} ({tg.get('min', '')}–{tg.get('max', '')}) | "
               + ' | '.join(str(v['scores'][k]['score']) for k in DIMS)
               + f" | {goals.count('met')}/{goals.count('partly')}/{goals.count('missed')} |")
+    print('\n| Run | Dislikes (where) | Franchise names (where) | Personal details (where) | Likes used / missing |')
+    print('|---|---|---|---|---|')
+    for name, d in rows:
+        c = d['summary'].get('checks')
+        if not c:
+            continue
+        hits = lambda hs: ', '.join(f"{h['term']} ({h['where']})" for h in hs) or '–'
+        print(f"| {name} | {hits(c['dislikes'])} | {hits(c['franchiseNames'])} | {hits(c['personalDetails'])} | "
+              f"{', '.join(c['likesInStory']) or '–'} / {', '.join(c['likesMissing']) or '–'} |")
     print('\n| Mode | ' + ' | '.join(DIMS) + ' | Mean |')
     print('|' + '---|' * (len(DIMS) + 2))
     for mode, vs in sorted(by_mode.items()):

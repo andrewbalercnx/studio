@@ -40,6 +40,7 @@ import { buildStoryContext, displayText, type StoryContext, type StoryContextInp
 import { isDone, type CreationModeEngine, type Done, type NewCastMember, type Turn } from './engine';
 import { createEngines, type EngineSetDeps } from './engines';
 import { finishSpec } from './finish';
+import { withoutPersonalDetails } from './personal-details';
 import { loadCreationMode, modeAvailability, type CreationMode } from './modes';
 import { loadStoryType } from './story-types';
 import { extractCastIds } from './tokens';
@@ -438,6 +439,8 @@ export async function submitTurn(deps: CreationServiceDeps, user: VerifiedUser, 
   const repo = stories.using(db);
   await loadOwnedStory(db, user, storyId);
   const key = body.idempotencyKey;
+  // Personal details typed by the child never reach the model or the stored turn (personal-details.ts).
+  const input = withoutPersonalDetails(body.input);
 
   // 1. Claim the turn (or return the recorded reply of a repeat).
   const leaseMs = deps.turnLeaseMs ?? DEFAULT_TURN_LEASE_MS;
@@ -492,7 +495,7 @@ export async function submitTurn(deps: CreationServiceDeps, user: VerifiedUser, 
       mode,
       { config: deps.engines.config, now: () => now }
     );
-    const result = await engineFor(deps, mode).respond(ctx, body.input);
+    const result = await engineFor(deps, mode).respond(ctx, input);
     recorded = record(ctx, story.cast, result, { index: story.turnCount + 1, idempotencyKey: key });
   } catch (error) {
     await release();
@@ -506,8 +509,8 @@ export async function submitTurn(deps: CreationServiceDeps, user: VerifiedUser, 
     role: 'child',
     kind: 'input',
     idempotencyKey: key,
-    input: body.input,
-    inputDisplay: inputDisplay(ctx, body.input),
+    input,
+    inputDisplay: inputDisplay(ctx, input),
   };
 
   // 3. Commit the input, the reply, cast changes and (on done) the move to finishing.
