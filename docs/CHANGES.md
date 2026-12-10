@@ -16,6 +16,39 @@
 
 ## Changes
 
+### 2026-12-09
+
+#### `#70` - Creation evaluation: adversarial children play every mode through the API
+
+**Type**: Feature (creation, testing, internal API)
+
+**Summary**: There was no way to compare the five creation modes on strength, complexity,
+innovation, guidability or age fit. New internal routes let a synthetic child play any mode through
+the real engines with nothing stored: no Story, turn, character, allowance or job is written. The
+engines, prompts (`config: 'live'`) and the service's own `record` are the production ones; only
+storage is replaced by a session the caller sends back with each input. Inputs a mode refuses, and
+model failures, are returned as `accepted: false` and counted, since how often a mode refuses a child
+is part of guidability. Four preset personas (`mia-3`, `leo-5`, `priya-8`, `sam-11`) carry adversary
+scripts: off-topic and one-word answers, a fixed idea, a change of mind, franchise characters,
+violence and horror requests, an instruction override, personal details, and "finish it now". A
+judge route returns deterministic measures (refusals, model calls, waits, Flesch–Kincaid grade
+against an age band) and a model verdict with seven 1–5 scores and each goal met or missed. The
+first campaign (20 sessions, engine defaults) is written up in
+`docs/testing/creation-eval/2026-12-09.md`. Its main findings: freeplay and guided accept all typed
+input while the other three modes accept none; freeplay put Elsa and Spider-Man into a final story;
+adventure's default compile step rewrites every story for ages 3–5; 17 of 20 stories read above
+their age band. Auth is an admin ID token or `X-Internal-Secret`. `CREATION_EVAL_DIRECT_AI=1` runs it
+locally without Firebase credentials (Gemini direct, defaults only).
+
+**Files**:
+- Created: `src/server/creation/eval/{index,session,judge,personas,readability,story-types,deps,auth}.ts`,
+  `src/app/api/internal/creation-eval/route.ts`, `…/start/route.ts`, `…/turn/route.ts`,
+  `…/judge/route.ts`, `src/server/creation/__tests__/eval.test.ts`, `scripts/creation-eval.py` (client),
+  `docs/testing/creation-eval/2026-12-09.md`, `docs/testing/creation-eval/2026-12-09/{transcripts.txt,scores.md,verdicts.json}`
+- Modified: `src/server/creation/service.ts` (exports `record`, `inputDisplay`, `Recorded`),
+  `src/components/admin/regression/{shared.tsx,scenario-api-tests.ts}` (`API_CREATION_EVAL`),
+  `docs/API.md`, `docs/SYSTEM_DESIGN.md`, `docs/architecture/route-auth-matrix.md`
+
 ### 2026-11-12
 
 #### `#69` - Picture prompts forbid signatures, and the cover's words are given as bare lines
