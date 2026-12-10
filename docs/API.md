@@ -512,7 +512,8 @@ chooser is a child surface on every client, so every client gets the same list f
 `CHILD_NOT_FOUND`, 403 not the caller's). With it, the list is for the child's age (from
 `dateOfBirth`): a mode is left out when the age is outside its `ageFrom`–`ageTo`, and the first mode
 whose `recommendFrom`–`recommendTo` holds the age is `recommended` and listed first (else the
-configured recommendation as without a child). A child with no date of birth gets every mode. The
+configured recommendation as without a child); a mode with `listSecond` (adventure by default) comes
+straight after it. A child with no date of birth gets every mode. The
 bands are `storyGenerators` fields with per-mode defaults (`src/lib/creation-mode-ages.ts`).
 
 **Response** (200 OK):

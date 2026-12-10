@@ -38,6 +38,10 @@ fixed list of modes. Friends' cast pick and adventure's story-type pick stay cho
   `mobile/app/play/[storyId].tsx`: the text box follows the turn.
 - `eval/session.ts`, `scripts/creation-eval.py`: the eval turn shows `acceptsText`.
 - Tests: `engines.test.ts` (typed answers in wizard, friends, adventure; refusals where the step is a pick).
+- Adventure offered at every age and listed second after the recommended mode: new
+  `storyGenerators.listSecond` (default true for adventure), a "List second" switch on the admin Ages
+  tab (`age-bands-editor.tsx`), ordering in `listChoosableModes`. Writers author its story types over
+  time, so it is the standing second choice rather than an age-gated one.
 - Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §13, `PLAN.md` Sprint 4 status.
 
 #### `#77` - Sprint 3: modes offered and recommended by the child's age

@@ -114,7 +114,7 @@ export default function AdminStoryGeneratorsPage() {
   };
 
   /** Who sees the mode and for whom it is recommended (admin only); writes all four fields. */
-  const handleUpdateAges = async (generatorId: string, bands: { ageFrom: number | null; ageTo: number | null; recommendFrom: number | null; recommendTo: number | null }) => {
+  const handleUpdateAges = async (generatorId: string, bands: { ageFrom: number | null; ageTo: number | null; recommendFrom: number | null; recommendTo: number | null; listSecond: boolean }) => {
     await api.catalog.admin.update('storyGenerators', generatorId, { ...bands });
   };
 

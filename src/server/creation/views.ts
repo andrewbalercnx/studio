@@ -271,8 +271,9 @@ export async function listChoosableModes(db: Firestore, options: { age?: number 
     offered.find((m) => m.modeId === 'wizard')?.modeId ??
     offered[0]?.modeId ??
     null;
-  // The recommended mode leads; the rest keep their display order.
-  const modes = [...offered.filter((m) => m.modeId === recommendedId), ...offered.filter((m) => m.modeId !== recommendedId)];
+  // The recommended mode leads, then any mode listed second (adventure by default); the rest keep their display order.
+  const rank = (m: CreationMode) => (m.modeId === recommendedId ? 0 : m.ages.listSecond ? 1 : 2);
+  const modes = [...offered].sort((a, b) => rank(a) - rank(b));
   return modes.map((mode) => ({
     modeId: mode.modeId,
     name: mode.presentation.name,

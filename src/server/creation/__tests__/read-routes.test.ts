@@ -158,14 +158,19 @@ describe('GET /api/creation-modes', () => {
     await setAge(3);
     let modes = (await modesFor('c1')).body.data.modes as Array<{ modeId: string; recommended: boolean }>;
     expect(modes.map((m) => m.modeId)).not.toContain('friends'); // offered from 6
-    expect(modes.map((m) => m.modeId)).not.toContain('adventure');
     expect(modes[0]).toMatchObject({ modeId: 'guided', recommended: true }); // recommended to 4
+    expect(modes[1].modeId).toBe('adventure'); // every age, listed second
     expect(modes.filter((m) => m.recommended)).toHaveLength(1);
 
     await setAge(9);
     modes = (await modesFor('c1')).body.data.modes;
     expect(modes.map((m) => m.modeId)).toEqual(expect.arrayContaining(['friends', 'adventure']));
     expect(modes[0]).toMatchObject({ modeId: 'freeplay', recommended: true }); // recommended from 5
+    expect(modes[1].modeId).toBe('adventure');
+
+    await bench.db.collection('storyGenerators').doc('beat').set({ listSecond: false, order: 99 }, { merge: true });
+    modes = (await modesFor('c1')).body.data.modes;
+    expect(modes[modes.length - 1].modeId).toBe('adventure'); // back to its display order
   });
 
   it('stored bands replace the defaults, field by field; null removes a bound', async () => {
