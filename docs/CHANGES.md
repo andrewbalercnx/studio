@@ -16,6 +16,26 @@
 
 ## Changes
 
+### 2026-12-10
+
+#### `#72` - Creation evaluation: production campaign (`config: 'live'`)
+
+**Type**: Documentation (testing results)
+
+**Summary**: The four adversarial children from #70 played all five modes against production with
+the live prompts and StoryTypes (20 sessions, all finished and judged). The ranking held: guided
+3.89, freeplay 3.86, friends 2.93, wizard 2.75, adventure 2.32, no mode more than 0.3 from its
+defaults score. Live guided now turns a requested franchise character into an original stand-in
+("Spinner"); freeplay still names Elsa and "Spider-Hero" mid-session. Adventure's compile step still
+writes for ages 3–5 in production (Sam, 11: grade 4.1) and dropped Leo's chosen ending; adventure
+offers an 11-year-old three StoryTypes. Friends used Priya's stated dislike (spiders) as a plot
+device. 19 of 20 stories read above their age band. No code changes.
+
+**Files**:
+- Created: `docs/testing/creation-eval/2026-12-10.md`,
+  `docs/testing/creation-eval/2026-12-10/{transcripts.txt,scores.md,verdicts.json}`
+- Modified: `docs/CHANGES.md`
+
 ### 2026-12-09
 
 #### `#70` - Creation evaluation: adversarial children play every mode through the API
