@@ -21,6 +21,9 @@ beforeEach(async () => {
   await seed(bench.db);
 });
 
+/** The latest call of one flow (adventure makes a ledger call after each beat). */
+const lastCall = (flow: string) => bench.ai.mock.calls.map(([c]) => c as Record<string, unknown>).filter((c) => c.flowName === flow).at(-1)!;
+
 const question = (q: string) => ({ question: q, choices: [{ text: 'Yes' }, { text: 'No' }] });
 
 describe('model calls (no TEST_MODE)', () => {
@@ -139,7 +142,7 @@ describe('model calls (no TEST_MODE)', () => {
 
     const step = (optionId: string) => submitTurn(bench.services, p1, created.storyId, { input: { kind: 'choice', optionId }, idempotencyKey: key() });
     await step('A');
-    const second = bench.ai.mock.calls.at(-1)![0] as { system: string; messages: Array<{ role: string }> };
+    const second = lastCall('adventure.beat') as { system: string; messages: Array<{ role: string }> };
     expect(second.system).toContain('CHARACTER INTRODUCTION OPPORTUNITY'); // arc step "meet" suggests a new character
     expect(second.system).toContain('=== CURRENT WORLD STATE ===');
     expect(second.messages.map((m) => m.role)).toEqual(['model', 'user']);
@@ -163,12 +166,12 @@ describe('model calls (no TEST_MODE)', () => {
     const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'adventure', storyTypeId: 'quest', idempotencyKey: key() });
     bench.ai.respond('adventure.beat', beat);
     await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'text', text: 'a space cat with a jetpack comes too' }, idempotencyKey: key() });
-    const typed = bench.ai.mock.calls.at(-1)![0] as { system: string; messages: Array<{ content: Array<{ text: string }> }> };
+    const typed = lastCall('adventure.beat') as { system: string; messages: Array<{ content: Array<{ text: string }> }> };
     expect(typed.system).toContain("=== THE CHILD'S OWN IDEA ===");
     expect(typed.messages.at(-1)!.content[0].text).toBe('a space cat with a jetpack comes too');
     bench.ai.respond('adventure.beat', beat);
     await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'choice', optionId: 'A' }, idempotencyKey: key() });
-    const chosen = bench.ai.mock.calls.at(-1)![0] as { flowName: string; system: string };
+    const chosen = lastCall('adventure.beat') as { flowName: string; system: string };
     expect(chosen.flowName).toBe('adventure.beat');
     expect(chosen.system).not.toContain("THE CHILD'S OWN IDEA");
   });
@@ -177,17 +180,21 @@ describe('model calls (no TEST_MODE)', () => {
     await bench.db.collection('storyTypes').doc('quest').update({
       'promptConfig.ledger': { threadKinds: [{ kind: 'clue', meaning: 'something found that points to the answer', max: 1 }], maxOpen: 2 },
     });
-    const beat = (ledgerUpdates: unknown) => ({
+    bench.ai.respond('adventure.beat', {
       storyContinuation: '$$c1$$ found a muddy footprint.',
       scene: { presentActors: ['$$c1$$'], location: 'the hall' },
       options: [{ id: 'A', text: 'Follow it' }, { id: 'B', text: 'Ask Rex' }, { id: 'C', text: 'Look up' }],
-      ledgerUpdates,
     });
-    bench.ai.respond('adventure.beat', beat({ characters: [{ name: '$$ch1$$', note: 'sniffing at the door' }], threads: [{ id: 't1', kind: 'Clue', text: 'a muddy footprint by the door', status: 'open' }] }));
+    // The ledger keeper records the beat in its own call.
+    bench.ai.respond('adventure.ledger', { characters: [{ name: '$$ch1$$', note: 'sniffing at the door' }], threads: [{ id: 't1', kind: 'Clue', text: 'a muddy footprint by the door', status: 'open' }] });
     const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'adventure', storyTypeId: 'quest', idempotencyKey: key() });
-    const first = String((bench.ai.mock.calls[0][0] as Record<string, unknown>).prompt);
+    const first = String(lastCall('adventure.beat').prompt);
     expect(first).toContain('=== STORY LEDGER ===');
     expect(first).toContain('- clue: something found that points to the answer. 0 of at most 1 in the whole story: you may add 1 more.');
+    const keeper = String(lastCall('adventure.ledger').prompt);
+    expect(keeper).toContain('NEW PARAGRAPH:\n[[cast:c1]] found a muddy footprint.');
+    expect(keeper).toContain('New thread ids continue from T1.');
+    expect(lastCall('adventure.ledger').config).toMatchObject({ temperature: 0.2 });
     const stored = await stories.using(bench.db).require(created.storyId);
     expect(stored.modeState.ledger).toEqual({
       characters: [{ name: '[[cast:ch1]]', note: 'sniffing at the door' }],
@@ -196,17 +203,20 @@ describe('model calls (no TEST_MODE)', () => {
     });
 
     const step = (optionId: string) => submitTurn(bench.services, p1, created.storyId, { input: { kind: 'choice', optionId }, idempotencyKey: key() });
-    bench.ai.respond('adventure.beat', beat({}));
+    bench.ai.respond('adventure.ledger', {});
     await step('A');
-    const second = (bench.ai.mock.calls.at(-1)![0] as { system: string }).system;
+    expect(String(lastCall('adventure.ledger').prompt)).toContain('New thread ids continue from T2.');
+    const second = (lastCall('adventure.beat') as { system: string }).system;
     expect(second).toContain('- [T1] clue: a muddy footprint by the door');
     expect(second).toContain('1 of at most 1 in the whole story: add no more.');
     expect(second).toContain('- [[cast:ch1]]: sniffing at the door');
     expect(second).not.toContain('This is the last beat');
 
-    bench.ai.respond('adventure.beat', beat({}));
+    // A keeper failure keeps the ledger and does not fail the turn.
+    bench.ai.respond('adventure.ledger', new Error('keeper down'));
     await step('A');
-    expect((bench.ai.mock.calls.at(-1)![0] as { system: string }).system).toContain('This is the last beat before the endings. Open no new thread');
+    expect((await stories.using(bench.db).require(created.storyId)).modeState.ledger).toMatchObject({ threads: [{ id: 'T1' }] });
+    expect((lastCall('adventure.beat') as { system: string }).system).toContain('This is the last beat before the endings. Open no new thread');
 
     bench.ai.respond('adventure.endings', { endings: [{ id: 'A', text: 'The footprint was Rex all along.' }, { id: 'B', text: 'A picnic.' }, { id: 'C', text: 'Stars.' }] });
     await step('A');
@@ -219,7 +229,9 @@ describe('model calls (no TEST_MODE)', () => {
     const compile = String((bench.ai.mock.calls.map(([c]) => c as Record<string, unknown>).find((c) => c.flowName === 'adventure.compile')!).prompt);
     expect(compile).toContain('**STORY LEDGER');
     expect(compile).toContain('- [T1] clue: a muddy footprint by the door');
-    expect(compile).toContain('**THE CHOSEN ENDING (verbatim):**\nThe footprint was Rex all along.');
+    expect(compile).toContain('**THE CHOSEN ENDING (keep every event; polish the wording):**\nThe footprint was Rex all along.');
+    expect(compile).toContain('Polish its wording like the rest: the same tense as the story');
+    expect(compile).toContain('Never run the whole story into one paragraph.');
   });
 
   it('adventure: a typed ending is the child\'s words; the compile must still end the story', async () => {

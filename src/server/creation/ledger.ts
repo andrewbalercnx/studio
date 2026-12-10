@@ -179,15 +179,57 @@ export function ledgerBeatSection(ledger: StoryLedger, config: StoryLedgerConfig
   });
   const rules = [
     'Stay consistent with the ledger: a character or thing stays who and where it is unless this beat moves it.',
-    'Return ledgerUpdates with every character, thing or thread this beat adds or changes. Check storyContinuation line by line: every new person, creature, object or clue it mentions (a footprint, a shadow with a tail) goes in, as a character, a thing or a thread. A clue the story shows counts against the limit whether or not you record it. Mark a thread resolved, with how, when the story answers it.',
+    'Every clue, suspect or other thread the paragraph shows counts against its limit, so plant only as many as are left.',
     `Thread kinds this story uses:\n${kinds.join('\n')}`,
   ];
+  // A kind at its limit gets a concrete ban with the list to reuse: "add no more" alone was
+  // ignored (a local re-test reached 8 clues against a limit of 4).
+  for (const k of config.threadKinds) {
+    if (k.max === undefined || (counts[k.kind] ?? 0) < k.max) continue;
+    const found = ledger.threads.filter((t) => t.kind === k.kind).map((t) => `"${t.text}"`).join('; ');
+    rules.push(`NO NEW ${k.kind.toUpperCase()}: the story already has all ${k.max} it may have (${found}). This paragraph must not show anything new of this kind${k.kind === 'clue' || /clue|points to/i.test(k.meaning) ? ': no new marks, prints, sounds, smells, objects found or odd details' : ''}. Use only the ones above: look at them again, put them together, or let a character explain one.`);
+  }
   if (lastBeat) rules.push('This is the last beat before the endings. Open no new thread; move the open ones towards their answers.');
   else if (config.maxOpen !== undefined && open >= config.maxOpen) {
     rules.push(`${open} threads are open, the most this story allows. Open no new thread in this beat; move one towards its answer.`);
   } else if (config.maxOpen !== undefined) rules.push(`Never have more than ${config.maxOpen} threads open at once.`);
   rules.push('Anyone who turns out to matter at the end (who did it, who helps) must already be in the story before the ending.');
   return ['=== STORY LEDGER ===', 'What the story has set up so far.', ...ledgerLines(ledger), '', 'Ledger rules:', ...rules.map((r) => `• ${r}`)].join('\n');
+}
+
+/** The next free thread id ("T4" after T1–T3). */
+function nextThreadId(ledger: StoryLedger): string {
+  const n = ledger.threads.reduce((max, t) => Math.max(max, Number(/^T(\d+)$/.exec(t.id)?.[1] ?? 0)), 0);
+  return `T${n + 1}`;
+}
+
+/**
+ * The prompt for the ledger keeper: a separate call that reads one new
+ * paragraph and records it. The storyteller recorded its own beats at first and
+ * missed about one clue in three on production (a feather filed as an object,
+ * prints never recorded), so the count it was given was too low. One task per
+ * call: the keeper only reads and records.
+ */
+export function ledgerRecordPrompt(ledger: StoryLedger, config: StoryLedgerConfig, paragraph: string, childWords: string | null): string {
+  const kinds = config.threadKinds.map((k) => `- ${k.kind}: ${k.meaning}`).join('\n');
+  return [
+    "You keep the ledger of a children's story that is written one paragraph at a time. Read the NEW PARAGRAPH and return ledgerUpdates: only what it adds or changes. Record only what the paragraph says; invent nothing.",
+    '',
+    'Record:',
+    '- characters: every person or creature that appears for the first time, named or not (a shadow with a fluffy tail is a character), and anyone whose place changed. Note who they are and where they are now.',
+    '- things: every object that matters to the plot.',
+    `- threads: everything the paragraph opens that the ending must answer, one thread per item, using these kinds:\n${kinds}`,
+    '  Something newly noticed that might point to the answer (marks, prints, a sound, a smell, something found, left behind or out of place) is a thread of the clue-like kind above, even if you also list it as a thing. Two clues in one sentence are two threads.',
+    '  Looking again at a clue already in the ledger, or working out what it means, is not a new clue: leave that thread as it is, or resolve it if it is now explained.',
+    `- New thread ids continue from ${nextThreadId(ledger)}. To resolve a thread the paragraph answers, repeat its id with status "resolved" and how it was answered.`,
+    '',
+    'CURRENT LEDGER:',
+    ...ledgerLines(ledger),
+    ...(childWords ? ['', `THE CHILD'S LAST MOVE: ${childWords}`] : []),
+    '',
+    'NEW PARAGRAPH:',
+    paragraph,
+  ].join('\n');
 }
 
 /** The ledger section of the endings prompt. */

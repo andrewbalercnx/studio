@@ -25,6 +25,7 @@ import {
   type ProviderReliabilityOptions,
 } from '@/lib/ai-circuit-breaker.server';
 import { isRetryable } from '@/lib/ai-retry';
+import { defaultProviderAlertMonitor, type ProviderAlertMonitor } from './provider-alert';
 import {
   AI_PURPOSE_KIND,
   aiModelRegistry,
@@ -91,6 +92,12 @@ export type AIHarnessDeps = {
   generate?: GenerateFn;
   reliability?: ReliabilityFn;
   log?: AICallLogger;
+  /**
+   * Told of every failed call; alerts the maintenance users when the provider
+   * itself is failing (./provider-alert.ts). Defaults to the process-wide
+   * monitor, or to none when `generate` is injected (tests).
+   */
+  alerts?: Pick<ProviderAlertMonitor, 'onFailure'> | null;
 };
 
 const PROVIDER_FOR_KIND: Record<AIPurposeKind, string> = {
@@ -197,12 +204,14 @@ export class AIHarness {
   private readonly generateFn: GenerateFn;
   private readonly reliability: ReliabilityFn;
   private readonly log: AICallLogger;
+  private readonly alerts: Pick<ProviderAlertMonitor, 'onFailure'> | null;
 
   constructor(deps: AIHarnessDeps = {}) {
     this.registry = deps.registry ?? aiModelRegistry;
     this.generateFn = deps.generate ?? defaultGenerate;
     this.reliability = deps.reliability ?? withProviderReliability;
     this.log = deps.log ?? defaultLogger;
+    this.alerts = deps.alerts !== undefined ? deps.alerts : deps.generate ? null : defaultProviderAlertMonitor();
   }
 
   /**
@@ -262,7 +271,15 @@ export class AIHarness {
       error: failure,
     });
 
-    if (failure !== undefined) throw failure;
+    if (failure !== undefined) {
+      await this.alerts?.onFailure(failure, {
+        provider: model.model.startsWith('googleai/') ? 'Gemini' : PROVIDER_FOR_KIND[model.kind],
+        model: model.model,
+        purpose: options.purpose,
+        flowName: options.flowName,
+      });
+      throw failure;
+    }
     return { result: result as T, model, attempts };
   }
 
