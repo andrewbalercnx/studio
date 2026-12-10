@@ -18,6 +18,21 @@
 
 ### 2026-12-10
 
+#### `#81` - Sprint 5 campaign and Sprint 4 friends re-run
+
+**Type**: Evaluation (docs only)
+
+**Summary**: Five draft adventure story types written for ages 3–4 to 11–12 were played by child
+agents inside and either side of their bands (14 sessions). Every type scored age fit ≥ 4 inside its
+band; only the upper bound separated ages, so a story type's `ageTo` is the bound that matters. The
+friends re-run after #79 met the Sprint 4 exit test (mean 3.17 → 4.10, lowest safety 2 → 5).
+
+**Changes**:
+- `docs/testing/creation-eval/2026-12-10-sprint5.md` and `2026-12-10-sprint5/` (scores, transcripts,
+  verdicts).
+- `docs/testing/creation-eval/2026-12-10-sprint4.md` re-run section and `2026-12-10-sprint4/friends-rerun/`.
+- `docs/testing/creation-eval/PLAN.md`: Sprint 4 and 5 status.
+
 #### `#80` - Sprint 5 tooling: draft story types in the evaluation; adventure beats start from a typed idea
 
 **Type**: Feature (evaluation) + Fix (adventure engine)

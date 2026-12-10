@@ -115,7 +115,8 @@ also counts as a spider for Priya.
   ([`2026-12-10-sprint4.md`](2026-12-10-sprint4.md)): met for wizard, freeplay, guided and adventure
   (guidability means 4.0–4.83, safety 5.0 in every session). Friends failed (one safety 2, two
   guidability 1) because a typed twist became the synopsis word for word; fixed in #79 by making new
-  story ideas from it and quoting the child's words. Friends to be re-run after #79 deploys.
+  story ideas from it and quoting the child's words. Re-run after #79: friends 4.10 mean,
+  guidability ≥ 4 and safety 5 in every session. **Met in every mode.**
 
 Sprint 4 is last because it is the only change that widens what reaches the model; it relies on the
 Sprint 1 rules being in place and measured.
@@ -144,4 +145,8 @@ quality at an age is the quality of the types written for that age. Sprint 5 tes
   Rocket to the Moon (5–6, space), The Pirate Map (7–8), The Midnight Mystery (9–10), Into the Deep
   (11–12, sea). Adventure beats now start from a typed idea. Campaign to follow the deploy: each type
   played by the presets inside its band and one age either side (14 sessions).
+  Campaign ([`2026-12-10-sprint5.md`](2026-12-10-sprint5.md)): every type scores age fit ≥ 4 inside
+  its band; only the upper bound separates ages (The Pirate Map at 10: 3, "too young"), because the
+  reading rule and the child's typed ideas adapt any type down to a younger reader. A type's `ageTo`
+  is the bound that matters. The drafts are ready for writers with the fixes the write-up lists.
 
