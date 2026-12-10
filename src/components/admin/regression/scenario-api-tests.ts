@@ -241,6 +241,25 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_CREATION_EVAL', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_STORY_TYPES_INTERNAL — story type authoring for automated callers:
+  // anonymous 401, the list answers for an admin, an invalid document is 400
+  // (nothing is written: the check runs before any write).
+  try {
+      const stToken = await auth?.currentUser?.getIdToken?.();
+      if (!stToken) throw new Error('Admin authentication required for story-types test.');
+      const anonymous = await globalThis.fetch('/api/internal/story-types', { cache: 'no-store' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const headers = { Authorization: `Bearer ${stToken}`, 'Content-Type': 'application/json' };
+      const listRes = await authFetch('/api/internal/story-types', { headers, cache: 'no-store' });
+      const list = (await listRes.json())?.data?.storyTypes;
+      if (!listRes.ok || !Array.isArray(list)) throw new Error(`list: unexpected ${listRes.status}`);
+      const bad = await authFetch('/api/internal/story-types/regression-invalid', { method: 'PUT', headers, body: JSON.stringify({ storyType: { name: 'No steps' } }) });
+      if (bad.status !== 400) throw new Error(`invalid document: expected 400, got ${bad.status}`);
+      updateTestResult('API_STORY_TYPES_INTERNAL', { status: 'PASS', message: `${list.length} story types listed; anonymous 401; invalid document 400.` });
+  } catch (e: any) {
+      updateTestResult('API_STORY_TYPES_INTERNAL', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_PERSONA — the persona cookie endpoint (Sprint W4-A).
   // Validation-only: never sets a real child persona for the admin (that
   // would scope this browser's subsequent generation requests); finishes

@@ -165,6 +165,7 @@ export const initialTests: TestResult[] = [
   { id: 'API_LIBRARY_SUMMARY', name: 'API: /api/library/summary (auth + shape)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_TRACE', name: 'API: /api/admin/trace (admin only, id required, 404)', status: 'PENDING', message: '' },
   { id: 'API_CREATION_EVAL', name: 'API: /api/internal/creation-eval (admin or secret, catalog, body validation)', status: 'PENDING', message: '' },
+  { id: 'API_STORY_TYPES_INTERNAL', name: 'API: /api/internal/story-types (admin or secret, list, document validation)', status: 'PENDING', message: '' },
   { id: 'API_PERSONA', name: 'API: /api/persona (auth + childId validation)', status: 'PENDING', message: '' },
   { id: 'API_VERIFY_PIN_LOCKOUT', name: 'API: /api/parent/verify-pin (lockout policy dry-run)', status: 'PENDING', message: '' },
   { id: 'API_USER_ONBOARDING_GET', name: 'API: /api/user/onboarding (GET shape)', status: 'PENDING', message: '' },
