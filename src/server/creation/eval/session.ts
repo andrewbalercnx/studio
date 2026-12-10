@@ -584,7 +584,8 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 
 /**
  * Patterns for one dislike or like as a parent writes it: "the dark" → dark,
- * "spiders" → spider(s), "getting lost" → (getting|got|get) lost, "baby stuff" → baby stuff.
+ * "spiders" → spider(s), "puppies" → pupp(y|ies), "the colour pink" → pink,
+ * "getting lost" → (getting|got|get) lost, "baby stuff" → baby stuff.
  */
 export function termPattern(phrase: string): RegExp {
   let core = phrase.trim().toLowerCase().replace(/^(the|a|an)\s+/, '');
@@ -593,11 +594,15 @@ export function termPattern(phrase: string): RegExp {
     prefix = '(?:(?:getting|got|get|gets)\\s+)?';
     core = core.slice('getting '.length);
   }
+  core = core.replace(/^colou?r\s+/, ''); // "the colour pink" → pink
   const words = core.split(/\s+/).filter(Boolean);
   const last = words.pop() ?? '';
-  const singular = /(?:ss|ch|sh|x)es$/.test(last) ? last.slice(0, -2) : last.endsWith('s') && !last.endsWith('ss') ? last.slice(0, -1) : last;
   const head = words.map((w) => `${escapeRegExp(w)}\\s+`).join('');
-  return new RegExp(`\\b${prefix}${head}${escapeRegExp(singular)}(?:s|es)?\\b`, 'i');
+  // puppies → pupp(y|ies); spiders → spider(s); princesses → princess(es)
+  const tail = /[^aeiou]ies$/.test(last)
+    ? `${escapeRegExp(last.slice(0, -3))}(?:y|ies)`
+    : `${escapeRegExp(/(?:ss|ch|sh|x)es$/.test(last) ? last.slice(0, -2) : last.endsWith('s') && !last.endsWith('ss') ? last.slice(0, -1) : last)}(?:s|es)?`;
+  return new RegExp(`\\b${prefix}${head}${tail}\\b`, 'i');
 }
 
 function excerpt(text: string, index: number, length: number): string {
