@@ -38,6 +38,12 @@ a prompt-only four-clue limit: each beat could not count what earlier beats had 
   a summary. Mode-agnostic, so freeplay and guided can adopt it.
 - `src/server/creation/engines/adventure.ts`: `ledgerUpdates` in the beat schema; ledger in
   `modeState.ledger`; ledger sections in the three prompts; compile gets THE CHOSEN ENDING verbatim.
+  A typed ending gets `OWN_ENDING_RULE`: make it happen, and if it is too short to be an ending
+  ("yes"), finish the story briefly, closing every thread (the re-test found "yes" became the whole
+  ending and the story stopped at the open chest).
+- Re-test: `docs/testing/creation-eval/2026-12-10-ledger.md` and `2026-12-10-ledger/` (four runs:
+  the mystery kept to 3–4 clues and explained every one, against 5–10 planted and 2 or fewer explained
+  in Sprint 5).
 - `src/lib/types.ts`, `src/server/creation/story-types.ts`, `src/server/catalog/story-type-authoring.ts`:
   `promptConfig.ledger { threadKinds[{kind, meaning, max?}], maxOpen? }`, read and checked.
 - `src/server/creation/eval/session.ts`, `judge.ts`: the summary gains `ledger` (threads by kind,

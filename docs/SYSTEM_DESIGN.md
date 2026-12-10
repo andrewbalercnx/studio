@@ -743,7 +743,9 @@ with three open. The beat prompt gives each kind's count against its limit, says
 thread" at the open limit and on the last beat, and requires anyone who matters to the ending to be
 in the story before it. The endings prompt requires every ending to close every open thread with
 characters already in the story and to bring every travelling character home. The compile gets the
-ledger and the chosen ending verbatim, and must keep both.
+ledger and the chosen ending verbatim, and must keep both. An ending the child typed is their words,
+not a written ending: the compile makes it happen and, if it is too short to end anything ("yes"),
+finishes the story briefly in its own spirit with every thread closed.
 
 Rationale: Sprint 5 of the creation eval found the mystery planting 10–12 clues and explaining two,
 a culprit first met in the reveal, and a T-rex left on the moon. A prompt rule ("at most four

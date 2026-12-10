@@ -222,6 +222,23 @@ describe('model calls (no TEST_MODE)', () => {
     expect(compile).toContain('**THE CHOSEN ENDING (verbatim):**\nThe footprint was Rex all along.');
   });
 
+  it('adventure: a typed ending is the child\'s words; the compile must still end the story', async () => {
+    bench.ai.respond('adventure.beat', {
+      storyContinuation: '$$c1$$ found a chest.',
+      scene: { presentActors: ['$$c1$$'] },
+      options: [{ id: 'A', text: 'Open it' }, { id: 'B', text: 'Knock' }, { id: 'C', text: 'Wait' }],
+    });
+    bench.ai.respond('adventure.endings', { endings: [{ id: 'A', text: 'Home again.' }, { id: 'B', text: 'A picnic.' }, { id: 'C', text: 'Stars.' }] });
+    bench.ai.respond('adventure.compile', { storyText: 'Emma found a chest, opened it and sailed home with her friends for tea.', synopsis: 'Emma finds a chest.' });
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'adventure', storyTypeId: 'quest', idempotencyKey: key() });
+    for (let i = 0; i < 3; i += 1) await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'choice', optionId: 'A' }, idempotencyKey: key() });
+    await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'text', text: 'yes' }, idempotencyKey: key() });
+    const compile = String((bench.ai.mock.calls.map(([c]) => c as Record<string, unknown>).find((c) => c.flowName === 'adventure.compile')!).prompt);
+    expect(compile).toContain('If their words are too short to be an ending ("yes", "ok", "the end"), finish the story briefly in its own spirit.');
+    expect(compile).toContain("**THE CHILD'S OWN ENDING (their words, verbatim):**\nyes");
+    expect(compile).not.toContain('Keep the ending the child chose');
+  });
+
   it('adventure: a story type without ledger config tracks the generic thread kinds; a missing ledgerUpdates is not an error', async () => {
     bench.ai.respond('adventure.beat', {
       storyContinuation: '$$c1$$ set off.',

@@ -179,7 +179,7 @@ export function ledgerBeatSection(ledger: StoryLedger, config: StoryLedgerConfig
   });
   const rules = [
     'Stay consistent with the ledger: a character or thing stays who and where it is unless this beat moves it.',
-    'Return ledgerUpdates with every character, thing or thread this beat adds or changes. Mark a thread resolved, with how, when the story answers it.',
+    'Return ledgerUpdates with every character, thing or thread this beat adds or changes. Check storyContinuation line by line: every new person, creature, object or clue it mentions (a footprint, a shadow with a tail) goes in, as a character, a thing or a thread. A clue the story shows counts against the limit whether or not you record it. Mark a thread resolved, with how, when the story answers it.',
     `Thread kinds this story uses:\n${kinds.join('\n')}`,
   ];
   if (lastBeat) rules.push('This is the last beat before the endings. Open no new thread; move the open ones towards their answers.');

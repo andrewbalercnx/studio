@@ -86,6 +86,15 @@ You will be given a DRAFT STORY TEXT that was assembled from story beats. Your j
 4. Keep the story faithful to the original - do not add new plot points or characters, and keep the ending the child chose
 5. Write a brief synopsis (1-2 sentences, maximum 30 words) suitable for a parent to read`;
 
+const CHOSEN_ENDING_RULE = 'Keep the ending the child chose (THE CHOSEN ENDING below, also the last part of the draft): everything that happens in it still happens, in the same way.';
+
+/**
+ * A typed ending is the child's words, not an ending the model wrote. Sprint 5
+ * ledger re-test: "yes" typed at the endings became the whole ending, and the
+ * story stopped at the open treasure chest with nobody home.
+ */
+export const OWN_ENDING_RULE = "The child typed their own ending (THE CHILD'S OWN ENDING below, also the last part of the draft). Make what they asked for happen as the ending, within the story rules. If their words are too short to be an ending (\"yes\", \"ok\", \"the end\"), finish the story briefly in its own spirit. Either way the story ends properly: every open thread in the ledger is closed and everyone is safely where they belong.";
+
 const TOKEN_KEEP_RULE = `**Character References (overrides anything above):**
 Keep every character token such as ${castToken('abc123')} exactly as written in the draft. Do not replace tokens with names, and refer to every character listed below only by their token.`;
 
@@ -400,7 +409,9 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     return { prompt: 'How should the story end?', options: list, addCast, expects: 'choice', acceptsText: true, progress: { step: total + 1, of: total + 1 } };
   }
 
-  async function compile(ctx: StoryContext, type: StoryTypeConfig, endingText: string): Promise<Done> {
+  /** `typed`: the ending is the child's own words, not one of the offered endings. */
+  async function compile(ctx: StoryContext, type: StoryTypeConfig, endingText: string, typed = false): Promise<Done> {
+    const endingRule = typed ? OWN_ENDING_RULE : CHOSEN_ENDING_RULE;
     const draft = [...beatTurns(ctx).map((t) => t.prompt ?? ''), endingText].filter((p) => p.trim()).join('\n\n');
     const config = await deps.config.get(compilePromptConfig);
     const instructions = config.enabled && config.compilePrompt.trim() ? config.compilePrompt : DEFAULT_COMPILE_INSTRUCTIONS;
@@ -413,7 +424,7 @@ ${TOKEN_KEEP_RULE}
 
 **Reader and rules (override anything above):**
 - The main child is ${ageWords(ctx.childAge)}.
-- Keep the ending the child chose (THE CHOSEN ENDING below, also the last part of the draft): everything that happens in it still happens, in the same way.
+- ${endingRule}
 ${storyRules(ctx).split('\n').slice(1).join('\n')}
 
 ${toCastTokenPrompt(ledgerCompileSection(ledgerOf(ctx.modeState)))}
@@ -428,7 +439,7 @@ ${reference}
 **DRAFT STORY TEXT TO POLISH:**
 ${draft}
 
-**THE CHOSEN ENDING (verbatim):**
+**${typed ? "THE CHILD'S OWN ENDING (their words, verbatim)" : 'THE CHOSEN ENDING (verbatim)'}:**
 ${endingText}
 
 **OUTPUT FORMAT — STRICT:**
@@ -503,7 +514,7 @@ Your entire response must be a single raw JSON object. No markdown. No code fenc
         ctx.modeState.lastInputTyped = true;
         if (phase === 'ending') {
           ctx.modeState.selectedEndingId = 'own';
-          return compile(ctx, type, words);
+          return compile(ctx, type, words, true);
         }
         const next = ((ctx.modeState.arcStepIndex as number | undefined) ?? 0) + 1;
         if (next > arcOf(type).total - 1) return endings(ctx, type, words, []);
