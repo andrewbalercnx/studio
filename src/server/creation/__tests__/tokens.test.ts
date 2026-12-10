@@ -53,5 +53,6 @@ describe('model text hygiene', () => {
     const ctx = { roster: [person('evp_bbadc32e843c5e252439', 'Captain Gull'), person('c1', 'Emma')], hero: person('c1', 'Emma') };
     expect(tokenResolver(ctx)('bbadc32e843c5e252439')).toBe('evp_bbadc32e843c5e252439');
     expect(tokenResolver(ctx)('252439')).toBeNull(); // too short to be sure
+    expect(tokenResolver(ctx)('evp_evp_bbadc32e843c5e252439')).toBe('evp_bbadc32e843c5e252439'); // prefix doubled
   });
 });
