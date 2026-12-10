@@ -18,6 +18,22 @@
 
 ### 2026-12-10
 
+#### `#85` - Ledger keeps one entry per cast member
+
+**Type**: Fix (creation engine)
+
+**Summary**: The first production adventure after #84 listed Ruby and Zara twice each by its second
+beat. The keeper names a cast member by bare id (`evp_…`), and the merge compared that with the
+stored `[[cast:evp_…]]` before turning the id into a token, so it added a new entry. Names are now
+put in stored form before the merge, and a ledger already holding duplicates loses them on its next
+beat.
+
+**Changes**:
+- `src/server/creation/engines/adventure.ts`: `normalizeLedgerNames` runs on the keeper's update
+  before `applyLedgerUpdate`; `normalizeLedger` keeps one character per name.
+- `src/server/creation/__tests__/model-calls.test.ts`: a keeper reply naming `ch1` updates the
+  existing `[[cast:ch1]]` entry.
+
 #### `#84` - Ledger keeper call, polished endings, AI provider alert
 
 **Type**: Feature (creation engine) + operations

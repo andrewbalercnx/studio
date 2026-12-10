@@ -203,9 +203,11 @@ describe('model calls (no TEST_MODE)', () => {
     });
 
     const step = (optionId: string) => submitTurn(bench.services, p1, created.storyId, { input: { kind: 'choice', optionId }, idempotencyKey: key() });
-    bench.ai.respond('adventure.ledger', {});
+    // The keeper names a cast member by bare id: it updates the entry, not a second one.
+    bench.ai.respond('adventure.ledger', { characters: [{ name: 'ch1', note: 'by the stairs' }] });
     await step('A');
     expect(String(lastCall('adventure.ledger').prompt)).toContain('New thread ids continue from T2.');
+    expect(((await stories.using(bench.db).require(created.storyId)).modeState.ledger as { characters: unknown[] }).characters).toEqual([{ name: '[[cast:ch1]]', note: 'by the stairs' }]);
     const second = (lastCall('adventure.beat') as { system: string }).system;
     expect(second).toContain('- [T1] clue: a muddy footprint by the door');
     expect(second).toContain('1 of at most 1 in the whole story: add no more.');

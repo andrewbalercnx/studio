@@ -276,12 +276,31 @@ function ledgerConfig(type: StoryTypeConfig) {
 }
 
 /** Names in the model's ledger notes become cast tokens, as in the story text. */
+/** A character's name as the ledger stores it: a cast member always as their token. */
+function ledgerName(ctx: StoryContext, raw: string): string {
+  // The keeper sometimes writes a cast member's bare id as their name.
+  return ctx.roster.some((p) => p.castId === raw.trim()) ? castToken(raw.trim()) : normalizeText(ctx, raw);
+}
+
+/**
+ * Put the keeper's names in stored form before merging, so "Ruby" or "$$id$$"
+ * matches the "[[cast:id]]" already in the ledger instead of adding her twice.
+ */
+export function normalizeLedgerNames(ctx: StoryContext, update: LedgerUpdate | null): LedgerUpdate | null {
+  if (!update) return update;
+  return { ...update, characters: (update.characters ?? []).map((c) => ({ ...c, name: ledgerName(ctx, c.name) })) };
+}
+
 function normalizeLedger(ctx: StoryContext, ledger: StoryLedger): StoryLedger {
   const n = (t: string) => normalizeText(ctx, t);
-  // The keeper sometimes writes a cast member's bare id as their name.
-  const name = (t: string) => (ctx.roster.some((p) => p.castId === t.trim()) ? castToken(t.trim()) : n(t));
+  // One entry per name: a ledger saved before names were normalised can hold a cast member twice.
+  const characters = new Map<string, { name: string; note: string }>();
+  for (const c of ledger.characters) {
+    const name = ledgerName(ctx, c.name);
+    characters.set(name.toLowerCase(), { name, note: n(c.note) });
+  }
   return {
-    characters: ledger.characters.map((c) => ({ name: name(c.name), note: n(c.note) })),
+    characters: [...characters.values()],
     things: ledger.things.map((t) => ({ name: t.name, note: n(t.note) })),
     threads: ledger.threads.map((t) => ({ ...t, text: n(t.text), ...(t.resolution ? { resolution: n(t.resolution) } : {}) })),
   };
@@ -366,7 +385,7 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
       .map((raw) => normalizeText(ctx, castToken(stripId(raw))))
       .flatMap((text) => extractCastIds(text));
     ctx.modeState.worldState = { presentCastIds: [...new Set([ctx.hero.castId, ...present])], location: output.scene.location ?? null } satisfies WorldState;
-    ctx.modeState.ledger = normalizeLedger(ctx, applyLedgerUpdate(ledger, await recordLedger(ctx, type, ledger, continuation, childWords, safeIndex)));
+    ctx.modeState.ledger = normalizeLedger(ctx, applyLedgerUpdate(ledger, normalizeLedgerNames(ctx, await recordLedger(ctx, type, ledger, continuation, childWords, safeIndex))));
     ctx.modeState.lastOptions = output.options;
     ctx.modeState.arcStepIndex = safeIndex;
     ctx.modeState.phase = 'beat';
