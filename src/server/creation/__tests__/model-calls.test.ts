@@ -153,6 +153,26 @@ describe('model calls (no TEST_MODE)', () => {
     expect(story.cast.map((m) => m.castId)).toEqual(['c1', 'ch1']);
   });
 
+  it("adventure: a typed move tells the next beat to start from the child's idea; a choice does not", async () => {
+    const beat = {
+      storyContinuation: '$$c1$$ set off.',
+      scene: { presentActors: ['$$c1$$'], location: 'a hill' },
+      options: [{ id: 'A', text: 'Go up' }, { id: 'B', text: 'Go down' }, { id: 'C', text: 'Rest' }],
+    };
+    bench.ai.respond('adventure.beat', beat);
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'adventure', storyTypeId: 'quest', idempotencyKey: key() });
+    bench.ai.respond('adventure.beat', beat);
+    await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'text', text: 'a space cat with a jetpack comes too' }, idempotencyKey: key() });
+    const typed = bench.ai.mock.calls.at(-1)![0] as { system: string; messages: Array<{ content: Array<{ text: string }> }> };
+    expect(typed.system).toContain("=== THE CHILD'S OWN IDEA ===");
+    expect(typed.messages.at(-1)!.content[0].text).toBe('a space cat with a jetpack comes too');
+    bench.ai.respond('adventure.beat', beat);
+    await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'choice', optionId: 'A' }, idempotencyKey: key() });
+    const chosen = bench.ai.mock.calls.at(-1)![0] as { flowName: string; system: string };
+    expect(chosen.flowName).toBe('adventure.beat');
+    expect(chosen.system).not.toContain("THE CHILD'S OWN IDEA");
+  });
+
   it('story.finish asks for a synopsis and a title (quotes stripped) and completes', async () => {
     bench.ai.respond('guided.respond', {
       question: '',

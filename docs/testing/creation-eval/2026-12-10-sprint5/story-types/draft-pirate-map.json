@@ -1,0 +1,65 @@
+{
+  "id": "draft-pirate-map",
+  "name": "The Pirate Map",
+  "shortDescription": "Find an old map, sail a ship and outsmart a rival crew to the treasure",
+  "ageFrom": 7,
+  "ageTo": 8,
+  "status": "draft",
+  "tags": [
+    "pirates",
+    "sea"
+  ],
+  "arcTemplate": {
+    "steps": [
+      {
+        "id": "map",
+        "label": "The map",
+        "guidance": "The child finds a torn treasure map with a riddle on it. Say what is drawn on it."
+      },
+      {
+        "id": "crew",
+        "label": "Choose a crew",
+        "guidance": "They get a ship and a crewmate with a skill (a parrot who counts, a sailor who reads stars).",
+        "suggestsNewCharacter": true
+      },
+      {
+        "id": "storm-or-island",
+        "label": "Across the sea",
+        "guidance": "A challenge at sea: fog, a whirlpool, an island that moves. The choices are different ways through it."
+      },
+      {
+        "id": "rivals",
+        "label": "The rival crew",
+        "guidance": "Another crew wants the treasure too. They are sneaky, not cruel. The child outwits them with a trick, a deal or a race; nobody is hurt or made to walk the plank."
+      },
+      {
+        "id": "x-marks",
+        "label": "X marks the spot",
+        "guidance": "The riddle from the map is solved and the chest is found. What is inside is a surprise."
+      }
+    ]
+  },
+  "promptConfig": {
+    "roleDefinition": "You tell a swashbuckling pirate adventure to a child of seven or eight who reads on their own and wants to feel clever.",
+    "behaviorRules": [
+      "Pirate talk is fun but keep it readable",
+      "Rivals are outwitted, never hurt",
+      "Plant the map's riddle early and pay it off at the end",
+      "Each choice is a different plan, not a different colour of the same plan"
+    ],
+    "narrativeStyle": "Adventurous and witty, with a cliffhanger at the end of each step",
+    "thematicElements": [
+      "teamwork",
+      "cleverness",
+      "fair play"
+    ],
+    "pacing": "moderate",
+    "emotionalTone": "adventurous",
+    "storyBeatInstructions": "Write one paragraph for this step and end on a small cliffhanger, then offer three choices that are genuinely different plans.",
+    "endingInstructions": "Offer three different endings: what is in the chest, what the child does with it, and what happens to the rival crew (always friendly).",
+    "model": {
+      "name": "",
+      "temperature": 0.8
+    }
+  }
+}

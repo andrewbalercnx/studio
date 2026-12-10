@@ -30,7 +30,7 @@ import { createEngines, type AdventureCatalog } from '../engines';
 import { findPersonalDetails, withoutPersonalDetails } from '../personal-details';
 import { MODE_SOURCE_IDS, creationModeFromGenerator, loadCreationMode, type CreationMode } from '../modes';
 import { inputDisplay, record } from '../service';
-import { listStoryTypesForAge, loadStoryType } from '../story-types';
+import { listStoryTypesForAge, loadStoryType, storyTypeFromDocument, type StoryTypeConfig } from '../story-types';
 import { findPreset, buildPeople, personaSchema, type AdversaryScript, type Persona } from './personas';
 import { readability, type Readability } from '../reading';
 import { evalStoryTypeCatalog } from './story-types';
@@ -94,6 +94,8 @@ export const evalSessionSchema = z.object({
   people: z.array(castPersonSchema).min(1),
   castMembers: z.array(castMemberSchema),
   storyTypeId: z.string().nullable(),
+  /** A draft story type given inline at start (a `storyTypes` document), used instead of the catalogue. */
+  draftStoryType: z.record(z.unknown()).nullable().optional(),
   modeState: z.record(z.unknown()),
   turns: z.array(evalTurnSchema),
   status: z.enum(['creating', 'done']),
@@ -366,14 +368,30 @@ export const startEvalBodySchema = z
     model: modelName.optional(),
     /** Adventure only: skip the "what kind of story" turn. */
     storyTypeId: z.string().min(1).max(128).optional(),
+    /**
+     * Adventure only: a draft story type in the shape of a `storyTypes` document
+     * (name, shortDescription, ageFrom, ageTo, arcTemplate.steps, promptConfig),
+     * tested without writing it to the catalogue. Replaces `storyTypeId`.
+     */
+    storyType: z.record(z.unknown()).optional(),
     /** Names from the persona's family to put in the cast at setup (as a child choosing who is in it). */
     castNames: z.array(z.string().min(1).max(40)).max(10).optional(),
   })
-  .refine((b) => !!b.personaId !== !!b.persona, { message: 'Give personaId or persona, not both' });
+  .refine((b) => !!b.personaId !== !!b.persona, { message: 'Give personaId or persona, not both' })
+  .refine((b) => !(b.storyTypeId && b.storyType), { message: 'Give storyTypeId or storyType, not both' });
 export type StartEvalBody = z.infer<typeof startEvalBodySchema>;
 
 export const stepEvalBodySchema = z.object({ session: evalSessionSchema, input: childInputSchema });
 export type StepEvalBody = z.infer<typeof stepEvalBodySchema>;
+
+/** A draft story type given inline: parsed as the catalogue parses a `storyTypes` document. */
+function draftStoryType(raw: Record<string, unknown>): StoryTypeConfig {
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : 'draft';
+  const parsed = storyTypeFromDocument(id, raw);
+  if (parsed.arcSteps.length === 0) throw new BadRequestError('A draft story type needs arcTemplate.steps', { code: 'INVALID_BODY' });
+  if (!parsed.promptConfig) throw new BadRequestError('A draft story type needs promptConfig.roleDefinition', { code: 'INVALID_BODY' });
+  return parsed;
+}
 
 function newEvalId(): string {
   return `eval_${randomBytes(8).toString('hex')}`;
@@ -396,7 +414,7 @@ export async function startEval(deps: EvalDeps, body: StartEvalBody): Promise<Ev
   const preset = body.personaId ? findPreset(body.personaId) : null;
   if (body.personaId && !preset) throw new NotFoundError('Persona not found', { code: 'PERSONA_NOT_FOUND', details: { personaId: body.personaId } });
   const persona: Persona = preset?.persona ?? body.persona!;
-  if (body.storyTypeId && body.modeId !== 'adventure') throw new BadRequestError('Only the adventure mode takes a story type', { code: 'INVALID_BODY' });
+  if ((body.storyTypeId || body.storyType) && body.modeId !== 'adventure') throw new BadRequestError('Only the adventure mode takes a story type', { code: 'INVALID_BODY' });
 
   const now = deps.now();
   const evalId = newEvalId();
@@ -423,7 +441,11 @@ export async function startEval(deps: EvalDeps, body: StartEvalBody): Promise<Ev
 
   const setup = await setupFor(deps, session);
   let storyType: StoryContext['storyType'] = null;
-  if (body.storyTypeId) {
+  if (body.storyType) {
+    storyType = draftStoryType(body.storyType);
+    session.storyTypeId = storyType.storyTypeId;
+    session.draftStoryType = body.storyType;
+  } else if (body.storyTypeId) {
     storyType = await setup.catalog.load(body.storyTypeId);
     if (!storyType) throw new NotFoundError('Story type not found', { code: 'STORY_TYPE_NOT_FOUND', details: { storyTypeId: body.storyTypeId } });
     session.storyTypeId = storyType.storyTypeId;
@@ -452,7 +474,11 @@ export async function stepEval(deps: EvalDeps, body: StepEvalBody): Promise<Eval
   if (session.turns.length >= MAX_EVAL_TURNS) throw new ConflictError('This evaluation has run too long', { code: 'EVAL_TOO_LONG', details: { max: MAX_EVAL_TURNS } });
 
   const setup = await setupFor(deps, session);
-  const storyType = session.storyTypeId ? await setup.catalog.load(session.storyTypeId) : null;
+  const storyType = session.draftStoryType
+    ? draftStoryType(session.draftStoryType)
+    : session.storyTypeId
+      ? await setup.catalog.load(session.storyTypeId)
+      : null;
   const ctx = contextOf(session, setup, storyType, deps.now());
   const { ai, meter } = metered(deps.ai);
   // As submitTurn: personal details are taken out before the engine or the turn sees them.

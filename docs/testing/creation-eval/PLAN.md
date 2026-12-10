@@ -137,3 +137,11 @@ quality at an age is the quality of the types written for that age. Sprint 5 tes
 - **Exit**: each type scores age fit ≥ 4 inside its band and worse outside it; the types that pass go
   live for writers to extend.
 
+- **Status**: #80: the evaluation plays a draft story type given inline (`storyType` on `start`;
+  `creation-eval.py start <run> adventure <persona> <file>.json`), so drafts are tested without a
+  write to the production catalogue. Five drafts in
+  [`2026-12-10-sprint5/story-types/`](2026-12-10-sprint5/story-types/): Rockpool Friends (3–4, sea),
+  Rocket to the Moon (5–6, space), The Pirate Map (7–8), The Midnight Mystery (9–10), Into the Deep
+  (11–12, sea). Adventure beats now start from a typed idea. Campaign to follow the deploy: each type
+  played by the presets inside its band and one age either side (14 sessions).
+

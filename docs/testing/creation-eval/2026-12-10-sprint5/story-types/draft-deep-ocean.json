@@ -1,0 +1,67 @@
+{
+  "id": "draft-deep-ocean",
+  "name": "Into the Deep",
+  "shortDescription": "Pilot a submarine into the deep ocean, where something unknown is sending signals",
+  "ageFrom": 11,
+  "ageTo": 12,
+  "status": "draft",
+  "tags": [
+    "sea",
+    "science",
+    "expedition"
+  ],
+  "arcTemplate": {
+    "steps": [
+      {
+        "id": "signal",
+        "label": "The signal",
+        "guidance": "A research station picks up a strange signal from the deep ocean. The child is part of the dive team. Introduce the submarine and one teammate with a skill.",
+        "suggestsNewCharacter": true
+      },
+      {
+        "id": "descent",
+        "label": "The descent",
+        "guidance": "Down through the zones of the ocean: light fading, pressure rising, real creatures (anglerfish, giant squid, vent shrimp). One real fact, worked into the action."
+      },
+      {
+        "id": "trouble",
+        "label": "Trouble",
+        "guidance": "Something goes wrong: a jammed thruster, a sediment storm, a creature on the hull. Real tension, solved by the child's decision."
+      },
+      {
+        "id": "source",
+        "label": "The source",
+        "guidance": "They find what is sending the signal. It is surprising and not a monster: an old probe, an animal using sound, something no one has seen."
+      },
+      {
+        "id": "choice",
+        "label": "The hard choice",
+        "guidance": "A real dilemma with a cost either way: take the discovery to the surface or leave it undisturbed; report it or protect it."
+      }
+    ]
+  },
+  "promptConfig": {
+    "roleDefinition": "You write a tense, science-grounded expedition for a reader of eleven or twelve who likes being treated as a member of the team, not a little kid.",
+    "behaviorRules": [
+      "Use the real science of the deep ocean, accurately and in passing",
+      "Real tension and stakes, but no gore, no deaths, no one left behind",
+      "Dilemmas have a cost either way; do not make the right answer obvious",
+      "Dialogue sounds like real people under pressure",
+      "Choices are decisions a team leader would weigh"
+    ],
+    "narrativeStyle": "Taut and vivid, like a good middle-grade thriller",
+    "thematicElements": [
+      "curiosity",
+      "responsibility",
+      "teamwork under pressure"
+    ],
+    "pacing": "moderate",
+    "emotionalTone": "adventurous",
+    "storyBeatInstructions": "Write one or two paragraphs for this step, ending on tension, then offer three choices that are real decisions with different risks.",
+    "endingInstructions": "Offer three different endings, each one paragraph, each following from the hard choice and showing what it cost and what it gained.",
+    "model": {
+      "name": "",
+      "temperature": 0.8
+    }
+  }
+}

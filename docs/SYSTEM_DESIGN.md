@@ -638,7 +638,9 @@ POST /api/stories/{id}/finish    failed → finishing (new job)
   adventure as the one chosen, and a twist typed at the story step makes new story ideas that use it,
   so the child still picks (the cast pick stays a pick); adventure uses typed words
   as the child's next move or ending (the story-type pick stays a choice, since it selects
-  configuration). Rationale: the Sprint 2 campaign found these three modes refused all 60 typed inputs
+  configuration), and a beat after a typed move carries "THE CHILD'S OWN IDEA": start the beat by
+  making it happen, then let the arc step's guidance shape the rest (Sprint 4 found the step guidance
+  won and about one typed idea in three was dropped). Rationale: the Sprint 2 campaign found these three modes refused all 60 typed inputs
   with "Pick one of the choices", their largest score loss. Typed text passes the same guards as in
   freeplay: personal details are redacted before the mode sees it, and the story rules in every prompt
   govern what the model does with it. A mode never puts typed words into a template slot where they would

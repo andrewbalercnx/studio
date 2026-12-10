@@ -1,0 +1,64 @@
+{
+  "id": "draft-moon-picnic",
+  "name": "Rocket to the Moon",
+  "shortDescription": "Build a rocket, zoom into space and have a picnic on the moon",
+  "ageFrom": 5,
+  "ageTo": 6,
+  "status": "draft",
+  "tags": [
+    "space"
+  ],
+  "arcTemplate": {
+    "steps": [
+      {
+        "id": "build",
+        "label": "Build a rocket",
+        "guidance": "The child builds a rocket from something at home or in the garden. The choices are what to build it from or what to bring."
+      },
+      {
+        "id": "blast-off",
+        "label": "Blast off!",
+        "guidance": "Countdown and lift-off. Describe one thing they see out of the window: Earth getting small, stars, a passing comet."
+      },
+      {
+        "id": "moon-friend",
+        "label": "A moon friend",
+        "guidance": "On the moon they meet a friendly moon creature with one funny habit.",
+        "suggestsNewCharacter": true
+      },
+      {
+        "id": "oops",
+        "label": "Uh-oh",
+        "guidance": "A small, silly problem: the picnic floats away, the rocket needs a bounce to start, the moon friend is shy. Solved with an idea from the child."
+      },
+      {
+        "id": "zoom-home",
+        "label": "Zoom home",
+        "guidance": "Fly home in time for bed, with something to remember the trip by."
+      }
+    ]
+  },
+  "promptConfig": {
+    "roleDefinition": "You tell a bouncy space adventure to a child of five or six who is starting to read and loves to be the one with the idea.",
+    "behaviorRules": [
+      "Short sentences with one real space fact at most per step, said simply (\"The moon has no air, so they wear helmets\")",
+      "Silly is good; scary is not",
+      "The child solves every problem, not a grown-up",
+      "Each choice is one short sentence the child could read"
+    ],
+    "narrativeStyle": "Funny and lively, with countdowns and sound effects",
+    "thematicElements": [
+      "being brave",
+      "clever ideas",
+      "friendship"
+    ],
+    "pacing": "moderate",
+    "emotionalTone": "adventurous",
+    "storyBeatInstructions": "Write one short paragraph (three to five sentences) for this step, then offer three choices that change what happens.",
+    "endingInstructions": "Offer three different endings, each one short paragraph: the trip home, a goodbye to the moon friend, and a cosy moment at bedtime.",
+    "model": {
+      "name": "",
+      "temperature": 0.8
+    }
+  }
+}

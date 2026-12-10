@@ -4,7 +4,10 @@
 Each run's session is kept in <runs>/<run>.json and sent back with every input, so a
 person or an agent can play a child one turn at a time:
 
-  creation-eval.py start <run> <modeId> <personaId>   start a mode for a preset child
+  creation-eval.py start <run> <modeId> <personaId> [storyType]
+                                                      start a mode for a preset child; adventure
+                                                      takes a story type id, or a .json file holding
+                                                      a draft storyTypes document (tested inline)
   creation-eval.py pick  <run> <optionId>             choose an option
   creation-eval.py say   <run> <text...>              type free text
   creation-eval.py cast  <run> <castId,castId,...>    pick companions (friends mode)
@@ -165,8 +168,14 @@ def main():
         return
     run, rest = rest[0], rest[1:]
     if cmd == 'start':
-        mode, persona = rest
-        res = call('POST', '/start', {'modeId': mode, 'personaId': persona, 'config': CONFIG})
+        mode, persona = rest[0], rest[1]
+        body = {'modeId': mode, 'personaId': persona, 'config': CONFIG}
+        if len(rest) > 2:
+            if rest[2].endswith('.json'):
+                body['storyType'] = json.load(open(rest[2]))
+            else:
+                body['storyTypeId'] = rest[2]
+        res = call('POST', '/start', body)
         if res.get('ok'):
             save(run, res['data'], [])
             a = res['data'].get('adversary')
