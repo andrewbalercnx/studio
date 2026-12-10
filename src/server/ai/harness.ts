@@ -71,6 +71,10 @@ export type AICallLogEntry = {
   model: string;
   ownerUid: string | null;
   prompt: string;
+  /** The conversation sent with the prompt (multi-turn flows), as text. */
+  messages?: AILogMessage[];
+  /** Generation settings the flow chose (temperature, maxOutputTokens, …). */
+  config?: Record<string, unknown>;
   startTime: number;
   attempts: number;
   response?: unknown;
@@ -78,6 +82,9 @@ export type AICallLogEntry = {
 };
 
 export type AICallLogger = (entry: AICallLogEntry) => Promise<void>;
+
+/** One conversation message as logged: its role and its text (media as `[media]`). */
+export type AILogMessage = { role: string; content: string };
 
 export type AIHarnessDeps = {
   registry?: Pick<AIModelRegistry, 'resolve'>;
@@ -105,6 +112,8 @@ const defaultLogger: AICallLogger = async (entry) => {
     flowName: entry.flowName,
     parentId: entry.ownerUid,
     prompt: entry.prompt,
+    messages: entry.messages,
+    generationConfig: entry.config,
     response: entry.response,
     error: entry.error,
     startTime: entry.startTime,
@@ -168,6 +177,21 @@ function promptToLogText(prompt: string | Part[] | undefined, system?: string): 
   return parts.join('\n');
 }
 
+/** Longest text kept for one logged message (a Firestore document holds 1 MiB). */
+const MAX_LOG_MESSAGE_CHARS = 20_000;
+
+/** Conversation messages as log text, so the whole prompt a flow sent can be read back. */
+export function messagesToLog(messages: MessageData[] | undefined): AILogMessage[] | undefined {
+  if (!messages || messages.length === 0) return undefined;
+  return messages.map((message) => {
+    const text = (message.content ?? [])
+      .map((part) => (part.text !== undefined ? part.text : part.media ? '[media]' : ''))
+      .filter((t) => t.length > 0)
+      .join('\n');
+    return { role: message.role, content: text.length > MAX_LOG_MESSAGE_CHARS ? `${text.slice(0, MAX_LOG_MESSAGE_CHARS)}…[truncated]` : text };
+  });
+}
+
 export class AIHarness {
   private readonly registry: Pick<AIModelRegistry, 'resolve'>;
   private readonly generateFn: GenerateFn;
@@ -191,6 +215,9 @@ export class AIHarness {
       run: (model: ResolvedModel) => Promise<T>;
       /** Prompt text for the log entry. */
       logPrompt?: string;
+      /** Conversation and generation settings for the log entry. */
+      logMessages?: AILogMessage[];
+      logConfig?: Record<string, unknown>;
       /** Extra retry condition on top of transient errors. */
       retryAlso?: (error: unknown) => boolean;
     }
@@ -227,6 +254,8 @@ export class AIHarness {
       model: model.model,
       ownerUid: options.ownerUid ?? null,
       prompt: options.logPrompt ?? '',
+      ...(options.logMessages ? { messages: options.logMessages } : {}),
+      ...(options.logConfig && Object.keys(options.logConfig).length > 0 ? { config: options.logConfig } : {}),
       startTime,
       attempts,
       response: failure === undefined ? result : undefined,
@@ -251,6 +280,8 @@ export class AIHarness {
     const { result, model, attempts } = await this.call({
       ...options,
       logPrompt: promptToLogText(options.prompt, options.system),
+      logMessages: messagesToLog(options.messages),
+      logConfig: options.config,
       run: (resolved) =>
         this.generateFn({
           model: resolved.model,

@@ -18,6 +18,52 @@
 
 ### 2026-12-10
 
+#### `#73` - Sprint 1: story rules in every mode, personal details redacted, wider evaluation
+
+**Type**: Feature (creation safety, testing)
+
+**Summary**: Only the shared storyteller message told the model to avoid a child's dislikes; wizard,
+friends and adventure's compile step saw "Dislikes: spiders" as a bare profile line, and no prompt
+said what to do with a franchise character or a personal detail. The profile block every prompt
+carries now ends with three rules (`storyRules`, `context.ts`): the main child's dislikes are never
+included, mentioned or hinted at; characters that belong to someone else become original characters;
+no personal detail is written in. Friends gets them with `{{selectedCharacters}}`, so editable
+`storyGenerators` templates receive them too. Typed text has emails, phone numbers, postcodes,
+street addresses and a school named as the child's replaced by `[private detail]` before the mode
+sees it and before the turn is stored (`personal-details.ts`, in `submitTurn` and the evaluation).
+The evaluation summary gains deterministic `checks` (dislikes, franchise names, personal details,
+with where each was found; likes used), and presets `noah-7` and `ruby-10`. Re-reading the 12-10
+sessions with the checks: friends showed three of four children their own dislike.
+
+**Files**:
+- Created: `src/server/creation/personal-details.ts`, `src/server/creation/__tests__/personal-details.test.ts`
+- Modified: `src/server/creation/context.ts`, `src/server/creation/engines/friends.ts`,
+  `src/server/creation/service.ts`, `src/server/creation/eval/{session,personas}.ts`,
+  `src/server/creation/__tests__/{model-calls,eval}.test.ts`, `scripts/creation-eval.py`,
+  `docs/API.md`, `docs/SCHEMA.md`, `docs/SYSTEM_DESIGN.md`, `docs/testing/creation-eval/PLAN.md`,
+  `docs/CHANGES.md`
+
+#### `#73` - See the prompts: full AI request logging, prompts in the creation evaluation, quality plan
+
+**Type**: Feature (diagnostics, testing)
+
+**Summary**: A creation mode's score could not be traced to what the model was asked. Harness text
+calls logged only the system message and prompt, and freeplay and guided send the story so far as a
+conversation, so their `aiFlowLogs` entries showed almost none of the request. Every harness text
+call now also logs `messages` (each message as text, media as `[media]`, capped at 20,000
+characters) and `generationConfig` (temperature, maxOutputTokens). The creation evaluation returns,
+with each step, every model call it made (`calls`: system, prompt, conversation, settings, output or
+error); `calls` are not kept in the round-tripped session. `scripts/creation-eval.py` saves them per
+step and prints them with `prompts <run> [step]`. `docs/testing/creation-eval/PLAN.md` sets out the
+sprints that follow from the two campaigns.
+
+**Files**:
+- Created: `docs/testing/creation-eval/PLAN.md`
+- Modified: `src/server/ai/harness.ts`, `src/lib/ai-flow-logger.ts`,
+  `src/server/creation/eval/session.ts`, `scripts/creation-eval.py`,
+  `src/server/ai/__tests__/harness.test.ts`, `src/server/creation/__tests__/eval.test.ts`,
+  `docs/API.md`, `docs/SCHEMA.md`, `docs/SYSTEM_DESIGN.md`, `docs/CHANGES.md`
+
 #### `#72` - Creation evaluation: production campaign (`config: 'live'`)
 
 **Type**: Documentation (testing results)

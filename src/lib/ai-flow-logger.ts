@@ -11,6 +11,8 @@ type LogAIFlowParams = {
   prompt: string;
   /** Conversation messages passed to the AI (for multi-turn flows) */
   messages?: Array<{ role: string; content: string }>;
+  /** Generation settings the flow chose (temperature, maxOutputTokens, …) */
+  generationConfig?: Record<string, unknown> | null;
   response?: any;
   error?: any;
   startTime?: number;
@@ -47,6 +49,7 @@ export async function logAIFlow({
   parentId,
   prompt,
   messages,
+  generationConfig,
   response,
   error,
   startTime,
@@ -89,6 +92,9 @@ export async function logAIFlow({
     // Include conversation messages if provided (for multi-turn flows)
     if (messages && messages.length > 0) {
       logData.messages = messages;
+    }
+    if (generationConfig && Object.keys(generationConfig).length > 0) {
+      logData.generationConfig = generationConfig;
     }
 
     // Add retry information if this is a retry attempt
