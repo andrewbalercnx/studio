@@ -1,10 +1,10 @@
 {
-  "id": "draft-deep-ocean",
+  "id": "into-the-deep",
   "name": "Into the Deep",
   "shortDescription": "Pilot a submarine into the deep ocean, where something unknown is sending signals",
-  "ageFrom": 11,
+  "ageFrom": 10,
   "ageTo": 12,
-  "status": "draft",
+  "status": "live",
   "tags": [
     "sea",
     "science",
@@ -47,7 +47,10 @@
       "Real tension and stakes, but no gore, no deaths, no one left behind",
       "Dilemmas have a cost either way; do not make the right answer obvious",
       "Dialogue sounds like real people under pressure",
-      "Choices are decisions a team leader would weigh"
+      "Choices are decisions a team leader would weigh",
+      "At most one technical word per paragraph, explained in the same sentence (\"the hydrophone, an underwater microphone\")",
+      "Vary sentence length: some short and punchy, some longer, in paragraphs",
+      "Keep every character the same from start to end: the same name, the same kind of creature, and in the story until the end"
     ],
     "narrativeStyle": "Taut and vivid, like a good middle-grade thriller",
     "thematicElements": [

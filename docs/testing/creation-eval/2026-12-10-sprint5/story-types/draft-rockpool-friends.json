@@ -1,10 +1,10 @@
 {
-  "id": "draft-rockpool-friends",
+  "id": "rockpool-friends",
   "name": "Rockpool Friends",
   "shortDescription": "Splash by the sea and help a little crab find its way home",
   "ageFrom": 3,
-  "ageTo": 4,
-  "status": "draft",
+  "ageTo": 5,
+  "status": "live",
   "tags": [
     "sea",
     "gentle"
@@ -30,7 +30,7 @@
       {
         "id": "home",
         "label": "Home!",
-        "guidance": "The crab's home is found. Everyone is happy. Say goodbye with a wave."
+        "guidance": "The crab's home is found: say what it looks like (a shell, a gap under a rock) and show the crab going in. Everyone who came along is there. Say goodbye with a wave."
       }
     ]
   },
@@ -41,7 +41,8 @@
       "Repeat a little pattern the child can join in with",
       "Use sound words: splash, plip, swish",
       "No danger, no getting lost from grown-ups, no big waves",
-      "Each choice is three to six words, with a thing to picture"
+      "Each choice is three to six words, with a thing to picture",
+      "Keep every character the same from start to end: the same name, the same kind of creature, and in the story until the end"
     ],
     "narrativeStyle": "Warm, rhythmic and repetitive, like a picture book read aloud",
     "thematicElements": [
