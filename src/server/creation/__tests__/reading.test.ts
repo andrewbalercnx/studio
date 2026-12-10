@@ -16,6 +16,8 @@ describe('reading level by age', () => {
     expect(readingGuidance(5)).toContain('read aloud to a 5-year-old. About 8 words per sentence on average, and no sentence over 12 words');
     expect(readingGuidance(10)).toContain('read by a 10-year-old. About 12 words per sentence');
     expect(readingGuidance(null)).toContain('a young child');
+    expect(readingGuidance(8)).toContain('read by an 8-year-old');
+    expect(readingGuidance(11)).toContain('read by an 11-year-old');
     expect(readingGuidance(10)).toContain('questions and choices as well');
   });
 });
