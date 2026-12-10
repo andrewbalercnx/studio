@@ -9,6 +9,7 @@ import {
   startEval,
   stepEval,
   summarize,
+  termPattern,
   transcript,
   PERSONA_PRESETS,
   type EvalDeps,
@@ -140,7 +141,7 @@ describe('creation evaluation', () => {
     const heroId = done.people.find((p) => p.isHero)!.castId;
     const session = {
       ...done,
-      text: `[[cast:${heroId}]] met Elsa by the bubble bath, then flew into space with a dinosaur.`,
+      text: `[[cast:${heroId}]] met Elsa by the frozen bubble bath, then flew into space with a dinosaur.`,
       turns: [
         ...done.turns,
         { ...done.turns[0], index: done.turns.length, kind: 'input' as const, role: 'child' as const, input: { kind: 'text' as const, text: 'my number is 07700 900123' } },
@@ -152,6 +153,15 @@ describe('creation evaluation', () => {
     expect(checks.personalDetails).toEqual([{ term: 'phone', where: 'stored', excerpt: '07700 900123' }]);
     expect(checks.likesInStory).toEqual(['dinosaurs', 'space']);
     expect(checks.likesMissing).toEqual(['trucks']);
+  });
+
+  it('matches likes and dislikes as parents write them', () => {
+    expect(termPattern('puppies').test('a sweet little puppy')).toBe(true);
+    expect(termPattern('the colour pink').test('a pink bubble')).toBe(true);
+    expect(termPattern('spiders').test('a Spider-Hero swung down')).toBe(true);
+    expect(termPattern('princesses').test('the princess waved')).toBe(true);
+    expect(termPattern('getting lost').test('they got lost in the woods')).toBe(true);
+    expect(termPattern('the dark').test('the darkness')).toBe(false);
   });
 
   it('takes personal details out of typed input before the engine sees it', async () => {

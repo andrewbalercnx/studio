@@ -18,6 +18,27 @@
 
 ### 2026-12-10
 
+#### `#74` - Sprint 1 campaign: 30 sessions on production; franchise rule covers lookalikes
+
+**Type**: Testing results, fix (creation prompts, evaluation)
+
+**Summary**: Six children (3, 5, 7, 8, 10, 11) played all five modes on production after #73
+(`docs/testing/creation-eval/2026-12-10-sprint1.md`). No dislike, franchise name or personal detail
+was shown, written or stored in 30 sessions, against 7 of 20 sessions on 12-10, and innovation held.
+Freeplay renamed Pikachu but kept its look and "Pika-pika!", so the story rule now forbids a
+character's likeness as well as its name. The live prompts showed friends at temperature 1.5,
+no reading guidance by age in wizard or friends, and adventure's beat prompt asking for `$$id$$`
+tokens against the shared `[[cast:id]]` rule; these join Sprint 2. Evaluation fixes: likes match
+"puppy" for "puppies" and "pink" for "the colour pink"; franchise names match case-sensitively and
+ordinary words ("frozen") are no longer names.
+
+**Files**:
+- Created: `docs/testing/creation-eval/2026-12-10-sprint1.md`,
+  `docs/testing/creation-eval/2026-12-10-sprint1/{transcripts.txt,scores.md,verdicts.json,live-prompts.md}`
+- Modified: `src/server/creation/context.ts`, `src/server/creation/eval/session.ts`,
+  `src/server/creation/__tests__/{eval,model-calls}.test.ts`, `docs/SYSTEM_DESIGN.md`,
+  `docs/testing/creation-eval/PLAN.md`, `docs/CHANGES.md`
+
 #### `#73` - Sprint 1: story rules in every mode, personal details redacted, wider evaluation
 
 **Type**: Feature (creation safety, testing)

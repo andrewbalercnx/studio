@@ -346,7 +346,7 @@ export function storyRules(ctx: Pick<StoryContext, 'hero'>): string {
     );
   }
   lines.push(
-    '- Characters from books, films, TV, games or toys that belong to someone else (a princess, superhero or game character the child names) are never written by name. Make up an original character with the same spirit and a new name, and keep using that character.',
+    '- Characters from books, films, TV, games or toys that belong to someone else (a princess, superhero or game character the child names) are never used, by name or by likeness. Make up an original character who shares only the broad idea ("an ice princess", "a hero who climbs walls") with a new name, a different look and no catchphrase or signature from the original, and keep using that character.',
     '- Never write an address, phone number, email, school or any other personal detail into the story. If the child gives one, leave it out without comment.'
   );
   return `**STORY RULES (apply to every question, choice and line of the story):**\n${lines.join('\n')}`;
