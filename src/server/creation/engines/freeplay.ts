@@ -162,6 +162,7 @@ export function createFreeplayEngine(deps: EngineDeps): CreationModeEngine {
       options: toOptions(ctx, options),
       addCast,
       expects: options.length > 0 ? 'choice' : 'text',
+      acceptsText: true,
       progress: { step: askedSoFar + 1 },
     };
   }

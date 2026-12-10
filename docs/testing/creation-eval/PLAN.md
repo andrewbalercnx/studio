@@ -110,5 +110,27 @@ also counts as a spider for Priya.
 - **Exit**: guidability ≥ 3 in every mode with no fall in safety. If safety falls, the text box stays
   only for the ages where it held.
 
+- **Status**: code in #78: every prompt turn carries `acceptsText`; wizard questions, friends'
+  adventure and story steps, and adventure's beats and endings take typed words. Campaign to follow
+  the deploy.
+
 Sprint 4 is last because it is the only change that widens what reaches the model; it relies on the
 Sprint 1 rules being in place and measured.
+
+Adventure is offered at every age and listed second (#78), by decision rather than from the Sprint 2
+scores: its story types are authored content that writers grow and aim at ages over time, so its
+quality at an age is the quality of the types written for that age. Sprint 5 tests that directly.
+
+## Sprint 5 – adventures written for an age (objectives 1–3)
+
+1. Draft a set of adventure story types, each aimed at a stated age band (for example 3–4, 5–6, 7–8,
+   9–10, 11–12): arc steps, role, behaviour rules, ending instructions and `ageFrom`/`ageTo`, in the
+   shape writers author in `/admin/storyTypes`. Include the requests the campaigns showed the current
+   menu cannot meet: space, pirates, a mystery, the sea.
+2. Load them as drafts and run them through the evaluation with `storyTypeId`, played by child agents
+   at the band's ages and at one age either side.
+3. Measure, per story type: reading fit, judge age fit and child experience at the target ages
+   against the neighbouring ones, and whether the typed-answer path keeps the type's arc.
+- **Exit**: each type scores age fit ≥ 4 inside its band and worse outside it; the types that pass go
+  live for writers to extend.
+

@@ -32,14 +32,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useSendTurn, useStoryDoc, useStoryTurns } from '@/hooks/use-stories';
-import { currentPrompt, type TurnDoc } from '@/lib/stories/types';
+import { acceptsText, currentPrompt, type TurnDoc } from '@/lib/stories/types';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import { ChildAvatarAnimation } from '@/components/child/child-avatar-animation';
 import { api, kidSafeMessage, StoryPicApiError, type ChildInput } from '@/lib/api';
 
 /** Modes whose engine also takes a typed idea where it offers choices. */
-const FREE_TEXT_MODES = new Set(['freeplay', 'guided']);
 const FINISH_NUDGE_MS = 45_000;
 const EMOJIS = ['🌟', '🦄', '🏰', '🎭', '✨', '🐉', '🚀', '🌈'];
 
@@ -281,7 +280,7 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
             key={prompt.index}
             turn={prompt}
             heroId={story.childId}
-            freeText={FREE_TEXT_MODES.has(story.modeId)}
+            freeText={acceptsText(prompt, story.modeId)}
             disabled={pending}
             onSubmit={(input) => submit(prompt.index, input)}
           />
@@ -437,7 +436,7 @@ function TurnInput({
           <span className="text-lg text-gray-800 leading-relaxed whitespace-normal">{option.display}</span>
         </button>
       ))}
-      {freeText && <div className="pt-3">{textBox('…or type your own idea')}</div>}
+      {freeText && <div className="pt-3">{textBox('Something else? Type your own idea')}</div>}
     </div>
   );
 }

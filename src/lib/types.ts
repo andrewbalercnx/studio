@@ -1994,6 +1994,7 @@ export type StoryGenerator = {
   ageTo?: number | null;
   recommendFrom?: number | null;
   recommendTo?: number | null;
+  listSecond?: boolean; // listed straight after the recommended mode (default: adventure)
 
   // Background music (optional, extended config)
   backgroundMusic?: StoryGeneratorBackgroundMusic;

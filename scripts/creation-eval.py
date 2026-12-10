@@ -94,7 +94,7 @@ def show(result):
     joined = f"  [joined: {', '.join(t['joined'])}]" if t['joined'] else ''
     prog = f" (step {t['progress']['step']}/{t['progress']['of']})" if t.get('progress') else ''
     print(f"PROMPT{prog}: {t['prompt']}{joined}")
-    print(f"expects: {t['expects']}")
+    print(f"expects: {t['expects']}" + (' (or type your own: say)' if t.get('acceptsText') and t['expects'] != 'text' else ''))
     for o in t['options'] or []:
         print(f"  {o['id']}) {o['text']}{' (preselected)' if o['preselected'] else ''}")
 

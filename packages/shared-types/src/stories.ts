@@ -60,6 +60,8 @@ export type StoryTurnView = {
   promptDisplay: string | null;
   options: TurnOptionView[] | null;
   expects: TurnExpects | null;
+  /** Show a "type your own" box: with the options ("something else…"), or alone when `expects` is `text`. */
+  acceptsText: boolean;
   progress: { step: number; of: number | null } | null;
   inputDisplay: string | null;
   addedCast: string[];

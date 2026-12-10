@@ -295,6 +295,8 @@ export type EvalTurnView = {
   prompt: string | null;
   options: Array<{ id: string; text: string; preselected: boolean }> | null;
   expects: StoryTurn['expects'];
+  /** The child may type their own answer besides the options. */
+  acceptsText: boolean;
   progress: StoryTurn['progress'];
   /** Display names of people who joined the cast with this turn. */
   joined: string[];
@@ -325,6 +327,7 @@ function lastPrompt(session: EvalSession): EvalTurnView | null {
     prompt: turn.promptDisplay,
     options: turn.options?.map((o) => ({ id: o.id, text: o.display, preselected: o.preselected })) ?? null,
     expects: turn.expects,
+    acceptsText: turn.acceptsText ?? turn.expects === 'text',
     progress: turn.progress,
     joined: turn.addedCast.map((id) => nameOf(session, id)),
   };

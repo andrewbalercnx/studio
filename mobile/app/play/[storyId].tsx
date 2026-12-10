@@ -24,7 +24,6 @@ import {
 } from '../../src/contexts/ApiClientContext';
 
 /** Modes whose engine also takes a typed idea where it offers choices. */
-const FREE_TEXT_MODES = new Set(['freeplay', 'guided']);
 const RETRY_DELAYS_MS = [1500, 3000, 5000, 8000];
 const POLL_MS = 2500;
 
@@ -319,13 +318,13 @@ export default function PlayScreen() {
                       <Text style={styles.choiceText}>{option.display}</Text>
                     </TouchableOpacity>
                   ))}
-                {(expects === 'text' || FREE_TEXT_MODES.has(story.modeId)) && (
+                {(expects === 'text' || prompt?.acceptsText) && (
                   <View style={styles.textInputContainer}>
                     <TextInput
                       style={styles.textInput}
                       value={text}
                       onChangeText={setText}
-                      placeholder={expects === 'text' ? 'Type your idea here…' : '…or type your own idea'}
+                      placeholder={expects === 'text' ? 'Type your idea here…' : 'Something else? Type your own idea'}
                       maxLength={500}
                       multiline
                     />

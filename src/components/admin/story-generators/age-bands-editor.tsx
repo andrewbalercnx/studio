@@ -4,11 +4,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { DEFAULT_AGE_BANDS, NO_AGE_BANDS, type ModeAgeBands } from '@/lib/creation-mode-ages';
 import type { StoryGenerator } from '@/lib/types';
 
-const FIELDS: Array<{ key: keyof ModeAgeBands; label: string }> = [
+type AgeKey = Exclude<keyof ModeAgeBands, 'listSecond'>;
+
+const FIELDS: Array<{ key: AgeKey; label: string }> = [
   { key: 'ageFrom', label: 'Offered from age' },
   { key: 'ageTo', label: 'Offered up to age' },
   { key: 'recommendFrom', label: 'Recommended from age' },
@@ -19,8 +22,14 @@ const FIELDS: Array<{ key: keyof ModeAgeBands; label: string }> = [
 function effective(generator: StoryGenerator): ModeAgeBands {
   const defaults = DEFAULT_AGE_BANDS[generator.id] ?? NO_AGE_BANDS;
   const raw = generator as unknown as Record<string, unknown>;
-  const pick = (key: keyof ModeAgeBands) => (key in raw ? (typeof raw[key] === 'number' ? (raw[key] as number) : null) : defaults[key]);
-  return { ageFrom: pick('ageFrom'), ageTo: pick('ageTo'), recommendFrom: pick('recommendFrom'), recommendTo: pick('recommendTo') };
+  const pick = (key: AgeKey) => (key in raw ? (typeof raw[key] === 'number' ? (raw[key] as number) : null) : defaults[key]);
+  return {
+    ageFrom: pick('ageFrom'),
+    ageTo: pick('ageTo'),
+    recommendFrom: pick('recommendFrom'),
+    recommendTo: pick('recommendTo'),
+    listSecond: typeof raw.listSecond === 'boolean' ? raw.listSecond : defaults.listSecond,
+  };
 }
 
 const asText = (value: number | null) => (value === null ? '' : String(value));
@@ -33,12 +42,13 @@ const asText = (value: number | null) => (value === null ? '' : String(value));
 export function AgeBandsEditor({ generator, onSave }: { generator: StoryGenerator; onSave: (bands: ModeAgeBands) => Promise<void> }) {
   const { toast } = useToast();
   const current = useMemo(() => effective(generator), [generator]);
-  const [values, setValues] = useState<Record<keyof ModeAgeBands, string>>({
+  const [values, setValues] = useState<Record<AgeKey, string>>({
     ageFrom: asText(current.ageFrom),
     ageTo: asText(current.ageTo),
     recommendFrom: asText(current.recommendFrom),
     recommendTo: asText(current.recommendTo),
   });
+  const [listSecond, setListSecond] = useState(current.listSecond);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -48,15 +58,17 @@ export function AgeBandsEditor({ generator, onSave }: { generator: StoryGenerato
       recommendFrom: asText(current.recommendFrom),
       recommendTo: asText(current.recommendTo),
     });
+    setListSecond(current.listSecond);
   }, [current]);
 
-  const hasChanges = FIELDS.some(({ key }) => values[key] !== asText(current[key]));
+  const hasChanges = FIELDS.some(({ key }) => values[key] !== asText(current[key])) || listSecond !== current.listSecond;
 
   const save = async () => {
-    const bands = Object.fromEntries(
+    const ages = Object.fromEntries(
       FIELDS.map(({ key }) => [key, values[key].trim() === '' ? null : Math.max(0, Math.round(Number(values[key])))])
-    ) as ModeAgeBands;
-    if (Object.values(bands).some((v) => v !== null && !Number.isFinite(v))) {
+    ) as Record<AgeKey, number | null>;
+    const bands: ModeAgeBands = { ...ages, listSecond };
+    if (Object.values(ages).some((v) => v !== null && !Number.isFinite(v))) {
       toast({ title: 'Error', description: 'Ages must be whole numbers.', variant: 'destructive' });
       return;
     }
@@ -93,6 +105,13 @@ export function AgeBandsEditor({ generator, onSave }: { generator: StoryGenerato
             />
           </div>
         ))}
+      </div>
+      <div className="flex items-center justify-between max-w-md p-3 rounded-lg border bg-muted/30">
+        <div className="space-y-0.5">
+          <Label htmlFor={`listSecond-${generator.id}`}>List second</Label>
+          <p className="text-xs text-muted-foreground">Shown straight after the recommended mode wherever it is offered.</p>
+        </div>
+        <Switch id={`listSecond-${generator.id}`} checked={listSecond} onCheckedChange={setListSecond} />
       </div>
       <Button onClick={save} disabled={!hasChanges || saving}>
         {saving && <LoaderCircle className="h-4 w-4 animate-spin mr-2" />}

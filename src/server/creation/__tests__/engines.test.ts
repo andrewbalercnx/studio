@@ -215,3 +215,54 @@ describe('adventure', () => {
     await expect(start('wizard', { storyTypeId: 'quest' })).rejects.toMatchObject({ status: 400 });
   });
 });
+
+describe("the child's own words in every mode (Sprint 4)", () => {
+  const say = (storyId: string, text: string) => submitTurn(bench.services, p1, storyId, { input: { kind: 'text', text }, idempotencyKey: key() });
+
+  it('freeplay and guided say so on every turn', async () => {
+    expect((await start('freeplay')).turn.acceptsText).toBe(true);
+    expect((await start('guided')).turn.acceptsText).toBe(true);
+  });
+
+  it('wizard: every question takes a typed answer, which reaches the story', async () => {
+    const created = await start('wizard');
+    expect(created.turn.acceptsText).toBe(true);
+    await say(created.storyId, 'on a big red boat');
+    for (let i = 0; i < 3; i++) await choose(created.storyId, 'A');
+    expect((await finished(created.storyId)).text).toContain('on a big red boat');
+  });
+
+  it('friends: the cast is picked, then the adventure and the story can be typed', async () => {
+    const created = await start('friends');
+    expect(created.turn.acceptsText).toBe(false);
+    await expect(say(created.storyId, 'everyone')).rejects.toMatchObject({ code: 'INPUT_NOT_EXPECTED' });
+    const scenarios = await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'castPick', castIds: ['c2'] }, idempotencyKey: key() });
+    expect(scenarios.turn.acceptsText).toBe(true);
+    const synopses = await say(created.storyId, 'a picnic on the moon');
+    expect(synopses.turn.acceptsText).toBe(true);
+    let story = await stories.using(bench.db).require(created.storyId);
+    expect(story.modeState).toMatchObject({ selectedScenarioId: 'own' });
+    expect((story.modeState.scenarios as Array<{ id: string; description: string }>).find((s) => s.id === 'own')?.description).toBe('a picnic on the moon');
+    const done = await say(created.storyId, 'the moon cheese is missing');
+    expect(done.turn.kind).toBe('done');
+    story = await finished(created.storyId);
+    expect(story).toMatchObject({ status: 'complete', title: 'My own story' });
+  });
+
+  it('adventure: the story type is a choice; beats and the ending take typed words', async () => {
+    const created = await start('adventure');
+    expect(created.turn.acceptsText).toBe(false);
+    await expect(say(created.storyId, 'space!')).rejects.toMatchObject({ code: 'INPUT_NOT_EXPECTED' });
+    let reply = await choose(created.storyId, 'quest');
+    expect(reply.turn.acceptsText).toBe(true);
+    reply = await say(created.storyId, 'Emma builds a rocket');
+    expect(reply.turn.progress).toEqual({ step: 2, of: 4 });
+    reply = await choose(created.storyId, 'A');
+    reply = await say(created.storyId, 'they ride a comet');
+    expect(reply.turn).toMatchObject({ promptDisplay: 'How should the story end?', acceptsText: true });
+    reply = await say(created.storyId, 'Everyone has a party on the moon.');
+    expect(reply.turn.kind).toBe('done');
+    const story = await finished(created.storyId);
+    expect(story.text!.endsWith('Everyone has a party on the moon.')).toBe(true); // TEST_MODE compile keeps the draft
+  });
+});

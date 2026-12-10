@@ -12,7 +12,7 @@ import type { MessageData } from 'genkit';
 import { ageDescription, formatStoryContext, normalizeText, type StoryContext } from '../context';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, Turn } from '../engine';
 import { castToken } from '../tokens';
-import { chosenOption, fillTemplate, generate, modePrompt, toOptions } from './shared';
+import { fillTemplate, generate, inputWords, modePrompt, toOptions } from './shared';
 
 export const WIZARD_QUESTIONS = 4;
 
@@ -114,6 +114,7 @@ export function createWizardEngine(deps: EngineDeps): CreationModeEngine {
       prompt: normalizeText(ctx, output.question),
       options: toOptions(ctx, output.choices.map((c, i) => ({ id: LETTERS[i], text: c.text }))),
       expects: 'choice',
+      acceptsText: true,
       progress: { step: answers.length + 1, of: WIZARD_QUESTIONS },
     };
   }
@@ -143,9 +144,10 @@ export function createWizardEngine(deps: EngineDeps): CreationModeEngine {
       return ask(ctx, []);
     },
     async respond(ctx, input: ChildInput) {
-      const option = chosenOption(ctx, input);
+      // A choice, or the child's own answer typed instead ("something else…").
+      const answer = inputWords(ctx, input);
       const question = [...ctx.turns].reverse().find((t) => t.kind === 'prompt')?.prompt ?? '';
-      const answers = [...answersOf(ctx), { question, answer: option.text }];
+      const answers = [...answersOf(ctx), { question, answer }];
       ctx.modeState.answers = answers;
       return answers.length >= WIZARD_QUESTIONS ? write(ctx, answers) : ask(ctx, answers);
     },

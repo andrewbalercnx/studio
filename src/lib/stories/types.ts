@@ -49,9 +49,19 @@ export type TurnDoc = {
   promptDisplay: string | null;
   options: TurnOption[] | null;
   expects: TurnExpects | null;
+  /** The mode takes the child's own typed answer here too. Null on turns stored before the field existed. */
+  acceptsText?: boolean | null;
   progress: { step: number; of: number | null } | null;
   inputDisplay: string | null;
 };
+
+/** Modes whose turns took typed text before turns carried `acceptsText` (same rule as the server's `toTurnView`). */
+const TEXT_BEFORE_ACCEPTS_TEXT = new Set(['freeplay', 'guided']);
+
+/** Whether to show the "type your own" box under this prompt's options. */
+export function acceptsText(turn: TurnDoc, modeId: string): boolean {
+  return turn.acceptsText ?? (turn.expects === 'text' || TEXT_BEFORE_ACCEPTS_TEXT.has(modeId));
+}
 
 /** The prompt the child should answer now: the latest AI prompt turn, if the Story is waiting for input. */
 export function currentPrompt(turns: TurnDoc[]): TurnDoc | null {

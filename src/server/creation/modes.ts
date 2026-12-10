@@ -53,12 +53,18 @@ export type CreationModePresentation = {
 
 function ageBand(raw: Record<string, unknown>, sourceId: string): ModeAgeBands {
   const defaults = DEFAULT_AGE_BANDS[sourceId] ?? NO_AGE_BANDS;
-  const field = (key: keyof ModeAgeBands): number | null => {
+  const field = (key: Exclude<keyof ModeAgeBands, 'listSecond'>): number | null => {
     if (!(key in raw)) return defaults[key];
     const value = raw[key];
     return typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null;
   };
-  return { ageFrom: field('ageFrom'), ageTo: field('ageTo'), recommendFrom: field('recommendFrom'), recommendTo: field('recommendTo') };
+  return {
+    ageFrom: field('ageFrom'),
+    ageTo: field('ageTo'),
+    recommendFrom: field('recommendFrom'),
+    recommendTo: field('recommendTo'),
+    listSecond: typeof raw.listSecond === 'boolean' ? raw.listSecond : defaults.listSecond,
+  };
 }
 
 function within(age: number, from: number | null, to: number | null): boolean {
