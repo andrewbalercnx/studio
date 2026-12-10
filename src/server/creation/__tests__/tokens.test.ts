@@ -36,3 +36,22 @@ describe('cast tokens', () => {
     );
   });
 });
+
+describe('model text hygiene', () => {
+  it('turns literal \\n and \\" from a model into a paragraph break and a quote', () => {
+    expect(normalizeModelText('One.\\n\\nTwo said \\"hi\\".', resolve)).toBe('One.\n\nTwo said "hi".');
+  });
+
+  it('"a friend" starting a sentence is capitalised', () => {
+    expect(normalizeModelText('$$zzzzzzzzzzzzzzzzzz$$ waved. Then $$zzzzzzzzzzzzzzzzzz$$ ran.', resolve)).toBe('A friend waved. Then a friend ran.');
+    expect(renderCastTokens('Hi.\n[[cast:zz]] came.', () => null)).toBe('Hi.\nA friend came.');
+  });
+
+  it('a long id with its prefix dropped resolves to the one roster id it ends', async () => {
+    const { tokenResolver } = await import('../context');
+    const person = (castId: string, displayName: string) => ({ castId, displayName }) as never;
+    const ctx = { roster: [person('evp_bbadc32e843c5e252439', 'Captain Gull'), person('c1', 'Emma')], hero: person('c1', 'Emma') };
+    expect(tokenResolver(ctx)('bbadc32e843c5e252439')).toBe('evp_bbadc32e843c5e252439');
+    expect(tokenResolver(ctx)('252439')).toBeNull(); // too short to be sure
+  });
+});

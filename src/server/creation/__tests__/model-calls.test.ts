@@ -175,3 +175,51 @@ describe('model calls (no TEST_MODE)', () => {
     expect(synopsisCall.prompt).toContain('Emma went to the moon and back.'); // names resolved for the summary
   });
 });
+
+describe('reading level (no TEST_MODE)', () => {
+  const HARD =
+    '$$c1$$ contemplated the extraordinarily magnificent, unfathomably luminous constellation, deliberating meticulously regarding its astronomical significance, its unprecedented brilliance and the considerable implications of humanity’s comprehension of celestial phenomena, before eventually, reluctantly, returning home.';
+  const EASY = '[[cast:c1]] looked up at the stars. They were so bright! Then [[cast:c1]] went home to bed.';
+
+  async function finishGuided(finalStory: string): Promise<string> {
+    bench.ai.respond('guided.respond', { question: 'Go?', options: [], isStoryComplete: false, finalStory: '', questionPhase: 'opening' });
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'guided', idempotencyKey: key() });
+    bench.ai.respond('guided.respond', { question: '', options: [], isStoryComplete: true, finalStory, questionPhase: 'complete' });
+    bench.ai.respond('story.finish.synopsis', 'Emma looks at the stars');
+    bench.ai.respond('story.finish.title', 'Stars');
+    await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'text', text: 'Stars!' }, idempotencyKey: key() });
+    await bench.drain();
+    return (await stories.using(bench.db).require(created.storyId)).text ?? '';
+  }
+
+  it('every story prompt carries the reading level for the child\'s age', async () => {
+    bench.ai.respond('guided.respond', { question: 'Go?', options: [], isStoryComplete: false, finalStory: '', questionPhase: 'opening' });
+    await createStory(bench.services, p1, { childId: 'c1', modeId: 'guided', idempotencyKey: key() });
+    const system = String((bench.ai.mock.calls[0][0] as Record<string, unknown>).system);
+    expect(system).toContain('READING LEVEL: write to be read aloud to a 6-year-old. About 8 words per sentence');
+    expect(system).not.toContain('challenging vocabulary');
+  });
+
+  it('a finished story above the band gets one simplify pass, kept when easier and every token survives', async () => {
+    bench.ai.respond('creation.simplify', { storyText: EASY });
+    expect(await finishGuided(HARD)).toBe(EASY);
+    const call = bench.ai.mock.calls.find(([o]) => (o as { flowName: string }).flowName === 'creation.simplify')![0] as { prompt: string };
+    expect(call.prompt).toContain('The main child is 6 years old.');
+    expect(call.prompt).toContain('Keep every event, character, name and the ending');
+  });
+
+  it('a rewrite that drops a cast token leaves the original', async () => {
+    bench.ai.respond('creation.simplify', { storyText: 'Someone looked up at the stars. They were so bright! Then they went home.' });
+    expect(await finishGuided(HARD)).toBe(HARD.replace('$$c1$$', '[[cast:c1]]'));
+  });
+
+  it('a failed simplify call leaves the original and the story still completes', async () => {
+    bench.ai.respond('creation.simplify', new Error('upstream 500'));
+    expect(await finishGuided(HARD)).toBe(HARD.replace('$$c1$$', '[[cast:c1]]'));
+  });
+
+  it('a story already at the level is not rewritten', async () => {
+    await finishGuided('$$c1$$ went to the moon and back. It was fun.');
+    expect(bench.ai.mock.calls.some(([o]) => (o as { flowName: string }).flowName === 'creation.simplify')).toBe(false);
+  });
+});

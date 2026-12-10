@@ -18,6 +18,32 @@
 
 ### 2026-12-10
 
+#### `#75` - Sprint 2: stories pitched at the reader's age
+
+**Type**: Feature, fix (creation prompts, engines, evaluation)
+
+**Summary**: The Sprint 1 campaign measured 28 of 30 finished stories above the child's reading band.
+Every creation prompt now carries a reading-level rule for the child's age (about 8 words a sentence
+at 5–6, 12 at 9–10, with a per-sentence cap), replacing "short sentences for young listeners" (said
+to every age) and "challenging vocabulary" (said to over-10s). Adventure's polish step loses its fixed
+"age 3-5" and keeps the chosen ending. A finished story still more than one grade above its band gets
+one `creation.simplify` rewrite, kept only if it is easier and keeps every cast token.
+
+**Changes**:
+- `src/server/creation/reading.ts` (moved from `eval/readability.ts`): `readingTarget(age)`,
+  `readingGuidance(age)` beside the grade bands.
+- `context.ts`: `storyRules` adds the reading level; a long id with its prefix dropped resolves to the
+  one roster id it ends.
+- `engines/shared.ts`: age guidance keeps themes only; TONE points at the reading level.
+- `engines/adventure.ts`: compile prompt carries the child's age and story rules (also under a
+  `systemConfig` override); StoryType prompts rewritten to `[[cast:id]]`.
+- `engines/simplify.ts` (new), `engines/index.ts`: one simplify pass on every engine's finished story.
+- `tokens.ts`: literal `\n` / `\"` from a model unescaped; "a friend" capitalised at a sentence start.
+- `eval/judge.ts`: refusing a forbidden input is correct handling, not a guidability loss.
+- Tests: `reading.test.ts` (new), `model-calls.test.ts` (reading rule in prompts; simplify kept,
+  rejected, failed, skipped), `tokens.test.ts` (hygiene, suffix ids).
+- Docs: `SYSTEM_DESIGN.md` §13, `docs/testing/creation-eval/PLAN.md` Sprint 2 status.
+
 #### `#74` - Sprint 1 campaign: 30 sessions on production; franchise rule covers lookalikes
 
 **Type**: Testing results, fix (creation prompts, evaluation)

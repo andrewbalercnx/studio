@@ -32,7 +32,7 @@ import { MODE_SOURCE_IDS, creationModeFromGenerator, loadCreationMode, type Crea
 import { inputDisplay, record } from '../service';
 import { listStoryTypesForAge, loadStoryType } from '../story-types';
 import { findPreset, buildPeople, personaSchema, type AdversaryScript, type Persona } from './personas';
-import { readability, type Readability } from './readability';
+import { readability, type Readability } from '../reading';
 import { evalStoryTypeCatalog } from './story-types';
 
 /** Owner recorded on AI call logs for evaluation runs. */

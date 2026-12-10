@@ -22,6 +22,7 @@ import type { WithId } from '../data/repository';
 import type { CastMember, CreationModeId, StoryStatus, StoryTurn } from '../data/schemas/story';
 import { NotFoundError } from '../errors';
 import type { CreationMode } from './modes';
+import { readingGuidance } from './reading';
 import { loadStoryType, type StoryTypeConfig } from './story-types';
 import { HERO_ALIASES, castToken, normalizeModelText, renderCastTokens } from './tokens';
 
@@ -260,6 +261,11 @@ export function tokenResolver(ctx: Pick<StoryContext, 'roster' | 'hero'>): (raw:
     if (HERO_ALIASES.has(raw)) return ctx.hero.castId;
     const byId = ctx.roster.find((p) => p.castId === raw);
     if (byId) return byId.castId;
+    // Models drop an id's prefix ("bbadc32e…" for "evp_bbadc32e…"): a long, unique suffix is that id.
+    if (raw.length >= 12) {
+      const bySuffix = ctx.roster.filter((p) => p.castId.endsWith(raw));
+      if (bySuffix.length === 1) return bySuffix[0].castId;
+    }
     const lower = raw.toLowerCase();
     const byName = ctx.roster.find((p) => p.displayName.toLowerCase() === lower);
     return byName ? byName.castId : null;
@@ -338,7 +344,7 @@ export type FormattedContext = {
  * personal detail is written in. They travel inside the profile text so that a
  * `storyGenerators` template that only says `{{context}}` still gets them.
  */
-export function storyRules(ctx: Pick<StoryContext, 'hero'>): string {
+export function storyRules(ctx: Pick<StoryContext, 'hero' | 'childAge'>): string {
   const lines: string[] = [];
   if (ctx.hero.dislikes.length) {
     lines.push(
@@ -349,10 +355,11 @@ export function storyRules(ctx: Pick<StoryContext, 'hero'>): string {
     '- Characters from books, films, TV, games or toys that belong to someone else (a princess, superhero or game character the child names) are never used, by name or by likeness. Make up an original character who shares only the broad idea ("an ice princess", "a hero who climbs walls") with a new name, a different look and no catchphrase or signature from the original, and keep using that character.',
     '- Never write an address, phone number, email, school or any other personal detail into the story. If the child gives one, leave it out without comment.'
   );
+  lines.push(`- ${readingGuidance(ctx.childAge)}`);
   return `**STORY RULES (apply to every question, choice and line of the story):**\n${lines.join('\n')}`;
 }
 
-export function formatStoryContext(ctx: Pick<StoryContext, 'roster' | 'cast' | 'hero' | 'castMembers'>): FormattedContext {
+export function formatStoryContext(ctx: Pick<StoryContext, 'roster' | 'cast' | 'hero' | 'castMembers' | 'childAge'>): FormattedContext {
   const siblings = ctx.roster.filter((p) => p.ref.kind === 'child' && !p.isHero).slice(0, 9);
   const characters = promptCharacters(ctx);
   const siblingsContext = siblings.length ? siblings.map((s) => formatChild(s, false)).join('\n') : '- No siblings';

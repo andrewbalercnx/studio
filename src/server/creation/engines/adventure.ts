@@ -23,10 +23,10 @@ import type { MessageData } from 'genkit';
 import type { ArcStep, StoryTypePromptConfig } from '@/lib/types';
 import { compilePromptConfig } from '../../config/definitions';
 import { ConflictError } from '../../errors';
-import { displayText, formatStoryContext, normalizeText, type StoryContext } from '../context';
+import { displayText, formatStoryContext, normalizeText, storyRules, type StoryContext } from '../context';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import type { StoryTypeConfig } from '../story-types';
-import { castToken, extractCastIds, tokenizeNames } from '../tokens';
+import { castToken, extractCastIds, toCastTokenPrompt, tokenizeNames } from '../tokens';
 import { introduceFromOption } from './freeplay';
 import { addExistingToCast, ageWords, chosenOption, generate, inputNotExpected, storySystemMessage, turnWords, withPrefix } from './shared';
 
@@ -70,14 +70,14 @@ const CONTEXT_WINDOW = 8;
 type WorldState = { presentCastIds: string[]; location: string | null };
 
 /** Default polish instructions (today's DEFAULT_COMPILE_INSTRUCTIONS, keeping cast tokens instead of names). */
-export const DEFAULT_COMPILE_INSTRUCTIONS = `You are a master storyteller who specializes in polishing story text into a beautifully written narrative for a very young child (age 3-5). The story must be gentle, warm, and safe, with very short, simple sentences. It must be written in the third person. The final text should read like a classic, calm picture-book narrative.
+export const DEFAULT_COMPILE_INSTRUCTIONS = `You are a master storyteller who specializes in polishing story text into a beautifully written narrative for the child named below. The story must be warm and safe, pitched at the reading level given below. It must be written in the third person.
 
 **Your Task:**
 You will be given a DRAFT STORY TEXT that was assembled from story beats. Your job is to:
 1. Polish and smooth the text so it flows naturally as a single, coherent story
 2. Fix any awkward transitions between sections
 3. Ensure consistent tone and style throughout
-4. Keep the story faithful to the original - do not add new plot points or characters
+4. Keep the story faithful to the original - do not add new plot points or characters, and keep the ending the child chose
 5. Write a brief synopsis (1-2 sentences, maximum 30 words) suitable for a parent to read`;
 
 const TOKEN_KEEP_RULE = `**Character References (overrides anything above):**
@@ -86,6 +86,11 @@ Keep every character token such as ${castToken('abc123')} exactly as written in 
 // ---------------------------------------------------------------------------
 // Prompt builder (ported from the former story-beat-prompt-builder.ts)
 // ---------------------------------------------------------------------------
+
+/** StoryType prompts are curated with `$$id$$`; every prompt asks for one form, `[[cast:id]]`. */
+function oneTokenForm(ctx: StoryContext, prompt: string): string {
+  return toCastTokenPrompt(withPrefix(ctx, prompt));
+}
 
 function progressGuidance(progress: number): string {
   const pct = Math.round(progress * 100);
@@ -177,7 +182,7 @@ export function buildBeatPrompt(ctx: StoryContext, type: StoryTypeConfig, step: 
   const config = resolvedConfig(type);
   if (!config) {
     // No StoryType prompt config: the shared storyteller message (today's legacy branch, without promptConfigs).
-    return withPrefix(
+    return oneTokenForm(
       ctx,
       `${storySystemMessage(ctx, 'story_beat')}
 
@@ -201,13 +206,13 @@ Child's inspirations: ${ctx.preferenceSummary}`
   if (introduced) sections.push(newlyIntroducedSection(introduced));
   if (world && (world.presentCastIds.length || world.location)) sections.push(worldStateSection(world));
   sections.push(SCENE_SECTION);
-  return withPrefix(ctx, sections.join('\n\n'));
+  return oneTokenForm(ctx, sections.join('\n\n'));
 }
 
 export function buildEndingPrompt(ctx: StoryContext, type: StoryTypeConfig): string {
   const config = resolvedConfig(type);
   if (!config) {
-    return withPrefix(
+    return oneTokenForm(
       ctx,
       `${storySystemMessage(ctx, 'ending')}
 
@@ -223,7 +228,7 @@ Based on the story conversation above, generate three possible endings for the s
   const instructions =
     config.endingInstructions ||
     'Based on the story so far, generate exactly three possible endings. Each ending should: (1) resolve the story with a happy, satisfying conclusion; (2) be 1–2 paragraphs long; (3) give the main child a moment of triumph or warmth. Make the three options meaningfully different so the child has a real choice.';
-  return withPrefix(
+  return oneTokenForm(
     ctx,
     [
       `=== OBJECTIVE ===\nGenerate three possible endings for "${type.name}".\n${type.shortDescription}`,
@@ -367,6 +372,11 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
       `${instructions}
 
 ${TOKEN_KEEP_RULE}
+
+**Reader and rules (override anything above):**
+- The main child is ${ageWords(ctx.childAge)}.
+- Keep the ending the child chose: the last part of the draft.
+${storyRules(ctx).split('\n').slice(1).join('\n')}
 
 **Story Context:**
 - **Story Type:** ${type.name} (${type.shortDescription})

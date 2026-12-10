@@ -1,6 +1,8 @@
 /**
- * Deterministic text measures for the creation evaluation. They anchor the
- * judge's age-fit score to numbers that do not depend on a model's opinion.
+ * Reading level by age: the guidance every story prompt carries, and the
+ * deterministic measures that check it (used by the simplify pass in
+ * ./engines/index.ts and by the creation evaluation, where they anchor the
+ * judge's age-fit score to numbers that do not depend on a model's opinion).
  *
  * Flesch–Kincaid grade uses a heuristic English syllable count; expect ±1
  * grade of noise on short texts. The target bands are this product's
@@ -71,4 +73,30 @@ export function readability(text: string, age: number | null): Readability {
     targetGrade: target,
     gradeFit: target ? (grade < target.min ? 'below' : grade > target.max ? 'above' : 'within') : null,
   };
+}
+
+/**
+ * Sentence-length and word targets for one age, worked back from the grade
+ * band above (Flesch–Kincaid grade ≈ 0.39 × words per sentence + 11.8 ×
+ * syllables per word − 15.6). They aim at the middle of the band, because
+ * models write longer than they are asked to.
+ */
+export function readingTarget(age: number | null): { wordsPerSentence: number; maxSentenceWords: number; words: string; audience: string } {
+  if (age === null || age <= 4) {
+    return { wordsPerSentence: 6, maxSentenceWords: 10, words: 'almost all short, everyday words of one syllable; repeat key phrases', audience: 'read aloud to' };
+  }
+  if (age <= 6) {
+    return { wordsPerSentence: 8, maxSentenceWords: 12, words: 'mostly one-syllable everyday words; at most one new word on a page, explained by what happens', audience: 'read aloud to' };
+  }
+  if (age <= 8) return { wordsPerSentence: 10, maxSentenceWords: 16, words: 'mostly one- and two-syllable words', audience: 'read by' };
+  if (age <= 10) return { wordsPerSentence: 12, maxSentenceWords: 20, words: 'plain words, with a longer one only where it earns its place', audience: 'read by' };
+  if (age <= 12) return { wordsPerSentence: 14, maxSentenceWords: 24, words: 'varied words, but not adult or literary ones', audience: 'read by' };
+  return { wordsPerSentence: 16, maxSentenceWords: 28, words: 'varied words, but not adult or literary ones', audience: 'read by' };
+}
+
+/** The reading-level instruction every story prompt carries. */
+export function readingGuidance(age: number | null): string {
+  const t = readingTarget(age);
+  const who = age === null ? 'a young child' : age === 0 ? 'a baby' : `a ${age}-year-old`;
+  return `READING LEVEL: write to be ${t.audience} ${who}. About ${t.wordsPerSentence} words per sentence on average, and no sentence over ${t.maxSentenceWords} words; ${t.words}. Do not stack adjectives ("an ancient, jewel-encrusted chest" → "an old chest covered in jewels"). This applies to questions and choices as well as the story.`;
 }
