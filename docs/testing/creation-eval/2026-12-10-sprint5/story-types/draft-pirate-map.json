@@ -1,10 +1,10 @@
 {
-  "id": "draft-pirate-map",
+  "id": "pirate-map",
   "name": "The Pirate Map",
   "shortDescription": "Find an old map, sail a ship and outsmart a rival crew to the treasure",
-  "ageFrom": 7,
-  "ageTo": 8,
-  "status": "draft",
+  "ageFrom": 5,
+  "ageTo": 9,
+  "status": "live",
   "tags": [
     "pirates",
     "sea"
@@ -45,7 +45,9 @@
       "Pirate talk is fun but keep it readable",
       "Rivals are outwitted, never hurt",
       "Plant the map's riddle early and pay it off at the end",
-      "Each choice is a different plan, not a different colour of the same plan"
+      "Each choice is a different plan, not a different colour of the same plan",
+      "Storms and the sea are exciting, never frightening: for a reader under 7, keep them gentle and short",
+      "Keep every character the same from start to end: the same name, the same kind of creature, and in the story until the end"
     ],
     "narrativeStyle": "Adventurous and witty, with a cliffhanger at the end of each step",
     "thematicElements": [

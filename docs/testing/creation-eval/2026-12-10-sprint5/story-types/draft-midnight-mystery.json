@@ -1,10 +1,10 @@
 {
-  "id": "draft-midnight-mystery",
+  "id": "midnight-mystery",
   "name": "The Midnight Mystery",
   "shortDescription": "Something keeps going missing at night: collect the clues and work out who and why",
-  "ageFrom": 9,
-  "ageTo": 10,
-  "status": "draft",
+  "ageFrom": 8,
+  "ageTo": 11,
+  "status": "live",
   "tags": [
     "mystery"
   ],
@@ -13,7 +13,7 @@
       {
         "id": "strange",
         "label": "Something strange",
-        "guidance": "Things go missing every night in a place the child knows (a museum, a school, a holiday hotel). Describe one odd detail that will matter later."
+        "guidance": "Things go missing every night in a place the child knows (a museum, a school, a holiday hotel). The story starts in the evening. Describe one odd detail that will matter later."
       },
       {
         "id": "clue-one",
@@ -41,11 +41,13 @@
   "promptConfig": {
     "roleDefinition": "You write a proper mystery with a reader of nine or ten who is the detective: they should be able to solve it from the clues.",
     "behaviorRules": [
+      "The whole story has at most FOUR clues and TWO suspects. Each step adds at most one new clue; before adding one, check the story so far and reuse an existing clue if you can",
       "Play fair: every clue needed for the answer appears before the ending",
       "Do not explain clues; let the child work them out",
       "Suspense is welcome; gore, real danger and cruelty are not",
       "The culprit has an understandable reason, and nobody is a villain for being different",
-      "Treat the reader as capable: real deductions, not lucky guesses"
+      "Treat the reader as capable: real deductions, not lucky guesses",
+      "Keep every character the same from start to end: the same name, the same kind of creature, and in the story until the end"
     ],
     "narrativeStyle": "Atmospheric and witty, short chapters with a cliffhanger",
     "thematicElements": [
@@ -55,8 +57,8 @@
     ],
     "pacing": "moderate",
     "emotionalTone": "adventurous",
-    "storyBeatInstructions": "Write one or two paragraphs for this step, then offer three choices: different places to look, people to question or theories to test.",
-    "endingInstructions": "Offer three different solutions, each consistent with every clue so far, each one paragraph, and each revealing the culprit's reason. Let the child's choice decide which is true.",
+    "storyBeatInstructions": "Write one or two paragraphs for this step, then offer three choices: different places to look, people to question or theories to test. Do not add a clue or a suspect beyond the limits in the behavior rules.",
+    "endingInstructions": "Offer three different solutions, each consistent with every clue so far and each one paragraph. Each must reveal the culprit and their reason, and say in a sentence what every clue planted in the story meant. Let the child's choice decide which is true.",
     "model": {
       "name": "",
       "temperature": 0.8

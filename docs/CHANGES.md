@@ -18,6 +18,33 @@
 
 ### 2026-12-10
 
+#### `#82` - Story type authoring route; Sprint 5 adventures ready to go live
+
+**Type**: Feature (internal API) + content
+
+**Summary**: New `/api/internal/story-types` lets an admin or a holder of `INTERNAL_API_SECRET` (a
+Claude session) list, read, create, replace and set live adventure story types from one JSON
+document, instead of ~25 admin form fields. Writes are checked against the shape the adventure engine
+reads, an existing type is overwritten only on `replace: true` with its old version kept in
+`history`, and there is no delete. The five Sprint 5 adventures get the write-up's fixes, their age
+bands and status live, ready to load.
+
+**Changes**:
+- `src/server/catalog/story-type-authoring.ts` (new): schema, list/read/put/patch with history.
+- `src/app/api/internal/story-types/route.ts`, `[storyTypeId]/route.ts` (new).
+- `src/server/http/secret-or-admin.ts` (new): the secret-or-admin check, now shared with
+  `src/server/creation/eval/auth.ts`.
+- `scripts/story-types.py` (new) client; `scripts/load-story-types.mjs` (new) loader with admin
+  credentials.
+- Story types: `docs/testing/creation-eval/2026-12-10-sprint5/story-types/*.json` fixed (clue limit,
+  no forced bedtime, consistent characters, technical words explained), bands 3–5, 3–7, 5–9, 8–11,
+  10–12, status live, ids `rockpool-friends`, `rocket-to-the-moon`, `pirate-map`, `midnight-mystery`,
+  `into-the-deep`.
+- Tests: `src/server/catalog/__tests__/story-type-authoring.test.ts` (every Sprint 5 file passes and is
+  read back by the engine; replace and history; shape check; status and ages; auth). Regression:
+  `API_STORY_TYPES_INTERNAL`.
+- Docs: API, SCHEMA (`lastWrittenBy`, `history`), SYSTEM_DESIGN.
+
 #### `#81` - Sprint 5 campaign and Sprint 4 friends re-run
 
 **Type**: Evaluation (docs only)

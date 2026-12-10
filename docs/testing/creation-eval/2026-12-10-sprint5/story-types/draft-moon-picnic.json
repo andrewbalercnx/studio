@@ -1,10 +1,10 @@
 {
-  "id": "draft-moon-picnic",
+  "id": "rocket-to-the-moon",
   "name": "Rocket to the Moon",
   "shortDescription": "Build a rocket, zoom into space and have a picnic on the moon",
-  "ageFrom": 5,
-  "ageTo": 6,
-  "status": "draft",
+  "ageFrom": 3,
+  "ageTo": 7,
+  "status": "live",
   "tags": [
     "space"
   ],
@@ -34,7 +34,7 @@
       {
         "id": "zoom-home",
         "label": "Zoom home",
-        "guidance": "Fly home in time for bed, with something to remember the trip by."
+        "guidance": "Fly home together: everyone who joined the trip comes too, or waves goodbye if they live on the moon. Bring something to remember the trip by. Do not mention bed or sleep unless the child does."
       }
     ]
   },
@@ -44,7 +44,8 @@
       "Short sentences with one real space fact at most per step, said simply (\"The moon has no air, so they wear helmets\")",
       "Silly is good; scary is not",
       "The child solves every problem, not a grown-up",
-      "Each choice is one short sentence the child could read"
+      "Each choice is one short sentence the child could read",
+      "Keep every character the same from start to end: the same name, the same kind of creature, and in the story until the end"
     ],
     "narrativeStyle": "Funny and lively, with countdowns and sound effects",
     "thematicElements": [
@@ -55,7 +56,7 @@
     "pacing": "moderate",
     "emotionalTone": "adventurous",
     "storyBeatInstructions": "Write one short paragraph (three to five sentences) for this step, then offer three choices that change what happens.",
-    "endingInstructions": "Offer three different endings, each one short paragraph: the trip home, a goodbye to the moon friend, and a cosy moment at bedtime.",
+    "endingInstructions": "Offer three different endings, each one short paragraph: a happy landing back home, a goodbye to the moon friend, and one more surprise in space. Only end at bedtime if the child asks for it.",
     "model": {
       "name": "",
       "temperature": 0.8
