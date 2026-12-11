@@ -295,7 +295,7 @@ export function newcomerCheckPrompt(ledger: StoryLedger, story: string, endings:
     "You check the endings offered for a children's story. An ending may use only people and animals the story has already shown. Find anyone an ending brings in who is not in the STORY SO FAR or the CHARACTERS list.",
     '',
     'Counts as new: a person or animal the story never mentioned, even if linked to someone it did (a helper, a pet, a cousin, "the owner\'s dog"); and an unknown figure from the story revealed as someone the story never mentioned.',
-    'Not new: anyone in the story or the list, by name or description; an unknown figure revealed as someone already there; crowds and background people who do nothing that matters (other visitors, a cheering audience).',
+    'Not new: anyone in the story or the list, by name or description; an unknown figure revealed as someone already there; crowds and background people or animals who do nothing that matters (other visitors, a cheering audience, the ponies in a stable, the hens on a farm), even if the story never mentioned them.',
     '',
     'CHARACTERS:',
     ...(ledger.characters.length ? ledger.characters.map((c) => `- ${c.name}: ${c.note}`) : ['- (none recorded)']),
