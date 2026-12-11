@@ -46,6 +46,31 @@ changing the avatar.
   unstartable renders and making the dance again.
 - Docs: `SYSTEM_DESIGN.md` §5, `API.md`, `SCHEMA.md` (`jobs.kind`).
 
+#### `#88` - Help wizard: no reload loop on a missing page; startup tour at signup
+
+**Type**: Fix (help wizards)
+
+**Summary**: A tour step whose route had been withdrawn made the tab reload until it was closed:
+Next answers a missing route with a full page load, and the wizard, restored from sessionStorage,
+pushed the route again. Measured against the old code, 71 loads in 10 seconds. Now the root 404
+page reports its path, the step says it could not be opened and offers Skip step or End Tour, and
+pushes per step are capped across reloads. Seven seeded steps pointed at `data-wiz-target`s that
+PR #37 removed; their stale targets are dropped so the new route/target unit test passes.
+
+**Changes**:
+- `src/components/help-wizard.tsx`, `src/hooks/use-app-context.tsx`, `src/app/not-found.tsx` (new):
+  navigate once per step, `notFoundPath` in the app context, `returnUrl` kept with the tour.
+- `src/app/admin/helpWizards/page.tsx`: Reseed Tours button.
+- `src/data/help-wizards.json`: stale targets removed from parent-complete-guide 13–15,
+  child-story-journey 17, writer-guide 3, 11, 16.
+- `src/data/__tests__/help-wizards.test.ts` (new), `e2e/help-wizard.spec.ts` (new).
+- `playwright.config.ts`: optional `PLAYWRIGHT_CHROMIUM_EXECUTABLE` for a preinstalled Chromium.
+- `src/components/startup-wizard-trigger.tsx`, `src/lib/startup-wizard.ts` (new) and its test: the startup tour
+  watches the new account's profile instead of reading it once, and starts only on a parent surface
+  (not signup/login, child or kids pages, or with a child selected). Reported: a new parent got no
+  tour after signup, then got the parent walkthrough on entering child mode.
+- `docs/SYSTEM_DESIGN.md`, `docs/testing/e2e.md`.
+
 ### 2026-12-10
 
 #### `#87` - Newcomer check ignores setting animals

@@ -304,6 +304,17 @@ export default function AdminHelpWizardsPage() {
             onChange={handleImportWizard}
             className="hidden"
           />
+          <Button
+            variant="outline"
+            onClick={() => {
+              const ids = SampleWizardData.wizards.map((w) => w.title).join(', ');
+              if (window.confirm(`Overwrite these tours with the versions shipped in the app? Edits made here to them will be lost.\n\n${ids}`)) {
+                handleSeedWizards();
+              }
+            }}
+          >
+            <Copy className="mr-2 h-4 w-4" /> Reseed Tours
+          </Button>
           <Button variant="outline" onClick={handleSeedHelpData} disabled={seedingHelpData}>
             {seedingHelpData ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Database className="mr-2 h-4 w-4" />}
             Seed Help Data
