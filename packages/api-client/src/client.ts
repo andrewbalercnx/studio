@@ -148,6 +148,8 @@ function peopleApi(t: Transport) {
     addPhoto: (kind: PersonKind, id: string, dataUrl: string) => t.call<PersonView>('POST', item(kind, id, '/photos'), { dataUrl }),
     removePhoto: (kind: PersonKind, id: string, photoId: string) => t.call<PersonView>('DELETE', item(kind, id, `/photos/${seg(photoId)}`)),
     refreshLikeness: (kind: PersonKind, id: string) => t.call<PersonView>('POST', item(kind, id, '/likeness/refresh')),
+    /** Make the child's dance from the current avatar again (children only). */
+    animateAvatar: (childId: string) => t.call<PersonView>('POST', item('child', childId, '/likeness/animate')),
     setAvatar: (kind: PersonKind, id: string, source: AvatarSource, photoId?: string) =>
       t.call<PersonView>('POST', item(kind, id, '/avatar'), photoId ? { source, photoId } : { source }),
     /** Admin: one family's children or characters. */

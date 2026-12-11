@@ -56,7 +56,7 @@ export type JobRunnerOptions = {
   retryDelayMs?: (attempt: number, error: JobError) => number;
 };
 
-type PreparedSpec = { jobId: string; data: CreateInput<typeof jobSchema> };
+type PreparedSpec = { jobId: string; data: CreateInput<typeof jobSchema>; delayMs?: number };
 type CreatedJob = EnqueueResult & { dispatch: DispatchRequest | null };
 
 /** Deterministic JSON (sorted keys) so equal inputs hash equally. */
@@ -156,6 +156,7 @@ export class JobRunner {
           parentJobId: spec.parentJobId ?? null,
           idempotencyKey,
         },
+        ...(spec.delayMs && spec.delayMs > 0 ? { delayMs: spec.delayMs } : {}),
       });
     }
     return prepared;
@@ -168,12 +169,12 @@ export class JobRunner {
     const snapshots = await tx.getAll(...refs);
     const results: CreatedJob[] = [];
     for (let i = 0; i < prepared.length; i++) {
-      const { jobId, data } = prepared[i];
+      const { jobId, data, delayMs } = prepared[i];
       const snapshot = snapshots[i];
       const queue = this.registry.require(data.kind).queue;
       if (!snapshot.exists) {
         await this.jobs.createIn(tx, data, { id: jobId });
-        results.push({ jobId, created: true, status: 'queued', dispatch: { jobId, kind: data.kind, attempt: 0, queue } });
+        results.push({ jobId, created: true, status: 'queued', dispatch: { jobId, kind: data.kind, attempt: 0, queue, ...(delayMs ? { delayMs } : {}) } });
         continue;
       }
       const existing = this.jobs.parse(snapshot);

@@ -17,6 +17,8 @@ export type JobSpec = {
   idempotencyKey?: string;
   /** Overrides the kind's default. */
   maxAttempts?: number;
+  /** Deliver the first attempt no earlier than this many ms from now (e.g. a later status check). */
+  delayMs?: number;
 };
 
 export type EnqueueResult = {
