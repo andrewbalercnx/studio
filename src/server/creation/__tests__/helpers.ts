@@ -84,7 +84,7 @@ export function createBench(options: { testMode?: boolean } = {}): Bench {
     blobs: { save: async (storagePath) => ({ storagePath, url: `https://storage.test/${storagePath}` }) },
     fetchImage: async (url) => `data:image/png;base64,${Buffer.from(url).toString('base64')}`,
     testMode: () => testMode.on,
-    env: {},
+    video: { submit: vi.fn(), check: vi.fn() },
   };
   const registry = new JobRegistry();
   registerBookJobs(registry, async () => bookDeps);

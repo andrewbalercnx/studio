@@ -85,6 +85,8 @@ export type TurnView = {
   acceptsText: boolean;
   progress: StoryTurn['progress'];
   addedCast: string[];
+  /** Characters this turn created: introduce them (name, avatar, description) before the prompt. */
+  introducedCast: string[];
 };
 
 export type StoryTurnResult = {
@@ -95,7 +97,7 @@ export type StoryTurnResult = {
   created: boolean;
 };
 
-function view(turn: Pick<StoryTurn, 'index' | 'kind' | 'prompt' | 'promptDisplay' | 'options' | 'expects' | 'acceptsText' | 'progress' | 'addedCast'>): TurnView {
+function view(turn: Pick<StoryTurn, 'index' | 'kind' | 'prompt' | 'promptDisplay' | 'options' | 'expects' | 'acceptsText' | 'progress' | 'addedCast' | 'introducedCast'>): TurnView {
   return {
     index: turn.index,
     kind: turn.kind,
@@ -106,6 +108,7 @@ function view(turn: Pick<StoryTurn, 'index' | 'kind' | 'prompt' | 'promptDisplay
     acceptsText: turn.acceptsText ?? turn.expects === 'text',
     progress: turn.progress,
     addedCast: turn.addedCast,
+    introducedCast: turn.introducedCast,
   };
 }
 
@@ -194,6 +197,7 @@ export function record(
         kind: 'done',
         idempotencyKey: meta.idempotencyKey,
         addedCast: added.filter((id) => named.has(id)),
+        introducedCast: newCharacters.map((c) => c.id).filter((id) => named.has(id)),
       },
       cast: [...stored.values()].filter((m) => m.role === 'hero' || named.has(m.castId)),
       newCharacters,
@@ -217,6 +221,7 @@ export function record(
       acceptsText: result.acceptsText ?? !(options && options.length > 0),
       progress: result.progress ? { step: result.progress.step, of: result.progress.of ?? null } : null,
       addedCast: added,
+      introducedCast: newCharacters.map((c) => c.id),
     },
     cast: [...stored.values()],
     newCharacters,
@@ -394,6 +399,7 @@ function defaultsOf(reply: TurnData): StoryTurn {
     acceptsText: null,
     progress: null,
     addedCast: [],
+    introducedCast: [],
     input: null,
     inputDisplay: null,
     idempotencyKey: null,

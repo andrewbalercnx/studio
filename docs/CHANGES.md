@@ -18,6 +18,91 @@
 
 ### 2026-12-11
 
+#### `#92` - Dance avatar renders across short jobs
+
+**Type**: Fix (likeness jobs)
+
+**Summary**: Making the dancing avatar failed every time since the rebuild. `likeness.animate`
+waited for the fal.ai Kling render inside one request, gave up after 3 minutes (a render takes about
+5), and the AI harness took "timed out" as transient: it retried at once, started a new paid render,
+and the server ended the request at 300 s. Repeated timeouts opened the `video-gen` circuit, so later
+tries failed straight away. Now `likeness.animate` only starts the render and `likeness.animate.check`
+jobs look at it every 30 s, for up to about 15 minutes. A render that fails, never finishes or cannot
+start gets a still dance pose instead, as before the rebuild. Parents can make the dance again without
+changing the avatar.
+
+**Changes**:
+- `src/server/characters/animation.ts`: a video provider with `submit` and `check` (fal.ai and Veo)
+  in place of the polling functions; the dance-pose prompt from the former flow.
+- `src/server/characters/likeness-jobs.ts`: `likeness.animate` starts the render through the harness
+  and schedules `likeness.animate.check`; checks store the video, schedule the next check or draw the
+  dance pose (`likeness.animate.dancePose`); deps take a `video` provider instead of `env`.
+- `src/server/jobs/registry.ts`, `runner.ts`: `JobSpec.delayMs` delays a new job's first delivery.
+- New `POST /api/children/{id}/likeness/animate` (`animateAvatar` in `service.ts`; api-client
+  `people.animateAvatar`).
+- `src/components/shared/LikenessPanel.tsx`: "Make the dance again" button; shows a dance-pose image
+  as an image, not a video.
+- Tests: `animation.test.ts` (new); `likeness.test.ts` covers pending, done, failed, overlong and
+  unstartable renders and making the dance again.
+- Docs: `SYSTEM_DESIGN.md` §5, `API.md`, `SCHEMA.md` (`jobs.kind`).
+
+#### `#91` - Choice animation back in story creation
+
+**Type**: Fix (creation clients)
+
+**Summary**: The rebuild (#16) deleted the old story browser, and with it the animation that covered
+the wait after a child picks a choice. Picking an option now animates the other options and the
+prompt away and celebrates the pick while the turn is sent, using the animations and sounds in
+`answerAnimations`.
+
+**Changes**:
+- New `GET /api/answer-animations` (`src/server/creation/answer-animations.ts`): active animations,
+  exits in admin order plus the first selection, cached 60 s.
+- `src/hooks/use-choice-animation.ts` runs the sequence; `StoryPlay` keeps the prompt on screen
+  until it ends. Reduced motion skips it.
+- Regression test `API_ANSWER_ANIMATIONS`; e2e funnel seeds two animations and checks one runs.
+- Docs: API, SYSTEM_DESIGN §2, SCHEMA.
+
+#### `#90` - Background music while making a story
+
+**Type**: Fix (creation clients)
+
+**Summary**: The rebuild (#16) deleted the music player with the old story browser, so the
+ElevenLabs tracks made in the admin music tools stopped playing during story creation. The play
+view loops the track again while the Story is being made, with a music on/off button that is saved
+on the child.
+
+**Changes**:
+- `src/server/creation/music.ts`, `src/app/api/stories/[storyId]/music/route.ts` (new): `GET
+  /api/stories/{id}/music` picks the StoryType's track, else the mode's, plus the child's
+  `musicEnabled`.
+- `src/hooks/use-background-music.ts` (new): loop with fades; retries on the next tap when autoplay is refused.
+- `src/components/creation/story-play.tsx`: plays while `creating`, music button.
+- `src/server/data/schemas/people.ts`, `src/server/characters/entities.ts`,
+  `packages/shared-types/src/{people,stories}.ts`, `packages/api-client/src/client.ts`:
+  `musicEnabled` on children (view and PATCH), `stories.music`.
+- `src/server/creation/__tests__/read-routes.test.ts`, `src/app/api-documentation/page.tsx`,
+  `docs/API.md`, `docs/SCHEMA.md`, `docs/SYSTEM_DESIGN.md`.
+
+#### `#89` - Introduce new characters before the story names them
+
+**Type**: Fix (story creation, all clients)
+
+**Summary**: The rebuild (#16) dropped the pre-rebuild "Meet Pip!" card, so a character the story
+created was named in the next prompt without the child ever meeting them. A turn now records the
+characters it created (`introducedCast`), and the web play view, kids PWA and mobile show each one
+(name, avatar, type, description) before the prompt. Continue waits for the drawn avatar unless its
+job failed or 45 s pass.
+
+**Changes**:
+- `src/server/data/schemas/story.ts`, `src/server/creation/service.ts`: turns gain `introducedCast`.
+- `src/server/creation/views.ts`, `packages/shared-types/src/stories.ts`: turn views carry
+  `introducedCast`; cast entries gain `description`.
+- `src/components/creation/character-introduction.tsx` (new), `story-play.tsx`, `index.ts`,
+  `src/lib/stories/types.ts`: the web and PWA card.
+- `mobile/app/play/[storyId].tsx`: the mobile card.
+- `src/server/creation/__tests__/engines.test.ts`, `docs/SCHEMA.md`, `docs/API.md`, `docs/SYSTEM_DESIGN.md`.
+
 #### `#88` - Help wizard: no reload loop on a missing page; startup tour at signup
 
 **Type**: Fix (help wizards)

@@ -126,6 +126,8 @@ export const turnSchema = z.object({
   progress: z.object({ step: z.number().int().nonnegative(), of: z.number().int().positive().nullable() }).nullable().default(null),
   /** castIds this turn added to the Story's cast. */
   addedCast: z.array(z.string().min(1)).default([]),
+  /** castIds of the characters this turn created (a subset of `addedCast`): the play screens introduce them before the prompt. */
+  introducedCast: z.array(z.string().min(1)).default([]),
   input: childInputSchema.nullable().default(null),
   /** The child's input as words (the chosen option's text, the typed text, the picked names). */
   inputDisplay: z.string().nullable().default(null),

@@ -5,7 +5,9 @@
  *                └▶ likeness.portrait  (ai-image) canonical portrait from the original photos only
  *                         └▶ likeness.avatar (ai-image) from the portrait, unless the parent chose a photo
  *   create with no photos ─▶ likeness.avatar from the description ("imagined")
- *   a child's avatar changes ─▶ likeness.animate (ai-image queue; video provider)
+ *   a child's avatar changes ─▶ likeness.animate (ai-image queue): starts a video render
+ *                                └▶ likeness.animate.check, every 30 s up to ~15 min, until the video is
+ *                                   ready; a failed or overlong render falls back to a still dance pose
  *
  * Every job names the inputs it works from (the photo set, the portrait, the
  * description, the avatar). If the document has moved on by the time it would
@@ -26,7 +28,7 @@ import type { Job } from '../data/schemas/job';
 import { COLLECTION_FOR, type PersonKind } from '../data/schemas/people';
 import { JobFailure, type JobContext, type JobDefinition, type JobRegistry, type JobSpec } from '../jobs/registry';
 import { toJobError } from '../jobs/runner';
-import { falImageToVideo, isVeoModel, veoImageToVideo } from './animation';
+import { DANCE_POSE_PROMPT, videoProvider, type VideoHandle, type VideoProvider } from './animation';
 import { likenessWrite, normalize, photosKey, textKey, type Person } from './entities';
 
 export const LIKENESS_JOB_KINDS = {
@@ -34,7 +36,14 @@ export const LIKENESS_JOB_KINDS = {
   portrait: 'likeness.portrait',
   avatar: 'likeness.avatar',
   animate: 'likeness.animate',
+  animateCheck: 'likeness.animate.check',
 } as const;
+
+/** First status check after a render starts, then the gap between checks. */
+export const ANIMATE_FIRST_CHECK_MS = 60_000;
+export const ANIMATE_CHECK_EVERY_MS = 30_000;
+/** Checks before giving up on a render (~15 minutes). */
+export const ANIMATE_MAX_CHECKS = 30;
 /** Former name of the description avatar job (#33); still registered for jobs already queued. */
 export const CHARACTER_AVATAR_KIND = 'character.avatar';
 
@@ -43,7 +52,7 @@ export type LikenessJobDeps = {
   blobs: BlobStore;
   fetchImage: FetchImage;
   testMode: () => boolean;
-  env: { falKey?: string; geminiKey?: string };
+  video: VideoProvider;
 };
 
 type Target = { kind: PersonKind; id: string; ownerUid: string };
@@ -72,9 +81,18 @@ export function avatarSpec(person: Target, source: 'portrait' | 'description', b
   return spec(LIKENESS_JOB_KINDS.avatar, person, { source, basisKey }, `${source}:${basisKey}`, nonce);
 }
 
-export function animateSpec(person: Target, avatar: string): JobSpec {
+/** Animate the avatar; a nonce makes the dance again for the same avatar. */
+export function animateSpec(person: Target, avatar: string, nonce: string | null = null): JobSpec {
   const avatarKey = textKey(avatar);
-  return spec(LIKENESS_JOB_KINDS.animate, person, { avatarKey }, avatarKey);
+  return spec(LIKENESS_JOB_KINDS.animate, person, { avatarKey }, avatarKey, nonce);
+}
+
+/** `render` is the id of the job that started the render: each render's checks are its own. */
+function animateCheckSpec(person: Target, avatarKey: string, render: string, handle: VideoHandle, check: number): JobSpec {
+  return {
+    ...spec(LIKENESS_JOB_KINDS.animateCheck, person, { avatarKey, render, handle, check }, `${avatarKey}:${render}:${check}`),
+    delayMs: check === 1 ? ANIMATE_FIRST_CHECK_MS : ANIMATE_CHECK_EVERY_MS,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -150,7 +168,7 @@ export function avatarFromDescriptionPrompt(person: Person): string {
 
 type Part = { text: string } | { media: { url: string } };
 type PartName = 'describe' | 'portrait' | 'avatar' | 'animate';
-type Input = { kind: PersonKind; id: string; photosKey?: string; source?: 'portrait' | 'description'; basisKey?: string; avatarKey?: string };
+type Input = { kind: PersonKind; id: string; photosKey?: string; source?: 'portrait' | 'description'; basisKey?: string; avatarKey?: string; render?: string; handle?: VideoHandle; check?: number };
 
 const IMAGE_REJECTED = /did not match the expected pattern|INVALID_ARGUMENT|SAFETY|blocked|recitation/i;
 
@@ -329,37 +347,88 @@ const avatar = (getDeps: () => Promise<LikenessJobDeps>) =>
     }
   });
 
+async function storeAnimation(deps: LikenessJobDeps, ctx: JobContext, input: Input, bytes: Buffer, contentType: string): Promise<string> {
+  const stored = await deps.blobs.save(
+    `${COLLECTION_FOR[input.kind]}/${input.id}/animation/${ctx.job.jobId}-${ctx.job.attempt}.${contentType === 'video/mp4' ? 'mp4' : extensionFor(contentType)}`,
+    bytes,
+    contentType,
+    { ownerUid: ctx.job.ownerUid }
+  );
+  return stored.url;
+}
+
+/** No video: draw the avatar in a still dance pose instead (the former flow's fallback). */
+async function dancePose(ctx: JobContext, deps: LikenessJobDeps, person: Person, input: Input, reason: string): Promise<void> {
+  console.warn(`[likeness.animate] No video for ${input.kind} ${input.id} (${reason}); drawing a dance pose instead`);
+  const reference = await deps.fetchImage(person.likeness.avatar!);
+  if (!reference) throw new JobFailure('AVATAR_UNREADABLE', 'The avatar could not be fetched', { retryable: true });
+  const { mediaUrl } = await deps.ai.generateImage({
+    purpose: 'likeness.avatar',
+    flowName: 'likeness.animate.dancePose',
+    ownerUid: ctx.job.ownerUid,
+    prompt: [{ media: { url: reference } }, { text: DANCE_POSE_PROMPT }],
+    config: { imageConfig: { aspectRatio: '1:1' } },
+  });
+  const { contentType, data } = await decodeMedia(mediaUrl);
+  const url = await storeAnimation(deps, ctx, input, data, contentType);
+  await commit(ctx, 'animate', input, { avatarAnimation: url });
+}
+
+/** Start a render (a short request) and schedule its first check. */
 const animate = (getDeps: () => Promise<LikenessJobDeps>) =>
   handler('animate', getDeps, async (ctx, deps, person, input) => {
     const avatarUrl = person.likeness.avatar!;
-    let url: string;
     if (deps.testMode()) {
-      url = avatarUrl; // the fixture "animation" is the avatar itself
-    } else {
-      const { result } = await deps.ai.call({
+      await commit(ctx, 'animate', input, { avatarAnimation: avatarUrl }); // the fixture "animation" is the avatar itself
+      return;
+    }
+    let handle: VideoHandle;
+    try {
+      ({ result: handle } = await deps.ai.call({
         purpose: 'likeness.animate',
         flowName: 'likeness.animate',
         ownerUid: ctx.job.ownerUid,
         logPrompt: `Animate the avatar of ${person.displayName}`,
-        run: async (model) => {
-          if (isVeoModel(model.model)) {
-            const image = await deps.fetchImage(avatarUrl);
-            if (!image) throw new JobFailure('AVATAR_UNREADABLE', 'The avatar could not be fetched', { retryable: true });
-            const { contentType, data } = await decodeMedia(image);
-            return veoImageToVideo({ model: model.model, image: { bytes: data, contentType }, key: deps.env.geminiKey });
-          }
-          return falImageToVideo({ model: model.model, imageUrl: avatarUrl, key: deps.env.falKey });
-        },
-      });
-      const stored = await deps.blobs.save(
-        `${COLLECTION_FOR[input.kind]}/${input.id}/animation/${ctx.job.jobId}-${ctx.job.attempt}.mp4`,
-        result.bytes,
-        result.contentType,
-        { ownerUid: ctx.job.ownerUid }
-      );
-      url = stored.url;
+        run: (model) =>
+          deps.video.submit({
+            model: model.model,
+            imageUrl: avatarUrl,
+            image: async () => {
+              const image = await deps.fetchImage(avatarUrl);
+              if (!image) throw new JobFailure('AVATAR_UNREADABLE', 'The avatar could not be fetched', { retryable: true });
+              const { contentType, data } = await decodeMedia(image);
+              return { bytes: data, contentType };
+            },
+          }),
+      }));
+    } catch (error) {
+      // A render that cannot even start (no key, provider down, circuit open) still gets a dance pose on the last attempt.
+      if (!isFinalAttempt(ctx.job, error)) throw error;
+      await dancePose(ctx, deps, person, input, (error as Error)?.message ?? String(error));
+      return;
     }
-    await commit(ctx, 'animate', input, { avatarAnimation: url });
+    await ctx.enqueue([animateCheckSpec({ kind: input.kind, id: input.id, ownerUid: ctx.job.ownerUid }, input.avatarKey!, ctx.job.jobId, handle, 1)]);
+  });
+
+/** Look at a render once: store the video, check again later, or fall back to a dance pose. */
+const animateCheck = (getDeps: () => Promise<LikenessJobDeps>) =>
+  handler('animate', getDeps, async (ctx, deps, person, input) => {
+    const check = input.check ?? 1;
+    const result = await deps.video.check(input.handle!);
+    if (result.state === 'done') {
+      const url = await storeAnimation(deps, ctx, input, result.video.bytes, result.video.contentType);
+      await commit(ctx, 'animate', input, { avatarAnimation: url });
+      return;
+    }
+    if (result.state === 'failed') {
+      await dancePose(ctx, deps, person, input, result.message);
+      return;
+    }
+    if (check >= ANIMATE_MAX_CHECKS) {
+      await dancePose(ctx, deps, person, input, `still rendering after ${check} checks`);
+      return;
+    }
+    await ctx.enqueue([animateCheckSpec({ kind: input.kind, id: input.id, ownerUid: ctx.job.ownerUid }, input.avatarKey!, input.render!, input.handle!, check + 1)]);
   });
 
 /** `character.avatar` jobs queued before 5.7 (input `{ characterId }`) run as a description avatar. */
@@ -380,7 +449,9 @@ export function registerLikenessJobs(registry: JobRegistry, getDeps: () => Promi
     .register({ kind: LIKENESS_JOB_KINDS.portrait, queue: 'ai-image', maxAttempts: 3, run: portrait(getDeps) })
     .register({ kind: LIKENESS_JOB_KINDS.avatar, queue: 'ai-image', maxAttempts: 3, run: avatar(getDeps) })
     // Video generation polls for minutes: a longer lease than the default.
-    .register({ kind: LIKENESS_JOB_KINDS.animate, queue: 'ai-image', maxAttempts: 2, leaseMs: 12 * 60_000, run: animate(getDeps) })
+    // Each step is a short request; the render's minutes pass between checks, not inside one.
+    .register({ kind: LIKENESS_JOB_KINDS.animate, queue: 'ai-image', maxAttempts: 2, run: animate(getDeps) })
+    .register({ kind: LIKENESS_JOB_KINDS.animateCheck, queue: 'ai-image', maxAttempts: 3, run: animateCheck(getDeps) })
     .register({ kind: CHARACTER_AVATAR_KIND, queue: 'ai-image', maxAttempts: 3, run: legacyCharacterAvatar(getDeps) });
 }
 
@@ -395,7 +466,7 @@ export async function defaultLikenessJobDeps(): Promise<LikenessJobDeps> {
     blobs: firebaseBlobStore,
     fetchImage: fetchImageAsDataUri,
     testMode: () => isTestMode(),
-    env: { falKey: process.env.FAL_KEY?.trim() || undefined, geminiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || undefined },
+    video: videoProvider({ falKey: process.env.FAL_KEY?.trim() || undefined, geminiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || undefined }),
   };
   return defaults;
 }
