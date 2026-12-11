@@ -7,6 +7,7 @@ vi.mock('@/lib/persona.server', () => ({
 
 import { jobs, stories, storyTurns } from '../../data/repositories';
 import { createStory, submitTurn, type StoryTurnResult } from '../service';
+import { getStoryWithTurns } from '../views';
 import { createBench, key, ledgerUsed, seed, user, type Bench } from './helpers';
 
 const p1 = user('p1');
@@ -90,6 +91,9 @@ describe('freeplay', () => {
     expect(reply.turn.addedCast).toHaveLength(1);
     const castId = reply.turn.addedCast[0];
     expect(castId).toMatch(/^chr_/);
+    // The play screens introduce the new character before the prompt that names it.
+    expect(reply.turn.introducedCast).toEqual([castId]);
+    expect((await turnsOf(created.storyId)).find((t) => t.index === reply.turn.index)?.introducedCast).toEqual([castId]);
 
     const character = (await bench.db.collection('characters').doc(castId).get()).data()!;
     expect(character).toMatchObject({
@@ -111,6 +115,11 @@ describe('freeplay', () => {
     const story = await stories.using(bench.db).require(created.storyId);
     expect(story.cast).toContainEqual({ castId, ref: { kind: 'character', id: castId }, role: 'supporting', addedBy: 'ai' });
 
+    // The API view carries what mobile needs to introduce the character.
+    const read = await getStoryWithTurns(bench.db, p1, created.storyId);
+    expect(read.turns.find((t) => t.index === reply.turn.index)?.introducedCast).toEqual([castId]);
+    expect(read.story.cast.find((m) => m.castId === castId)).toMatchObject({ displayName: 'Bramble', description: character.description });
+
     // Typed text is accepted too; the third prompt ends the story.
     const typed = await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'text', text: 'We fly!' }, idempotencyKey: key() });
     expect(typed.turn.kind).toBe('done');
@@ -125,6 +134,7 @@ describe('guided', () => {
     expect(created.turn.options!.map((o) => o.id)).toEqual(['A', 'B', 'C', 'M']);
     const more = await choose(created.storyId, 'M');
     expect(more.turn.addedCast).toEqual([]);
+    expect(more.turn.introducedCast).toEqual([]);
     expect(more.turn.progress).toEqual({ step: 2, of: 8 });
     const done = await choose(created.storyId, 'A');
     expect(done.turn.kind).toBe('done');
@@ -149,6 +159,7 @@ describe('friends', () => {
 
     const picked = await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'castPick', castIds: ['c2'] }, idempotencyKey: key() });
     expect(picked.turn.addedCast).toEqual(['c2']);
+    expect(picked.turn.introducedCast).toEqual([]); // an existing person joining is not new to the child
     expect(picked.turn.options).toHaveLength(3);
     const story = await stories.using(bench.db).require(created.storyId);
     expect(story.cast.map((m) => [m.castId, m.addedBy])).toEqual([

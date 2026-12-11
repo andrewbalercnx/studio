@@ -53,6 +53,8 @@ export type TurnDoc = {
   acceptsText?: boolean | null;
   progress: { step: number; of: number | null } | null;
   inputDisplay: string | null;
+  /** Characters this turn created: the play screen introduces them before the prompt. Absent on turns stored before the field existed. */
+  introducedCast?: string[];
 };
 
 /** Modes whose turns took typed text before turns carried `acceptsText` (same rule as the server's `toTurnView`). */

@@ -39,6 +39,25 @@ on the child.
 - `src/server/creation/__tests__/read-routes.test.ts`, `src/app/api-documentation/page.tsx`,
   `docs/API.md`, `docs/SCHEMA.md`, `docs/SYSTEM_DESIGN.md`.
 
+#### `#89` - Introduce new characters before the story names them
+
+**Type**: Fix (story creation, all clients)
+
+**Summary**: The rebuild (#16) dropped the pre-rebuild "Meet Pip!" card, so a character the story
+created was named in the next prompt without the child ever meeting them. A turn now records the
+characters it created (`introducedCast`), and the web play view, kids PWA and mobile show each one
+(name, avatar, type, description) before the prompt. Continue waits for the drawn avatar unless its
+job failed or 45 s pass.
+
+**Changes**:
+- `src/server/data/schemas/story.ts`, `src/server/creation/service.ts`: turns gain `introducedCast`.
+- `src/server/creation/views.ts`, `packages/shared-types/src/stories.ts`: turn views carry
+  `introducedCast`; cast entries gain `description`.
+- `src/components/creation/character-introduction.tsx` (new), `story-play.tsx`, `index.ts`,
+  `src/lib/stories/types.ts`: the web and PWA card.
+- `mobile/app/play/[storyId].tsx`: the mobile card.
+- `src/server/creation/__tests__/engines.test.ts`, `docs/SCHEMA.md`, `docs/API.md`, `docs/SYSTEM_DESIGN.md`.
+
 #### `#88` - Help wizard: no reload loop on a missing page; startup tour at signup
 
 **Type**: Fix (help wizards)

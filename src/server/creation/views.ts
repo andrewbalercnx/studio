@@ -31,6 +31,8 @@ export type StoryCastView = {
   role: 'hero' | 'supporting';
   displayName: string;
   avatarUrl: string | null;
+  /** A character's description (how a play screen introduces a new one); null for children. */
+  description: string | null;
 };
 
 export type StoryView = {
@@ -64,6 +66,8 @@ export type StoryTurnReadView = {
   progress: StoryTurn['progress'];
   inputDisplay: string | null;
   addedCast: string[];
+  /** Characters this turn created: introduce them before the prompt. */
+  introducedCast: string[];
 };
 
 export type CreationModeView = {
@@ -83,7 +87,7 @@ export type CreationModeView = {
 // People (owner-scoped) and rendering
 // ---------------------------------------------------------------------------
 
-type Person = { id: string; kind: 'child' | 'character'; displayName: string; avatarUrl: string | null };
+type Person = { id: string; kind: 'child' | 'character'; displayName: string; avatarUrl: string | null; description: string | null };
 
 function str(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
@@ -98,11 +102,11 @@ async function loadPeople(db: Firestore, ownerUid: string): Promise<Map<string, 
   const people = new Map<string, Person>();
   for (const doc of children.docs) {
     const data = doc.data();
-    people.set(doc.id, { id: doc.id, kind: 'child', displayName: str(data.displayName) ?? 'the child', avatarUrl: readLikeness(data).avatar });
+    people.set(doc.id, { id: doc.id, kind: 'child', displayName: str(data.displayName) ?? 'the child', avatarUrl: readLikeness(data).avatar, description: null });
   }
   for (const doc of characters.docs) {
     const data = doc.data();
-    people.set(doc.id, { id: doc.id, kind: 'character', displayName: str(data.displayName) ?? 'a friend', avatarUrl: readLikeness(data).avatar });
+    people.set(doc.id, { id: doc.id, kind: 'character', displayName: str(data.displayName) ?? 'a friend', avatarUrl: readLikeness(data).avatar, description: str(data.description) });
   }
   return people;
 }
@@ -140,6 +144,7 @@ export function toStoryView(story: WithId<Story>, people: Map<string, Person>): 
       role: member.role,
       displayName: person?.displayName ?? (member.ref.kind === 'child' ? 'the child' : 'a friend'),
       avatarUrl: person?.avatarUrl ?? null,
+      description: renderForReader(person?.description, people, story.childId),
     };
   });
   return {
@@ -175,6 +180,7 @@ export function toTurnView(turn: StoryTurn, modeId?: string): StoryTurnReadView 
     progress: turn.progress,
     inputDisplay: turn.inputDisplay,
     addedCast: turn.addedCast,
+    introducedCast: turn.introducedCast ?? [],
   };
 }
 
