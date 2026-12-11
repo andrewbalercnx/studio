@@ -16,7 +16,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Check, LoaderCircle, Send, X } from 'lucide-react';
+import { ArrowLeft, Check, LoaderCircle, Music, Send, VolumeX, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -37,6 +37,7 @@ import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import { ChildAvatarAnimation } from '@/components/child/child-avatar-animation';
 import { api, kidSafeMessage, StoryPicApiError, type ChildInput } from '@/lib/api';
+import { useBackgroundMusic } from '@/hooks/use-background-music';
 
 /** Modes whose engine also takes a typed idea where it offers choices. */
 const FINISH_NUDGE_MS = 45_000;
@@ -116,6 +117,47 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
     return () => clearInterval(timer);
   }, [status, storyId]);
 
+  // Background music while the Story is being made (track and preference chosen on the server).
+  const [musicUrl, setMusicUrl] = useState<string | null>(null);
+  const [musicOn, setMusicOn] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    api.stories
+      .music(storyId)
+      .then((music) => {
+        if (cancelled) return;
+        setMusicUrl(music.audioUrl);
+        setMusicOn(music.musicEnabled);
+      })
+      .catch((err) => console.warn('[StoryPlay] No background music', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [storyId]);
+  useBackgroundMusic({ audioUrl: musicUrl, playing: musicOn && status === 'creating' });
+  const childId = story?.childId;
+  const toggleMusic = () => {
+    const next = !musicOn;
+    setMusicOn(next);
+    if (childId) {
+      api.people.update('child', childId, { musicEnabled: next }).catch((err) => console.warn('[StoryPlay] Failed to save music preference', err));
+    }
+  };
+  const musicButton =
+    musicUrl && status === 'creating' ? (
+      <Button
+        variant="outline"
+        size="icon"
+        className="fixed bottom-4 right-4 z-50 rounded-full bg-white/90 text-amber-700 border-amber-300 shadow"
+        aria-label={musicOn ? 'Turn music off' : 'Turn music on'}
+        aria-pressed={musicOn}
+        data-testid="story-music-toggle"
+        onClick={toggleMusic}
+      >
+        {musicOn ? <Music className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+      </Button>
+    ) : null;
+
   const submit = async (promptIndex: number, input: ChildInput) => {
     setError(null);
     setLastInput({ promptIndex, input });
@@ -131,195 +173,204 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
     }
   };
 
-  if (storyLoading || (turnsLoading && !story)) {
-    return (
-      <Centered>
-        <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
-      </Centered>
-    );
-  }
+  const render = (): React.ReactNode => {
+    if (storyLoading || (turnsLoading && !story)) {
+      return (
+        <Centered>
+          <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+        </Centered>
+      );
+    }
 
-  if (storyError || !story) {
-    return (
-      <Centered>
-        <div className="text-5xl">📖</div>
-        <h1 className="text-2xl font-bold text-amber-900">We couldn&apos;t find this story</h1>
-        <Button asChild className="bg-amber-500 hover:bg-amber-600">
-          <Link href={homeHref}>Go Back Home</Link>
-        </Button>
-      </Centered>
-    );
-  }
-
-  if (status === 'finishing') {
-    return <Thinking writing child={child} title="Adding the finishing touches!" detail="Your story is getting its title. Just a moment…" />;
-  }
-
-  if (status === 'complete') {
-    return <Thinking child={child} title="Your story is ready!" detail="Let's make it into a book…" />;
-  }
-
-  if (status === 'failed') {
-    return (
-      <Centered>
-        <div className="text-5xl">🧙💤</div>
-        <h1 className="text-2xl font-bold text-amber-900">Your story got a bit stuck</h1>
-        <p className="text-amber-700 max-w-sm">Don&apos;t worry — your story is safe. Let&apos;s try finishing it again!</p>
-        <div className="flex gap-3">
-          <Button
-            className="bg-amber-500 hover:bg-amber-600"
-            disabled={retryingFinish}
-            onClick={async () => {
-              setRetryingFinish(true);
-              try {
-                await api.stories.retryFinish(storyId);
-              } catch (err) {
-                console.error('[StoryPlay] Retry finish failed', err);
-                setError({ message: kidSafeMessage(err), retry: null });
-              } finally {
-                setRetryingFinish(false);
-              }
-            }}
-          >
-            Try Again
+    if (storyError || !story) {
+      return (
+        <Centered>
+          <div className="text-5xl">📖</div>
+          <h1 className="text-2xl font-bold text-amber-900">We couldn&apos;t find this story</h1>
+          <Button asChild className="bg-amber-500 hover:bg-amber-600">
+            <Link href={homeHref}>Go Back Home</Link>
           </Button>
-          <Button asChild variant="outline">
-            <Link href={homeHref}>Go Home</Link>
-          </Button>
-        </div>
-        {error && <p className="text-sm text-amber-700">{error.message}</p>}
-      </Centered>
-    );
-  }
+        </Centered>
+      );
+    }
 
-  if (status === 'abandoned') {
-    return (
-      <Centered>
-        <div className="text-5xl">🌙</div>
-        <h1 className="text-2xl font-bold text-amber-900">This story was stopped</h1>
-        <Button asChild className="bg-amber-500 hover:bg-amber-600">
-          <Link href={homeHref}>Go Back Home</Link>
-        </Button>
-      </Centered>
-    );
-  }
+    if (status === 'finishing') {
+      return <Thinking writing child={child} title="Adding the finishing touches!" detail="Your story is getting its title. Just a moment…" />;
+    }
 
-  if (error) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <Card className="w-full max-w-sm text-center border-2 border-amber-200">
-          <CardHeader>
-            <div className="text-5xl mb-2" role="img" aria-label="sleepy wizard">
-              🧙💤
-            </div>
-            <CardTitle className="text-amber-900">The storyteller needs a moment!</CardTitle>
-            <CardDescription className="text-amber-700">{error.message}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {error.retry && (
-              <Button className="w-full bg-amber-500 hover:bg-amber-600" disabled={pending} onClick={error.retry}>
-                Try Again
-              </Button>
-            )}
-            <Button variant="ghost" className="w-full" onClick={() => setError(null)}>
-              {error.retry ? 'Back to the question' : 'Show me the question'}
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+    if (status === 'complete') {
+      return <Thinking child={child} title="Your story is ready!" detail="Let's make it into a book…" />;
+    }
 
-  // Waiting for the reply: either this tab sent an answer, or the newest turn is the child's.
-  if (pending || !prompt) {
-    const answered = lastInput?.promptIndex;
-    const answeredTurn = turns.find((t) => t.index === answered);
-    const last = !!answeredTurn?.progress?.of && answeredTurn.progress.step >= answeredTurn.progress.of;
-    return last ? (
-      <Thinking writing child={child} title="The storyteller is writing your whole story!" detail="All your answers are turning into a real story. This is the big one — it can take a minute!" />
-    ) : (
-      <Thinking child={child} title="The storyteller is thinking..." detail="Dreaming up what happens next — just a few seconds!" />
-    );
-  }
-
-  return (
-    <div className="min-h-screen flex flex-col">
-      <header className="px-4 py-4 flex items-center gap-3">
-        <Button asChild variant="ghost" size="icon" className="text-amber-700">
-          <Link href={homeHref} aria-label="Back">
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-        </Button>
-        <div className="flex-1 flex items-center justify-center gap-2">
-          <Avatar className="h-8 w-8 border-2 border-amber-300">
-            {child?.likeness?.avatar ? <AvatarImage src={child.likeness.avatar} alt={child.displayName ?? ''} /> : null}
-            <AvatarFallback className="bg-gradient-to-br from-amber-200 to-orange-300 text-amber-800 text-sm font-bold">
-              {child?.displayName?.charAt(0).toUpperCase() || '?'}
-            </AvatarFallback>
-          </Avatar>
-          {prompt.progress && (
-            <p className="text-sm text-amber-700" data-testid="story-progress">
-              {prompt.progress.of ? `Step ${prompt.progress.step} of ${prompt.progress.of}` : `Step ${prompt.progress.step}`}
-            </p>
-          )}
-        </div>
-        <Button variant="ghost" size="icon" className="text-amber-700" aria-label="Stop this story" onClick={() => setConfirmStop(true)}>
-          <X className="h-5 w-5" />
-        </Button>
-      </header>
-
-      <main className="flex-1 flex flex-col items-center justify-center px-4 pb-8">
-        <div className="w-full max-w-md space-y-6">
-          <div className="text-center space-y-2">
-            <div className="text-5xl mb-4">{EMOJIS[Math.floor(prompt.index / 2) % EMOJIS.length]}</div>
-            <h1 className="text-2xl font-bold text-amber-900 leading-tight whitespace-pre-line" data-testid="story-prompt">
-              {prompt.promptDisplay}
-            </h1>
-          </div>
-          <TurnInput
-            key={prompt.index}
-            turn={prompt}
-            heroId={story.childId}
-            freeText={acceptsText(prompt, story.modeId)}
-            disabled={pending}
-            onSubmit={(input) => submit(prompt.index, input)}
-          />
-        </div>
-      </main>
-
-      {prompt.progress?.of ? (
-        <footer className="px-4 py-4 flex justify-center gap-1.5">
-          {[...Array(prompt.progress.of)].map((_, i) => (
-            <div key={i} className={cn('h-2 w-8 rounded-full transition-colors', i < prompt.progress!.step ? 'bg-amber-500' : 'bg-amber-200')} />
-          ))}
-        </footer>
-      ) : null}
-
-      <AlertDialog open={confirmStop} onOpenChange={setConfirmStop}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Stop making this story?</AlertDialogTitle>
-            <AlertDialogDescription>
-              You can also go back and keep it for later — it waits in My Stories.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep going</AlertDialogCancel>
-            <AlertDialogAction
+    if (status === 'failed') {
+      return (
+        <Centered>
+          <div className="text-5xl">🧙💤</div>
+          <h1 className="text-2xl font-bold text-amber-900">Your story got a bit stuck</h1>
+          <p className="text-amber-700 max-w-sm">Don&apos;t worry — your story is safe. Let&apos;s try finishing it again!</p>
+          <div className="flex gap-3">
+            <Button
+              className="bg-amber-500 hover:bg-amber-600"
+              disabled={retryingFinish}
               onClick={async () => {
+                setRetryingFinish(true);
                 try {
-                  await api.stories.abandon(storyId);
+                  await api.stories.retryFinish(storyId);
                 } catch (err) {
-                  console.error('[StoryPlay] Abandon failed', err);
+                  console.error('[StoryPlay] Retry finish failed', err);
+                  setError({ message: kidSafeMessage(err), retry: null });
+                } finally {
+                  setRetryingFinish(false);
                 }
               }}
             >
-              Stop the story
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+              Try Again
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={homeHref}>Go Home</Link>
+            </Button>
+          </div>
+          {error && <p className="text-sm text-amber-700">{error.message}</p>}
+        </Centered>
+      );
+    }
+
+    if (status === 'abandoned') {
+      return (
+        <Centered>
+          <div className="text-5xl">🌙</div>
+          <h1 className="text-2xl font-bold text-amber-900">This story was stopped</h1>
+          <Button asChild className="bg-amber-500 hover:bg-amber-600">
+            <Link href={homeHref}>Go Back Home</Link>
+          </Button>
+        </Centered>
+      );
+    }
+
+    if (error) {
+      return (
+        <div className="min-h-screen flex items-center justify-center p-4">
+          <Card className="w-full max-w-sm text-center border-2 border-amber-200">
+            <CardHeader>
+              <div className="text-5xl mb-2" role="img" aria-label="sleepy wizard">
+                🧙💤
+              </div>
+              <CardTitle className="text-amber-900">The storyteller needs a moment!</CardTitle>
+              <CardDescription className="text-amber-700">{error.message}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {error.retry && (
+                <Button className="w-full bg-amber-500 hover:bg-amber-600" disabled={pending} onClick={error.retry}>
+                  Try Again
+                </Button>
+              )}
+              <Button variant="ghost" className="w-full" onClick={() => setError(null)}>
+                {error.retry ? 'Back to the question' : 'Show me the question'}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+
+    // Waiting for the reply: either this tab sent an answer, or the newest turn is the child's.
+    if (pending || !prompt) {
+      const answered = lastInput?.promptIndex;
+      const answeredTurn = turns.find((t) => t.index === answered);
+      const last = !!answeredTurn?.progress?.of && answeredTurn.progress.step >= answeredTurn.progress.of;
+      return last ? (
+        <Thinking writing child={child} title="The storyteller is writing your whole story!" detail="All your answers are turning into a real story. This is the big one — it can take a minute!" />
+      ) : (
+        <Thinking child={child} title="The storyteller is thinking..." detail="Dreaming up what happens next — just a few seconds!" />
+      );
+    }
+
+    return (
+      <div className="min-h-screen flex flex-col">
+        <header className="px-4 py-4 flex items-center gap-3">
+          <Button asChild variant="ghost" size="icon" className="text-amber-700">
+            <Link href={homeHref} aria-label="Back">
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+          </Button>
+          <div className="flex-1 flex items-center justify-center gap-2">
+            <Avatar className="h-8 w-8 border-2 border-amber-300">
+              {child?.likeness?.avatar ? <AvatarImage src={child.likeness.avatar} alt={child.displayName ?? ''} /> : null}
+              <AvatarFallback className="bg-gradient-to-br from-amber-200 to-orange-300 text-amber-800 text-sm font-bold">
+                {child?.displayName?.charAt(0).toUpperCase() || '?'}
+              </AvatarFallback>
+            </Avatar>
+            {prompt.progress && (
+              <p className="text-sm text-amber-700" data-testid="story-progress">
+                {prompt.progress.of ? `Step ${prompt.progress.step} of ${prompt.progress.of}` : `Step ${prompt.progress.step}`}
+              </p>
+            )}
+          </div>
+          <Button variant="ghost" size="icon" className="text-amber-700" aria-label="Stop this story" onClick={() => setConfirmStop(true)}>
+            <X className="h-5 w-5" />
+          </Button>
+        </header>
+
+        <main className="flex-1 flex flex-col items-center justify-center px-4 pb-8">
+          <div className="w-full max-w-md space-y-6">
+            <div className="text-center space-y-2">
+              <div className="text-5xl mb-4">{EMOJIS[Math.floor(prompt.index / 2) % EMOJIS.length]}</div>
+              <h1 className="text-2xl font-bold text-amber-900 leading-tight whitespace-pre-line" data-testid="story-prompt">
+                {prompt.promptDisplay}
+              </h1>
+            </div>
+            <TurnInput
+              key={prompt.index}
+              turn={prompt}
+              heroId={story.childId}
+              freeText={acceptsText(prompt, story.modeId)}
+              disabled={pending}
+              onSubmit={(input) => submit(prompt.index, input)}
+            />
+          </div>
+        </main>
+
+        {prompt.progress?.of ? (
+          <footer className="px-4 py-4 flex justify-center gap-1.5">
+            {[...Array(prompt.progress.of)].map((_, i) => (
+              <div key={i} className={cn('h-2 w-8 rounded-full transition-colors', i < prompt.progress!.step ? 'bg-amber-500' : 'bg-amber-200')} />
+            ))}
+          </footer>
+        ) : null}
+
+        <AlertDialog open={confirmStop} onOpenChange={setConfirmStop}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Stop making this story?</AlertDialogTitle>
+              <AlertDialogDescription>
+                You can also go back and keep it for later — it waits in My Stories.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep going</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={async () => {
+                  try {
+                    await api.stories.abandon(storyId);
+                  } catch (err) {
+                    console.error('[StoryPlay] Abandon failed', err);
+                  }
+                }}
+              >
+                Stop the story
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      {render()}
+      {musicButton}
+    </>
   );
 }
 

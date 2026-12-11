@@ -97,3 +97,10 @@ export type StoryTurnResult = {
   /** False when this repeated an earlier request (same idempotency key). */
   created: boolean;
 };
+
+/** `GET /api/stories/{id}/music`: the track to loop while the Story is `creating`, and the child's preference. */
+export type StoryMusicView = {
+  audioUrl: string | null;
+  source: 'storyType' | 'mode' | null;
+  musicEnabled: boolean;
+};

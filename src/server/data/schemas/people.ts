@@ -25,6 +25,8 @@ export const childSchema = z.object({
   ...profileFields,
   preferredVoiceId: z.string().nullable().default(null),
   autoReadAloud: z.boolean().default(true),
+  /** Background music while making a story (default on). */
+  musicEnabled: z.boolean().default(true),
 });
 export type Child = z.infer<typeof childSchema>;
 
@@ -57,6 +59,7 @@ export const editableProfileSchema = z.object({
 export const editableChildSchema = editableProfileSchema.extend({
   preferredVoiceId: z.string().trim().min(1).max(80).nullable(),
   autoReadAloud: z.boolean(),
+  musicEnabled: z.boolean(),
 });
 
 export const editableCharacterSchema = editableProfileSchema.extend({

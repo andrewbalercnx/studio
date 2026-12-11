@@ -16,6 +16,29 @@
 
 ## Changes
 
+### 2026-12-11
+
+#### `#TBD` - Background music while making a story
+
+**Type**: Fix (creation clients)
+
+**Summary**: The rebuild (#16) deleted the music player with the old story browser, so the
+ElevenLabs tracks made in the admin music tools stopped playing during story creation. The play
+view loops the track again while the Story is being made, with a music on/off button that is saved
+on the child.
+
+**Changes**:
+- `src/server/creation/music.ts`, `src/app/api/stories/[storyId]/music/route.ts` (new): `GET
+  /api/stories/{id}/music` picks the StoryType's track, else the mode's, plus the child's
+  `musicEnabled`.
+- `src/hooks/use-background-music.ts` (new): loop with fades; retries on the next tap when autoplay is refused.
+- `src/components/creation/story-play.tsx`: plays while `creating`, music button.
+- `src/server/data/schemas/people.ts`, `src/server/characters/entities.ts`,
+  `packages/shared-types/src/{people,stories}.ts`, `packages/api-client/src/client.ts`:
+  `musicEnabled` on children (view and PATCH), `stories.music`.
+- `src/server/creation/__tests__/read-routes.test.ts`, `src/app/api-documentation/page.tsx`,
+  `docs/API.md`, `docs/SCHEMA.md`, `docs/SYSTEM_DESIGN.md`.
+
 ### 2026-12-10
 
 #### `#87` - Newcomer check ignores setting animals
