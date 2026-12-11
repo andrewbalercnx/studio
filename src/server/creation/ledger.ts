@@ -219,8 +219,9 @@ export function ledgerRecordPrompt(ledger: StoryLedger, config: StoryLedgerConfi
     '- characters: every person or creature that appears for the first time, named or not (a shadow with a fluffy tail is a character), and anyone whose place changed. Note who they are and where they are now.',
     '- things: every object that matters to the plot.',
     `- threads: everything the paragraph opens that the ending must answer, one thread per item, using these kinds:\n${kinds}`,
-    '  Something newly noticed that might point to the answer (marks, prints, a sound, a smell, something found, left behind or out of place) is a thread of the clue-like kind above, even if you also list it as a thing. Two clues in one sentence are two threads.',
-    '  Looking again at a clue already in the ledger, or working out what it means, is not a new clue: leave that thread as it is, or resolve it if it is now explained.',
+    '  A clue is something the characters notice and treat as a lead: they look at it, point it out, pick it up, wonder about it or follow it (marks, prints, a smell, something found, left behind or out of place). Record it as a thread of the clue-like kind above, even if you also list it as a thing. Two separate leads in one sentence are two threads.',
+    '  Not a clue: background that sets the mood (a cold breeze, a creaking door, an owl), and an event that only moves the scene on (footsteps passing, someone arriving) unless the characters treat it as a lead.',
+    '  A further detail of a clue already in the ledger (its shape, colour, where it leads, what it is made of) is part of that clue, not a new one. Looking again at a clue, or working out what it means, is not a new clue either: leave that thread as it is, or resolve it if it is now explained.',
     `- New thread ids continue from ${nextThreadId(ledger)}. To resolve a thread the paragraph answers, repeat its id with status "resolved" and how it was answered.`,
     '',
     'CURRENT LEDGER:',
@@ -270,4 +271,57 @@ export function ledgerSummary(ledger: StoryLedger): { threads: number; open: num
     characters: ledger.characters.length,
     things: ledger.things.length,
   };
+}
+
+/** The newcomer check's reply: for each ending, anyone it brings in who was not in the story. */
+export const newcomerCheckSchema = z.object({
+  endings: z
+    .array(
+      z.object({
+        id: z.string(),
+        newcomers: z.array(z.string()).default([]).describe('People or animals this ending brings in that the story never showed; empty when there are none'),
+      }),
+    )
+    .default([]),
+});
+export type NewcomerCheck = z.input<typeof newcomerCheckSchema>;
+
+/**
+ * The newcomer check: endings tend to explain a mystery with someone the story
+ * never showed (a helper, a pet), though the endings prompt forbids it.
+ */
+export function newcomerCheckPrompt(ledger: StoryLedger, story: string, endings: { id: string; text: string }[]): string {
+  return [
+    "You check the endings offered for a children's story. An ending may use only people and animals the story has already shown. Find anyone an ending brings in who is not in the STORY SO FAR or the CHARACTERS list.",
+    '',
+    'Counts as new: a person or animal the story never mentioned, even if linked to someone it did (a helper, a pet, a cousin, "the owner\'s dog"); and an unknown figure from the story revealed as someone the story never mentioned.',
+    'Not new: anyone in the story or the list, by name or description; an unknown figure revealed as someone already there; crowds and background people who do nothing that matters (other visitors, a cheering audience).',
+    '',
+    'CHARACTERS:',
+    ...(ledger.characters.length ? ledger.characters.map((c) => `- ${c.name}: ${c.note}`) : ['- (none recorded)']),
+    '',
+    'STORY SO FAR:',
+    story,
+    '',
+    'ENDINGS:',
+    ...endings.map((e) => `${e.id}) ${e.text}`),
+    '',
+    'Return every ending id with its newcomers (an empty list when it has none).',
+  ].join('\n');
+}
+
+/** Ending id → newcomers, only for endings that have some. */
+export function endingsWithNewcomers(check: NewcomerCheck | null): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const e of check?.endings ?? []) {
+    const names = (e.newcomers ?? []).map((n) => n.trim()).filter(Boolean);
+    if (names.length) out.set(e.id.trim().toUpperCase(), names);
+  }
+  return out;
+}
+
+/** The line added to the endings prompt when the first endings brought someone in. */
+export function newcomerRetryRule(found: Map<string, string[]>): string {
+  const list = [...found].map(([id, names]) => `ending ${id} brought in ${names.join(', ')}`).join('; ');
+  return `• Your first endings broke the rule above: ${list}. Write all three again. Each one explains everything only with the characters already in the story; nobody the story has not shown.`;
 }

@@ -18,6 +18,28 @@
 
 ### 2026-12-10
 
+#### `#86` - Keeper counts only real clues; endings checked for newcomers
+
+**Type**: Feature (creation engine)
+
+**Summary**: Two adventure fixes from the production and local mystery runs. The ledger keeper
+counted footsteps and further details of a known clue as new clues, filling The Midnight Mystery's
+four clues by step 3 of 6; it now counts only what the characters treat as a lead. Endings kept
+explaining the mystery with someone the story never showed (an injured stray pony, a circus dog);
+a new check (`adventure.newcomers`) names them and the endings are written once more. In the local
+re-test the keeper's count matched the story's (3 and 3) and the check replaced Ruby's three
+newcomer endings with ones using the story's own characters.
+
+**Changes**:
+- `src/server/creation/ledger.ts`: keeper clue rule; `newcomerCheckSchema`, `newcomerCheckPrompt`,
+  `endingsWithNewcomers`, `newcomerRetryRule`.
+- `src/server/creation/engines/adventure.ts`: endings checked after writing; one rewrite with the
+  newcomers named; the set with fewer newcomers is offered; a failed check finds nobody.
+- `src/server/creation/__tests__/model-calls.test.ts`: keeper rule text; check, retry and the
+  rewritten endings offered.
+- `docs/SYSTEM_DESIGN.md`, `docs/testing/creation-eval/2026-12-10-ledger.md`
+  (+ `2026-12-10-ledger/endings-check/`).
+
 #### `#85` - Ledger keeps one entry per cast member
 
 **Type**: Fix (creation engine)

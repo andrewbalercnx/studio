@@ -22,6 +22,7 @@
  * thread, and the compile checks the polished story against the ledger.
  *
  * modeState: { phase, storyTypeId, arcStepIndex, worldState, ledger, lastOptions, endings }.
+ * The endings are checked for newcomers (`adventure.newcomers`) and written once more if any.
  */
 import { z } from 'zod';
 import type { MessageData } from 'genkit';
@@ -31,7 +32,7 @@ import { ConflictError } from '../../errors';
 import { displayText, formatStoryContext, normalizeText, storyRules, type StoryContext } from '../context';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import type { StoryTypeConfig } from '../story-types';
-import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, ledgerBeatSection, ledgerCompileSection, ledgerEndingSection, ledgerOf, ledgerRecordPrompt, ledgerUpdateSchema, type LedgerUpdate, type StoryLedger } from '../ledger';
+import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, ledgerBeatSection, ledgerCompileSection, ledgerEndingSection, ledgerOf, ledgerRecordPrompt, ledgerUpdateSchema, endingsWithNewcomers, newcomerCheckPrompt, newcomerCheckSchema, newcomerRetryRule, type LedgerUpdate, type StoryLedger } from '../ledger';
 import { castToken, extractCastIds, toCastTokenPrompt, tokenizeNames } from '../tokens';
 import { introduceFromOption } from './freeplay';
 import { addExistingToCast, ageWords, chosenOption, generate, inputNotExpected, storySystemMessage, turnWords, withPrefix } from './shared';
@@ -433,26 +434,60 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
       else if (turn.kind === 'input' && messages.length > 0) messages.push({ role: 'user', content: [{ text: turnWords(turn) }] });
     }
     messages.push({ role: 'user', content: [{ text: childWords }] });
-    const output = await generate(deps, ctx, {
-      flowName: 'adventure.endings',
-      system: `${buildEndingPrompt(ctx, type)}\n\n${toCastTokenPrompt(ledgerEndingSection(ledgerOf(ctx.modeState)))}`,
-      messages,
-      schema: endingSchema,
-      temperature: type.promptConfig?.model?.temperature ?? 0.4,
-      maxOutputTokens: type.promptConfig?.model?.maxOutputTokens ?? 2000,
-      fixture: () => ({
-        endings: [
-          { id: 'A', text: `${castToken(ctx.hero.castId)} found where the sparkly path led: to the treasure, shared with everyone.` },
-          { id: 'B', text: `${castToken(ctx.hero.castId)} flew home on a friendly cloud.` },
-          { id: 'C', text: `${castToken(ctx.hero.castId)} threw a party under the stars.` },
-        ],
-      }),
-    });
-    const list = output.endings.map((e) => ({ id: e.id, text: normalizeText(ctx, e.text) }));
+    const ledger = ledgerOf(ctx.modeState);
+    const write = async (extraRule: string | null) => {
+      const output = await generate(deps, ctx, {
+        flowName: 'adventure.endings',
+        system: `${buildEndingPrompt(ctx, type)}\n\n${toCastTokenPrompt(ledgerEndingSection(ledger))}${extraRule ? `\n${toCastTokenPrompt(extraRule)}` : ''}`,
+        messages,
+        schema: endingSchema,
+        temperature: type.promptConfig?.model?.temperature ?? 0.4,
+        maxOutputTokens: type.promptConfig?.model?.maxOutputTokens ?? 2000,
+        fixture: () => ({
+          endings: [
+            { id: 'A', text: `${castToken(ctx.hero.castId)} found where the sparkly path led: to the treasure, shared with everyone.` },
+            { id: 'B', text: `${castToken(ctx.hero.castId)} flew home on a friendly cloud.` },
+            { id: 'C', text: `${castToken(ctx.hero.castId)} threw a party under the stars.` },
+          ],
+        }),
+      });
+      return output.endings.map((e) => ({ id: e.id, text: normalizeText(ctx, e.text) }));
+    };
+    // Endings tend to explain things with someone new; one rewrite, naming who, when they do.
+    let list = await write(null);
+    const found = await checkNewcomers(ctx, ledger, list);
+    if (found.size > 0) {
+      const retry = await write(newcomerRetryRule(found));
+      const again = await checkNewcomers(ctx, ledger, retry);
+      if (again.size <= found.size) list = retry;
+    }
     const { total } = arcOf(type);
     ctx.modeState.phase = 'ending';
     ctx.modeState.endings = list;
     return { prompt: 'How should the story end?', options: list, addCast, expects: 'choice', acceptsText: true, progress: { step: total + 1, of: total + 1 } };
+  }
+
+  /**
+   * Which endings bring in someone the story never showed. A failed check finds
+   * nobody: the endings prompt already forbids newcomers, so this is a second net.
+   */
+  async function checkNewcomers(ctx: StoryContext, ledger: StoryLedger, list: { id: string; text: string }[]): Promise<Map<string, string[]>> {
+    try {
+      const story = beatTurns(ctx).map((t) => t.prompt ?? '').filter((p) => p.trim()).join('\n\n');
+      return endingsWithNewcomers(
+        await generate(deps, ctx, {
+          flowName: 'adventure.newcomers',
+          prompt: toCastTokenPrompt(newcomerCheckPrompt(ledger, story, list)),
+          schema: newcomerCheckSchema,
+          temperature: 0,
+          maxOutputTokens: 1000,
+          fixture: () => ({ endings: list.map((e) => ({ id: e.id, newcomers: [] })) }),
+        }),
+      );
+    } catch (error) {
+      console.warn('[creation] adventure.newcomers check skipped', (error as Error)?.message ?? error);
+      return new Map();
+    }
   }
 
   /** `typed`: the ending is the child's own words, not one of the offered endings. */

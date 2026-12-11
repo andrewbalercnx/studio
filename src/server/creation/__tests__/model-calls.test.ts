@@ -194,6 +194,8 @@ describe('model calls (no TEST_MODE)', () => {
     const keeper = String(lastCall('adventure.ledger').prompt);
     expect(keeper).toContain('NEW PARAGRAPH:\n[[cast:c1]] found a muddy footprint.');
     expect(keeper).toContain('New thread ids continue from T1.');
+    expect(keeper).toContain('Not a clue: background that sets the mood');
+    expect(keeper).toContain('A further detail of a clue already in the ledger');
     expect(lastCall('adventure.ledger').config).toMatchObject({ temperature: 0.2 });
     const stored = await stories.using(bench.db).require(created.storyId);
     expect(stored.modeState.ledger).toEqual({
@@ -220,11 +222,28 @@ describe('model calls (no TEST_MODE)', () => {
     expect((await stories.using(bench.db).require(created.storyId)).modeState.ledger).toMatchObject({ threads: [{ id: 'T1' }] });
     expect((lastCall('adventure.beat') as { system: string }).system).toContain('This is the last beat before the endings. Open no new thread');
 
-    bench.ai.respond('adventure.endings', { endings: [{ id: 'A', text: 'The footprint was Rex all along.' }, { id: 'B', text: 'A picnic.' }, { id: 'C', text: 'Stars.' }] });
-    await step('A');
-    const endings = (bench.ai.mock.calls.at(-1)![0] as { system: string }).system;
+    // The first endings bring in a night watchman; the check names him and the endings are written once more.
+    bench.ai.respond('adventure.endings', (o: Record<string, unknown>) =>
+      String(o.system).includes('Your first endings broke the rule')
+        ? { endings: [{ id: 'A', text: 'The footprint was Rex all along.' }, { id: 'B', text: 'A picnic.' }, { id: 'C', text: 'Stars.' }] }
+        : { endings: [{ id: 'A', text: 'A night watchman made the footprint.' }, { id: 'B', text: 'A picnic.' }, { id: 'C', text: 'Stars.' }] },
+    );
+    bench.ai.respond('adventure.newcomers', (o: Record<string, unknown>) =>
+      String(o.prompt).includes('A) A night watchman')
+        ? { endings: [{ id: 'a', newcomers: ['a night watchman'] }, { id: 'B', newcomers: [] }, { id: 'C' }] }
+        : { endings: [{ id: 'A', newcomers: [] }] },
+    );
+    const atEndings = await step('A');
+    const endingCalls = bench.ai.mock.calls.map(([c]) => c as Record<string, unknown>).filter((c) => c.flowName === 'adventure.endings');
+    expect(endingCalls).toHaveLength(2);
+    const endings = String(endingCalls[0].system);
     expect(endings).toContain('Every ending must close every open thread above, plainly enough for the child to see how: [T1].');
     expect(endings).toContain('Nobody is left behind.');
+    expect(String(endingCalls[1].system)).toContain('Your first endings broke the rule above: ending A brought in a night watchman. Write all three again.');
+    const check = lastCall('adventure.newcomers');
+    expect(String(check.prompt)).toContain('STORY SO FAR:\n[[cast:c1]] found a muddy footprint.');
+    expect(check.config).toMatchObject({ temperature: 0 });
+    expect(JSON.stringify(atEndings)).toContain('The footprint was Rex all along.');
 
     bench.ai.respond('adventure.compile', { storyText: 'Emma found a muddy footprint, and it was Rex all along. Everyone laughed and had tea.', synopsis: 'Emma solves the footprint.' });
     await step('A');
