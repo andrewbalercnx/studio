@@ -185,6 +185,25 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_ADMIN_ALLOWANCES', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_ANSWER_ANIMATIONS — the choice animations for the play view; anonymous 401.
+  try {
+      const anonymous = await globalThis.fetch('/api/answer-animations', { cache: 'no-store' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const res = await authFetch('/api/answer-animations', { cache: 'no-store' });
+      const body = await res.json();
+      const data = body?.data;
+      const shapeOk = (a: any) => a && typeof a.cssAnimationName === 'string' && typeof a.cssKeyframes === 'string' && typeof a.durationMs === 'number';
+      if (!res.ok || !Array.isArray(data?.exit) || !data.exit.every(shapeOk) || (data.selection !== null && !shapeOk(data.selection))) {
+          throw new Error(`unexpected response ${res.status}: ${JSON.stringify(body).slice(0, 200)}`);
+      }
+      updateTestResult('API_ANSWER_ANIMATIONS', {
+          status: 'PASS',
+          message: `${data.exit.length} exit animations, ${data.selection ? 'a' : 'no'} selection animation${data.exit.length > 0 && data.selection ? '' : ' (seed them at /admin/answer-animations, or picks will not animate)'}.`,
+      });
+  } catch (e: any) {
+      updateTestResult('API_ANSWER_ANIMATIONS', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_LIBRARY_SUMMARY — counts for the caller's family; anonymous 401.
   try {
       const anonymous = await globalThis.fetch('/api/library/summary', { cache: 'no-store' });
