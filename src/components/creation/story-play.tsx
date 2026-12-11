@@ -11,6 +11,10 @@
  *   expects text      a text box
  *   expects castPick  pick who comes along (the mode's suggestions preselected)
  *
+ * A prompt whose turn created characters (`introducedCast`) first introduces
+ * each one ("Meet Pip!": name, avatar, description), so the child knows who
+ * the story is about to name.
+ *
  * Then `finishing` (title and synopsis on the server) → `complete`, when the
  * caller moves on to "make a book".
  */
@@ -36,6 +40,7 @@ import { acceptsText, currentPrompt, type TurnDoc } from '@/lib/stories/types';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import { ChildAvatarAnimation } from '@/components/child/child-avatar-animation';
+import { CharacterIntroduction } from './character-introduction';
 import { api, kidSafeMessage, StoryPicApiError, type ChildInput } from '@/lib/api';
 
 /** Modes whose engine also takes a typed idea where it offers choices. */
@@ -91,11 +96,14 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
   // The prompt this tab last answered: until the listener shows a newer one, keep waiting
   // (an old prompt's buttons must never answer the next question).
   const [answeredIndex, setAnsweredIndex] = useState(-1);
+  // Characters the child has already met on this screen (each is introduced once).
+  const [met, setMet] = useState<ReadonlySet<string>>(() => new Set());
   const completedRef = useRef(false);
 
   const latestPrompt = useMemo(() => currentPrompt(turns), [turns]);
   const prompt = latestPrompt && latestPrompt.index > answeredIndex ? latestPrompt : null;
   const status = story?.status;
+  const toMeet = prompt?.introducedCast?.find((id) => !met.has(id)) ?? null;
 
   useEffect(() => {
     if (status === 'complete' && !completedRef.current) {
@@ -240,6 +248,10 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
     ) : (
       <Thinking child={child} title="The storyteller is thinking..." detail="Dreaming up what happens next — just a few seconds!" />
     );
+  }
+
+  if (toMeet) {
+    return <CharacterIntroduction key={toMeet} characterId={toMeet} onContinue={() => setMet((current) => new Set(current).add(toMeet))} />;
   }
 
   return (

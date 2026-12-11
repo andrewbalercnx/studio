@@ -29,6 +29,8 @@ export type StoryCastView = {
   role: 'hero' | 'supporting';
   displayName: string;
   avatarUrl: string | null;
+  /** A character's description (how a play screen introduces a new one); null for children. */
+  description: string | null;
 };
 
 /** A Story with every text rendered with names (server-side). */
@@ -65,6 +67,8 @@ export type StoryTurnView = {
   progress: { step: number; of: number | null } | null;
   inputDisplay: string | null;
   addedCast: string[];
+  /** Characters this turn created (a subset of `addedCast`): introduce each one (name, avatar, description) before the prompt. */
+  introducedCast: string[];
 };
 
 /** What the child sends. */
