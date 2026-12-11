@@ -128,7 +128,12 @@ export function LikenessPanel({ person: initial, onChange }: Props) {
             </Badge>
           )}
           {person.kind === 'child' && likeness.avatarAnimation && (
-            <video src={likeness.avatarAnimation} className="h-24 w-24 rounded-full object-cover" autoPlay loop muted playsInline aria-label="Dancing avatar" />
+            // A video when the render worked; a still dance pose when it did not.
+            /\.(mp4|webm)/.test(likeness.avatarAnimation) ? (
+              <video src={likeness.avatarAnimation} className="h-24 w-24 rounded-full object-cover" autoPlay loop muted playsInline aria-label="Dancing avatar" data-testid="likeness-dance" />
+            ) : (
+              <img src={likeness.avatarAnimation} alt="Dancing avatar" className="h-24 w-24 rounded-full object-cover" data-testid="likeness-dance" />
+            )
           )}
           <div className="flex flex-wrap justify-center gap-2">
             {(Object.keys(PART_LABEL) as LikenessPart[]).map((part) => (
@@ -146,6 +151,11 @@ export function LikenessPanel({ person: initial, onChange }: Props) {
           <Button type="button" variant="outline" size="sm" disabled={!!pending} onClick={() => run('avatar', () => api.people.setAvatar(person.kind, person.id, 'description'), 'Drawing a new avatar')}>
             New avatar from the description
           </Button>
+          {person.kind === 'child' && likeness.avatar && likenessStatus.animate !== 'working' && (
+            <Button type="button" variant="outline" size="sm" disabled={!!pending} onClick={() => run('animate', () => api.people.animateAvatar(person.id), 'Making the dance again')} data-testid="likeness-animate">
+              Make the dance again
+            </Button>
+          )}
           {photoIds.length > 0 && (
             <Button type="button" variant="ghost" size="sm" disabled={!!pending} onClick={() => run('refresh', () => api.people.refreshLikeness(person.kind, person.id), 'Redoing the appearance and portrait')}>
               <RefreshCw className="h-4 w-4 mr-1" /> Redo from photos
