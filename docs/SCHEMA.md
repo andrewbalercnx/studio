@@ -1213,7 +1213,7 @@ In-app help wizard configurations.
 
 ### `answerAnimations`
 
-CSS animations and sound effects for Q&A answer cards. Used during story creation to animate non-selected answers off screen and celebrate the selected answer.
+CSS animations and sound effects for Q&A answer cards. Used during story creation to animate non-selected answers off screen and celebrate the selected answer. The play view reads the active ones through `GET /api/answer-animations`.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|

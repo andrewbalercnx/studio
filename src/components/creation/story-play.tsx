@@ -7,14 +7,16 @@
  * answer to `POST /api/stories/{id}/turns`. The Story and its turns are read
  * with live, read-only listeners; nothing is written from the browser.
  *
- *   expects choice    option buttons (Free Play and Guided also take typed ideas)
+ *   expects choice    option buttons (Free Play and Guided also take typed ideas);
+ *                     a pick plays the choice animation (the other options and
+ *                     the prompt leave, the pick celebrates) while it is sent
  *   expects text      a text box
  *   expects castPick  pick who comes along (the mode's suggestions preselected)
  *
  * Then `finishing` (title and synopsis on the server) → `complete`, when the
  * caller moves on to "make a book".
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check, LoaderCircle, Send, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -32,6 +34,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useSendTurn, useStoryDoc, useStoryTurns } from '@/hooks/use-stories';
+import { useChoiceAnimation } from '@/hooks/use-choice-animation';
 import { acceptsText, currentPrompt, type TurnDoc } from '@/lib/stories/types';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
@@ -92,6 +95,9 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
   // (an old prompt's buttons must never answer the next question).
   const [answeredIndex, setAnsweredIndex] = useState(-1);
   const completedRef = useRef(false);
+  // The prompt on screen while the choice animation plays (it stays up even once the answer is sent).
+  const [animatingTurn, setAnimatingTurn] = useState<TurnDoc | null>(null);
+  const choiceAnimation = useChoiceAnimation();
 
   const latestPrompt = useMemo(() => currentPrompt(turns), [turns]);
   const prompt = latestPrompt && latestPrompt.index > answeredIndex ? latestPrompt : null;
@@ -128,6 +134,19 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       const conflict = err instanceof StoryPicApiError && (err.code === 'TURN_CONFLICT' || err.code === 'STORY_NOT_CREATING');
       // A conflict means the listeners already show (or will show) the newest turn: no retry of the old answer.
       setError({ message: kidSafeMessage(err), retry: conflict ? null : () => submit(promptIndex, input) });
+    }
+  };
+
+  // A picked option: send it and play the choice animation at the same time. The
+  // "thinking" view (or the next prompt, if it is already back) shows once the animation is done.
+  const submitChoice = async (turn: TurnDoc, optionId: string) => {
+    setAnimatingTurn(turn);
+    const animation = choiceAnimation.run((turn.options ?? []).map((o) => o.id), optionId);
+    void submit(turn.index, { kind: 'choice', optionId });
+    try {
+      await animation;
+    } finally {
+      setAnimatingTurn(null);
     }
   };
 
@@ -231,7 +250,7 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
   }
 
   // Waiting for the reply: either this tab sent an answer, or the newest turn is the child's.
-  if (pending || !prompt) {
+  if (!animatingTurn && (pending || !prompt)) {
     const answered = lastInput?.promptIndex;
     const answeredTurn = turns.find((t) => t.index === answered);
     const last = !!answeredTurn?.progress?.of && answeredTurn.progress.step >= answeredTurn.progress.of;
@@ -242,8 +261,11 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
     );
   }
 
+  const shown = (animatingTurn ?? prompt)!;
+
   return (
     <div className="min-h-screen flex flex-col">
+      {choiceAnimation.keyframes && <style dangerouslySetInnerHTML={{ __html: choiceAnimation.keyframes }} />}
       <header className="px-4 py-4 flex items-center gap-3">
         <Button asChild variant="ghost" size="icon" className="text-amber-700">
           <Link href={homeHref} aria-label="Back">
@@ -257,9 +279,9 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
               {child?.displayName?.charAt(0).toUpperCase() || '?'}
             </AvatarFallback>
           </Avatar>
-          {prompt.progress && (
+          {shown.progress && (
             <p className="text-sm text-amber-700" data-testid="story-progress">
-              {prompt.progress.of ? `Step ${prompt.progress.step} of ${prompt.progress.of}` : `Step ${prompt.progress.step}`}
+              {shown.progress.of ? `Step ${shown.progress.step} of ${shown.progress.of}` : `Step ${shown.progress.step}`}
             </p>
           )}
         </div>
@@ -270,27 +292,30 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
 
       <main className="flex-1 flex flex-col items-center justify-center px-4 pb-8">
         <div className="w-full max-w-md space-y-6">
-          <div className="text-center space-y-2">
-            <div className="text-5xl mb-4">{EMOJIS[Math.floor(prompt.index / 2) % EMOJIS.length]}</div>
+          <div className="text-center space-y-2" style={choiceAnimation.promptStyle}>
+            <div className="text-5xl mb-4">{EMOJIS[Math.floor(shown.index / 2) % EMOJIS.length]}</div>
             <h1 className="text-2xl font-bold text-amber-900 leading-tight whitespace-pre-line" data-testid="story-prompt">
-              {prompt.promptDisplay}
+              {shown.promptDisplay}
             </h1>
           </div>
           <TurnInput
-            key={prompt.index}
-            turn={prompt}
+            key={shown.index}
+            turn={shown}
             heroId={story.childId}
-            freeText={acceptsText(prompt, story.modeId)}
-            disabled={pending}
-            onSubmit={(input) => submit(prompt.index, input)}
+            freeText={acceptsText(shown, story.modeId)}
+            disabled={pending || choiceAnimation.running}
+            onSubmit={(input) => submit(shown.index, input)}
+            onChoose={(optionId) => submitChoice(shown, optionId)}
+            optionStyle={choiceAnimation.optionStyle}
+            freeTextStyle={choiceAnimation.promptStyle}
           />
         </div>
       </main>
 
-      {prompt.progress?.of ? (
+      {shown.progress?.of ? (
         <footer className="px-4 py-4 flex justify-center gap-1.5">
-          {[...Array(prompt.progress.of)].map((_, i) => (
-            <div key={i} className={cn('h-2 w-8 rounded-full transition-colors', i < prompt.progress!.step ? 'bg-amber-500' : 'bg-amber-200')} />
+          {[...Array(shown.progress.of)].map((_, i) => (
+            <div key={i} className={cn('h-2 w-8 rounded-full transition-colors', i < shown.progress!.step ? 'bg-amber-500' : 'bg-amber-200')} />
           ))}
         </footer>
       ) : null}
@@ -329,12 +354,19 @@ function TurnInput({
   freeText,
   disabled,
   onSubmit,
+  onChoose,
+  optionStyle,
+  freeTextStyle,
 }: {
   turn: TurnDoc;
   heroId: string;
   freeText: boolean;
   disabled: boolean;
   onSubmit: (input: ChildInput) => void;
+  /** A picked option (runs the choice animation while it is sent). */
+  onChoose: (optionId: string) => void;
+  optionStyle: (optionId: string) => CSSProperties | undefined;
+  freeTextStyle?: CSSProperties;
 }) {
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<Set<string>>(
@@ -430,13 +462,18 @@ function TurnInput({
           type="button"
           data-testid="story-option"
           disabled={disabled}
-          onClick={() => onSubmit({ kind: 'choice', optionId: option.id })}
-          className="w-full text-left p-5 rounded-2xl bg-white border-2 border-amber-200 hover:border-amber-400 hover:shadow-lg active:scale-98 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          onClick={() => onChoose(option.id)}
+          style={optionStyle(option.id)}
+          className="w-full text-left p-5 rounded-2xl bg-white border-2 border-amber-200 hover:border-amber-400 hover:shadow-lg active:scale-98 transition-all disabled:cursor-not-allowed"
         >
           <span className="text-lg text-gray-800 leading-relaxed whitespace-normal">{option.display}</span>
         </button>
       ))}
-      {freeText && <div className="pt-3">{textBox('Something else? Type your own idea')}</div>}
+      {freeText && (
+        <div className="pt-3" style={freeTextStyle}>
+          {textBox('Something else? Type your own idea')}
+        </div>
+      )}
     </div>
   );
 }

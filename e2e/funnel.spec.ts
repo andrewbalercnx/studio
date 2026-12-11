@@ -83,6 +83,8 @@ test.describe('parent activation funnel @funnel', () => {
       // The options are rendered with names, never cast tokens.
       await expect(options.nth(1)).toContainText(CHILD_NAME);
       await options.first().click();
+      // The choice animation: the options not picked leave while the answer is sent.
+      if (q === 0) await expect(options.nth(1)).toHaveAttribute('style', /e2eExit/);
     }
 
     // ── 6. Story complete (story.finish on the server) → Form + Style ──

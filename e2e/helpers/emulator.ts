@@ -133,6 +133,34 @@ export async function seedCatalog(): Promise<void> {
       createdAt: now,
       updatedAt: now,
     }),
+    // GET /api/answer-animations: a pick in the play view runs these (kept
+    // short so the funnel stays quick); the funnel checks an unpicked option leaves.
+    db.collection('answerAnimations').doc('e2e-exit').set({
+      name: 'E2E exit',
+      type: 'exit',
+      isActive: true,
+      order: 1,
+      cssAnimationName: 'e2eExit',
+      cssKeyframes: '@keyframes e2eExit { from { opacity: 1; } to { opacity: 0; } }',
+      durationMs: 150,
+      easing: 'ease-out',
+      [REGRESSION_FIELD]: true,
+      createdAt: now,
+      updatedAt: now,
+    }),
+    db.collection('answerAnimations').doc('e2e-selection').set({
+      name: 'E2E selection',
+      type: 'selection',
+      isActive: true,
+      order: 1,
+      cssAnimationName: 'e2eSelection',
+      cssKeyframes: '@keyframes e2eSelection { from { transform: scale(1); } to { transform: scale(1.1); opacity: 0; } }',
+      durationMs: 150,
+      easing: 'ease-in-out',
+      [REGRESSION_FIELD]: true,
+      createdAt: now,
+      updatedAt: now,
+    }),
     // /api/imageStyles returns all docs. No sampleImageUrl: the style picker
     // then renders its local emoji fallback, keeping the run offline-safe.
     db.collection('imageStyles').doc(SEED.imageStyleId).set({
