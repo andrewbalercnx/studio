@@ -16,6 +16,27 @@
 
 ## Changes
 
+### 2026-12-11
+
+#### `#89` - Introduce new characters before the story names them
+
+**Type**: Fix (story creation, all clients)
+
+**Summary**: The rebuild (#16) dropped the pre-rebuild "Meet Pip!" card, so a character the story
+created was named in the next prompt without the child ever meeting them. A turn now records the
+characters it created (`introducedCast`), and the web play view, kids PWA and mobile show each one
+(name, avatar, type, description) before the prompt. Continue waits for the drawn avatar unless its
+job failed or 45 s pass.
+
+**Changes**:
+- `src/server/data/schemas/story.ts`, `src/server/creation/service.ts`: turns gain `introducedCast`.
+- `src/server/creation/views.ts`, `packages/shared-types/src/stories.ts`: turn views carry
+  `introducedCast`; cast entries gain `description`.
+- `src/components/creation/character-introduction.tsx` (new), `story-play.tsx`, `index.ts`,
+  `src/lib/stories/types.ts`: the web and PWA card.
+- `mobile/app/play/[storyId].tsx`: the mobile card.
+- `src/server/creation/__tests__/engines.test.ts`, `docs/SCHEMA.md`, `docs/API.md`, `docs/SYSTEM_DESIGN.md`.
+
 ### 2026-12-10
 
 #### `#87` - Newcomer check ignores setting animals
