@@ -27,6 +27,14 @@ import { defineConfig, devices } from 'playwright/test';
 const externalBaseURL = process.env.PLAYWRIGHT_BASE_URL;
 const baseURL = externalBaseURL || 'http://127.0.0.1:9002';
 
+/**
+ * Optional Chromium binary. Leave unset to use the browser `playwright install` fetched for this
+ * Playwright version. Set it where a Chromium is already installed and downloads are not possible,
+ * e.g. a cloud sandbox: PLAYWRIGHT_CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium.
+ */
+const chromiumExecutable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
+const chromiumLaunch = chromiumExecutable ? { launchOptions: { executablePath: chromiumExecutable } } : {};
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -62,12 +70,12 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop-chrome',
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], ...chromiumLaunch },
       testIgnore: /probe\//,
     },
     {
       name: 'mobile-chrome',
-      use: { ...devices['Pixel 7'] },
+      use: { ...devices['Pixel 7'], ...chromiumLaunch },
       testIgnore: /probe\//,
     },
     {
@@ -84,7 +92,7 @@ export default defineConfig({
       // mobile viewport with test.use().
       name: 'probe',
       testMatch: /probe\/.*\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], ...chromiumLaunch },
     },
   ],
 

@@ -25,6 +25,16 @@ Playwright boots the emulators and the app itself (see `webServer` in
 To point the suite at an already-running stack instead, set
 `PLAYWRIGHT_BASE_URL` (the CI workflow does this).
 
+Where Chromium is already installed and `playwright install` cannot download one (a cloud
+sandbox), set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to the binary and the Chromium projects launch it,
+e.g. `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium npx playwright test e2e/help-wizard.spec.ts --project=desktop-chrome`.
+Unset, Playwright uses its own browser as before.
+
+`e2e/help-wizard.spec.ts` (`@help-wizard`) seeds a tour whose middle step points at a missing
+page and checks that the tab does not reload, that the step offers Skip step and End Tour, and
+that ending the tour leaves the 404. Against the code before the fix the tab loaded 71 times in
+10 seconds.
+
 ## Architecture
 
 | Piece | What it does |
