@@ -92,21 +92,18 @@
           "title": "Storybook Status",
           "description": "Each storybook shows its current status:\n\n- **Text Ready**: Story text is complete\n- **Generating Art**: AI is creating illustrations\n- **Art Ready**: Illustrations are complete\n- **Print Ready**: Ready for ordering\n\nClick any book to open it!",
           "route": "/parent/storybooks",
-          "wizardTargetId": "storybooks-refresh",
           "position": "bottom-center"
         },
         {
           "title": "Inside a Storybook",
           "description": "When you open a storybook, you'll see the main viewer with:\n\n- Page-by-page story text\n- Generated illustrations (when complete)\n- Action buttons for reading, printing, and more\n\nThis is where you prepare books for printing!",
           "route": "/parent/storybooks",
-          "wizardTargetId": "storybook-viewer-card",
           "position": "bottom-center"
         },
         {
           "title": "Storybook Actions",
           "description": "The action buttons let you:\n\n- **Generate Art**: Create AI illustrations for each page\n- **Read**: Open the book reader view\n- **Print Layout**: Prepare the book for printing\n\nArt generation typically takes a few minutes per page.",
           "route": "/parent/storybooks",
-          "wizardTargetId": "storybook-actions",
           "position": "top-center"
         },
         {
@@ -293,7 +290,6 @@
           "title": "Reading the Storybook",
           "description": "The **Read** button opens an immersive book reader:\n\n- Full-screen illustrations\n- Page-turn animations\n- Read-aloud narration\n- Perfect for bedtime reading!",
           "route": "/parent/storybooks",
-          "wizardTargetId": "storybook-read",
           "position": "top-center"
         },
         {
@@ -345,7 +341,6 @@
           "title": "Story Editor Section",
           "description": "The **Story Editor** is your main workspace!\n\nIt contains four key areas:\n- **Story Types** - Define adventure templates\n- **Story Phases** - Configure the story flow\n- **Prompt Configs** - Control AI behavior\n- **Output Types** - Design final deliverables\n\nClick the tabs to switch between them.",
           "route": "/admin",
-          "wizardTargetId": "admin-story-editor",
           "position": "center-right"
         },
         {
@@ -394,7 +389,6 @@
           "title": "Data Management Section",
           "description": "The **Data Management** section lets you manage content assets.\n\nYou can access:\n- **Children & Characters**: View user-created profiles\n- **Story Sessions**: Monitor active story creation\n- **Help Wizards**: Create in-app tutorials\n- **Image Styles**: Design illustration styles\n- **Print Layouts & Products**: Configure printing options",
           "route": "/admin",
-          "wizardTargetId": "admin-data-management",
           "position": "center-right"
         },
         {
@@ -425,7 +419,6 @@
           "title": "Testing Your Work",
           "description": "The **Testing & Development** section helps you validate your creations.\n\nAvailable tests:\n- **Story Beat Test**: Test story continuation\n- **Story Arc Test**: Test overall structure\n- **Story Compile Test**: Test final assembly\n- **AI Flow Logs**: View execution details\n- **Run Traces**: See prompts, outputs, and costs",
           "route": "/admin",
-          "wizardTargetId": "admin-testing",
           "position": "center-right"
         },
         {

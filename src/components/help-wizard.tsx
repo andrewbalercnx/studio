@@ -11,7 +11,7 @@ import { DEFAULT_WIZARD_POSITION } from '@/lib/types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { LoaderCircle, X, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Markdown from 'react-markdown';
 
 // Calculate pixel position from HelpWizardPosition
@@ -70,19 +70,66 @@ function getPositionFromSetting(
   return { x, y };
 }
 
+// Tour steps navigate with router.push. If a step's route keeps sending the person somewhere
+// else (a withdrawn route answered by a full-page 404, a page that redirects), pushing it again
+// on every load would loop until the tab is closed. The count of pushes per step survives
+// reloads in sessionStorage; past the limit the step is shown as unavailable instead.
+const NAV_GUARD_KEY = 'helpWizardNavGuard';
+const NAV_GUARD_LIMIT = 2;
+const NAV_GUARD_WINDOW_MS = 15_000;
+
+type NavGuard = { key: string; count: number; firstAt: number };
+
+function readNavGuard(): NavGuard | null {
+  try {
+    const raw = sessionStorage.getItem(NAV_GUARD_KEY);
+    return raw ? (JSON.parse(raw) as NavGuard) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Records a push for `key`; returns false when the step has already been pushed too often. */
+function allowNavigation(key: string): boolean {
+  const now = Date.now();
+  const guard = readNavGuard();
+  const fresh = guard && guard.key === key && now - guard.firstAt < NAV_GUARD_WINDOW_MS;
+  const next: NavGuard = fresh ? { ...guard, count: guard.count + 1 } : { key, count: 1, firstAt: now };
+  try {
+    sessionStorage.setItem(NAV_GUARD_KEY, JSON.stringify(next));
+  } catch {
+    // sessionStorage unavailable: fall back to the per-mount guard alone
+  }
+  return next.count <= NAV_GUARD_LIMIT;
+}
+
+function samePath(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const norm = (p: string) => (p.split(/[?#]/)[0].replace(/\/+$/, '') || '/');
+  return norm(a) === norm(b);
+}
+
 export function HelpWizard() {
-  const { activeWizard, advanceWizard, goBackWizard, closeWizard } = useAppContext();
+  const { activeWizard, advanceWizard, goBackWizard, closeWizard, notFoundPath } = useAppContext();
   const firestore = useFirestore();
   const router = useRouter();
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  // Declared before the navigation effect, so that effect sees the current path.
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
+  const wizardId = activeWizard?.id ?? null;
   const wizardRef = useMemo(() => {
-    if (!firestore || !activeWizard) return null;
-    return doc(firestore, 'helpWizards', activeWizard.id);
-  }, [firestore, activeWizard]);
+    if (!firestore || !wizardId) return null;
+    return doc(firestore, 'helpWizards', wizardId);
+  }, [firestore, wizardId]);
 
   const { data: wizard, loading: wizardLoading, error: wizardError } = useDocument<HelpWizard>(wizardRef);
 
-  const [returnUrl, setReturnUrl] = useState<string | null>(null);
+  const [navBlocked, setNavBlocked] = useState(false);
+  const lastNavKeyRef = useRef<string | null>(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [highlightRect, setHighlightRect] = useState<DOMRect | null>(null);
@@ -99,15 +146,6 @@ export function HelpWizard() {
     if (!wizard || !activeWizard || !wizard.pages) return null;
     return wizard.pages[activeWizard.step] ?? null;
   }, [wizard, activeWizard]);
-
-  useEffect(() => {
-    if (activeWizard && !returnUrl) {
-      setReturnUrl(window.location.pathname);
-    }
-    if (!activeWizard) {
-      setReturnUrl(null);
-    }
-  }, [activeWizard, returnUrl]);
 
   // Update dialog position when the current page changes or on initial load
   useEffect(() => {
@@ -146,11 +184,33 @@ export function HelpWizard() {
     return () => window.removeEventListener('resize', handleResize);
   }, [currentPage]);
 
+  // Navigate once per step. Keyed on the step, not on the page object: the wizard document's
+  // snapshot listener hands back a new object on every update, and the pathname is read through
+  // a ref so a page that redirects elsewhere is not pushed again.
+  const stepRoute = currentPage?.route || null;
+  const stepKey = activeWizard ? `${activeWizard.id}:${activeWizard.step}` : null;
   useEffect(() => {
-    if (currentPage?.route) {
-      router.push(currentPage.route);
+    setNavBlocked(false);
+    if (!stepKey || !stepRoute) {
+      lastNavKeyRef.current = stepKey;
+      return;
     }
-  }, [currentPage, router]);
+    const navKey = `${stepKey}:${stepRoute}`;
+    if (lastNavKeyRef.current === navKey) return;
+    lastNavKeyRef.current = navKey;
+    if (samePath(pathnameRef.current, stepRoute)) return;
+    if (!allowNavigation(navKey)) {
+      console.warn('[HelpWizard] Step route keeps failing to load; not navigating again:', stepRoute);
+      setNavBlocked(true);
+      return;
+    }
+    router.push(stepRoute);
+  }, [stepKey, stepRoute, router]);
+
+  // The step's page is gone: the root 404 page is showing for its route, or pushing it kept failing.
+  const stepUnavailable =
+    !!stepRoute && (navBlocked || (samePath(notFoundPath, stepRoute) && samePath(pathname, stepRoute)));
+  const wizardMissing = !!activeWizard && !wizardLoading && !wizardError && (!wizard || !wizard.pages?.length);
 
   // Handle element highlighting - supports both wizardTargetId and highlightSelector
   useEffect(() => {
@@ -159,7 +219,7 @@ export function HelpWizard() {
       ? `[data-wiz-target="${currentPage.wizardTargetId}"]`
       : currentPage?.highlightSelector;
 
-    if (!selector) {
+    if (!selector || stepUnavailable) {
       setHighlightRect(null);
       return;
     }
@@ -194,15 +254,17 @@ export function HelpWizard() {
       window.removeEventListener('scroll', updateHighlight, true);
       window.removeEventListener('resize', updateHighlight);
     };
-  }, [currentPage?.wizardTargetId, currentPage?.highlightSelector, currentPage?.route]);
+  }, [currentPage?.wizardTargetId, currentPage?.highlightSelector, currentPage?.route, stepUnavailable]);
 
   const handleClose = () => {
     // Avoid dumping the user back on an auth page (e.g. the startup wizard begins
     // right after signup, so returnUrl can be /signup or /login). Returning a
     // logged-in user there is alarming ("did I get logged out?"). Send them to
     // the "Who is playing?" home screen instead.
+    // Never return to a page that 404s either.
     const AUTH_ROUTES = ['/signup', '/login'];
-    if (returnUrl && !AUTH_ROUTES.includes(returnUrl)) {
+    const returnUrl = activeWizard?.returnUrl;
+    if (returnUrl && !AUTH_ROUTES.includes(returnUrl) && !samePath(returnUrl, notFoundPath)) {
       router.push(returnUrl);
     } else {
       router.push('/');
@@ -211,8 +273,9 @@ export function HelpWizard() {
   };
 
   const handleNext = () => {
-    // Execute action before advancing (e.g., click the highlighted element)
-    if (currentPage?.action === 'click') {
+    // Execute action before advancing (e.g., click the highlighted element).
+    // An unavailable step has nothing to click: Next just skips it.
+    if (currentPage?.action === 'click' && !stepUnavailable) {
       const selector = currentPage.wizardTargetId
         ? `[data-wiz-target="${currentPage.wizardTargetId}"]`
         : currentPage.highlightSelector;
@@ -361,7 +424,18 @@ export function HelpWizard() {
             </div>
           )}
           {wizardError && <DialogDescription className="text-destructive">Could not load help content.</DialogDescription>}
-          {currentPage && 
+          {wizardMissing && (
+            <DialogDescription>
+              This tour is no longer available. End the tour to carry on where you were.
+            </DialogDescription>
+          )}
+          {currentPage && stepUnavailable && (
+            <DialogDescription className="text-destructive">
+              The page for this step (<span className="font-mono">{currentPage.route}</span>) could not be
+              opened. The tour may be out of date: skip this step or end the tour.
+            </DialogDescription>
+          )}
+          {currentPage && !stepUnavailable &&
             <DialogDescription asChild>
                 <div className="prose prose-sm text-muted-foreground">
                     <Markdown>{currentPage.description}</Markdown>
@@ -378,7 +452,11 @@ export function HelpWizard() {
               <ChevronLeft className="mr-2 h-4 w-4" /> Previous
             </Button>
             <Button onClick={handleNext}>
-              {wizard && activeWizard && activeWizard.step >= wizard.pages.length - 1 ? 'Finish' : 'Next'}
+              {wizard && activeWizard && activeWizard.step >= wizard.pages.length - 1
+                ? 'Finish'
+                : stepUnavailable
+                  ? 'Skip step'
+                  : 'Next'}
               <ChevronRight className="ml-2 h-4 w-4" />
             </Button>
           </div>
