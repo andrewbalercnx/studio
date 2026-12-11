@@ -15,22 +15,32 @@ interface AppContextType {
   activeChildProfileLoading: boolean;
   setActiveChildId: (childId: string | null) => void;
   switchToParentMode: () => void;
-  activeWizard: { id: string; step: number } | null;
+  activeWizard: ActiveWizard | null;
   startWizard: (wizardId: string) => void;
   advanceWizard: () => void;
   goBackWizard: () => void;
   closeWizard: () => void;
+  /**
+   * The path the root not-found page is showing, or null. The help wizard reads it to tell a
+   * tour step whose route has been withdrawn, instead of pushing that route again.
+   */
+  notFoundPath: string | null;
+  setNotFoundPath: (path: string | null) => void;
 }
+
+/** A running help wizard. `returnUrl` is where the tour started, kept across reloads. */
+export type ActiveWizard = { id: string; step: number; returnUrl?: string };
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppContextProvider({ children }: { children: React.ReactNode }) {
   const { user, idTokenResult, loading: userLoading } = useUser();
   const [activeChildId, setActiveChildIdState] = useState<string | null>(null);
-  const [activeWizardState, setActiveWizardState] = useState<{ id: string; step: number } | null>(null);
+  const [activeWizardState, setActiveWizardState] = useState<ActiveWizard | null>(null);
+  const [notFoundPath, setNotFoundPath] = useState<string | null>(null);
 
   // Persist wizard state to sessionStorage so it survives page navigations
-  const setActiveWizard = useCallback((value: { id: string; step: number } | null | ((prev: { id: string; step: number } | null) => { id: string; step: number } | null)) => {
+  const setActiveWizard = useCallback((value: ActiveWizard | null | ((prev: ActiveWizard | null) => ActiveWizard | null)) => {
     setActiveWizardState(prev => {
       const newValue = typeof value === 'function' ? value(prev) : value;
       if (typeof window !== 'undefined') {
@@ -127,7 +137,12 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
     return 'parent';
   }, [user, idTokenResult, userLoading, activeChildId, activeChildProfile]);
   
-  const startWizard = (wizardId: string) => setActiveWizard({ id: wizardId, step: 0 });
+  const startWizard = (wizardId: string) =>
+    setActiveWizard({
+      id: wizardId,
+      step: 0,
+      returnUrl: typeof window !== 'undefined' ? window.location.pathname : undefined,
+    });
   const advanceWizard = () => setActiveWizard(prev => prev ? { ...prev, step: prev.step + 1 } : null);
   const goBackWizard = () => setActiveWizard(prev => prev && prev.step > 0 ? { ...prev, step: prev.step - 1 } : prev);
   const closeWizard = () => setActiveWizard(null);
@@ -144,6 +159,8 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
     advanceWizard,
     goBackWizard,
     closeWizard,
+    notFoundPath,
+    setNotFoundPath,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
