@@ -16,6 +16,25 @@
 
 ## Changes
 
+### 2026-12-11
+
+#### `#91` - Choice animation back in story creation
+
+**Type**: Fix (creation clients)
+
+**Summary**: The rebuild (#16) deleted the old story browser, and with it the animation that covered
+the wait after a child picks a choice. Picking an option now animates the other options and the
+prompt away and celebrates the pick while the turn is sent, using the animations and sounds in
+`answerAnimations`.
+
+**Changes**:
+- New `GET /api/answer-animations` (`src/server/creation/answer-animations.ts`): active animations,
+  exits in admin order plus the first selection, cached 60 s.
+- `src/hooks/use-choice-animation.ts` runs the sequence; `StoryPlay` keeps the prompt on screen
+  until it ends. Reduced motion skips it.
+- Regression test `API_ANSWER_ANIMATIONS`; e2e funnel seeds two animations and checks one runs.
+- Docs: API, SYSTEM_DESIGN §2, SCHEMA.
+
 ### 2026-12-10
 
 #### `#87` - Newcomer check ignores setting animals
