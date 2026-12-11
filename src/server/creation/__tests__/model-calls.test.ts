@@ -243,6 +243,7 @@ describe('model calls (no TEST_MODE)', () => {
     const check = lastCall('adventure.newcomers');
     expect(String(check.prompt)).toContain('STORY SO FAR:\n[[cast:c1]] found a muddy footprint.');
     expect(check.config).toMatchObject({ temperature: 0 });
+    expect(String(check.prompt)).toContain('the ponies in a stable');
     expect(JSON.stringify(atEndings)).toContain('The footprint was Rex all along.');
 
     bench.ai.respond('adventure.compile', { storyText: 'Emma found a muddy footprint, and it was Rex all along. Everyone laughed and had tea.', synopsis: 'Emma solves the footprint.' });

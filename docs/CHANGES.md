@@ -18,6 +18,20 @@
 
 ### 2026-12-10
 
+#### `#87` - Newcomer check ignores setting animals
+
+**Type**: Fix (creation engine)
+
+**Summary**: On production the newcomer check flagged "the ponies" in a stable ending and forced a
+needless rewrite (endings wait 19.6 s). Background people or animals that belong to the setting no
+longer count. Checked against Gemini with the production prompt (no newcomers, 3 of 3) and Ruby's
+local prompt (the stray pony, foal and retired horse still found, 3 of 3).
+
+**Changes**:
+- `src/server/creation/ledger.ts`: `newcomerCheckPrompt` exempts setting animals.
+- `src/server/creation/__tests__/model-calls.test.ts`, `docs/SYSTEM_DESIGN.md`,
+  `docs/testing/creation-eval/2026-12-10-ledger.md`.
+
 #### `#86` - Keeper counts only real clues; endings checked for newcomers
 
 **Type**: Feature (creation engine)
