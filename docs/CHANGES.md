@@ -18,7 +18,7 @@
 
 ### 2026-12-11
 
-#### `#88` - Help wizard: no reload loop on a missing page
+#### `#88` - Help wizard: no reload loop on a missing page; startup tour at signup
 
 **Type**: Fix (help wizards)
 
@@ -37,6 +37,10 @@ PR #37 removed; their stale targets are dropped so the new route/target unit tes
   child-story-journey 17, writer-guide 3, 11, 16.
 - `src/data/__tests__/help-wizards.test.ts` (new), `e2e/help-wizard.spec.ts` (new).
 - `playwright.config.ts`: optional `PLAYWRIGHT_CHROMIUM_EXECUTABLE` for a preinstalled Chromium.
+- `src/components/startup-wizard-trigger.tsx`, `src/lib/startup-wizard.ts` (new) and its test: the startup tour
+  watches the new account's profile instead of reading it once, and starts only on a parent surface
+  (not signup/login, child or kids pages, or with a child selected). Reported: a new parent got no
+  tour after signup, then got the parent walkthrough on entering child mode.
 - `docs/SYSTEM_DESIGN.md`, `docs/testing/e2e.md`.
 
 ### 2026-12-10
