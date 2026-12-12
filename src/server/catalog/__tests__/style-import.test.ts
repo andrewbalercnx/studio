@@ -64,4 +64,19 @@ describe('importStyle', () => {
     await expect(importStyle(d, body(), 'x')).rejects.toThrow('Image 1 could not be fetched: HTTP 404');
     expect((await fake.collection('imageStyles').doc('pd-woodblock').get()).exists).toBe(false);
   });
+
+  it('takes the file itself as a data URL when given one, and needs its source page', async () => {
+    const fake = new FakeFirestore();
+    const { deps: d, stored } = deps(fake);
+    d.fetchImage = async () => {
+      throw new Error('should not fetch');
+    };
+    const b = body(1);
+    const data = `data:image/png;base64,${Buffer.from('png').toString('base64')}`;
+    const parsed = importStyleBodySchema.parse({ ...b, images: [{ imageData: data, source: b.images[0].source }] });
+    await importStyle(d, parsed, 'x');
+    expect(stored[0]).toMatch(/\.png$/);
+    expect(() => importStyleBodySchema.parse({ ...b, images: [{ imageData: data, source: { licence: 'cc0' } }] })).toThrow();
+    expect(() => importStyleBodySchema.parse({ ...b, images: [{ source: b.images[0].source }] })).toThrow();
+  });
 });

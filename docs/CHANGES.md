@@ -18,6 +18,16 @@
 
 ### 2026-12-12
 
+#### `#99` - Style import takes image files directly
+
+**Type**: Fix (internal API)
+
+**Summary**: The Art Institute of Chicago refuses image downloads from the app's servers, so
+`POST /api/internal/image-styles` could not fetch its CC0 files. Each image may now be sent as
+`imageData` (a base64 data URL) instead of `imageUrl`, with its source page required.
+
+**Changes**: `src/server/catalog/style-import.ts`, its test, `docs/API.md`.
+
 #### `#98` - Create Styles from public-domain reference images
 
 **Type**: Feature (internal API, compliance)
