@@ -16,6 +16,38 @@
 
 ## Changes
 
+### 2026-12-12
+
+#### `#PRNUM` - Clothes stay the same through a Book; parents preview the printed pages
+
+**Type**: Feature (Book pipeline, print)
+
+**Summary**: Each picture chose its characters' clothes, so a child changed outfit from page to page,
+and a parent had no way to see the pages with their words before ordering: the print preview showed
+pictures only, and the first full view was the proof after ordering. Now pagination describes each
+character's outfit on their first page and again only where the story text changes their clothes; the
+outfit carries forward to every later page, the cast sheet is drawn in it, and every page prompt
+says what each character is wearing. The Book page offers "Preview the printed pages" and "Preview
+the cover" once the print copies for the chosen template are ready: the same PDFs the printer gets,
+rendered on request, without locking the Book.
+
+**Changes**:
+- `pagination.ts`: `outfit` on scene actors (first page or a change of clothes only), prompt rules,
+  `wardrobeFor` carries outfits forward, `outfitsFrom`, covers dressed in the first outfits and the
+  back cover in the last; merging two pages keeps a change of clothes; inherited scenes carry the
+  place, not the clothes.
+- `manuscript.ts`: `castActions[].outfit`, `manuscripts.outfits`.
+- `jobs.ts`: pagination stores `outfits`; `book.castSheet` draws the introduced outfit;
+  `book.pageArt` passes each character's outfit.
+- `art-prompts.ts`: cast sheet `CLOTHING` section; `Wearing:` per character at every level, a
+  clothing rule, and the outfit beats the reference sheet where they differ.
+- New `GET /api/books/{bookId}/preview?part=interior|cover` (`previewPdf` in `print/service.ts`).
+- New `src/components/books/print-preview-button.tsx`; `book-view.tsx` shows it once the Book can be
+  ordered; `print-preview.tsx` points to it.
+- Tests: outfits carried, changed, merged and absent; cast sheet and page prompts; pipeline end to
+  end; preview PDFs without lock or stored files; regression entry for the route.
+- Docs: SYSTEM_DESIGN, SCHEMA, API.
+
 ### 2026-12-11
 
 #### `#94` - Words per page and story length follow the child's age

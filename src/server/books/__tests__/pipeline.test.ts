@@ -121,6 +121,25 @@ describe('story → manuscript → book (happy path)', () => {
     expect(prompt.at(-1)!.text).toContain('EXACTLY 2 characters');
   });
 
+  it('keeps the clothes a character is introduced in on the cast sheet, every page and both covers', async () => {
+    const result = await makeBook();
+    const manuscript = await manuscripts.using(bench.db).require(result.manuscriptId);
+    expect(manuscript.outfits).toEqual({ c1: 'a yellow sundress and red sandals' });
+    expect(manuscript.cover?.castActions.find((c) => c.castId === 'c1')?.outfit).toBe('a yellow sundress and red sandals');
+    expect(manuscript.backCover?.castActions.find((c) => c.castId === 'c1')?.outfit).toBe('a yellow sundress and red sandals');
+
+    const texts = (flow: string) =>
+      bench.ai.generateImage.mock.calls
+        .filter(([options]) => options.flowName === flow)
+        .map(([options]) => (options.prompt as Array<{ text?: string }>).at(-1)!.text!);
+    const emmaSheet = texts('book.castSheet').find((t) => t.includes('Name: Emma'))!;
+    expect(emmaSheet).toContain('Dress the character in exactly this outfit, in all four views: a yellow sundress and red sandals');
+    expect(texts('book.castSheet').find((t) => t.includes('Name: Rex'))).toContain('Choose clothing');
+    const pageArt = texts('book.pageArt');
+    expect(pageArt).toHaveLength(14);
+    expect(pageArt.every((t) => t.includes('Wearing: a yellow sundress and red sandals'))).toBe(true);
+  });
+
   it('starts cast sheets at once when the manuscript is already ready', async () => {
     const ms = await createManuscript(bench.services, p1, { storyId: 's1', formId: 'picture' });
     await bench.drain();

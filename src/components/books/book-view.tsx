@@ -18,6 +18,7 @@ import { BookFailed, BookProgress } from './book-progress';
 import { BookReader } from './book-reader';
 import { PrintProof } from './print-proof';
 import { PrintPreview } from './print-preview';
+import { PrintPreviewButton } from './print-preview-button';
 import { PrintTemplate } from './print-template';
 import type { BookDoc } from '@/lib/books/types';
 import { api } from '@/lib/api';
@@ -130,12 +131,15 @@ export function BookView({ bookId, parent, admin = false }: { bookId: string; pa
               </Button>
             )}
             {printBlocker(book) === null ? (
-              <Button asChild variant="default" data-testid="order-print">
-                <Link href={`/books/${encodeURIComponent(bookId)}/order`}>
-                  <Printer className="mr-2 h-4 w-4" />
-                  Order a printed copy
-                </Link>
-              </Button>
+              <>
+                <PrintPreviewButton bookId={bookId} requireGuard={parent.requireGuard} />
+                <Button asChild variant="default" data-testid="order-print">
+                  <Link href={`/books/${encodeURIComponent(bookId)}/order`}>
+                    <Printer className="mr-2 h-4 w-4" />
+                    Order a printed copy
+                  </Link>
+                </Button>
+              </>
             ) : (
               <span className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="print-unavailable">
                 <Printer className="h-4 w-4" />

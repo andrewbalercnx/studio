@@ -14,7 +14,7 @@ import { createBench, PNG_1X1, seed, user, type Bench } from '../../books/__test
 import { buildPrintDocument, bleedInchesFor, PrintAdapterError, titlePageText, type BookPrintSource } from '../adapter';
 import { boxToRect, fitImage, renderCoverPdf, renderInteriorPdf, spineWidthMm, type PrintImage } from '../render';
 import { collagePictures } from '../collage';
-import { getRender, listRenders, printOptions, startRender } from '../service';
+import { getRender, listRenders, previewPdf, printOptions, startRender } from '../service';
 
 const spreadLayout = (SampleLayouts as { printLayouts: PrintLayout[] }).printLayouts[0]; // 8×10, two leaves per story page
 const singleLayout: PrintLayout = { ...spreadLayout, id: 'single', name: 'Single 8x10', leavesPerSpread: 1 };
@@ -197,6 +197,23 @@ describe('print renders through the service and job', () => {
     // `small` holds 12 pages; a 12-page book needs 14 before padding.
     expect(options.map((o) => o.layoutId)).not.toContain('small');
     expect(options.map((o) => o.layoutId)).toContain('square');
+  });
+
+  it('previews the print PDFs in the chosen template without locking the Book or storing anything', async () => {
+    const bookId = await readyBook();
+    await expect(previewPdf(bench.db, p1, bookId, 'interior', fetchImage)).rejects.toMatchObject({ code: 'LAYOUT_NOT_SET' });
+    await bench.db.collection('books').doc(bookId).update({ layoutId: 'spread', print: { layoutId: 'spread', run: 'r1', status: 'preparing', total: 14, done: 3, failed: 0 } });
+    await expect(previewPdf(bench.db, p1, bookId, 'interior', fetchImage)).rejects.toMatchObject({ code: 'PRINT_NOT_READY' });
+    await bench.db.collection('books').doc(bookId).update({ print: { layoutId: 'spread', run: 'r1', status: 'ready', total: 14, done: 14, failed: 0 } });
+
+    const interior = await previewPdf(bench.db, p1, bookId, 'interior', fetchImage);
+    expect(interior).toMatchObject({ layoutId: 'spread', pageCount: 28 }); // the same pages an order renders
+    expect((await PDFDocument.load(interior.bytes)).getPageCount()).toBe(28);
+    expect((await previewPdf(bench.db, p1, bookId, 'cover', fetchImage)).pageCount).toBe(3);
+    expect((await books.using(bench.db).require(bookId)).status).toBe('ready');
+    expect(await listRenders(bench.db, p1, bookId)).toHaveLength(0);
+    expect([...bench.saved.keys()].some((k) => k.includes('/renders/'))).toBe(false);
+    await expect(previewPdf(bench.db, p2, bookId, 'interior', fetchImage)).rejects.toThrow();
   });
 
   it('locks the Book, renders both PDFs and writes one immutable render', async () => {

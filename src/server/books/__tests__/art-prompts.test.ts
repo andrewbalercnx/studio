@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPagePrompt, NO_EXTRA_MARKS, type PresentMember } from '../art-prompts';
+import { buildCastSheetPrompt, buildPagePrompt, NO_EXTRA_MARKS, type PresentMember } from '../art-prompts';
 import { extendPrompt } from '../print-art';
 import type { CastEntry } from '../cast';
 import type { Scene } from '../../data/schemas/manuscript';
@@ -79,6 +79,31 @@ describe('buildPagePrompt', () => {
     });
     expect(prompt).toContain('• Emma: planting flowers');
     expect(prompt).not.toContain('Appearance:');
+  });
+
+  it("dresses each character in the page's outfit at every level, the outfit beating the reference", () => {
+    for (const level of ['full', 'noStyleImages', 'minimal'] as const) {
+      const prompt = buildPagePrompt({
+        kind: 'story', scene, present: [{ ...present(member()), outfit: 'a red raincoat and yellow wellies' }],
+        stylePrompt: 's', styleImageCount: 1, globalPrefix: null, title: null, heroName: 'Emma', heroAge: null, level,
+      });
+      expect(prompt).toContain('Wearing: a red raincoat and yellow wellies');
+      expect(prompt).toContain('CLOTHING: dress each character in exactly what their "Wearing" line says');
+      if (level !== 'minimal') expect(prompt).toContain('the "Wearing" line wins');
+    }
+    const undressed = buildPagePrompt({
+      kind: 'story', scene, present: [present(member())],
+      stylePrompt: 's', styleImageCount: 0, globalPrefix: null, title: null, heroName: 'Emma', heroAge: null, level: 'full',
+    });
+    expect(undressed).not.toContain('Wearing');
+  });
+
+  it('draws the cast sheet in the outfit the story introduces, else lets the model choose', () => {
+    const base = { member: member(), stylePrompt: 's', styleExampleCount: 0, source: 'appearance' as const, referenceCount: 0, synopsis: 'A rainy day.', heroAge: null };
+    const dressed = buildCastSheetPrompt({ ...base, outfit: 'a red raincoat and yellow wellies' });
+    expect(dressed).toContain('Dress the character in exactly this outfit, in all four views: a red raincoat and yellow wellies');
+    expect(dressed).not.toContain('Choose clothing');
+    expect(buildCastSheetPrompt(base)).toContain("Choose clothing and accessories appropriate for this story's setting.");
   });
 
   it('ends every picture prompt with the no-signature rule, at every level', () => {

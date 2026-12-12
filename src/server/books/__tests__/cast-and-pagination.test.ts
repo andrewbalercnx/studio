@@ -2,7 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { FakeFirestore } from '../../testing/fake-firestore';
 import { displayText, extractCastTokens, isPlaceholderImageUrl, loadCast } from '../cast';
 import { castSheetReferences, castSheetSource, rollupArt, statusFromArt } from '../jobs';
-import { backCoverScene, coerceSceneTag, degenerateReason, fitPageCount, rawPagesFrom, repairScene, type PaginationOutput, type RawPage } from '../pagination';
+import {
+  backCoverScene,
+  coerceSceneTag,
+  coverScene,
+  degenerateReason,
+  fitPageCount,
+  outfitsFrom,
+  rawPagesFrom,
+  repairScene,
+  toManuscriptPages,
+  type PaginationOutput,
+  type RawPage,
+} from '../pagination';
 import { storyFromDocument } from '../story-source';
 import { completeStory } from './helpers';
 
@@ -110,6 +122,65 @@ describe('back cover scene', () => {
     expect(scene).toMatchObject({ location: 'a moonlit garden', locationKey: 'garden', tag: 'outdoor-night', presentCast: ['c1', 'g'] });
     expect(scene.castActions.every((c) => c.action.startsWith('smiling'))).toBe(true);
     expect(backCoverScene(null, [], cast)).toMatchObject({ location: 'a magical storybook world', locationKey: 'back-cover' });
+  });
+});
+
+describe('outfits', () => {
+  async function twoCast() {
+    const db = new FakeFirestore().asFirestore();
+    await db.collection('children').doc('c1').set({ ownerUid: 'p1', displayName: 'Emma' });
+    await db.collection('characters').doc('g').set({ ownerUid: 'p1', displayName: 'Granny', type: 'Family' });
+    const story = storyFromDocument('s', completeStory({ text: '[[cast:c1]] and [[cast:g]].', castIds: ['g'] }));
+    return loadCast(db, story);
+  }
+  const at = (key: string, actors: Array<{ id: string; action?: string; outfit?: string }>) => ({
+    locationKey: key,
+    locationDescription: `the ${key}`,
+    actors,
+  });
+  const output: PaginationOutput = {
+    pages: [
+      { pageNumber: 1, text: 'Emma got ready.', actors: ['c1'], imageScene: at('home', [{ id: 'c1', outfit: 'a red raincoat and yellow wellies' }]) },
+      { pageNumber: 2, text: 'Off to the woods.', actors: ['c1', 'g'], imageScene: at('woods', [{ id: 'c1' }, { id: 'g', outfit: 'a green cardigan' }]) },
+      { pageNumber: 3, text: 'Granny alone.', actors: ['g'], imageScene: at('woods', [{ id: 'g' }]) },
+      { pageNumber: 4, text: 'Emma put on her pyjamas.', actors: ['c1'], imageScene: at('home', [{ id: 'c1', outfit: 'blue star pyjamas' }]) },
+      { pageNumber: 5, text: 'Goodnight.', actors: ['c1', 'g'] },
+    ],
+  };
+
+  it('keeps the clothes a character is introduced in until the text changes them', async () => {
+    const cast = await twoCast();
+    const pages = toManuscriptPages(rawPagesFrom(output), cast);
+    const wearing = (n: number, castId: string) => pages[n - 1].scene.castActions.find((c) => c.castId === castId)?.outfit;
+    expect(wearing(1, 'c1')).toBe('a red raincoat and yellow wellies');
+    expect(wearing(2, 'c1')).toBe('a red raincoat and yellow wellies');
+    expect(wearing(3, 'g')).toBe('a green cardigan');
+    expect(wearing(4, 'c1')).toBe('blue star pyjamas');
+    // Page 5 had no scene: it inherits page 4's place, not page 4's change of clothes as a new one.
+    expect(wearing(5, 'c1')).toBe('blue star pyjamas');
+    expect(wearing(5, 'g')).toBe('a green cardigan');
+    expect(outfitsFrom(pages, 'first')).toEqual({ c1: 'a red raincoat and yellow wellies', g: 'a green cardigan' });
+
+    // The cover dresses everyone as introduced; the back cover as they end.
+    const front = coverScene(null, pages, cast);
+    expect(front.castActions.find((c) => c.castId === 'c1')?.outfit).toBe('a red raincoat and yellow wellies');
+    const back = backCoverScene(null, pages, cast);
+    expect(back.castActions.find((c) => c.castId === 'c1')?.outfit).toBe('blue star pyjamas');
+    expect(back.castActions.find((c) => c.castId === 'g')?.outfit).toBe('a green cardigan');
+  });
+
+  it('keeps a change of clothes when two pages are merged', async () => {
+    const cast = await twoCast();
+    const fitted = fitPageCount(rawPagesFrom(output), 4)!;
+    const pages = toManuscriptPages(fitted, cast);
+    expect(pages.at(-1)!.scene.castActions.find((c) => c.castId === 'c1')?.outfit).toBe('blue star pyjamas');
+  });
+
+  it('leaves outfits out when the model described none', async () => {
+    const cast = await twoCast();
+    const pages = toManuscriptPages(rawPagesFrom({ pages: [{ pageNumber: 1, text: 'Hi.', actors: ['c1'], imageScene: at('home', [{ id: 'c1' }]) }] }), cast);
+    expect(pages[0].scene.castActions[0]).toEqual({ castId: 'c1', action: 'in the scene' });
+    expect(outfitsFrom(pages, 'first')).toEqual({});
   });
 });
 

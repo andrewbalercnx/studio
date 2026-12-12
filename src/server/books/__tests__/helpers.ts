@@ -27,7 +27,7 @@ export function user(uid: string, claims: Record<string, unknown> = {}): Verifie
   return { uid, email: null, claims: { uid, ...claims } as unknown as VerifiedUser['claims'] };
 }
 
-/** A model response with `count` pages, Emma and Rex on each, a garden then a kitchen. */
+/** A model response with `count` pages, Emma and Rex on each, a garden then a kitchen; Emma's outfit on page 1. */
 export function paginationResponse(count: number): PaginationOutput {
   return {
     pages: Array.from({ length: count }, (_, i) => ({
@@ -38,7 +38,8 @@ export function paginationResponse(count: number): PaginationOutput {
         locationKey: i < count / 2 ? 'garden' : 'kitchen',
         locationDescription: i === 0 ? 'a sunny garden with tall sunflowers' : i === Math.ceil(count / 2) ? 'a cosy yellow kitchen' : '',
         actors: [
-          { id: 'c1', action: `jumping over $$ch1$$ (page ${i + 1})` },
+          // Emma is dressed once, on her first page; every later picture keeps it.
+          { id: 'c1', action: `jumping over $$ch1$$ (page ${i + 1})`, ...(i === 0 ? { outfit: 'a yellow sundress and red sandals' } : {}) },
           { id: 'ch1', action: 'wagging happily' },
         ],
         atmosphere: 'bright morning light',

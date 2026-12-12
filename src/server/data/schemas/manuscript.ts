@@ -20,8 +20,11 @@ export const sceneSchema = z.object({
   mood: z.string().default(''),
   /** `indoor-day`, `outdoor-day`, `indoor-night` or `outdoor-night`: picks the Style's scene reference. */
   tag: z.string().default(''),
-  /** Per cast member action, in `presentCast` order. */
-  castActions: z.array(z.object({ castId: z.string().min(1), action: z.string() })).default([]),
+  /**
+   * Per cast member action, in `presentCast` order. `outfit` is what they wear on this page: the
+   * clothes they were introduced in, until the story text changes them (absent = not described).
+   */
+  castActions: z.array(z.object({ castId: z.string().min(1), action: z.string(), outfit: z.string().optional() })).default([]),
 });
 export type Scene = z.infer<typeof sceneSchema>;
 
@@ -49,6 +52,8 @@ export const manuscriptSchema = z.object({
   cover: sceneSchema.nullable().default(null),
   /** Scene notes for the back cover illustration (everyone together, celebrating), from `manuscript.paginate`. */
   backCover: sceneSchema.nullable().default(null),
+  /** castId → the outfit each character is introduced in (their cast sheet is drawn wearing it). */
+  outfits: z.record(z.string(), z.string()).default({}),
   /** The Story's title when the Manuscript was paginated (cover text). */
   title: z.string().nullable().default(null),
   ...stampFields,

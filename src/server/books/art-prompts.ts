@@ -26,6 +26,8 @@ export function buildCastSheetPrompt(input: {
   source: CastSheetSource;
   referenceCount: number;
   synopsis: string | null;
+  /** The clothes the story introduces them in; null leaves the choice to the model. */
+  outfit?: string | null;
   heroAge: string | null;
 }): string {
   const { member } = input;
@@ -60,7 +62,7 @@ Name: ${member.displayName}${type}
 Pronouns: ${member.pronouns ?? 'they/them'}${appearance.length ? `\n\n${appearance.join('\n')}` : ''}
 
 ${references}
-${input.synopsis ? `\n=== STORY CONTEXT ===\nThis character appears in a story with this synopsis:\n${input.synopsis}\n\nChoose clothing and accessories appropriate for this story's setting.\n` : ''}
+${input.synopsis ? `\n=== STORY CONTEXT ===\nThis character appears in a story with this synopsis:\n${input.synopsis}\n${input.outfit ? '' : "\nChoose clothing and accessories appropriate for this story's setting.\n"}` : ''}${input.outfit ? `\n=== CLOTHING (CRITICAL) ===\nDress the character in exactly this outfit, in all four views: ${input.outfit}\nThey wear it through the book, so draw every garment, colour and accessory clearly.\n` : ''}
 === REFERENCE SHEET LAYOUT (CRITICAL) ===
 A SQUARE image divided into 4 EQUAL QUADRANTS (2 rows × 2 columns):
 1. TOP-LEFT: FACE CLOSE-UP — head and shoulders only, the most important view (eyes, eyebrows, nose, mouth, ears in clear detail)
@@ -94,6 +96,8 @@ export function artLevelForAttempt(attempt: number): ArtPromptLevel {
 export type PresentMember = {
   member: CastEntry;
   action: string;
+  /** What they wear in this picture; null when the Manuscript does not say. */
+  outfit?: string | null;
   /** Index (1-based) of this member's reference image among all attached images, or null. */
   referenceImage: number | null;
   /** What the reference image is. */
@@ -128,10 +132,11 @@ function sceneBlock(scene: Scene, present: PresentMember[], detailed: boolean): 
   const lines = present
     .map((p) => {
       const head = `• ${p.member.displayName} (${roleOf(p.member)}, ${p.member.pronouns ?? 'they/them'}): ${p.action}`;
-      if (!detailed) return `• ${p.member.displayName}: ${p.action}`;
+      if (!detailed) return `• ${p.member.displayName}: ${p.action}${p.outfit ? `\n  Wearing: ${p.outfit}` : ''}`;
       const extra = [
         p.member.likeness.appearance ? `  Appearance: ${p.member.likeness.appearance}` : null,
         p.member.description ? `  Description: ${p.member.description}` : null,
+        p.outfit ? `  Wearing: ${p.outfit}` : null,
       ].filter(Boolean);
       return extra.length ? `${head}\n${extra.join('\n')}` : head;
     })
@@ -145,7 +150,7 @@ Atmosphere: ${scene.mood}
 Characters in this scene (EXACTLY ${countWord} — no other people or figures):
 ${lines}
 
-IMPORTANT: Only the ${countWord} listed above may appear in this illustration. Do not add any other people, children, figures, crowd members, or background characters.`;
+IMPORTANT: Only the ${countWord} listed above may appear in this illustration. Do not add any other people, children, figures, crowd members, or background characters.${present.some((p) => p.outfit) ? '\n\nCLOTHING: dress each character in exactly what their "Wearing" line says, every garment and colour. Their clothes are the same on every page of the book, so do not restyle, add or swap anything.' : ''}`;
 }
 
 /**
@@ -239,7 +244,8 @@ ${mapping}
 ${usesSheets ? `
 Each reference sheet is a 2x2 grid: TOP-LEFT face close-up (use it for facial features), TOP-RIGHT front view, BOTTOM-LEFT 3/4 view, BOTTOM-RIGHT back view.
 ` : ''}
-CRITICAL: Match each character's facial features (eyes, nose, mouth, hair, skin tone) EXACTLY as shown in their reference. The face must be recognizably the same person, rendered in the art style.`);
+CRITICAL: Match each character's facial features (eyes, nose, mouth, hair, skin tone) EXACTLY as shown in their reference. The face must be recognizably the same person, rendered in the art style.${withReferences.some((p) => p.outfit) ? `
+Clothes come from the "Wearing" line in the scene above; where it differs from the reference, the "Wearing" line wins.` : ''}`);
     }
   }
   parts.push(textRule(input.kind, input.title));
