@@ -18,6 +18,20 @@
 
 ### 2026-12-12
 
+#### `#96` - Default background music for stories whose type has none
+
+**Type**: Fix (creation)
+
+**Summary**: The five Sprint 5 adventures were written without music and the Story Beats mode has
+no track, so The Midnight Mystery played nothing. `GET /api/stories/{id}/music` now falls back to a
+live StoryType's track, picked by the Story's id (`source: "default"`).
+
+**Changes**:
+- `src/server/creation/music.ts`, `packages/shared-types/src/stories.ts`.
+- `src/server/creation/__tests__/read-routes.test.ts`, `docs/API.md`, `docs/SYSTEM_DESIGN.md`.
+
+### 2026-12-12
+
 #### `#95` - Clothes stay the same through a Book; parents preview the printed pages
 
 **Type**: Feature (Book pipeline, print)
