@@ -32,6 +32,7 @@ import type {
   RenderView,
   StoryOutputType,
   StoryStatus,
+  StoryMusicView,
   StoryTurnResult,
   StoryTurnView,
   StoryView,
@@ -68,6 +69,8 @@ function storiesApi(t: Transport) {
     /** The child's Stories, newest first (abandoned ones left out), names resolved on the server. */
     list: async (childId: string): Promise<StoryView[]> => (await t.call<{ stories: StoryView[] }>('GET', `/stories${query({ childId })}`)).stories,
     get: (storyId: string) => t.call<{ story: StoryView; turns: StoryTurnView[] }>('GET', `/stories/${seg(storyId)}`),
+    /** The background track to loop while the Story is being made, and the child's `musicEnabled` preference. */
+    music: (storyId: string) => t.call<StoryMusicView>('GET', `/stories/${seg(storyId)}/music`),
     /** Admin: one family's Stories, every child, newest first (abandoned ones left out). */
     adminList: async (ownerUid: string): Promise<StoryView[]> =>
       (await t.call<{ stories: StoryView[] }>('GET', `/admin/stories${query({ ownerUid })}`)).stories,
@@ -145,6 +148,8 @@ function peopleApi(t: Transport) {
     addPhoto: (kind: PersonKind, id: string, dataUrl: string) => t.call<PersonView>('POST', item(kind, id, '/photos'), { dataUrl }),
     removePhoto: (kind: PersonKind, id: string, photoId: string) => t.call<PersonView>('DELETE', item(kind, id, `/photos/${seg(photoId)}`)),
     refreshLikeness: (kind: PersonKind, id: string) => t.call<PersonView>('POST', item(kind, id, '/likeness/refresh')),
+    /** Make the child's dance from the current avatar again (children only). */
+    animateAvatar: (childId: string) => t.call<PersonView>('POST', item('child', childId, '/likeness/animate')),
     setAvatar: (kind: PersonKind, id: string, source: AvatarSource, photoId?: string) =>
       t.call<PersonView>('POST', item(kind, id, '/avatar'), photoId ? { source, photoId } : { source }),
     /** Admin: one family's children or characters. */

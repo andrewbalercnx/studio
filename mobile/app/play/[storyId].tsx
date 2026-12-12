@@ -26,6 +26,8 @@ import {
 /** Modes whose engine also takes a typed idea where it offers choices. */
 const RETRY_DELAYS_MS = [1500, 3000, 5000, 8000];
 const POLL_MS = 2500;
+/** How long the introduction of a new character waits for its avatar before letting the child go on. */
+const AVATAR_WAIT_MS = 45_000;
 
 function latestPrompt(turns: StoryTurn[]): StoryTurn | null {
   const latest = turns.reduce<StoryTurn | null>((acc, t) => (acc === null || t.index > acc.index ? t : acc), null);
@@ -54,6 +56,9 @@ export default function PlayScreen() {
   const [error, setError] = useState<{ message: string; retry: (() => void) | null } | null>(null);
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Characters the child has already met on this screen (each is introduced once).
+  const [met, setMet] = useState<Set<string>>(new Set());
+  const [avatarWaitOver, setAvatarWaitOver] = useState(false);
   const keys = useRef(new Map<string, string>());
   const inFlight = useRef<string | null>(null);
 
@@ -77,6 +82,23 @@ export default function PlayScreen() {
   }, [load]);
 
   const prompt = latestPrompt(turns);
+  // A turn that created characters introduces each one before its prompt.
+  const toMeet = prompt?.introducedCast?.find((id) => !met.has(id)) ?? null;
+  const newcomer = toMeet ? story?.cast.find((c) => c.castId === toMeet) ?? null : null;
+  const waitingForAvatar = !!toMeet && !newcomer?.avatarUrl && !avatarWaitOver;
+
+  // Its avatar is drawn in the background: ask again until it arrives (or the wait is over).
+  useEffect(() => {
+    setAvatarWaitOver(false);
+    if (!toMeet) return;
+    const timer = setTimeout(() => setAvatarWaitOver(true), AVATAR_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [toMeet]);
+  useEffect(() => {
+    if (!waitingForAvatar) return;
+    const timer = setInterval(() => load(), POLL_MS);
+    return () => clearInterval(timer);
+  }, [waitingForAvatar, load]);
 
   // A new prompt: start the cast pick from the mode's suggestions (the hero always comes).
   useEffect(() => {
@@ -236,6 +258,34 @@ export default function PlayScreen() {
           <Text style={styles.backLinkText}>Back to the question</Text>
         </TouchableOpacity>
       </View>
+    );
+  }
+
+  if (toMeet && !sending) {
+    const name = newcomer?.displayName ?? 'a new friend';
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.introContainer}>
+          <Text style={styles.introBadge}>New character</Text>
+          <Text style={styles.introTitle}>Meet {name}!</Text>
+          {newcomer?.avatarUrl ? (
+            <Image source={{ uri: newcomer.avatarUrl }} style={styles.loadingAvatar} />
+          ) : (
+            <View style={styles.loadingAvatarPlaceholder}>
+              {waitingForAvatar ? <ActivityIndicator size="large" color="#7c6ae0" /> : <Text style={styles.loadingAvatarText}>{name.charAt(0).toUpperCase()}</Text>}
+            </View>
+          )}
+          {!!newcomer?.description && <Text style={styles.introDescription}>{newcomer.description}</Text>}
+          <TouchableOpacity
+            style={[styles.retryButton, waitingForAvatar && styles.buttonDisabled]}
+            disabled={waitingForAvatar}
+            onPress={() => setMet((current) => new Set(current).add(toMeet))}
+          >
+            <Text style={styles.retryButtonText}>Continue the adventure</Text>
+          </TouchableOpacity>
+          {waitingForAvatar && <Text style={styles.introHint}>Wait a moment while we draw your new friend&apos;s picture…</Text>}
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
@@ -600,6 +650,39 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: {
     opacity: 0.5,
+  },
+  introContainer: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+    gap: 16,
+  },
+  introBadge: {
+    backgroundColor: '#ede7fb',
+    color: '#4b3b86',
+    fontSize: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  introTitle: {
+    fontSize: 28,
+    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
+    color: '#4b3b86',
+    textAlign: 'center',
+  },
+  introDescription: {
+    fontSize: 18,
+    color: '#374151',
+    textAlign: 'center',
+    lineHeight: 26,
+  },
+  introHint: {
+    fontSize: 13,
+    color: '#5b4ba0',
+    textAlign: 'center',
   },
   noOptionsContainer: {
     alignItems: 'center',

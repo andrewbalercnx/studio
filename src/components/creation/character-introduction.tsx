@@ -1,0 +1,127 @@
+'use client';
+
+/**
+ * "Meet Pip!": the card a play screen shows before a prompt whose turn created
+ * a character (`turn.introducedCast`, set by the server). The child sees the
+ * new character's name, avatar and description before the story names them.
+ *
+ * The character is read with a live, read-only listener (owner-read rules) so
+ * the avatar appears as soon as its job finishes. Continue waits for the
+ * avatar, unless its job failed or it takes longer than `AVATAR_WAIT_MS`.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { doc } from 'firebase/firestore';
+import { ArrowRight, HelpCircle, LoaderCircle, Sparkles, UserPlus } from 'lucide-react';
+import { useFirestore } from '@/firebase';
+import { useDocument } from '@/lib/firestore-hooks';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+
+/** How long Continue waits for the avatar before letting the child go on without it. */
+export const AVATAR_WAIT_MS = 45_000;
+
+type CharacterDoc = {
+  displayName?: string | null;
+  description?: string | null;
+  type?: string | null;
+  likeness?: {
+    avatar?: string | null;
+    likenessJob?: { avatar?: { status?: string } | null } | null;
+  } | null;
+};
+
+const TYPE_LABELS: Record<string, string> = { Family: 'Family', Friend: 'Friend', Pet: 'Pet', Toy: 'Toy', Other: 'New friend' };
+
+export type CharacterIntroductionProps = {
+  characterId: string;
+  /** Called when the child taps Continue. */
+  onContinue: () => void;
+};
+
+export function CharacterIntroduction({ characterId, onContinue }: CharacterIntroductionProps) {
+  const firestore = useFirestore();
+  const ref = useMemo(() => (firestore ? doc(firestore, 'characters', characterId) : null), [firestore, characterId]);
+  const { data: character, loading, error } = useDocument<CharacterDoc>(ref);
+  const [waitedLongEnough, setWaitedLongEnough] = useState(false);
+
+  useEffect(() => {
+    setWaitedLongEnough(false);
+    const timer = setTimeout(() => setWaitedLongEnough(true), AVATAR_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [characterId]);
+
+  const displayName = character?.displayName?.trim() || 'a new friend';
+  const description = character?.description?.trim() || null;
+  const typeLabel = character?.type ? TYPE_LABELS[character.type] ?? character.type : null;
+  const avatarUrl = character?.likeness?.avatar ?? null;
+  const avatarStatus = character?.likeness?.likenessJob?.avatar?.status;
+  const avatarGaveUp = avatarStatus === 'failed' || avatarStatus === 'cancelled';
+  const avatarComing = !error && !avatarUrl && !avatarGaveUp && !waitedLongEnough;
+  const canContinue = (!loading || !!error) && !avatarComing;
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <Card
+        className="w-full max-w-md bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-200"
+        data-testid="character-introduction"
+      >
+        <CardHeader className="text-center pb-2">
+          <div className="flex justify-center mb-2">
+            <Badge variant="secondary" className="gap-1 bg-amber-100 text-amber-800">
+              <UserPlus className="h-3 w-3" />
+              New character
+            </Badge>
+          </div>
+          <CardTitle className="text-2xl text-amber-900 flex items-center justify-center gap-2">
+            <Sparkles className="h-5 w-5 text-amber-500" />
+            <span data-testid="character-introduction-name">Meet {displayName}!</span>
+            <Sparkles className="h-5 w-5 text-amber-500" />
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center gap-4">
+          <div className="relative">
+            <Avatar className="h-32 w-32 border-4 border-amber-200 shadow-lg">
+              {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
+              <AvatarFallback className="text-4xl bg-amber-100 text-amber-700">
+                {avatarComing ? <HelpCircle className="h-16 w-16 text-amber-300" /> : displayName.charAt(0).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            {avatarComing && (
+              <div className="absolute -bottom-1 left-1/2 -translate-x-1/2">
+                <Badge variant="outline" className="text-xs bg-white gap-1 whitespace-nowrap">
+                  <LoaderCircle className="h-3 w-3 animate-spin" />
+                  Drawing {displayName}…
+                </Badge>
+              </div>
+            )}
+          </div>
+          {typeLabel && (
+            <Badge variant="outline" className="text-sm border-amber-300 text-amber-800">
+              {typeLabel}
+            </Badge>
+          )}
+          {description && (
+            <p className="text-center text-amber-800 text-lg leading-relaxed" data-testid="character-introduction-description">
+              {description}
+            </p>
+          )}
+        </CardContent>
+        <CardFooter className="flex flex-col items-center gap-2 pt-2">
+          <Button
+            size="lg"
+            onClick={onContinue}
+            disabled={!canContinue}
+            className="gap-2 bg-amber-500 hover:bg-amber-600 text-white text-lg"
+            data-testid="character-introduction-continue"
+          >
+            Continue the adventure
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+          {avatarComing && <p className="text-xs text-amber-700">Wait a moment while we draw your new friend&apos;s picture…</p>}
+        </CardFooter>
+      </Card>
+    </div>
+  );
+}

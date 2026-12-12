@@ -20,6 +20,7 @@ vi.mock('@/server/creation', async (importOriginal) => {
 import { UnauthenticatedError } from '../../errors';
 import { GET as listRoute } from '@/app/api/stories/route';
 import { GET as getRoute } from '@/app/api/stories/[storyId]/route';
+import { GET as musicRoute } from '@/app/api/stories/[storyId]/music/route';
 import { GET as modesRoute } from '@/app/api/creation-modes/route';
 import { GET as adminListRoute } from '@/app/api/admin/stories/route';
 import { abandonStory, createStory, submitTurn } from '../service';
@@ -208,5 +209,27 @@ describe('GET /api/creation-modes', () => {
     const later = (await call(modesRoute(get('/api/creation-modes')))).body.data.modes as Array<{ modeId: string; recommended: boolean }>;
     expect(later.map((m) => m.modeId)).not.toContain('wizard');
     expect(later.filter((m) => m.recommended)).toHaveLength(1);
+  });
+});
+
+describe('GET /api/stories/{id}/music', () => {
+  const music = (storyId: string) => call(musicRoute(get(`/api/stories/${storyId}/music`), { params: Promise.resolve({ storyId }) }));
+
+  it("returns the StoryType's track, else the mode's, and the child's preference", async () => {
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'wizard', idempotencyKey: key() });
+    expect((await music(created.storyId)).body.data).toEqual({ audioUrl: null, source: null, musicEnabled: true });
+
+    await bench.db.collection('storyGenerators').doc('wizard').set({ backgroundMusic: { audioUrl: 'https://music.test/wizard.mp3' } }, { merge: true });
+    expect((await music(created.storyId)).body.data).toEqual({ audioUrl: 'https://music.test/wizard.mp3', source: 'mode', musicEnabled: true });
+
+    await bench.db.collection('storyTypes').doc('quest').set({ backgroundMusic: { audioUrl: 'https://music.test/quest.mp3' } }, { merge: true });
+    await bench.db.collection('stories').doc(created.storyId).update({ storyTypeId: 'quest' });
+    await bench.db.collection('children').doc('c1').update({ musicEnabled: false });
+    expect((await music(created.storyId)).body.data).toEqual({ audioUrl: 'https://music.test/quest.mp3', source: 'storyType', musicEnabled: false });
+
+    verifyUserToken.mockResolvedValue(user('p2'));
+    expect((await music(created.storyId)).status).toBe(403);
+    verifyUserToken.mockResolvedValue(p1);
+    expect((await music('missing')).body.error.code).toBe('STORY_NOT_FOUND');
   });
 });

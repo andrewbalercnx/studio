@@ -13,8 +13,8 @@ import { jobs } from '../../data/repositories';
 import { FakeFirestore } from '../../testing/fake-firestore';
 import type { VerifiedUser } from '../../http/auth';
 import { normalize, photoIdOf, readLikeness } from '../entities';
-import { describePrompt, portraitPrompt, registerLikenessJobs, type LikenessJobDeps } from '../likeness-jobs';
-import { addPhoto, backfillLikeness, createPerson, getPerson, legacyChildrenResponse, listPeople, removePhoto, setAvatar, updatePerson, type PeopleDeps } from '../service';
+import { ANIMATE_FIRST_CHECK_MS, ANIMATE_MAX_CHECKS, describePrompt, portraitPrompt, registerLikenessJobs, type LikenessJobDeps } from '../likeness-jobs';
+import { addPhoto, animateAvatar, backfillLikeness, createPerson, getPerson, legacyChildrenResponse, listPeople, removePhoto, setAvatar, updatePerson, type PeopleDeps } from '../service';
 import { migrationPatch } from '../../../../scripts/migrate-likeness.mjs';
 import { dropPlan, LEGACY_FIELDS } from '../../../../scripts/drop-legacy-likeness.mjs';
 
@@ -98,6 +98,7 @@ describe('people service and likeness jobs', () => {
   let deps: PeopleDeps;
   let ai: { generateText: ReturnType<typeof vi.fn>; generateImage: ReturnType<typeof vi.fn>; call: ReturnType<typeof vi.fn> };
   let deleted: string[];
+  let video: { submit: ReturnType<typeof vi.fn>; check: ReturnType<typeof vi.fn> };
   let clock = 1_000;
 
   beforeEach(() => {
@@ -107,10 +108,14 @@ describe('people service and likeness jobs', () => {
     db = new FakeFirestore(() => Date.now()).asFirestore();
     dispatcher = new InProcessDispatcher({ sleep: async () => undefined });
     deleted = [];
+    video = {
+      submit: vi.fn(async () => ({ provider: 'fal' as const, model: 'fal-ai/fake', statusUrl: 'https://fal/status', responseUrl: 'https://fal/response' })),
+      check: vi.fn(async () => ({ state: 'done' as const, video: { bytes: Buffer.from('mp4'), contentType: 'video/mp4', generatedWith: 'fake' } })),
+    };
     ai = {
       generateText: vi.fn(async () => ({ text: 'Curly brown hair and blue eyes.', output: null, model: {}, usage: null, attempts: 1 })),
       generateImage: vi.fn(async () => ({ mediaUrl: PNG, text: '', model: {}, attempts: 1 })),
-      call: vi.fn(async () => ({ result: { bytes: Buffer.from('mp4'), contentType: 'video/mp4', generatedWith: 'fake' }, model: {}, attempts: 1 })),
+      call: vi.fn(async (options: { run: (model: { model: string }) => Promise<unknown> }) => ({ result: await options.run({ model: 'fal-ai/fake' }), model: {}, attempts: 1 })),
     };
     const blobs = {
       save: async (storagePath: string) => ({ storagePath, url: `https://firebasestorage.googleapis.com/v0/b/test/o/${encodeURIComponent(storagePath)}?alt=media&token=t` }),
@@ -121,7 +126,7 @@ describe('people service and likeness jobs', () => {
       blobs,
       fetchImage: async (url) => `data:image/png;base64,${Buffer.from(url).toString('base64')}`,
       testMode: () => false,
-      env: {},
+      video: video as unknown as LikenessJobDeps["video"],
     };
     const registry = registerLikenessJobs(new JobRegistry(), async () => jobDeps);
     const runner = new JobRunner({ registry, dispatcher, db, retryDelayMs: () => 0 });
@@ -201,6 +206,65 @@ describe('people service and likeness jobs', () => {
     expect(stored.ownerParentUid).toBeUndefined();
     // Same key → same child.
     expect((await createPerson(deps, p1, 'child', { displayName: 'Emma', idempotencyKey: 'create-emma-1' })).id).toBe(child.id);
+  });
+
+  describe('dancing avatar', () => {
+    const pending = { state: 'pending' as const };
+
+    it('starts the render in one job and checks it in later jobs, never waiting inside one', async () => {
+      video.check.mockResolvedValueOnce(pending).mockResolvedValueOnce(pending);
+      const child = await createPerson(deps, p1, 'child', { displayName: 'Ada', idempotencyKey: 'dance-1' });
+      await drain();
+      expect(video.submit).toHaveBeenCalledTimes(1);
+      expect(video.submit.mock.calls[0][0]).toMatchObject({ model: 'fal-ai/fake' });
+      expect(video.check).toHaveBeenCalledTimes(3);
+      const checks = dispatcher.dispatched.filter((d) => d.kind === 'likeness.animate.check');
+      expect(checks).toHaveLength(3);
+      expect(checks[0].delayMs).toBe(ANIMATE_FIRST_CHECK_MS);
+      const view = await getPerson(db, p1, 'child', child.id);
+      expect(view.likeness.avatarAnimation).toEqual(expect.stringContaining('.mp4'));
+      expect(view.likenessStatus.animate).toBe('idle');
+    });
+
+    it('draws a still dance pose when the render fails', async () => {
+      video.check.mockResolvedValue({ state: 'failed', message: 'fal.ai job failed: "boom"' });
+      const child = await createPerson(deps, p1, 'child', { displayName: 'Bo', idempotencyKey: 'dance-2' });
+      await drain();
+      expect(ai.generateImage.mock.calls.at(-1)![0]).toMatchObject({ flowName: 'likeness.animate.dancePose' });
+      const view = await getPerson(db, p1, 'child', child.id);
+      expect(view.likeness.avatarAnimation).toEqual(expect.stringContaining('.png'));
+      expect(view.likenessStatus.animate).toBe('idle');
+    });
+
+    it('gives up on a render that never finishes and draws a dance pose', async () => {
+      video.check.mockResolvedValue(pending);
+      const child = await createPerson(deps, p1, 'child', { displayName: 'Cy', idempotencyKey: 'dance-3' });
+      await drain();
+      expect(video.check).toHaveBeenCalledTimes(ANIMATE_MAX_CHECKS);
+      expect(video.submit).toHaveBeenCalledTimes(1);
+      expect((await getPerson(db, p1, 'child', child.id)).likeness.avatarAnimation).toEqual(expect.stringContaining('.png'));
+    });
+
+    it('draws a dance pose when the render cannot start', async () => {
+      video.submit.mockRejectedValue(new Error('Provider "video-gen" circuit is open — service unavailable, fast-failing without retry.'));
+      const child = await createPerson(deps, p1, 'child', { displayName: 'Di', idempotencyKey: 'dance-4' });
+      await drain();
+      expect(video.check).not.toHaveBeenCalled();
+      expect((await getPerson(db, p1, 'child', child.id)).likeness.avatarAnimation).toEqual(expect.stringContaining('.png'));
+    });
+
+    it('makes the dance again from the same avatar', async () => {
+      const child = await createPerson(deps, p1, 'child', { displayName: 'Ed', idempotencyKey: 'dance-5' });
+      await drain();
+      const before = await getPerson(db, p1, 'child', child.id);
+      const again = await animateAvatar(deps, p1, child.id);
+      expect(again.likenessStatus.animate).toBe('working');
+      await drain();
+      const after = await getPerson(db, p1, 'child', child.id);
+      expect(video.submit).toHaveBeenCalledTimes(2);
+      expect(after.likeness.avatar).toBe(before.likeness.avatar);
+      expect(after.likeness.avatarAnimation).not.toBe(before.likeness.avatarAnimation);
+    });
   });
 
   it('adds a photo in one step and draws appearance and portrait from the photos only, then the avatar from the portrait', async () => {

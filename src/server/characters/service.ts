@@ -17,7 +17,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../errors';
 import { assertOwner, isPrivileged, type VerifiedUser } from '../http';
 import type { JobRunner, JobSpec } from '../jobs';
 import { likenessWrite, listOwnedPeople, normalize, ownerOf, personaChildId, photoIdOf, readLikeness, type Person } from './entities';
-import { avatarSpec, likenessSpecs } from './likeness-jobs';
+import { animateSpec, avatarSpec, likenessSpecs } from './likeness-jobs';
 
 export type PeopleDeps = {
   db: Firestore;
@@ -324,6 +324,14 @@ export async function refreshLikeness(deps: PeopleDeps, user: VerifiedUser, kind
   const { person } = await loadOwnedRaw(deps.db, user, kind, id);
   await commitWithJobs(deps, async () => ({ specs: likenessSpecs(person, person.likeness.photos, `refresh-${deps.now().getTime()}`) }));
   return getPerson(deps.db, user, kind, id);
+}
+
+/** Make the dance from the current avatar again (children only; the avatar is kept). */
+export async function animateAvatar(deps: PeopleDeps, user: VerifiedUser, id: string): Promise<PersonView> {
+  const { person } = await loadOwnedRaw(deps.db, user, 'child', id);
+  if (!person.likeness.avatar) throw new ConflictError('There is no avatar to dance yet', { code: 'NO_AVATAR' });
+  await commitWithJobs(deps, async () => ({ specs: [animateSpec(person, person.likeness.avatar!, `again-${deps.now().getTime()}`)] }));
+  return getPerson(deps.db, user, 'child', id);
 }
 
 export type BackfillTarget = { kind: PersonKind; id: string };

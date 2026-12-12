@@ -40,6 +40,7 @@ const API_ROUTES = {
     { method: 'GET', path: '/api/stories/[storyId]', description: 'A Story and its turns' },
     { method: 'POST', path: '/api/stories/[storyId]/turns', description: "The child's answer (idempotencyKey per tap)" },
     { method: 'POST', path: '/api/stories/[storyId]/abandon', description: 'Stop making a Story' },
+    { method: 'GET', path: '/api/stories/[storyId]/music', description: 'Background music while making a Story, and the child\'s music preference' },
     { method: 'POST', path: '/api/stories/[storyId]/finish', description: 'Retry finishing a failed Story' },
   ],
   storybook: [
