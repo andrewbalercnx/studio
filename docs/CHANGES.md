@@ -18,7 +18,7 @@
 
 ### 2026-12-12
 
-#### `#PRNUM` - Clothes stay the same through a Book; parents preview the printed pages
+#### `#95` - Clothes stay the same through a Book; parents preview the printed pages
 
 **Type**: Feature (Book pipeline, print)
 
