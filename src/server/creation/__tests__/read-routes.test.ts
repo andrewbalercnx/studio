@@ -232,4 +232,16 @@ describe('GET /api/stories/{id}/music', () => {
     verifyUserToken.mockResolvedValue(p1);
     expect((await music('missing')).body.error.code).toBe('STORY_NOT_FOUND');
   });
+
+  it('falls back to a live StoryType\'s track when the type and mode have none', async () => {
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'wizard', idempotencyKey: key() });
+    await bench.db.collection('storyTypes').doc('draft').set({ backgroundMusic: { audioUrl: 'https://music.test/draft.mp3' } }, { merge: true });
+    expect((await music(created.storyId)).body.data.audioUrl).toBeNull(); // drafts never lend their music
+
+    await bench.db.collection('storyTypes').doc('quest').set({ backgroundMusic: { audioUrl: 'https://music.test/quest.mp3' } }, { merge: true });
+    await bench.db.collection('stories').doc(created.storyId).update({ storyTypeId: 'teen' }); // a type without music
+    const first = (await music(created.storyId)).body.data;
+    expect(first).toEqual({ audioUrl: 'https://music.test/quest.mp3', source: 'default', musicEnabled: true });
+    expect((await music(created.storyId)).body.data).toEqual(first);
+  });
 });
