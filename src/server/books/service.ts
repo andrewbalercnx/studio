@@ -5,7 +5,8 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
-import { layoutSupports, loadForm, loadLayout, loadStyle, resolveManuscriptShape, type Form, type ManuscriptShape } from '../catalog';
+import { layoutSupports, loadForm, loadLayout, loadStyle, readerShape, resolveManuscriptShape, type Form, type Layout, type ManuscriptShape } from '../catalog';
+import { ageInYears } from '../creation/context';
 import { bookPages, books, castSheets, manuscripts } from '../data/repositories';
 import type { WithId } from '../data/repository';
 import type { Book, BookPage } from '../data/schemas/book';
@@ -60,22 +61,44 @@ async function loadChoosableForm(db: Firestore, user: VerifiedUser, formId: stri
   return form;
 }
 
-function shapeFor(form: Form, requested: { length?: number | null; density?: string | null }): ManuscriptShape {
-  const resolved = resolveManuscriptShape(form, requested);
+function shapeFor(form: Form, requested: { length?: number | null; density?: string | null }, preferred: ManuscriptShape | null = null): ManuscriptShape {
+  const resolved = resolveManuscriptShape(form, requested, preferred);
   if (!resolved.ok) {
     throw new BadRequestError(resolved.message, { code: resolved.field === 'length' ? 'INVALID_LENGTH' : 'INVALID_DENSITY' });
   }
   return resolved.shape;
 }
 
-/** The narration voice: the child's preference (owner-scoped read), else the default. */
-async function voiceFor(db: Firestore, story: { ownerUid: string; childId: string }): Promise<string> {
+function wordCount(text: string): number {
+  return text.replace(/\[\[cast:[^\]]*\]\]|\$\$[^$]*\$\$/g, 'name').split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * The shape for this Story's reader: what the caller asked for, then the
+ * reader's age (`readerShape`), then the Form's default. A layout that cannot
+ * print the age's shape gets the Form's default instead.
+ */
+function shapeForReader(
+  form: Form,
+  requested: { length?: number | null; density?: string | null },
+  reader: { age: number | null; text: string },
+  layout: Layout | null = null
+): ManuscriptShape {
+  const preferred = readerShape(form, reader.age, wordCount(reader.text));
+  const shape = shapeFor(form, requested, preferred);
+  if (layout && preferred && !layoutSupports(layout, shape.length, shape.density).ok) return shapeFor(form, requested);
+  return shape;
+}
+
+/** The child's narration voice (their preference, else the default) and age, from an owner-scoped read. */
+async function childFacts(db: Firestore, story: { ownerUid: string; childId: string }, now: Date): Promise<{ voiceId: string; age: number | null }> {
   const snapshot = await db.collection('children').doc(story.childId).get();
   const data = snapshot.data();
-  if (snapshot.exists && data?.ownerUid === story.ownerUid && typeof data.preferredVoiceId === 'string' && data.preferredVoiceId) {
-    return data.preferredVoiceId;
-  }
-  return DEFAULT_TTS_VOICE;
+  const owned = snapshot.exists && data?.ownerUid === story.ownerUid;
+  return {
+    voiceId: owned && typeof data?.preferredVoiceId === 'string' && data.preferredVoiceId ? data.preferredVoiceId : DEFAULT_TTS_VOICE,
+    age: owned ? ageInYears(data?.dateOfBirth, now) : null,
+  };
 }
 
 type ManuscriptPlan = {
@@ -156,8 +179,8 @@ export async function createManuscript(
 ): Promise<CreateManuscriptResult> {
   const story = await loadOwnedStory(deps.db, user, body.storyId);
   const form = await loadChoosableForm(deps.db, user, body.formId);
-  const shape = shapeFor(form, body);
-  const voiceId = await voiceFor(deps.db, story);
+  const { voiceId, age } = await childFacts(deps.db, story, (deps.now ?? (() => new Date()))());
+  const shape = shapeForReader(form, body, { age, text: story.text });
 
   const outcome = await deps.db.runTransaction(async (tx) => {
     const plan = await planManuscriptIn(tx, deps.db, story, form, shape, voiceId);
@@ -212,26 +235,28 @@ export async function createBook(deps: BookServiceDeps, user: VerifiedUser, body
   let shape: ManuscriptShape;
   let manuscriptId: string;
   let voiceId: string | null = null;
+  const layout = body.layoutId ? await loadLayout(db, body.layoutId) : null;
+  if (body.layoutId && !layout) throw new NotFoundError('Layout not found', { code: 'LAYOUT_NOT_FOUND', details: { layoutId: body.layoutId } });
   if (body.manuscriptId) {
     const manuscript = await loadOwned(user, manuscripts.using(db), body.manuscriptId);
     story = { storyId: manuscript.storyId, ownerUid: manuscript.ownerUid, childId: manuscript.childId };
     shape = { length: manuscript.length, density: manuscript.density as ManuscriptShape['density'] };
     manuscriptId = manuscript.id;
   } else if (body.storyId && body.formId) {
-    story = await loadOwnedStory(db, user, body.storyId);
+    const owned = await loadOwnedStory(db, user, body.storyId);
+    story = owned;
     form = await loadChoosableForm(db, user, body.formId);
-    shape = shapeFor(form, body);
+    const facts = await childFacts(db, owned, now());
+    shape = shapeForReader(form, body, { age: facts.age, text: owned.text }, layout);
     manuscriptId = manuscriptIdFor(story.storyId, form.formId, shape);
-    voiceId = await voiceFor(db, story);
+    voiceId = facts.voiceId;
   } else {
     throw new BadRequestError('Give a manuscriptId, or a storyId and formId', { code: 'INVALID_BODY' });
   }
 
   const style = await loadStyle(db, body.styleId);
   if (!style) throw new NotFoundError('Style not found', { code: 'STYLE_NOT_FOUND', details: { styleId: body.styleId } });
-  if (body.layoutId) {
-    const layout = await loadLayout(db, body.layoutId);
-    if (!layout) throw new NotFoundError('Layout not found', { code: 'LAYOUT_NOT_FOUND', details: { layoutId: body.layoutId } });
+  if (layout) {
     const supported = layoutSupports(layout, shape.length, shape.density);
     if (!supported.ok) throw new BadRequestError(supported.reason, { code: 'LAYOUT_INCOMPATIBLE' });
   }

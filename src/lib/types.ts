@@ -1726,7 +1726,7 @@ export type PaginationPromptConfig = {
 export const DEFAULT_PAGINATION_PROMPT = `You are a children's book pagination expert. Take the story text and divide it into pages suitable for a children's picture book.
 
 RULES:
-1. Each page should have a natural amount of text for young children (2-4 short sentences, about 15-40 words)
+1. Each page should have the amount of text given under TEXT DENSITY
 2. Preserve ALL $$id$$ actor references exactly as they appear - do not change them
 3. List which actor IDs (the IDs inside $$...$$) appear on each page in the actors array
 4. Create natural narrative breaks between pages - end pages at scene changes or emotional beats

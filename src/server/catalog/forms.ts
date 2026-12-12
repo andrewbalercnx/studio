@@ -163,6 +163,30 @@ export async function loadForm(db: Firestore, formId: string): Promise<Form | nu
 
 export type ManuscriptShape = { length: number; density: Density };
 
+/** Words a page should hold for a reader of this age; null = the Form's own shape. */
+export function wordsPerPageFor(age: number | null): number | null {
+  if (age === null || age < 7) return null;
+  if (age <= 8) return 45;
+  if (age <= 10) return 60;
+  return 70;
+}
+
+/**
+ * The shape a Form takes for an older reader when the caller asks for none:
+ * text-led pages (where the Form allows them), and the page count nearest to
+ * the story's words at that age's words per page, never more pages than the
+ * Form's default. Without this a 10-year-old's 700-word story is cut into 16
+ * pages of about 40 words. Null for younger readers and unknown ages.
+ */
+export function readerShape(form: Form, age: number | null, storyWords: number): ManuscriptShape | null {
+  const perPage = wordsPerPageFor(age);
+  if (perPage === null || storyWords <= 0) return null;
+  const density: Density = form.densities.includes('text-led') ? 'text-led' : form.defaultDensity;
+  const lengths = form.allowedLengths.filter((l) => l <= form.defaultLength);
+  const length = nearest(lengths.length ? lengths : form.allowedLengths, storyWords / perPage);
+  return { length, density };
+}
+
 /**
  * Resolve the length and density a Manuscript will have: the caller's choice when
  * the Form allows it, the Form's default otherwise. Returns the problem as a
@@ -170,9 +194,11 @@ export type ManuscriptShape = { length: number; density: Density };
  */
 export function resolveManuscriptShape(
   form: Form,
-  requested: { length?: number | null; density?: string | null }
+  requested: { length?: number | null; density?: string | null },
+  /** What the caller leaves out comes from here first (e.g. `readerShape`), then the Form's default. */
+  preferred: ManuscriptShape | null = null
 ): { ok: true; shape: ManuscriptShape } | { ok: false; field: 'length' | 'density'; message: string } {
-  const length = requested.length ?? form.defaultLength;
+  const length = requested.length ?? preferred?.length ?? form.defaultLength;
   if (!form.allowedLengths.includes(length)) {
     return {
       ok: false,
@@ -180,7 +206,7 @@ export function resolveManuscriptShape(
       message: `${form.name} books have ${form.allowedLengths.join(', ')} story pages, not ${length}`,
     };
   }
-  const density = (requested.density ?? form.defaultDensity) as Density;
+  const density = (requested.density ?? preferred?.density ?? form.defaultDensity) as Density;
   if (!form.densities.includes(density)) {
     return { ok: false, field: 'density', message: `${form.name} supports densities ${form.densities.join(', ')}` };
   }

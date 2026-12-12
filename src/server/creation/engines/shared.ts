@@ -14,6 +14,7 @@ import { BadRequestError, ServiceUnavailableError } from '../../errors';
 import { describePerson, formatStoryContext, normalizeText, type CastPerson, type StoryContext } from '../context';
 import type { CharacterKind, EngineDeps, EngineOption, NewCastMember, NewCharacter } from '../engine';
 import { castToken, toCastTokenPrompt } from '../tokens';
+import { beatLengthGuidance } from '../reading';
 
 // ---------------------------------------------------------------------------
 // Templates
@@ -208,7 +209,7 @@ Character ideas that work well in children's stories:
 
 ${TOKEN_RULE}
 
-${flow === 'story_beat' ? BEAT_INSTRUCTIONS : ENDING_INSTRUCTIONS}`;
+${flow === 'story_beat' ? `${BEAT_INSTRUCTIONS}\n• ${beatLengthGuidance(ctx.childAge)}` : ENDING_INSTRUCTIONS}`;
   return options.prefix ? withPrefix(ctx, message) : message;
 }
 

@@ -102,3 +102,28 @@ export function readingGuidance(age: number | null): string {
   const who = age === null ? 'a young child' : age === 0 ? 'a baby' : `${article} ${age}-year-old`;
   return `READING LEVEL: write to be ${t.audience} ${who}. About ${t.wordsPerSentence} words per sentence on average, and no sentence over ${t.maxSentenceWords} words; ${t.words}. Do not stack adjectives ("an ancient, jewel-encrusted chest" → "an old chest covered in jewels"). This applies to questions and choices as well as the story.`;
 }
+
+/**
+ * How long a finished story is for the child's age. Older children read more,
+ * not only longer sentences: a 10-year-old's book with a young child's length
+ * leaves a few words on each page. `beatSentences` is one adventure beat.
+ */
+export function storyLength(age: number | null): { paragraphs: string; words: string; beatSentences: string } {
+  if (age === null || age <= 4) return { paragraphs: '5-6', words: '200-300', beatSentences: '2-3' };
+  if (age <= 6) return { paragraphs: '5-7', words: '300-400', beatSentences: '3-4' };
+  if (age <= 8) return { paragraphs: '6-8', words: '450-600', beatSentences: '4-5' };
+  if (age <= 10) return { paragraphs: '8-10', words: '700-900', beatSentences: '5-6' };
+  if (age <= 12) return { paragraphs: '9-12', words: '900-1200', beatSentences: '5-7' };
+  return { paragraphs: '10-12', words: '1000-1400', beatSentences: '6-8' };
+}
+
+/** The length instruction for a prompt that writes a whole story (overrides any paragraph count in the template). */
+export function storyLengthGuidance(age: number | null): string {
+  const l = storyLength(age);
+  return `STORY LENGTH: the finished story is ${l.paragraphs} paragraphs, about ${l.words} words in all. This overrides any other paragraph count above.`;
+}
+
+/** The length instruction for one adventure beat. */
+export function beatLengthGuidance(age: number | null): string {
+  return `BEAT LENGTH: the paragraph is about ${storyLength(age).beatSentences} sentences.`;
+}

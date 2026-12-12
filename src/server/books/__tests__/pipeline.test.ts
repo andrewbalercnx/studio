@@ -178,6 +178,29 @@ describe('creation rules', () => {
   });
 });
 
+describe('words per page by the child\'s age', () => {
+  it('makes an older child\'s book text-led with fewer pages; a caller\'s choice still wins', async () => {
+    await bench.db.collection('children').doc('c1').update({ dateOfBirth: '2016-03-01' }); // 10 at the bench's clock
+    await bench.db.collection('storyOutputTypes').doc('picture').update({ allowedLengths: [12, 16, 24], defaultLength: 16, densities: ['balanced', 'text-led'], defaultDensity: 'balanced' });
+    const sentence = '[[cast:c1]] and [[cast:ch1]] walked down to the river to look for the lost boat again. ';
+    await bench.db.collection('stories').doc('s1').update({ text: sentence.repeat(50) }); // about 800 words
+    const result = await createManuscript(bench.services, p1, { storyId: 's1', formId: 'picture' });
+    expect(await manuscripts.using(bench.db).require(result.manuscriptId)).toMatchObject({ length: 12, density: 'text-led' });
+    await bench.drain();
+    const prompt = String((bench.ai.generateText.mock.calls.map(([c]) => c as Record<string, unknown>).find((c) => /EXACTLY 12 pages/.test(String(c.prompt))) ?? {}).prompt);
+    expect(prompt).toContain('**TEXT DENSITY:** Text-led: fuller pages, a short paragraph each (about 40-80 words). This overrides any words-per-page figure in the instructions above.');
+    expect(prompt).not.toContain('for young children (2-4 short sentences');
+    const chosen = await createManuscript(bench.services, p1, { storyId: 's1', formId: 'picture', density: 'balanced' });
+    expect(await manuscripts.using(bench.db).require(chosen.manuscriptId)).toMatchObject({ length: 12, density: 'balanced' });
+  });
+
+  it('leaves a young child\'s book at the Form\'s default', async () => {
+    await bench.db.collection('children').doc('c1').update({ dateOfBirth: '2021-03-01' }); // 5
+    const result = await createManuscript(bench.services, p1, { storyId: 's1', formId: 'picture' });
+    expect(await manuscripts.using(bench.db).require(result.manuscriptId)).toMatchObject({ length: 12, density: 'balanced' });
+  });
+});
+
 describe('ownership and persona', () => {
   it('denies another family on every operation', async () => {
     const mine = await makeBook();

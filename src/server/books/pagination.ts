@@ -240,7 +240,7 @@ ${form.styleHint ? `STYLE: ${form.styleHint}` : ''}
 ${form.rhymes ? 'IMPORTANT: This story has rhyming verse. Maintain the rhyme scheme across page breaks. Never split a rhyming couplet across two pages — if two lines rhyme, keep them together on the same page.' : ''}
 
 **PAGE COUNT (Crucial):** Split the story into EXACTLY ${input.length} pages — no more, no fewer.
-**TEXT DENSITY:** ${DENSITY_GUIDANCE[input.density]}
+**TEXT DENSITY:** ${DENSITY_GUIDANCE[input.density]} This overrides any words-per-page figure in the instructions above.
 
 **CHARACTER REFERENCE (IDs for image generation — use these ids in "actors" and imageScene):**
 ${tokenMapping || 'No named characters.'}

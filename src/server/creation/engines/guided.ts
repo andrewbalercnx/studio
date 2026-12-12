@@ -18,6 +18,7 @@ import type { MessageData } from 'genkit';
 import { ServiceUnavailableError } from '../../errors';
 import { normalizeText, type StoryContext } from '../context';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
+import { storyLengthGuidance } from '../reading';
 import { castToken } from '../tokens';
 import { introduceFromOption } from './freeplay';
 import { addExistingToCast, chosenOption, fillTemplate, generate, inputNotExpected, inputWords, modePrompt, storySystemMessage, toOptions, turnsAsMessages } from './shared';
@@ -127,7 +128,7 @@ export function createGuidedEngine(deps: EngineDeps): CreationModeEngine {
       systemMessage: storySystemMessage(ctx, 'story_beat'),
       phaseGuidance: phaseGuidance(ctx, questionCount),
       childPreferenceSummary: ctx.preferenceSummary,
-    });
+    }) + `\n\nWhen you write the finalStory: ${storyLengthGuidance(ctx.childAge)}`;
     // Chat history: the opening request, then the recorded turns, then the child's new message.
     const messages: MessageData[] = [
       { role: 'user', content: [{ text: START_MESSAGE }] },

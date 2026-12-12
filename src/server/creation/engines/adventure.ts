@@ -33,6 +33,7 @@ import { displayText, formatStoryContext, normalizeText, storyRules, type StoryC
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import type { StoryTypeConfig } from '../story-types';
 import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, ledgerBeatSection, ledgerCompileSection, ledgerEndingSection, ledgerOf, ledgerRecordPrompt, ledgerUpdateSchema, endingsWithNewcomers, newcomerCheckPrompt, newcomerCheckSchema, newcomerRetryRule, type LedgerUpdate, type StoryLedger } from '../ledger';
+import { beatLengthGuidance } from '../reading';
 import { castToken, extractCastIds, toCastTokenPrompt, tokenizeNames } from '../tokens';
 import { introduceFromOption } from './freeplay';
 import { addExistingToCast, ageWords, chosenOption, generate, inputNotExpected, storySystemMessage, turnWords, withPrefix } from './shared';
@@ -230,6 +231,7 @@ Child's inspirations: ${ctx.preferenceSummary}`
     contextSection(ctx),
     narrativeSection(config, ctx.preferenceSummary),
     currentBeatSection(type, step, progress),
+    beatLengthGuidance(ctx.childAge),
   ];
   const introduced = formatStoryContext(ctx).newlyIntroducedContext;
   if (introduced) sections.push(newlyIntroducedSection(introduced));
