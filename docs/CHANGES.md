@@ -18,7 +18,7 @@
 
 ### 2026-12-10
 
-#### `#88` - Words per page and story length follow the child's age
+#### `#94` - Words per page and story length follow the child's age
 
 **Type**: Feature (Book pipeline, creation engines)
 
