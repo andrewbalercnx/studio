@@ -18,6 +18,21 @@
 
 ### 2026-12-12
 
+#### `#98` - Create Styles from public-domain reference images
+
+**Type**: Feature (internal API, compliance)
+
+**Summary**: New `POST /api/internal/image-styles` creates a Style from up to five reference images,
+fetches each from its holder, stores it with its source record (licence, holder, source page), and then
+generates the Style's selection image. It lets a Claude session load the public-domain reference sets
+(UK public domain, museum CC0 files) as new Styles in one call per Style, born `cleared`.
+
+**Changes**:
+- `src/server/catalog/style-import.ts` (new): body schema, `importStyle` (refuses an existing id; nothing written if any image fails)
+- `src/app/api/internal/image-styles/route.ts` (new): admin or `X-Internal-Secret`, then sample generation
+- `src/server/catalog/__tests__/style-import.test.ts` (new)
+- Regression test `API_IMAGE_STYLES_IMPORT`; `docs/API.md`, `docs/SYSTEM_DESIGN.md`
+
 #### `#97` - Record where each Style reference image came from
 
 **Type**: Feature (admin, compliance)
