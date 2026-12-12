@@ -695,6 +695,24 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_MY_ORDERS_TIMELINE', { status: 'FAIL', message: e.message });
   }
 
+  // Test: API_IMAGE_STYLES_IMPORT — style import for automated callers: anonymous 401, an invalid
+  // body 400 after auth (nothing is fetched or written).
+  try {
+      const importToken = await auth?.currentUser?.getIdToken?.();
+      if (!importToken) throw new Error('Admin authentication required.');
+      const anonymous = await globalThis.fetch('/api/internal/image-styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const bad = await authFetch('/api/internal/image-styles', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${importToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ styleId: 'Bad Id', title: 'x', images: [] }),
+      });
+      if (bad.status !== 400) throw new Error(`invalid body: expected 400, got ${bad.status}`);
+      updateTestResult('API_IMAGE_STYLES_IMPORT', { status: 'PASS', message: 'anonymous 401; invalid body 400.' });
+  } catch (e: any) {
+      updateTestResult('API_IMAGE_STYLES_IMPORT', { status: 'FAIL', message: e.message });
+  }
+
   // Test: API_IMAGE_STYLES_PROVENANCE — every Style example image comes back with a provenance
   // status, and the per-style counts add up to the summary.
   try {
