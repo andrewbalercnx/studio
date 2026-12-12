@@ -18,6 +18,26 @@
 
 ### 2026-12-12
 
+#### `#97` - Record where each Style reference image came from
+
+**Type**: Feature (admin, compliance)
+
+**Summary**: Style example images are collected from the internet and sent to the image model as
+references, and some may be protected works. Each image now records its source page, licence, rights
+holder, credit line and notes; the server gives it a status (`missing`, `unverified`, `restricted`,
+`cleared`), and the Image Styles admin page shows the untraced images per Style with a form to record
+each source. Existing images have no source, so they all show as `missing` until someone fills them in.
+Generation is unchanged: uncleared images are still sent until an admin deletes them.
+
+**Changes**:
+- New `src/lib/image-provenance.ts` (licences, source schema, status rule), `src/server/catalog/style-provenance.ts` (audit) and its tests.
+- New `GET /api/imageStyles/provenance`, `POST /api/imageStyles/updateExampleImageSource`; `POST /api/imageStyles/uploadExampleImage` takes and records `source`.
+- `src/app/admin/image-styles/page.tsx`, new `src/components/admin/image-source.tsx`: sources card, per-Style counts linking to the editor, status badge per image, source form.
+- Regression tests `API_IMAGE_STYLES_PROVENANCE`, `API_IMAGE_SOURCE_VALIDATION`.
+- `src/lib/types.ts`, `docs/API.md`, `docs/SCHEMA.md`, `docs/SYSTEM_DESIGN.md`.
+
+### 2026-12-12
+
 #### `#96` - Default background music for stories whose type has none
 
 **Type**: Fix (creation)

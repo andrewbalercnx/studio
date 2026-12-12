@@ -182,6 +182,8 @@ export const initialTests: TestResult[] = [
   { id: 'API_TICKETS_GET', name: 'API: /api/tickets (GET shape)', status: 'PENDING', message: '' },
   { id: 'API_REPORT_ISSUE_VALIDATION', name: 'API: /api/report-issue (POST validation)', status: 'PENDING', message: '' },
   { id: 'API_MY_ORDERS_TIMELINE', name: 'API: GET /api/orders (timeline and actions)', status: 'PENDING', message: '' },
+  { id: 'API_IMAGE_STYLES_PROVENANCE', name: 'API: GET /api/imageStyles/provenance (reference image sources)', status: 'PENDING', message: '' },
+  { id: 'API_IMAGE_SOURCE_VALIDATION', name: 'API: POST /api/imageStyles/updateExampleImageSource (rejects bad input)', status: 'PENDING', message: '' },
   { id: 'DATA_CHILDREN_EXTENDED', name: 'Firestore: Children (Extended)', status: 'PENDING', message: '' },
   { id: 'DATA_CHILDREN', name: 'Firestore: Children', status: 'PENDING', message: '' },
   { id: 'DATA_STORY_OUTPUTS', name: 'Firestore: Story Output Types', status: 'PENDING', message: '' },
