@@ -27,6 +27,7 @@ import { temperatureFor } from '../modes';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import { castToken } from '../tokens';
 import { addExistingToCast, chosenOption, fillTemplate, generate, inputNotExpected, modePrompt } from './shared';
+import { storyLengthGuidance } from '../reading';
 
 const ENTITY_ID_RULE = `CRITICAL: Use $$id$$ placeholders for ALL character references. Never use display names directly.
    - Correct: "$$abc123$$ discovers a magical garden"
@@ -140,7 +141,7 @@ STORY SYNOPSIS:
 {{selectedSynopsis}}
 
 INSTRUCTIONS:
-1. Write a complete, engaging story of 5-7 paragraphs based on the synopsis.
+1. Write a complete, engaging story based on the synopsis, as long as the STORY LENGTH below.
 2. The story should suit the child's age and follow the READING LEVEL in the story rules.
 3. Include dialogue and action to make it engaging.
 4. End with a happy, satisfying conclusion.
@@ -322,7 +323,7 @@ export function createFriendsEngine(deps: EngineDeps): CreationModeEngine {
   async function story(ctx: StoryContext, synopsis: Synopsis): Promise<Done> {
     const output = await generate(deps, ctx, {
       flowName: 'friends.storyGeneration',
-      prompt: fillTemplate(prompt(ctx, 'storyGeneration') + childIdeasBlock(ctx), {
+      prompt: fillTemplate(prompt(ctx, 'storyGeneration') + childIdeasBlock(ctx) + `\n\n${storyLengthGuidance(ctx.childAge)}`, {
         ageDescription: ageDescription(ctx.childAge),
         selectedCharacters: selectedText(ctx),
         selectedSynopsis: `${synopsis.title}: ${synopsis.summary}`,

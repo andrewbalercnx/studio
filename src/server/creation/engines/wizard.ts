@@ -13,6 +13,7 @@ import { ageDescription, formatStoryContext, normalizeText, type StoryContext } 
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, Turn } from '../engine';
 import { castToken } from '../tokens';
 import { fillTemplate, generate, inputWords, modePrompt, toOptions } from './shared';
+import { storyLengthGuidance } from '../reading';
 
 export const WIZARD_QUESTIONS = 4;
 
@@ -46,7 +47,7 @@ CONTEXT:
 {{context}}
 
 INSTRUCTIONS:
-1. Write a complete, gentle, and engaging story of about 5-7 paragraphs.
+1. Write a complete, gentle, and engaging story, as long as the STORY LENGTH below.
 2. The story MUST use the character placeholders (e.g., $$character-id$$) instead of their names. The main character (the child) is $$CHILD_ID_PLACEHOLDER$$.
 3. The story should be simple and easy for a young child to understand.
 4. Conclude the story with a happy and reassuring ending.
@@ -120,7 +121,8 @@ export function createWizardEngine(deps: EngineDeps): CreationModeEngine {
   }
 
   async function write(ctx: StoryContext, answers: Answer[]): Promise<Done> {
-    const system = fill(ctx, modePrompt(ctx, 'storyGeneration', DEFAULT_WIZARD_STORY_PROMPT));
+    // The length follows the template, so an edited template still gets it.
+    const system = `${fill(ctx, modePrompt(ctx, 'storyGeneration', DEFAULT_WIZARD_STORY_PROMPT))}\n\n${storyLengthGuidance(ctx.childAge)}`;
     const output = await generate(deps, ctx, {
       flowName: 'wizard.generateStory',
       system,

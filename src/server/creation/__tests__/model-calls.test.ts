@@ -7,6 +7,7 @@ vi.mock('@/lib/persona.server', () => ({
 
 import { stories } from '../../data/repositories';
 import { createStory, submitTurn } from '../service';
+import { storyLengthGuidance } from '../reading';
 import { createBench, key, seed, user, type Bench } from './helpers';
 
 const p1 = user('p1');
@@ -331,6 +332,18 @@ describe('reading level (no TEST_MODE)', () => {
     const system = String((bench.ai.mock.calls[0][0] as Record<string, unknown>).system);
     expect(system).toContain('READING LEVEL: write to be read aloud to a 6-year-old. About 8 words per sentence');
     expect(system).not.toContain('challenging vocabulary');
+  });
+
+  it('story-writing prompts carry the story length for the child\'s age, after any template', async () => {
+    bench.ai.respond('adventure.beat', {
+      storyContinuation: '$$c1$$ set off.',
+      scene: { presentActors: ['$$c1$$'], location: 'the hall' },
+      options: [{ id: 'A', text: 'Go' }, { id: 'B', text: 'Wait' }, { id: 'C', text: 'Look' }],
+    });
+    bench.ai.respond('adventure.ledger', {});
+    await createStory(bench.services, p1, { childId: 'c1', modeId: 'adventure', storyTypeId: 'quest', idempotencyKey: key() });
+    expect(String(lastCall('adventure.beat').system ?? lastCall('adventure.beat').prompt)).toContain('BEAT LENGTH: the paragraph is about 3-4 sentences.');
+    expect(storyLengthGuidance(10)).toBe('STORY LENGTH: the finished story is 8-10 paragraphs, about 700-900 words in all. This overrides any other paragraph count above.');
   });
 
   it('a finished story above the band gets one simplify pass, kept when easier and every token survives', async () => {

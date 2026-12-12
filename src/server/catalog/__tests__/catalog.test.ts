@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formFromDocument, resolveManuscriptShape } from '../forms';
+import { formFromDocument, readerShape, resolveManuscriptShape } from '../forms';
 import { artAspectRatio, contentPageCount, layoutFromDocuments, layoutSupports, physicalPageCount } from '../layouts';
 import { styleFromDocument, styleReferencesFor } from '../styles';
 
@@ -36,6 +36,28 @@ describe('Form from storyOutputTypes', () => {
     expect(resolveManuscriptShape(form, {})).toEqual({ ok: true, shape: { length: 24, density: 'text-led' } });
     expect(resolveManuscriptShape(form, { density: 'balanced' })).toMatchObject({ ok: false, field: 'density' });
     expect(resolveManuscriptShape(form, { length: 12 })).toMatchObject({ ok: false, field: 'length' });
+  });
+});
+
+describe('readerShape: words per page by the reader\'s age', () => {
+  const picture = formFromDocument('p', { category: 'picture_book', defaultLength: 16, defaultDensity: 'balanced' })!;
+
+  it('keeps the Form\'s shape for young readers and unknown ages', () => {
+    expect(readerShape(picture, 5, 400)).toBeNull();
+    expect(readerShape(picture, null, 400)).toBeNull();
+  });
+
+  it('gives older readers text-led pages and fewer of them, never more than the default', () => {
+    expect(readerShape(picture, 10, 800)).toEqual({ length: 12, density: 'text-led' }); // 800 / 60 ≈ 13
+    expect(readerShape(picture, 7, 700)).toEqual({ length: 16, density: 'text-led' }); // 700 / 45 ≈ 16
+    expect(readerShape(picture, 12, 3000)).toEqual({ length: 16, density: 'text-led' }); // capped at the default
+  });
+
+  it('keeps the Form\'s density when it has no text-led option, and the caller still wins', () => {
+    const balancedOnly = formFromDocument('b', { category: 'picture_book', densities: ['balanced'], defaultLength: 16 })!;
+    expect(readerShape(balancedOnly, 10, 800)).toEqual({ length: 12, density: 'balanced' });
+    const preferred = readerShape(picture, 10, 800);
+    expect(resolveManuscriptShape(picture, { length: 24 }, preferred)).toEqual({ ok: true, shape: { length: 24, density: 'text-led' } });
   });
 });
 

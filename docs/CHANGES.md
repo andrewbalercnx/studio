@@ -18,6 +18,31 @@
 
 ### 2026-12-11
 
+#### `#94` - Words per page and story length follow the child's age
+
+**Type**: Feature (Book pipeline, creation engines)
+
+**Summary**: An older child's Book had a young child's pages: the book step never read the child's
+age, every picture book was cut into its Form's default page count (usually 16), the pagination
+base prompt asked every page for "2-4 short sentences, about 15-40 words for young children", and
+every mode wrote 5-7 paragraphs at every age. Now, from age 7, a Book is text-led with the page count
+nearest the story's words at 45-70 words a page (never more pages than the Form's default), the
+`TEXT DENSITY` line overrides any word count in the base prompt, and each story-writing prompt
+carries a `STORY LENGTH` (or `BEAT LENGTH`) for the child's age. Measured locally for an
+11-year-old: guided 222 → 742 words, adventure 246 → 583, wizard 324 → 861; a 5-year-old's stayed
+about 270-290.
+
+**Changes**:
+- `src/server/catalog/forms.ts`: `wordsPerPageFor`, `readerShape`; `resolveManuscriptShape` takes a
+  preferred shape.
+- `src/server/books/service.ts`: the child's age from `dateOfBirth` (`childFacts`), `shapeForReader`;
+  a layout that cannot print the age's shape gets the Form's default.
+- `src/lib/types.ts` (`DEFAULT_PAGINATION_PROMPT` rule 1), `src/server/books/pagination.ts` (density
+  overrides).
+- `src/server/creation/reading.ts`: `storyLength`, `storyLengthGuidance`, `beatLengthGuidance`; used
+  by `wizard.ts`, `friends.ts`, `freeplay.ts`, `guided.ts`, `shared.ts` and `adventure.ts`.
+- Tests: `catalog.test.ts`, `pipeline.test.ts`, `model-calls.test.ts`. Docs: SYSTEM_DESIGN, API.
+
 #### `#92` - Dance avatar renders across short jobs
 
 **Type**: Fix (likeness jobs)

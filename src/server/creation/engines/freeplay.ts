@@ -18,6 +18,7 @@ import { ServiceUnavailableError } from '../../errors';
 import { normalizeText, type StoryContext } from '../context';
 import type { ChildInput, CreationModeEngine, EngineDeps, NewCastMember, Turn, Done } from '../engine';
 import { castToken } from '../tokens';
+import { storyLengthGuidance } from '../reading';
 import {
   chosenOption,
   fillTemplate,
@@ -46,7 +47,7 @@ Child's inspirations: {{childPreferenceSummary}}
 
 === OUTPUT FORMAT ===
 When CONTINUING: { "question": "...", "options": [...], "isStoryComplete": false, "finalStory": null }
-When ENDING: { "question": "", "options": [], "isStoryComplete": true, "finalStory": "complete story (5-7 paragraphs)" }`;
+When ENDING: { "question": "", "options": [], "isStoryComplete": true, "finalStory": "the complete story, as long as the STORY LENGTH below" }`;
 
 const optionSchema = z.object({
   id: z.string().describe("A single uppercase letter, e.g., 'A', 'B', 'C', 'D'."),
@@ -117,7 +118,7 @@ export function createFreeplayEngine(deps: EngineDeps): CreationModeEngine {
     const history = lines.join('\n');
     const instruction =
       temperature > 0.8
-        ? `\n\n**YOU MUST END THE STORY NOW.**\nDo NOT ask another question. Do NOT provide options.\nInstead:\n1. Set "isStoryComplete": true\n2. Set "question": "" (empty string)\n3. Set "options": [] (empty array)\n4. Provide "finalStory": A complete, satisfying story (5-7 paragraphs) that wraps up all the adventures ${history ? 'based on all the choices the child made' : ''}.`
+        ? `\n\n**YOU MUST END THE STORY NOW.**\nDo NOT ask another question. Do NOT provide options.\nInstead:\n1. Set "isStoryComplete": true\n2. Set "question": "" (empty string)\n3. Set "options": [] (empty array)\n4. Provide "finalStory": A complete, satisfying story that wraps up all the adventures ${history ? 'based on all the choices the child made' : ''}.\n${storyLengthGuidance(ctx.childAge)}`
         : `\nContinue the story based on what the child has told you. Ask the next creative question or advance the plot!`;
     const sessionContext =
       messageCount === 0
