@@ -2,6 +2,7 @@
 'use client';
 
 import type { Timestamp } from 'firebase/firestore';
+import type { ImageSource } from './image-provenance';
 
 // Default print layout used when child has no preference set
 export const DEFAULT_PRINT_LAYOUT_ID = 'a4-portrait-spread-v1';
@@ -1626,6 +1627,7 @@ export type ImageStyleExampleImage = {
   url: string;          // Firebase Storage URL
   storagePath: string;  // Path for deletion
   uploadedAt: any;      // Timestamp
+  source?: ImageSource | null; // Where the image came from and on what terms (see image-provenance.ts)
 };
 
 export type SceneExemplarEntry = {

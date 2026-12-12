@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useFirestore } from '@/firebase';
 import { useUser } from '@/firebase/auth/use-user';
 import { collection, query, orderBy, onSnapshot, deleteDoc, doc, updateDoc } from 'firebase/firestore';
@@ -14,6 +14,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { User } from 'firebase/auth';
+import type { ProvenanceAudit, StyleProvenance } from '@/lib/image-provenance';
+import { ImageSourceForm, ProvenanceBadge, type ImageSourceFormValue } from '@/components/admin/image-source';
 
 export default function ImageStylesAdminPage() {
     const firestore = useFirestore();
@@ -25,6 +27,32 @@ export default function ImageStylesAdminPage() {
     const [isGenerating, setIsGenerating] = useState(false);
     const [generatingSceneExemplarsFor, setGeneratingSceneExemplarsFor] = useState<string | null>(null);
     const [isGeneratingAllSceneExemplars, setIsGeneratingAllSceneExemplars] = useState(false);
+    const [provenance, setProvenance] = useState<ProvenanceAudit | null>(null);
+    const [provenanceError, setProvenanceError] = useState<string | null>(null);
+
+    // Where each reference image came from: computed by the server, rendered here.
+    const loadProvenance = useCallback(async () => {
+        if (!user) return;
+        try {
+            const token = await user.getIdToken();
+            const response = await fetch('/api/imageStyles/provenance', {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            const result = await response.json();
+            if (!result.ok) throw new Error(result.errorMessage || `HTTP ${response.status}`);
+            setProvenance({ summary: result.summary, styles: result.styles });
+            setProvenanceError(null);
+        } catch (error: any) {
+            setProvenanceError(error.message);
+        }
+    }, [user]);
+
+    useEffect(() => {
+        loadProvenance();
+    }, [loadProvenance]);
+
+    const provenanceFor = (styleId: string): StyleProvenance | undefined =>
+        provenance?.styles.find((entry) => entry.styleId === styleId);
 
     // Load image styles
     useEffect(() => {
@@ -214,6 +242,15 @@ export default function ImageStylesAdminPage() {
                 </div>
             </div>
 
+            <ReferenceSourcesCard
+                provenance={provenance}
+                error={provenanceError}
+                onOpenStyle={(styleId) => {
+                    const style = imageStyles.find((entry) => entry.id === styleId);
+                    if (style) handleEditStyle(style);
+                }}
+            />
+
             {imageStyles.length === 0 ? (
                 <Card>
                     <CardContent className="pt-6">
@@ -257,6 +294,11 @@ export default function ImageStylesAdminPage() {
                                         />
                                     )}
                                 </div>
+
+                                <StyleSourcesLine
+                                    provenance={provenanceFor(style.id)}
+                                    onOpen={() => handleEditStyle(style)}
+                                />
 
                                 {/* Scene Exemplars */}
                                 <SceneExemplarGrid
@@ -312,6 +354,8 @@ export default function ImageStylesAdminPage() {
                             onClose={() => setIsEditModalOpen(false)}
                             firestore={firestore}
                             user={user}
+                            provenance={provenanceFor(selectedStyle.id)}
+                            onSourcesChanged={loadProvenance}
                         />
                     </DialogContent>
                 </Dialog>
@@ -322,12 +366,119 @@ export default function ImageStylesAdminPage() {
 
 const MAX_EXAMPLE_IMAGES = 5;
 
-function ImageStyleEditor({ style, onClose, firestore, user }: { style: ImageStyle; onClose: () => void; firestore: any; user: User | null }) {
+function untracedSummary(counts: StyleProvenance['counts']): string {
+    const parts: string[] = [];
+    if (counts.missing) parts.push(`${counts.missing} with no source`);
+    if (counts.restricted) parts.push(`${counts.restricted} restricted`);
+    if (counts.unverified) parts.push(`${counts.unverified} unverified`);
+    return parts.join(' · ');
+}
+
+function ReferenceSourcesCard({ provenance, error, onOpenStyle }: {
+    provenance: ProvenanceAudit | null;
+    error: string | null;
+    onOpenStyle: (styleId: string) => void;
+}) {
+    if (error) {
+        return (
+            <Card className="mb-6">
+                <CardContent className="pt-6 text-sm text-destructive">Could not load reference image sources: {error}</CardContent>
+            </Card>
+        );
+    }
+    if (!provenance || provenance.summary.total === 0) return null;
+    const { summary } = provenance;
+    const untraced = summary.total - summary.cleared;
+    const stylesWithProblems = provenance.styles.filter((entry) => entry.counts.total > entry.counts.cleared);
+    return (
+        <Card className="mb-6">
+            <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Reference image sources</CardTitle>
+                <CardDescription>
+                    {untraced === 0
+                        ? `All ${summary.total} reference images have a recorded source and a licence that allows use.`
+                        : `${untraced} of ${summary.total} reference images are not cleared: ${untracedSummary(summary)}. Record where each came from, or delete it.`}
+                </CardDescription>
+            </CardHeader>
+            {stylesWithProblems.length > 0 && (
+                <CardContent className="pt-0">
+                    <ul className="text-sm space-y-1">
+                        {stylesWithProblems.map((entry) => (
+                            <li key={entry.styleId}>
+                                <button
+                                    type="button"
+                                    className="text-left hover:underline"
+                                    onClick={() => onOpenStyle(entry.styleId)}
+                                >
+                                    <span className="font-medium">{entry.title}</span>: {untracedSummary(entry.counts)} →
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </CardContent>
+            )}
+        </Card>
+    );
+}
+
+function StyleSourcesLine({ provenance, onOpen }: { provenance: StyleProvenance | undefined; onOpen: () => void }) {
+    if (!provenance || provenance.counts.total === 0) return null;
+    const { counts } = provenance;
+    const problems = untracedSummary(counts);
+    return (
+        <button type="button" onClick={onOpen} className="text-xs text-left mb-2 hover:underline">
+            {counts.total} reference image{counts.total === 1 ? '' : 's'}
+            {problems ? <span className="text-red-700"> · {problems}</span> : <span className="text-green-700"> · all cleared</span>} →
+        </button>
+    );
+}
+
+function ImageStyleEditor({ style, onClose, firestore, user, provenance, onSourcesChanged }: {
+    style: ImageStyle;
+    onClose: () => void;
+    firestore: any;
+    user: User | null;
+    provenance: StyleProvenance | undefined;
+    onSourcesChanged: () => void;
+}) {
     const [formData, setFormData] = useState(style);
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [urlInput, setUrlInput] = useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
+    const [isSavingSource, setIsSavingSource] = useState(false);
+
+    const auditedImage = (imageId: string) => provenance?.images.find((image) => image.id === imageId);
+
+    const handleSaveSource = async (value: ImageSourceFormValue) => {
+        if (!user || !style.id || !selectedImageId) return;
+        setIsSavingSource(true);
+        try {
+            const token = await user.getIdToken();
+            const response = await fetch('/api/imageStyles/updateExampleImageSource', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ imageStyleId: style.id, exampleImageId: selectedImageId, source: value }),
+            });
+            const result = await response.json();
+            if (!result.ok) {
+                alert(`Error: ${result.errorMessage}`);
+                return;
+            }
+            setFormData((prev) => ({
+                ...prev,
+                exampleImages: (prev.exampleImages ?? []).map((img) =>
+                    img.id === selectedImageId ? { ...img, source: result.exampleImage.source } : img,
+                ),
+            }));
+            onSourcesChanged();
+        } catch (error: any) {
+            alert(`Error saving source: ${error.message}`);
+        } finally {
+            setIsSavingSource(false);
+        }
+    };
 
     const exampleImages = formData.exampleImages ?? [];
     const canAddMore = exampleImages.length < MAX_EXAMPLE_IMAGES;
@@ -402,6 +553,8 @@ function ImageStyleEditor({ style, onClose, firestore, user }: { style: ImageSty
                     ...formData,
                     exampleImages: [...exampleImages, result.exampleImage],
                 });
+                setSelectedImageId(result.exampleImage.id);
+                onSourcesChanged();
             } else {
                 alert(`Error: ${result.errorMessage}`);
             }
@@ -440,6 +593,8 @@ function ImageStyleEditor({ style, onClose, firestore, user }: { style: ImageSty
                     exampleImages: [...exampleImages, result.exampleImage],
                 });
                 setUrlInput('');
+                setSelectedImageId(result.exampleImage.id);
+                onSourcesChanged();
             } else {
                 alert(`Error: ${result.errorMessage}`);
             }
@@ -475,6 +630,8 @@ function ImageStyleEditor({ style, onClose, firestore, user }: { style: ImageSty
                     ...formData,
                     exampleImages: exampleImages.filter((img) => img.id !== imageId),
                 });
+                if (selectedImageId === imageId) setSelectedImageId(null);
+                onSourcesChanged();
             } else {
                 alert(`Error: ${result.errorMessage}`);
             }
@@ -587,6 +744,7 @@ function ImageStyleEditor({ style, onClose, firestore, user }: { style: ImageSty
                     <Label className="text-base font-semibold">Example Images for AI Reference</Label>
                     <p className="text-sm text-muted-foreground mb-3">
                         Upload up to {MAX_EXAMPLE_IMAGES} example images. These will be used as visual references by the AI when generating story illustrations.
+                        Click an image to record where it came from and its licence.
                     </p>
 
                     {/* Existing images */}
@@ -594,11 +752,25 @@ function ImageStyleEditor({ style, onClose, firestore, user }: { style: ImageSty
                         <div className="grid grid-cols-5 gap-2 mb-4">
                             {exampleImages.map((img) => (
                                 <div key={img.id} className="relative group">
-                                    <img
-                                        src={img.url}
-                                        alt="Example"
-                                        className="w-full h-20 object-cover rounded border"
-                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedImageId(img.id)}
+                                        className={`block w-full rounded ${selectedImageId === img.id ? 'ring-2 ring-primary' : ''}`}
+                                        title="Edit source"
+                                    >
+                                        <img
+                                            src={img.url}
+                                            alt="Example"
+                                            className="w-full h-20 object-cover rounded border"
+                                        />
+                                    </button>
+                                    <div className="mt-1 text-center">
+                                        {auditedImage(img.id) ? (
+                                            <ProvenanceBadge status={auditedImage(img.id)!.provenanceStatus} />
+                                        ) : (
+                                            <span className="text-[10px] text-muted-foreground">…</span>
+                                        )}
+                                    </div>
                                     <button
                                         onClick={() => handleDeleteImage(img.id)}
                                         className="absolute -top-2 -right-2 bg-destructive text-destructive-foreground rounded-full w-5 h-5 text-xs opacity-0 group-hover:opacity-100 transition-opacity"
@@ -608,6 +780,19 @@ function ImageStyleEditor({ style, onClose, firestore, user }: { style: ImageSty
                                     </button>
                                 </div>
                             ))}
+                        </div>
+                    )}
+
+                    {selectedImageId && exampleImages.some((img) => img.id === selectedImageId) && (
+                        <div className="mb-4">
+                            <ImageSourceForm
+                                imageUrl={exampleImages.find((img) => img.id === selectedImageId)!.url}
+                                source={exampleImages.find((img) => img.id === selectedImageId)!.source}
+                                status={auditedImage(selectedImageId)?.provenanceStatus}
+                                isSaving={isSavingSource}
+                                onSave={handleSaveSource}
+                                onCancel={() => setSelectedImageId(null)}
+                            />
                         </div>
                     )}
 
@@ -638,7 +823,7 @@ function ImageStyleEditor({ style, onClose, firestore, user }: { style: ImageSty
                                 <Input
                                     value={urlInput}
                                     onChange={(e) => setUrlInput(e.target.value)}
-                                    placeholder="Or paste image URL..."
+                                    placeholder="Or paste image URL (recorded as its source)..."
                                     disabled={isUploading}
                                     className="flex-1"
                                 />

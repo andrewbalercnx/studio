@@ -695,6 +695,45 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_MY_ORDERS_TIMELINE', { status: 'FAIL', message: e.message });
   }
 
+  // Test: API_IMAGE_STYLES_PROVENANCE — every Style example image comes back with a provenance
+  // status, and the per-style counts add up to the summary.
+  try {
+      const provenanceToken = await auth?.currentUser?.getIdToken?.();
+      if (!provenanceToken) throw new Error('Authentication required.');
+      const response = await authFetch('/api/imageStyles/provenance', { headers: { Authorization: `Bearer ${provenanceToken}` } });
+      const result = await response.json();
+      if (response.status !== 200) throw new Error(`API returned status ${response.status}: ${result.errorMessage || 'Unknown error'}`);
+      if (result.ok !== true || !Array.isArray(result.styles) || typeof result.summary?.total !== 'number') {
+          throw new Error('Response missing ok:true / styles array / summary.');
+      }
+      const statuses = ['missing', 'unverified', 'restricted', 'cleared'];
+      const badImage = result.styles.flatMap((s: any) => s.images).find((i: any) => !statuses.includes(i.provenanceStatus));
+      if (badImage) throw new Error(`Image ${badImage.id || '?'} has no valid provenanceStatus.`);
+      const total = result.styles.reduce((sum: number, s: any) => sum + s.counts.total, 0);
+      if (total !== result.summary.total) throw new Error(`Style counts (${total}) do not add up to summary (${result.summary.total}).`);
+      updateTestResult('API_IMAGE_STYLES_PROVENANCE', {
+          status: 'PASS',
+          message: `${result.summary.total} reference image(s): ${result.summary.missing} with no source, ${result.summary.cleared} cleared.`,
+      });
+  } catch (e: any) {
+      updateTestResult('API_IMAGE_STYLES_PROVENANCE', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_IMAGE_SOURCE_VALIDATION — a non-http source URL is rejected with 400 before any write.
+  try {
+      const sourceToken = await auth?.currentUser?.getIdToken?.();
+      if (!sourceToken) throw new Error('Authentication required.');
+      const response = await authFetch('/api/imageStyles/updateExampleImageSource', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sourceToken}` },
+          body: JSON.stringify({ imageStyleId: 'regression-none', exampleImageId: 'regression-none', source: { sourceUrl: 'ftp://example.com/x.png' } }),
+      });
+      if (response.status !== 400) throw new Error(`Expected 400 for a non-http sourceUrl, got ${response.status}.`);
+      updateTestResult('API_IMAGE_SOURCE_VALIDATION', { status: 'PASS', message: 'Non-http sourceUrl rejected with 400.' });
+  } catch (e: any) {
+      updateTestResult('API_IMAGE_SOURCE_VALIDATION', { status: 'FAIL', message: e.message });
+  }
+
   setDiagnostics((prev: any) => ({...prev, apiSummary: {...prev.apiSummary, ...apiSummary } }));
   } finally {
       await cleanupRegressionArtifacts(firestore, artifacts);
