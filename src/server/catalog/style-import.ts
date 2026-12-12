@@ -32,11 +32,19 @@ export const importStyleBodySchema = z.object({
   preferred: z.boolean().default(false),
   images: z
     .array(
-      z.object({
-        /** Direct https URL of the image file at its holder. */
-        imageUrl: z.string().trim().url().refine((url) => url.startsWith('https://'), 'imageUrl must be https'),
-        source: imageSourceInputSchema,
-      }),
+      z
+        .object({
+          /** Direct https URL of the image file at its holder. */
+          imageUrl: z.string().trim().url().refine((url) => url.startsWith('https://'), 'imageUrl must be https').optional(),
+          /**
+           * The file itself as a `data:image/…;base64,` URL, for holders that refuse
+           * downloads from our servers. Needs `source.sourceUrl`.
+           */
+          imageData: z.string().regex(/^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i, 'imageData must be a base64 image data URL').optional(),
+          source: imageSourceInputSchema,
+        })
+        .refine((image) => Boolean(image.imageUrl) !== Boolean(image.imageData), 'Give exactly one of imageUrl or imageData')
+        .refine((image) => !image.imageData || Boolean(image.source.sourceUrl), 'imageData needs source.sourceUrl'),
     )
     .min(1)
     .max(MAX_STYLE_REFERENCES),
@@ -65,6 +73,12 @@ function extensionFromMime(mimeType: string): string {
   return 'img';
 }
 
+function decodeDataUrl(dataUrl: string): { buffer: Buffer; mimeType: string } {
+  const comma = dataUrl.indexOf(',');
+  const mimeType = dataUrl.slice(5, dataUrl.indexOf(';'));
+  return { buffer: Buffer.from(dataUrl.slice(comma + 1), 'base64'), mimeType };
+}
+
 function ageRangeLabel(ageFrom: number | null, ageTo: number | null): string {
   if (ageFrom && ageTo) return `${ageFrom}-${ageTo}`;
   if (ageFrom) return `${ageFrom}+`;
@@ -87,7 +101,7 @@ export async function importStyle(deps: StyleImportDeps, body: ImportStyleBody, 
   for (const [index, image] of body.images.entries()) {
     let fetched: { buffer: Buffer; mimeType: string };
     try {
-      fetched = await deps.fetchImage(image.imageUrl);
+      fetched = image.imageData ? decodeDataUrl(image.imageData) : await deps.fetchImage(image.imageUrl as string);
     } catch (error) {
       throw new BadRequestError(`Image ${index + 1} could not be fetched: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -100,7 +114,7 @@ export async function importStyle(deps: StyleImportDeps, body: ImportStyleBody, 
     const url = await deps.storeImage(storagePath, fetched.buffer, fetched.mimeType);
     const source: ImageSource = {
       ...image.source,
-      sourceUrl: image.source.sourceUrl ?? image.imageUrl,
+      sourceUrl: image.source.sourceUrl ?? image.imageUrl ?? null,
       recordedAt: now,
       recordedBy,
     };
