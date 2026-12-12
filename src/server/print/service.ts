@@ -4,6 +4,7 @@
  *   POST /api/books/{id}/renders                start a print render (locks the Book)
  *   GET  /api/books/{id}/renders                the Book's renders, newest first
  *   GET  /api/books/{id}/renders/{renderId}     one render, or its job's progress
+ *   GET  /api/books/{id}/preview?part=          the print PDF made now, nothing stored or locked
  */
 import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
@@ -13,7 +14,9 @@ import type { Render } from '../data/schemas/book';
 import { BadRequestError, ConflictError, NotFoundError } from '../errors';
 import { loadOwned, type VerifiedUser } from '../http';
 import { jobIdFor, type JobRunner } from '../jobs';
-import { loadPrintTemplate, renderSpec } from './jobs';
+import { buildPrintDocument, PrintAdapterError, type FetchPrintImage } from './adapter';
+import { loadBookPrintSource, loadPrintTemplate, renderSpec } from './jobs';
+import { renderCoverPdf, renderInteriorPdf } from './render';
 
 export type PrintServiceDeps = {
   db: Firestore;
@@ -211,4 +214,51 @@ export async function listRenders(db: Firestore, user: VerifiedUser, bookId: str
   await loadOwned(user, books.using(db), bookId);
   const all = await renders.using(db).of(bookId).where({});
   return all.map((r) => viewOf(r.id, r)).sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+}
+
+export type PreviewPart = 'interior' | 'cover';
+
+/**
+ * The Book as it will print in its chosen template, made on request: the same
+ * document and renderer as `book.render`, but nothing is stored and the Book
+ * is not locked, so a parent can look before ordering and still change it.
+ * Allowed once ordering would be: a template chosen, its print copies ready,
+ * every picture drawn. The order still makes its own render.
+ */
+export async function previewPdf(
+  db: Firestore,
+  user: VerifiedUser,
+  bookId: string,
+  part: PreviewPart,
+  fetchImage: FetchPrintImage
+): Promise<{ bytes: Uint8Array; pageCount: number; layoutId: string }> {
+  const book = await loadOwned(user, books.using(db), bookId);
+  if (book.status !== 'ready' && book.status !== 'locked') {
+    throw new ConflictError('A book can be previewed for print once its pictures are finished', { code: 'BOOK_NOT_FINISHED', details: { status: book.status } });
+  }
+  if (book.art.failed > 0) {
+    throw new ConflictError('Some pictures in this book are missing; retry them before printing', { code: 'BOOK_HAS_MISSING_ART', details: { failed: book.art.failed } });
+  }
+  const layoutId = book.layoutId;
+  if (!layoutId) throw new ConflictError('Choose a print template first', { code: 'LAYOUT_NOT_SET' });
+  if (book.print?.layoutId !== layoutId || book.print.status !== 'ready') {
+    throw new ConflictError('The pictures are still being prepared for print', { code: 'PRINT_NOT_READY' });
+  }
+  const template = await loadPrintTemplate(db, layoutId);
+  if (!template) throw new NotFoundError(`No print template ${layoutId}`, { code: 'LAYOUT_NOT_FOUND' });
+  let document;
+  try {
+    document = await buildPrintDocument({
+      source: await loadBookPrintSource(db, bookId, layoutId),
+      layout: template.raw,
+      product: template.product,
+      rules: template.layout.pageRules,
+      fetchImage,
+    });
+  } catch (error) {
+    if (error instanceof PrintAdapterError) throw new ConflictError(error.message, { code: error.code });
+    throw error;
+  }
+  const rendered = part === 'cover' ? await renderCoverPdf(document) : await renderInteriorPdf(document);
+  return { ...rendered, layoutId };
 }

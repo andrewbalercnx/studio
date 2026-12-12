@@ -62,6 +62,7 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
           { path: `/api/books/${missingBook}`, method: 'GET', expectAuthed: 404 },
           // Print render (slice 5.5a): a missing Book is 404 before any template is read or render started.
           { path: `/api/books/${missingBook}/print-options`, method: 'GET', expectAuthed: 404 },
+          { path: `/api/books/${missingBook}/preview`, method: 'GET', expectAuthed: 404 },
           // The parent ties a print template to a Book: a missing Book is 404 before any redraw starts.
           { path: `/api/books/${missingBook}/layout`, method: 'PUT', body: { layoutId: null } },
           { path: `/api/books/${missingBook}/renders`, body: { layoutId: 'regression-missing-layout', idempotencyKey: 'regression-render-auth' } },

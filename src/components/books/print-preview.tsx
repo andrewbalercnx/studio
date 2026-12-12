@@ -26,7 +26,7 @@ export function PrintPreview({ pages, print }: { pages: BookPageDoc[]; print: Bo
       <CardHeader>
         <CardTitle className="text-amber-900">Print preview</CardTitle>
         <CardDescription>
-          The pictures as they will be printed. The words are added on each printed page.
+          The pictures as they will be printed. To see every page with its words, as the printer gets it, use “Preview the printed pages” above.
           {extended > 0 ? ` ${extended} ${extended === 1 ? 'picture was' : 'pictures were'} extended to fit the page: check they look right.` : ''}
         </CardDescription>
       </CardHeader>

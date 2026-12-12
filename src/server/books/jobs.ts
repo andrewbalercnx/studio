@@ -48,6 +48,7 @@ import {
   buildPaginationPrompt,
   backCoverScene,
   coverScene,
+  outfitsFrom,
   degenerateReason,
   fitPageCount,
   paginationOutputSchema,
@@ -357,7 +358,13 @@ function paginateHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['ru
           narrationUrl: null,
         });
       }
-      await manuscriptRepo.updateIn(tx, manuscriptId, { status: 'ready', cover: result.cover, backCover: result.backCover, title });
+      await manuscriptRepo.updateIn(tx, manuscriptId, {
+        status: 'ready',
+        cover: result.cover,
+        backCover: result.backCover,
+        outfits: outfitsFrom(result.pages, 'first'),
+        title,
+      });
       return true;
     });
     if (committed) await afterPagination(ctx, { ...manuscript, status: 'ready' });
@@ -472,7 +479,10 @@ function castSheetHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['r
   return async (ctx) => {
     const { bookId, castId } = input<{ bookId: string; castId: string }>(ctx.job);
     const book = await books.using(ctx.db).require(bookId);
-    const story = await loadStorySource(ctx.db, book.storyId);
+    const [story, manuscript] = await Promise.all([
+      loadStorySource(ctx.db, book.storyId),
+      manuscripts.using(ctx.db).get(book.manuscriptId),
+    ]);
     const deps = await getDeps();
     const cast = await loadCast(ctx.db, story, deps.now());
     const member = cast.byId.get(castId);
@@ -507,6 +517,7 @@ function castSheetHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['r
         source,
         referenceCount: references.length,
         synopsis: story.synopsis,
+        outfit: manuscript?.outfits[castId] ?? null,
         heroAge: heroOf(cast)?.age ?? null,
       });
       try {
@@ -683,7 +694,9 @@ function pageArtHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['run
       for (const castId of scene.presentCast) {
         const member = cast.byId.get(castId);
         if (!member) continue;
-        const action = scene.castActions.find((c) => c.castId === castId)?.action ?? 'in the scene';
+        const entry = scene.castActions.find((c) => c.castId === castId);
+        const action = entry?.action ?? 'in the scene';
+        const outfit = entry?.outfit ?? null;
         let referenceImage: number | null = null;
         let referenceKind: PresentMember['referenceKind'] = null;
         if (level !== 'minimal') {
@@ -703,7 +716,7 @@ function pageArtHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['run
             break;
           }
         }
-        present.push({ member, action, referenceImage, referenceKind });
+        present.push({ member, action, outfit, referenceImage, referenceKind });
       }
 
       const artKind = page.kind === 'cover' ? 'cover' : page.kind === 'back' ? 'back' : 'story';
