@@ -25,7 +25,7 @@ straight to Gemini and applies `verdictOf`) are in the project files under
 | Run | Prompt | Caught (people, logos, watermarks) | Own work wrongly refused |
 |---|---|---|---|
 | 1 | first version | 17 of 17 (100%), all as clear refusals | 4 of 39 (10.3%) |
-| 2 | old art exempted | stopped after 5 pictures: the API key started answering 402 | the Beskow picture refused in run 1 passed |
+| 2 | old art exempted | 17 of 17 (100%), all as clear refusals | 0 of 39 (0%), none held either |
 
 All 4 wrong refusals in run 1 were public-domain illustrations: two Beskow pages recognised
 as "known artwork", and Brooke's and Rabier's signatures read as watermarks. No child's
@@ -34,7 +34,8 @@ written on them.
 
 The prompt now says that work by an artist who died before 1955 is out of copyright (the
 UK life + 70 rule used for the curated references), and that an old artist's signature on
-their own work is not a watermark. Run 2 must be repeated in full once the key works.
+their own work is not a watermark. In run 2 all four passed, and every catch was still a clear
+refusal. Objective 3 is met for people, logos and watermarks.
 
 ## Not yet measured
 
@@ -42,5 +43,5 @@ their own work is not a watermark. Run 2 must be repeated in full once the key w
   should be real photos and scans (merchandise, screenshots, children's drawings of
   well-known characters) collected for testing and kept out of the repo; Wikimedia Commons
   was rate-limiting this environment when the set was built.
-- **Objective 6** (one story drawn in three personal and three curated Styles, judged)
-  needs the image model, so it waits for the same key.
+- **Objective 6** (one story drawn in three personal and three curated Styles, judged) is
+  not yet run.

@@ -127,9 +127,9 @@ filter from refusing everything.
   the verdict is drawn in code. Admin decisions are per held picture; a refused picture or sample sends
   the Style back to `draft` (not `rejected`), so the family can fix it, as with an automatic refusal.
   Objective 3, run 1 on 56 test pictures: 17 of 17 people, logos and watermarks caught; 4 of 39 own-work
-  pictures refused (10.3%), all public-domain illustrations; the prompt now exempts pre-1955 artists. The
-  re-run, the character set and objective 6 wait for a working Gemini key
-  (`docs/testing/personal-styles/CHECK-MEASUREMENT.md`). Test pictures were not drawn as well-known
+  pictures refused (10.3%), all public-domain illustrations. With pre-1955 artists exempted, run 2:
+  17 of 17 caught, 0 of 39 refused (`docs/testing/personal-styles/CHECK-MEASUREMENT.md`). The
+  character set and objective 6 are still open. Test pictures were not drawn as well-known
   characters; that set needs real photos and scans kept outside the repo.
 
 ## Sprint 4 – curated and personal Styles together (objectives 1, 6)
