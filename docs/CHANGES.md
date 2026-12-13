@@ -18,6 +18,24 @@
 
 ### 2026-12-13
 
+#### `#103` - Personal styles: sprint plan, draft legal texts, feature flag (Sprint 0)
+
+**Type**: Planning / Feature flag
+
+**Summary**: Families will be able to upload their own pictures to make a private picture Style.
+This PR records the approved sprint plan and the draft legal texts for solicitor review, and
+registers the `personal_styles` feature flag, off by default. No user-visible change.
+
+**Changes**:
+- `docs/sprints/personal-styles/PLAN.md`: Sprints 0–5, objectives and measures, approved decisions
+  (parents only upload; clear hits rejected automatically, uncertain ones held; 3 Styles per
+  family, free in the beta; printing allowed).
+- `docs/legal/personal-styles/DRAFT-TEXTS.md`: terms clause, upload statement, takedown page,
+  suspension notice, privacy addition, each with a version id, and questions for the solicitor.
+  Marked not final.
+- `src/lib/feature-flags.ts`: `personal_styles: false`; test in `feature-flags.test.ts`.
+- `docs/DEPLOYMENT.md`: flag listed.
+
 #### `#100` - Background harvester for public-domain reference images
 
 **Type**: Tooling
