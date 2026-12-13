@@ -6,11 +6,14 @@ import { requireParentOrAdminUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { getStoryBucket } from '@/firebase/admin/storage';
 import type { ImageStyleExampleImage } from '@/lib/types';
+import { imageSourceInputSchema, provenanceStatus, type ImageSource } from '@/lib/image-provenance';
 
 type UploadExampleImageRequest = {
   imageStyleId: string;
   dataUrl?: string;     // Base64 data URL for direct upload
   sourceUrl?: string;   // URL to fetch and upload
+  /** Where the image came from. Optional; when absent and sourceUrl is given, sourceUrl is recorded with licence `unknown`. */
+  source?: unknown;
 };
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB cap
@@ -74,6 +77,11 @@ export async function POST(request: Request) {
 
     const body = (await request.json()) as UploadExampleImageRequest;
     const { imageStyleId, dataUrl, sourceUrl } = body ?? {};
+
+    const parsedSource = imageSourceInputSchema.safeParse(body?.source ?? {});
+    if (!parsedSource.success) {
+      return respondError(400, `Invalid source: ${parsedSource.error.issues[0]?.message ?? 'bad value'}`);
+    }
 
     if (!imageStyleId || typeof imageStyleId !== 'string') {
       return respondError(400, 'Missing imageStyleId');
@@ -145,11 +153,21 @@ export async function POST(request: Request) {
       storagePath,
     )}?alt=media&token=${downloadToken}`;
 
+    const now = new Date();
+    const sourceInput = parsedSource.data;
+    const source: ImageSource = {
+      ...sourceInput,
+      sourceUrl: sourceInput.sourceUrl ?? (sourceUrl && /^https?:\/\//i.test(sourceUrl) ? sourceUrl : null),
+      recordedAt: now,
+      recordedBy: user.uid,
+    };
+
     const newExampleImage: ImageStyleExampleImage = {
       id: imageId,
       url: downloadUrl,
       storagePath,
-      uploadedAt: new Date(),
+      uploadedAt: now,
+      source,
     };
 
     // Add to exampleImages array
@@ -160,7 +178,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      exampleImage: newExampleImage,
+      exampleImage: { ...newExampleImage, provenanceStatus: provenanceStatus(source) },
       totalImages: existingImages.length + 1,
     });
   } catch (error: unknown) {

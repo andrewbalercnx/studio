@@ -61,11 +61,26 @@ describe('story → manuscript → book (happy path)', () => {
       expect(page.scene.castActions[0].action).not.toContain('$$');
       expect(page.narrationUrl).toMatch(/^https:\/\/storage\.test\/manuscripts\//);
     }
-    // Canonical location: later garden pages reuse the first description; tags are repaired.
+    // The continuity pass: one canonical look per place, and time, season and weather per page.
     const sorted = pages.sort((a, b) => a.pageNumber - b.pageNumber);
-    expect(sorted[2].scene.location).toBe('a sunny garden with tall sunflowers');
-    expect(sorted[11].scene.location).toBe('a cosy yellow kitchen');
-    expect(sorted[11].scene.tag).toBe('indoor-day');
+    expect(sorted.slice(0, 6).every((p) => p.scene.location.startsWith('a walled garden: a blue gate'))).toBe(true);
+    expect(sorted[11].scene.location).toMatch(/^a cosy yellow kitchen: a round oak table/);
+    expect(sorted[1].scene.continuity).toEqual({
+      timeOfDay: 'morning',
+      season: 'late spring',
+      weather: 'clear and still',
+      lighting: 'soft sun from the right',
+      viewpoint: '',
+      feeling: 'playful',
+      notes: 'Same garden as page 1: the blue gate and the birdbath',
+    });
+    // Evening indoors: the tag follows the time of day, so the night scene reference is used.
+    expect(sorted[11].scene.tag).toBe('indoor-night');
+    expect(manuscript.setting).toMatchObject({ season: 'late spring', timeline: 'one day, morning to evening', tone: 'sunny and playful' });
+    expect(Object.keys(manuscript.setting!.locations).sort()).toEqual(['garden', 'kitchen']);
+    // The cover is set in the garden, so it gets the garden's look; its own time of day.
+    expect(manuscript.cover?.location).toMatch(/^a walled garden/);
+    expect(manuscript.cover?.continuity?.timeOfDay).toBe('golden hour');
 
     const book = await books.using(bench.db).require(result.bookId);
     // Art for the front cover, the 12 story pages and the back cover; the title and end pages are typeset.
@@ -111,9 +126,11 @@ describe('story → manuscript → book (happy path)', () => {
   it('attaches the scene reference for the page tag and the cast sheets of who is present', async () => {
     const result = await makeBook();
     const call = bench.ai.generateImage.mock.calls.find(
-      ([options]) => options.flowName === 'book.pageArt' && JSON.stringify(options.prompt).includes('tall sunflowers')
+      ([options]) => options.flowName === 'book.pageArt' && JSON.stringify(options.prompt).includes('Same garden as page 1')
     );
     const prompt = call![0].prompt as Array<{ media?: { url: string }; text?: string }>;
+    expect(prompt.at(-1)!.text).toContain('SETTING CONTINUITY');
+    expect(prompt.at(-1)!.text).toContain('- Season: late spring');
     const media = prompt.filter((p) => p.media).map((p) => Buffer.from(p.media!.url.split(',')[1], 'base64').toString());
     expect(media[0]).toBe('https://img.test/scene-outdoor.png');
     expect(media.slice(1).every((url) => url.startsWith(`https://storage.test/books/${result.bookId}/castSheets/`))).toBe(true);
@@ -333,6 +350,22 @@ describe('manuscript failure', () => {
     expect((await manuscripts.using(bench.db).require(result.manuscriptId)).status).toBe('ready');
   });
 
+  it('keeps the pagination scenes when the continuity pass fails', async () => {
+    const good = createBench().ai.generateText;
+    bench.ai.generateText.mockImplementation(async (options: { prompt: string }) => {
+      if (String(options.prompt).startsWith('SCENE CONTINUITY PLAN')) throw new Error('model overloaded');
+      return (good as unknown as (o: unknown) => Promise<unknown>)(options);
+    });
+    const ms = await createManuscript(bench.services, p1, { storyId: 's1', formId: 'picture' });
+    await bench.drain();
+    const manuscript = await manuscripts.using(bench.db).require(ms.manuscriptId);
+    expect(manuscript.status).toBe('ready');
+    expect(manuscript.setting).toBeNull();
+    const pages = (await manuscriptPages.using(bench.db).of(ms.manuscriptId).where({})).sort((a, b) => a.pageNumber - b.pageNumber);
+    expect(pages[2].scene.location).toBe('a sunny garden with tall sunflowers');
+    expect(pages[2].scene.continuity).toBeUndefined();
+  });
+
   it('retries a degenerate pagination at a higher temperature', async () => {
     const good = createBench().ai.generateText;
     bench.ai.generateText.mockImplementationOnce(async () => ({ text: '', output: { pages: [] }, model: {}, usage: null, attempts: 1 }));
@@ -340,7 +373,7 @@ describe('manuscript failure', () => {
     const ms = await createManuscript(bench.services, p1, { storyId: 's1', formId: 'picture' });
     await bench.drain();
     expect((await manuscripts.using(bench.db).require(ms.manuscriptId)).status).toBe('ready');
-    expect(bench.ai.generateText.mock.calls.map(([o]) => o.config.temperature)).toEqual([0.3, 0.7]);
+    expect(bench.ai.generateText.mock.calls.filter(([o]) => o.flowName === 'manuscript.paginate').map(([o]) => o.config.temperature)).toEqual([0.3, 0.7]);
   });
 });
 
@@ -556,5 +589,71 @@ describe('TEST_MODE', () => {
     expect(words.every((p) => p.narrationUrl === TEST_MODE_AUDIO_DATA_URL && !p.text.includes('$$'))).toBe(true);
     const sheets = await castSheets.using(bench.db).of(result.bookId).where({});
     expect(sheets.every((s) => s.imageUrl === TEST_MODE_IMAGE_DATA_URL)).toBe(true);
+  });
+});
+
+describe('personal Styles (ps_…)', () => {
+  const readyStyle = (ownerUid: string, extra: Record<string, unknown> = {}) => ({
+    ownerUid,
+    name: 'Our crayons',
+    status: 'ready',
+    stylePrompt: 'thick wax crayon on rough paper',
+    sampleImageUrl: null,
+    images: [
+      {
+        id: 'i1',
+        url: 'gs://bucket/users/p1/styles/ps_mine/i1.png',
+        storagePath: 'users/p1/styles/ps_mine/i1.png',
+        source: { sourceUrl: null, licence: 'own-work', rightsHolder: null, attribution: null, notes: null },
+        attestation: { textVersion: 'ps-attest-v0-draft', origin: 'made-it', uid: ownerUid },
+      },
+    ],
+    ...extra,
+  });
+
+  it("draws a family's Book from its own ready Style and its references", async () => {
+    await bench.db.collection('personalStyles').doc('ps_mine').set(readyStyle('p1'));
+    const result = await makeBook({ styleId: 'ps_mine' });
+    expect((await books.using(bench.db).require(result.bookId)).status).toBe('ready');
+    expect(bench.fetched).toContain('gs://bucket/users/p1/styles/ps_mine/i1.png');
+    expect(bench.fetched).not.toContain('https://img.test/style-1.png');
+  });
+
+  it("refuses another family's Style as not found, even for an admin acting for this family", async () => {
+    await bench.db.collection('personalStyles').doc('ps_theirs').set(readyStyle('p2'));
+    await expect(createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'ps_theirs' })).rejects.toMatchObject({ status: 404, code: 'STYLE_NOT_FOUND' });
+    await expect(createBook(bench.services, user('a1', { isAdmin: true }), { storyId: 's1', formId: 'picture', styleId: 'ps_theirs' })).rejects.toMatchObject({ code: 'STYLE_NOT_FOUND' });
+    expect(await ledgerUsed('p1')).toBe(0);
+  });
+
+  it('refuses a Style that is not ready, suspended or deleted, with the reason', async () => {
+    const cases: Array<[Record<string, unknown>, string, number]> = [
+      [{ status: 'checking' }, 'STYLE_NOT_READY', 409],
+      [{ status: 'ready', stylePrompt: null }, 'STYLE_NOT_READY', 409],
+      [{ status: 'suspended' }, 'STYLE_SUSPENDED', 409],
+      [{ status: 'deleted' }, 'STYLE_DELETED', 409],
+      [{ status: 'rejected' }, 'STYLE_NOT_FOUND', 404],
+    ];
+    for (const [extra, code, status] of cases) {
+      await bench.db.collection('personalStyles').doc('ps_mine').set(readyStyle('p1', extra));
+      await expect(createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'ps_mine' })).rejects.toMatchObject({ code, status });
+    }
+    expect(await ledgerUsed('p1')).toBe(0);
+  });
+
+  it('stops drawing when the Style is suspended after the Book was made, and refuses a page retry', async () => {
+    await bench.db.collection('personalStyles').doc('ps_mine').set(readyStyle('p1'));
+    const result = await createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'ps_mine' });
+    await bench.db.collection('personalStyles').doc('ps_mine').set(readyStyle('p1', { status: 'suspended' }));
+    await bench.drain();
+    const failed = (await jobsOfKind('book.castSheet')).filter((job) => job.status === 'failed');
+    expect(failed.length).toBeGreaterThan(0);
+    expect(failed[0].error).toMatchObject({ code: 'STYLE_SUSPENDED' });
+    await expect(retryPage(bench.services, p1, result.bookId, 3)).rejects.toMatchObject({ code: 'STYLE_SUSPENDED' });
+  });
+
+  it('never resolves a curated id to a personal Style, or a ps_ id to a curated one', async () => {
+    await bench.db.collection('imageStyles').doc('ps_fake').set({ title: 'Planted', stylePrompt: 'x' });
+    await expect(createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'ps_fake' })).rejects.toMatchObject({ code: 'STYLE_NOT_FOUND' });
   });
 });

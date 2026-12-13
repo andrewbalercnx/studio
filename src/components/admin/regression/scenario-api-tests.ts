@@ -695,6 +695,126 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_MY_ORDERS_TIMELINE', { status: 'FAIL', message: e.message });
   }
 
+  // Test: API_IMAGE_STYLES_IMPORT — style import for automated callers: anonymous 401, an invalid
+  // body 400 after auth (nothing is fetched or written).
+  try {
+      const importToken = await auth?.currentUser?.getIdToken?.();
+      if (!importToken) throw new Error('Admin authentication required.');
+      const anonymous = await globalThis.fetch('/api/internal/image-styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const bad = await authFetch('/api/internal/image-styles', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${importToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ styleId: 'Bad Id', title: 'x', images: [] }),
+      });
+      if (bad.status !== 400) throw new Error(`invalid body: expected 400, got ${bad.status}`);
+      updateTestResult('API_IMAGE_STYLES_IMPORT', { status: 'PASS', message: 'anonymous 401; invalid body 400.' });
+  } catch (e: any) {
+      updateTestResult('API_IMAGE_STYLES_IMPORT', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_IMAGE_STYLES_PROVENANCE — every Style example image comes back with a provenance
+  // status, and the per-style counts add up to the summary.
+  try {
+      const provenanceToken = await auth?.currentUser?.getIdToken?.();
+      if (!provenanceToken) throw new Error('Authentication required.');
+      const response = await authFetch('/api/imageStyles/provenance', { headers: { Authorization: `Bearer ${provenanceToken}` } });
+      const result = await response.json();
+      if (response.status !== 200) throw new Error(`API returned status ${response.status}: ${result.errorMessage || 'Unknown error'}`);
+      if (result.ok !== true || !Array.isArray(result.styles) || typeof result.summary?.total !== 'number') {
+          throw new Error('Response missing ok:true / styles array / summary.');
+      }
+      const statuses = ['missing', 'unverified', 'restricted', 'cleared'];
+      const badImage = result.styles.flatMap((s: any) => s.images).find((i: any) => !statuses.includes(i.provenanceStatus));
+      if (badImage) throw new Error(`Image ${badImage.id || '?'} has no valid provenanceStatus.`);
+      const total = result.styles.reduce((sum: number, s: any) => sum + s.counts.total, 0);
+      if (total !== result.summary.total) throw new Error(`Style counts (${total}) do not add up to summary (${result.summary.total}).`);
+      updateTestResult('API_IMAGE_STYLES_PROVENANCE', {
+          status: 'PASS',
+          message: `${result.summary.total} reference image(s): ${result.summary.missing} with no source, ${result.summary.cleared} cleared.`,
+      });
+  } catch (e: any) {
+      updateTestResult('API_IMAGE_STYLES_PROVENANCE', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_IMAGE_SOURCE_VALIDATION — a non-http source URL is rejected with 400 before any write.
+  try {
+      const sourceToken = await auth?.currentUser?.getIdToken?.();
+      if (!sourceToken) throw new Error('Authentication required.');
+      const response = await authFetch('/api/imageStyles/updateExampleImageSource', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sourceToken}` },
+          body: JSON.stringify({ imageStyleId: 'regression-none', exampleImageId: 'regression-none', source: { sourceUrl: 'ftp://example.com/x.png' } }),
+      });
+      if (response.status !== 400) throw new Error(`Expected 400 for a non-http sourceUrl, got ${response.status}.`);
+      updateTestResult('API_IMAGE_SOURCE_VALIDATION', { status: 'PASS', message: 'Non-http sourceUrl rejected with 400.' });
+  } catch (e: any) {
+      updateTestResult('API_IMAGE_SOURCE_VALIDATION', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_PERSONAL_STYLES — sign-in required; signed in, the list is either hidden (flag off:
+  // 404 FEATURE_OFF) or well formed (flag on).
+  try {
+      const anonymous = await globalThis.fetch('/api/personal-styles');
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const response = await authFetch('/api/personal-styles');
+      const result = await response.json();
+      if (response.status === 404) {
+          if (result?.error?.code !== 'FEATURE_OFF') throw new Error(`404 without FEATURE_OFF: ${JSON.stringify(result?.error)}`);
+          updateTestResult('API_PERSONAL_STYLES', { status: 'PASS', message: 'anonymous 401; flag off for this account (404 FEATURE_OFF).' });
+      } else {
+          if (response.status !== 200 || result.ok !== true) throw new Error(`Expected 200, got ${response.status}`);
+          const data = result.data;
+          if (!Array.isArray(data?.styles) || typeof data.maxStyles !== 'number' || typeof data.statement?.version !== 'string') {
+              throw new Error('Response missing styles / maxStyles / statement.version.');
+          }
+          updateTestResult('API_PERSONAL_STYLES', { status: 'PASS', message: `anonymous 401; ${data.used} of ${data.maxStyles} styles used.` });
+      }
+  } catch (e: any) {
+      updateTestResult('API_PERSONAL_STYLES', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_PERSONAL_STYLE_RIGHTS — a picture without the ticked statement is refused with 400
+  // before anything is stored.
+  try {
+      const response = await authFetch('/api/personal-styles/ps_regression_none/images', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dataUrl: 'data:image/png;base64,iVBORw0KGgo=', rights: { origin: 'made-it', attestationVersion: 'x', attested: false } }),
+      });
+      if (response.status !== 400) throw new Error(`Expected 400 for an unticked statement, got ${response.status}.`);
+      updateTestResult('API_PERSONAL_STYLE_RIGHTS', { status: 'PASS', message: 'Unticked statement rejected with 400.' });
+  } catch (e: any) {
+      updateTestResult('API_PERSONAL_STYLE_RIGHTS', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_PERSONAL_STYLE_SUBMIT — submitting a Style that is not the caller's answers 404
+  // (STYLE_NOT_FOUND, or FEATURE_OFF while the flag is off) and starts nothing.
+  try {
+      const response = await authFetch('/api/personal-styles/ps_regression_none/submit', { method: 'POST' });
+      const result = await response.json();
+      if (response.status !== 404 || !['STYLE_NOT_FOUND', 'FEATURE_OFF'].includes(result?.error?.code)) {
+          throw new Error(`Expected 404 STYLE_NOT_FOUND or FEATURE_OFF, got ${response.status} ${result?.error?.code}.`);
+      }
+      updateTestResult('API_PERSONAL_STYLE_SUBMIT', { status: 'PASS', message: `Unknown Style refused (${result.error.code}).` });
+  } catch (e: any) {
+      updateTestResult('API_PERSONAL_STYLE_SUBMIT', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_ADMIN_PERSONAL_STYLES — the admin review queue is admin only and well formed.
+  try {
+      const anonymous = await globalThis.fetch('/api/admin/personal-styles');
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const response = await authFetch('/api/admin/personal-styles');
+      const result = await response.json();
+      if (response.status !== 200 || !Array.isArray(result?.data?.styles) || typeof result.data.count !== 'number') {
+          throw new Error(`Expected 200 with styles and count, got ${response.status}.`);
+      }
+      updateTestResult('API_ADMIN_PERSONAL_STYLES', { status: 'PASS', message: `anonymous 401; ${result.data.count} held.` });
+  } catch (e: any) {
+      updateTestResult('API_ADMIN_PERSONAL_STYLES', { status: 'FAIL', message: e.message });
+  }
+
   setDiagnostics((prev: any) => ({...prev, apiSummary: {...prev.apiSummary, ...apiSummary } }));
   } finally {
       await cleanupRegressionArtifacts(firestore, artifacts);

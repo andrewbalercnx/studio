@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-> **Last Updated**: 2026-12-12 (`manuscripts.outfits`; `scene.castActions[].outfit`). 2026-12-11 (`jobs.kind` adds `likeness.animate.check`; `likeness.avatarAnimation` may be a still dance-pose image when no video could be made). 2026-12-11 (`stories/*/turns.introducedCast`: characters a turn created, introduced to the child). 2026-12-11 (`storyTypes.backgroundMusic` and `storyGenerators.backgroundMusic` are read again, by `GET /api/stories/{id}/music`; `children.musicEnabled` written through `PATCH /api/children/{id}`). 2026-12-10 (`systemConfig/opsHealth.lastAlertedAt.ai_provider_*`: AI provider alert dedup). 2026-12-10 (`storyTypes.promptConfig.ledger` and the adventure `stories.modeState.ledger { characters, things, threads }`: the story ledger). 2026-12-10 (`storyTypes.lastWrittenBy` and `storyTypes/*/history`: story types written through `/api/internal/story-types`). 2026-12-10 (`storyGenerators.listSecond`). 2026-12-10 (`stories/*/turns.acceptsText`: whether a prompt also takes the child's typed answer). 2026-12-10 (`storyGenerators.ageFrom`, `ageTo`, `recommendFrom`, `recommendTo`: the ages a mode is offered to and recommended for, with per-mode defaults). 2026-12-10 (`storyGenerators.childGuide { about, howTo }`: advice for the child in the mode chooser, the only fields writers may change). 2026-12-10 (`stories/*/turns.input.text`: personal details redacted before storage; no field added). 2026-12-10 (`aiFlowLogs`: harness calls also store `messages` and `generationConfig`, so the whole prompt a flow sent can be read back). 2026-11-11 (`books.allowance`: the pool a Book's allowance came from, and whether it was given back). 2026-11-11 (print copies: `books.print` and `books/*/pages/*.printArt`, server-written; `jobs.kind` adds `book.preparePrint`, `book.printArt`; AI purpose `book.printArt`). 2026-11-11 (`books.layoutId` is now set by the parent through `PUT /api/books/{id}/layout`; no field added). 2026-11-06 (slice 6.3: the old `children`/`characters` fields are gone — `ownerParentUid`, `imageDescription`, `canonicalImageUrl`, `avatarUrl`, `avatarAnimationUrl` and their `*Generation` companions migrated into `ownerUid` + `likeness.*` and dropped (`scripts/drop-legacy-likeness.mjs`); the rules and `listOwnedPeople` match `ownerUid` only). 2026-11-05 (slice 6.4a: authored configuration written through `/api/admin/catalog/**`; writers lose direct browser writes). 2026-11-05 (slice 5.7b: `children`/`characters` server-written in the rules; photo uploads through the routes only in the Storage rules). 2026-11-05 (slice 5.7a: `children`/`characters` gain `ownerUid` and `likeness.*` (server-written; old fields mirrored until the 5.7b migration); `jobs.kind` adds `likeness.avatar`, `likeness.animate`). 2026-11-05 (slice 5.6b: `printStoryBooks` removed; rules deny client access). 2026-11-05 (print orders, slice 5.5b: `printOrders` v2 shape (`schemaVersion: 2`) read by owners via `ownerUid`; new `stripeEvents`; `systemConfig/orders`; `jobs.kind` adds `order.submit`). 2026-11-04 (print render, slice 5.5a: `manuscripts.backCover`; Books get `title`, `end` and `back` pages; `books/*/renders` written by `book.render` with checksums, page count, trim, bleed and spine width; `jobs.kind` adds `book.render`). 2026-11-04 (`users`: roles are custom claims only — owner writes to `roles`, the flat `isAdmin`/`isWriter`/`canShowWizardTargets` fields, and PIN fields are refused; `scripts/set-admin.mjs` sets the claim). 2026-11-02 (`entitlementLedgers/*/grants` history; new `authEmailThrottle`). 2026-11-01 (`aiFlowLogs`: `purpose`, `storyId`, `manuscriptId`, `bookId`, `jobId`, `jobKind`; harness calls always logged). 2026-10-30 (AI model names: Gemini 2.5 and older retired, mapped to 3.x on read). 2026-10-29 (Phase 5.4: `stories` holds Stories (`schemaVersion: 2`) only and is server-written only — the owner reads a Story and its `turns`; `storySessions` (with `messages`, `events`), `children/{id}/sessions`, the legacy story fields and the `stories/{id}/storybooks` subcollection are removed (trial-data reset at deploy, `docs/DEPLOYMENT.md` §10; rules deny every client access to them); `systemConfig/kids-flows` removed; `storyGenerators` is read through `GET /api/creation-modes`. Phase 5.3: target-shaped Stories (`schemaVersion: 2`, `ownerUid`, `modeId`, `cast`, `modeState`…) and the `stories/{id}/turns` subcollection, written by the new creation routes — present, the UI switches in 5.4; AI-introduced characters get `origin: 'story'` / `originStoryId`; rules: owner-read, no client writes on target Stories and turns, legacy owner updates unchanged; `jobs.kind` adds `story.finish`. Phase 5.2: the web app and kids PWA read `books`, `manuscripts` and their pages directly (owner-filtered queries) and create Books through `POST /api/books`; `stories/*/storybooks` is legacy and read-only (no route writes it any more except the old print/share path), kept until the trial data reset. Phase 5.1: new `manuscripts`, `books`, `jobs` collections for the server-side Book pipeline — present, not yet used by the UI; rules owner-read / admin-write. Phase 3 rules: field-level protection for users, sessions, stories and storybooks; owner fields immutable; help docs admin-only; `systemConfig` admin-only except `diagnostics`. Earlier: security rules: `printOrders` writes admin/server-only; `printStoryBooks` owner create limited to drafts without PDF fields, owner update removed). Earlier: 2026-06-11 (W4-A: `users.pinFailedAttempts` + `users.pinLockedUntil` — verify-pin brute-force lockout state; W3-A: printOrders `adminNextAction`/`needsAdminAttention`/`failureSummary`, `systemConfig/opsHealth`; W3-B: `systemConfig/featureFlags`; W3-C: new `feedback` + `tickets` collections, `systemConfig/orderTransparency`; W2-C: page `lastEditedAt`/`lastEditedBy` + audio-reset on parent page edits, printOrders `artStatusSnapshot`/`degradedArtAcknowledged`, `saveAddress` → `users/{uid}/addresses`; W2-B: `users.onboardingState`)
+> **Last Updated**: 2026-12-13 (`personalStyles` gains `submission`, `submittedAt`, `holdStage`, `sampleStoragePath`, `sampleCheck`, `readyAt`, `reviews[]`; `images[].check` gains `summary`, `reviewedBy`, `reviewedAt`; `jobs.kind` adds `personalStyle.check`, `personalStyle.make`; AI purposes `personalStyle.check`, `personalStyle.describe`, `personalStyle.sample`). 2026-12-13 (`personalStyles` written by `/api/personal-styles/**`; a deleted Style keeps `images[]` rights records with `url`/`storagePath` null, and gains `deletedAt`). 2026-12-13 (new `personalStyles` collection: a family's own picture Style, owner-read, server-written; Storage `users/{uid}/styles/**`). 2026-12-13 (`scene.continuity.viewpoint`: where each picture looks from). 2026-12-13 (`scene.castActions[].outfit` and `manuscripts.outfits` are written by the continuity pass, not pagination; no field added or removed). 2026-12-13 (`manuscripts.setting`; `scene.continuity`: the scene continuity pass). 2026-12-12 (`imageStyles.exampleImages[].source`: where a reference image came from and its licence). 2026-12-12 (`manuscripts.outfits`; `scene.castActions[].outfit`). 2026-12-11 (`jobs.kind` adds `likeness.animate.check`; `likeness.avatarAnimation` may be a still dance-pose image when no video could be made). 2026-12-11 (`stories/*/turns.introducedCast`: characters a turn created, introduced to the child). 2026-12-11 (`storyTypes.backgroundMusic` and `storyGenerators.backgroundMusic` are read again, by `GET /api/stories/{id}/music`; `children.musicEnabled` written through `PATCH /api/children/{id}`). 2026-12-10 (`systemConfig/opsHealth.lastAlertedAt.ai_provider_*`: AI provider alert dedup). 2026-12-10 (`storyTypes.promptConfig.ledger` and the adventure `stories.modeState.ledger { characters, things, threads }`: the story ledger). 2026-12-10 (`storyTypes.lastWrittenBy` and `storyTypes/*/history`: story types written through `/api/internal/story-types`). 2026-12-10 (`storyGenerators.listSecond`). 2026-12-10 (`stories/*/turns.acceptsText`: whether a prompt also takes the child's typed answer). 2026-12-10 (`storyGenerators.ageFrom`, `ageTo`, `recommendFrom`, `recommendTo`: the ages a mode is offered to and recommended for, with per-mode defaults). 2026-12-10 (`storyGenerators.childGuide { about, howTo }`: advice for the child in the mode chooser, the only fields writers may change). 2026-12-10 (`stories/*/turns.input.text`: personal details redacted before storage; no field added). 2026-12-10 (`aiFlowLogs`: harness calls also store `messages` and `generationConfig`, so the whole prompt a flow sent can be read back). 2026-11-11 (`books.allowance`: the pool a Book's allowance came from, and whether it was given back). 2026-11-11 (print copies: `books.print` and `books/*/pages/*.printArt`, server-written; `jobs.kind` adds `book.preparePrint`, `book.printArt`; AI purpose `book.printArt`). 2026-11-11 (`books.layoutId` is now set by the parent through `PUT /api/books/{id}/layout`; no field added). 2026-11-06 (slice 6.3: the old `children`/`characters` fields are gone — `ownerParentUid`, `imageDescription`, `canonicalImageUrl`, `avatarUrl`, `avatarAnimationUrl` and their `*Generation` companions migrated into `ownerUid` + `likeness.*` and dropped (`scripts/drop-legacy-likeness.mjs`); the rules and `listOwnedPeople` match `ownerUid` only). 2026-11-05 (slice 6.4a: authored configuration written through `/api/admin/catalog/**`; writers lose direct browser writes). 2026-11-05 (slice 5.7b: `children`/`characters` server-written in the rules; photo uploads through the routes only in the Storage rules). 2026-11-05 (slice 5.7a: `children`/`characters` gain `ownerUid` and `likeness.*` (server-written; old fields mirrored until the 5.7b migration); `jobs.kind` adds `likeness.avatar`, `likeness.animate`). 2026-11-05 (slice 5.6b: `printStoryBooks` removed; rules deny client access). 2026-11-05 (print orders, slice 5.5b: `printOrders` v2 shape (`schemaVersion: 2`) read by owners via `ownerUid`; new `stripeEvents`; `systemConfig/orders`; `jobs.kind` adds `order.submit`). 2026-11-04 (print render, slice 5.5a: `manuscripts.backCover`; Books get `title`, `end` and `back` pages; `books/*/renders` written by `book.render` with checksums, page count, trim, bleed and spine width; `jobs.kind` adds `book.render`). 2026-11-04 (`users`: roles are custom claims only — owner writes to `roles`, the flat `isAdmin`/`isWriter`/`canShowWizardTargets` fields, and PIN fields are refused; `scripts/set-admin.mjs` sets the claim). 2026-11-02 (`entitlementLedgers/*/grants` history; new `authEmailThrottle`). 2026-11-01 (`aiFlowLogs`: `purpose`, `storyId`, `manuscriptId`, `bookId`, `jobId`, `jobKind`; harness calls always logged). 2026-10-30 (AI model names: Gemini 2.5 and older retired, mapped to 3.x on read). 2026-10-29 (Phase 5.4: `stories` holds Stories (`schemaVersion: 2`) only and is server-written only — the owner reads a Story and its `turns`; `storySessions` (with `messages`, `events`), `children/{id}/sessions`, the legacy story fields and the `stories/{id}/storybooks` subcollection are removed (trial-data reset at deploy, `docs/DEPLOYMENT.md` §10; rules deny every client access to them); `systemConfig/kids-flows` removed; `storyGenerators` is read through `GET /api/creation-modes`. Phase 5.3: target-shaped Stories (`schemaVersion: 2`, `ownerUid`, `modeId`, `cast`, `modeState`…) and the `stories/{id}/turns` subcollection, written by the new creation routes — present, the UI switches in 5.4; AI-introduced characters get `origin: 'story'` / `originStoryId`; rules: owner-read, no client writes on target Stories and turns, legacy owner updates unchanged; `jobs.kind` adds `story.finish`. Phase 5.2: the web app and kids PWA read `books`, `manuscripts` and their pages directly (owner-filtered queries) and create Books through `POST /api/books`; `stories/*/storybooks` is legacy and read-only (no route writes it any more except the old print/share path), kept until the trial data reset. Phase 5.1: new `manuscripts`, `books`, `jobs` collections for the server-side Book pipeline — present, not yet used by the UI; rules owner-read / admin-write. Phase 3 rules: field-level protection for users, sessions, stories and storybooks; owner fields immutable; help docs admin-only; `systemConfig` admin-only except `diagnostics`. Earlier: security rules: `printOrders` writes admin/server-only; `printStoryBooks` owner create limited to drafts without PDF fields, owner update removed). Earlier: 2026-06-11 (W4-A: `users.pinFailedAttempts` + `users.pinLockedUntil` — verify-pin brute-force lockout state; W3-A: printOrders `adminNextAction`/`needsAdminAttention`/`failureSummary`, `systemConfig/opsHealth`; W3-B: `systemConfig/featureFlags`; W3-C: new `feedback` + `tickets` collections, `systemConfig/orderTransparency`; W2-C: page `lastEditedAt`/`lastEditedBy` + audio-reset on parent page edits, printOrders `artStatusSnapshot`/`degradedArtAcknowledged`, `saveAddress` → `users/{uid}/addresses`; W2-B: `users.onboardingState`)
 >
 > **IMPORTANT**: This document must be updated whenever the Firestore schema changes.
 > See [CLAUDE.md](../CLAUDE.md) for standing rules on documentation maintenance.
@@ -305,7 +305,8 @@ so one per shape.
 | `narration` | `{ voiceId }` \| null | Child's `preferredVoiceId` or the default voice |
 | `cover` | Scene \| null | Scene notes for the cover picture (written by pagination) |
 | `backCover` | Scene \| null | Scene notes for the back cover picture: everyone together, celebrating, the hero always present (written by pagination; older Manuscripts derive it from the last page) |
-| `outfits` | map castId → string | The outfit each character is introduced in; their cast sheet is drawn wearing it (written by pagination; `{}` on older Manuscripts) |
+| `outfits` | map castId → string | The outfit each character is introduced in, copied from their first page; their cast sheet is drawn wearing it (written by the continuity pass; by pagination on Manuscripts made before 2026-12-13; `{}` on older Manuscripts) |
+| `setting` | `{ season, timeline, tone, feelingArc, locations: map locationKey → description }` \| null | The book-wide setting decided by the continuity pass after pagination: the season, how time passes, the pictures' overall feel and how it changes through the book, and the one canonical look of each place. Null when the pass failed or on older Manuscripts |
 | `title` | string \| null | Story title at pagination (cover text) |
 
 #### `manuscripts/{manuscriptId}/pages/{n}`
@@ -316,7 +317,7 @@ so one per shape.
 | `pageNumber` | number | 1-based; also the doc id |
 | `text` | string | The words a child reads: names resolved, no `$$id$$` tokens, no audio directions |
 | `narrationText` | string \| null | What the narrator reads: names as pronounced, `[directions]` kept |
-| `scene` | Scene | `{ location, presentCast: castId[], action, locationKey, mood, tag, castActions: [{castId, action, outfit?}] }`. `outfit`: what the character wears on this page, carried forward from the page it was described on (their first page, or one whose text changes their clothes); absent when never described. `tag` ∈ `indoor-day`, `outdoor-day`, `indoor-night`, `outdoor-night`. `castId` = the child/character doc id |
+| `scene` | Scene | `{ location, presentCast: castId[], action, locationKey, mood, tag, castActions: [{castId, action, outfit?}], continuity? }`. `continuity` = `{ timeOfDay, season, weather, lighting, viewpoint, feeling, notes }` from the continuity pass (`notes`: what the picture keeps from other pages); absent on older Manuscripts or when the pass failed. `outfit`: what the character wears on this page, from the continuity pass's wardrobe, carried forward from the page an outfit starts on (their first page, or one whose text changes their clothes); absent when the pass gave them none or failed. `tag` ∈ `indoor-day`, `outdoor-day`, `indoor-night`, `outdoor-night`. `castId` = the child/character doc id |
 | `narrationUrl` | string \| null | Storage URL of the page's narration |
 
 #### `books/{bookId}`
@@ -350,7 +351,7 @@ One unit of work (pipeline.md, ADR-0003). Id `job_<hash(idempotencyKey)>`.
 | Field | Type | Description |
 |-------|------|-------------|
 | `ownerUid` | string | |
-| `jobId`, `kind` | string | Kinds in use: `story.finish`, `character.avatar`, `manuscript.paginate`, `manuscript.narrate`, `book.prepareCast`, `book.castSheet`, `book.illustrate`, `book.pageArt`, `book.preparePrint`, `book.printArt`, `book.render`, `order.submit`, `likeness.describe`, `likeness.portrait`, `likeness.avatar`, `likeness.animate`, `likeness.animate.check` (`character.avatar` is its former name, still run for queued jobs) |
+| `jobId`, `kind` | string | Kinds in use: `story.finish`, `character.avatar`, `manuscript.paginate`, `manuscript.narrate`, `book.prepareCast`, `book.castSheet`, `book.illustrate`, `book.pageArt`, `book.preparePrint`, `book.printArt`, `book.render`, `order.submit`, `likeness.describe`, `likeness.portrait`, `likeness.avatar`, `likeness.animate`, `likeness.animate.check`, `personalStyle.check`, `personalStyle.make` (`character.avatar` is its former name, still run for queued jobs) |
 | `target` | `{ collection, id, subpath? }` | What the job writes |
 | `input` | map | Handler input |
 | `status` | `queued` \| `running` \| `succeeded` \| `failed` \| `cancelled` | |
@@ -841,6 +842,18 @@ Art style configurations for image generation.
 | `url` | string | Firebase Storage URL |
 | `storagePath` | string | Storage path for deletion |
 | `uploadedAt` | timestamp | Upload time |
+| `source` | object \| absent | Where the image came from (absent on images uploaded before 2026-12-12; counts as `missing`) |
+
+**exampleImages[].source structure** (written by the upload and `updateExampleImageSource` routes; status rules in `src/lib/image-provenance.ts`):
+| Field | Type | Description |
+|-------|------|-------------|
+| `sourceUrl` | string \| null | Page the image was found on, or the image URL it was fetched from (http/https only) |
+| `licence` | string | `unknown`, `public-domain`, `cc0`, `cc-by`, `cc-by-sa`, `cc-by-nc`, `licensed`, `own-work`, `all-rights-reserved` |
+| `rightsHolder` | string \| null | Artist, museum or library that owns the rights |
+| `attribution` | string \| null | Credit line the licence requires |
+| `notes` | string \| null | Free text, e.g. a permission email reference |
+| `recordedAt` | timestamp | When the source was last written |
+| `recordedBy` | string | uid of the admin who wrote it |
 
 **sceneExemplars map structure** (each key is a sceneTag: `indoor-day`, `outdoor-day`, `indoor-night`, `outdoor-night`):
 | Field | Type | Description |
@@ -855,6 +868,58 @@ Art style configurations for image generation.
 Stores per-tag overrides for `SceneExemplarDefinition`. Keys are scene tags. Each entry can override `label`, `description`, and/or `generationPrompt`. Missing keys use hardcoded defaults from `src/lib/scene-exemplar-config.ts`.
 
 **Security**: Admin only for writes; authenticated users can read.
+
+---
+
+### `personalStyles`
+
+A family's own picture Style, made from up to five pictures they upload (plan:
+`docs/sprints/personal-styles/PLAN.md`). Kept out of `imageStyles`, which every signed-in user can
+read. Document ids start with `ps_`; a Book's `styleId` with that prefix is read from here, and only
+for the Book's own family (`src/server/catalog/personal-styles.ts`). Behind the `personal_styles`
+flag; written by `/api/personal-styles/**` (`src/server/personal-styles/service.ts`), the
+`personalStyle.check` and `personalStyle.make` jobs (`./jobs.ts`) and the admin review (`./review.ts`).
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `ownerUid` | string | Yes | The family (parent uid) that made it |
+| `name` | string | Yes | The parent's name for it |
+| `status` | string | Yes | `draft`, `checking`, `ready`, `held`, `rejected`, `suspended`, `deleted`. Only `ready` is usable for Books |
+| `statusReason` | string \| null | No | Why it is held, rejected or suspended |
+| `stylePrompt` | string \| null | No | Written by `personalStyle.make` from the passed pictures; never names an artist, studio or franchise. A `ready` Style without one is treated as not ready |
+| `sampleImageUrl` | string \| null | No | `gs://` URL of the sample picture drawn in the Style (no download token) |
+| `sampleStoragePath` | string \| null | No | Storage path of the sample, `users/{uid}/styles/{styleId}/sample-{jobId}-{attempt}.{ext}`; one kept at a time |
+| `sampleCheck` | object \| null | No | The check of the sample, same shape as `images[].check` |
+| `submission` | number | Yes | Counts submits (0 until the first). Each check or make job carries the number it was started for and writes nothing once it has moved on |
+| `submittedAt` | timestamp | No | Last submit, for the admin queue's order |
+| `holdStage` | string \| null | No | When `held`: `pictures` (uploads uncertain) or `sample` (the sample uncertain) |
+| `readyAt` | timestamp | No | When it became `ready` |
+| `reviews` | array | No | Admin decisions: `{ stage, decision: approve \| reject, images?: [{ imageId, decision }], reason, reviewedBy, reviewedAt }` |
+| `ageFrom` / `ageTo` | number \| null | No | Ages the parent chose |
+| `images` | array | Yes | Up to 5 reference pictures, see below |
+| `createdAt` / `updatedAt` | timestamp | Yes | |
+| `deletedAt` | timestamp | No | Set when the family deletes it |
+
+**images array item structure:**
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | string | Image id |
+| `url` | string | `gs://{bucket}/users/{uid}/styles/{styleId}/{id}.{ext}`: no download token; only the server reads it |
+| `storagePath` | string | Storage path for deletion |
+| `uploadedAt` | timestamp | |
+| `source` | object | Same shape as `imageStyles.exampleImages[].source`; `licence` is `own-work`, `licensed` or `public-domain`, from the parent's answer |
+| `attestation` | object | `{ textVersion, origin, uid, acceptedAt }`: which upload statement the parent ticked (`docs/legal/personal-styles/DRAFT-TEXTS.md`), and their answer to "Where is this picture from?" (`made-it`, `permission`, `bought-licence`, `out-of-copyright`) |
+| `check` | object \| null | `{ verdict: pass \| hold \| reject, reasons[], model, checkedAt, summary, reviewedBy?, reviewedAt? }` from `personalStyle.check`; `reasons` are plain words for the parent, `summary` the model's one line for the admin; `reviewedBy` is set when an admin decided a held picture. A picture passed once is not checked again |
+
+A picture without both `source` and `attestation` is never sent to a model, and nor is one whose
+check is `hold` or `reject`. When the family deletes the Style, its files are deleted and each image
+keeps only `id`, `source`, `attestation` and `uploadedAt`, with `url` and `storagePath` null: the record
+of what the parent said, kept as evidence. A family may have 3 Styles that are not deleted or rejected.
+
+**Storage**: `users/{uid}/styles/{styleId}/{imageId}.{ext}`, owner and admin read, no client write.
+
+**Security**: The owner and admins read; no client writes, admins included (all changes go through
+the routes).
 
 ---
 
@@ -1493,6 +1558,7 @@ Extends `PrintOrderAddress` with metadata for address book management.
 | `printLayouts` | Authenticated | Admin | As `promptConfigs` |
 | `storyGenerators` | Authenticated | Admin | Changed through `/api/admin/catalog/storyGenerators/**` (admin; writers may patch `childGuide` only) |
 | `imageStyles` | Authenticated | Admin | |
+| `personalStyles` | Owner, Admin | None (server only) | A family's own Style; never in `imageStyles` |
 | `systemConfig` | Admin (all signed-in users: `diagnostics` only) | Admin | |
 | `aiFlowLogs` | Admin | Admin | |
 | `aiRunTraces` | Admin | Admin | |
@@ -1511,6 +1577,12 @@ Extends `PrintOrderAddress` with metadata for address book management.
 
 | Date | Changes |
 |------|---------|
+| 2026-12-13 | `personalStyles` checked and made: `submission`, `holdStage`, `sample*`, `readyAt`, `reviews`; job kinds `personalStyle.check`, `personalStyle.make`; no rules change |
+| 2026-12-13 | `personalStyles` written by the personal-style routes; `deletedAt`; deleted Styles keep rights records without files; no rules change |
+| 2026-12-13 | New `personalStyles` collection (owner-read, server-written) and Storage path `users/{uid}/styles/**` (owner-read, no client write) |
+| 2026-12-13 | `scene.continuity.viewpoint`; no rules change |
+| 2026-12-13 | Outfits (`scene.castActions[].outfit`, `manuscripts.outfits`) written by the continuity pass instead of pagination; same fields, no rules change |
+| 2026-12-13 | `manuscripts.setting` and `scene.continuity` (scene continuity pass after pagination; also on `manuscripts.cover` / `backCover`); no rules change |
 | 2026-12-12 | `manuscripts.outfits` and `scene.castActions[].outfit` (clothes kept from a character's first page); no rules change |
 | 2026-11-06 | Slice 6.3: the old `children`/`characters` fields removed — `ownerParentUid`, `imageDescription`, `canonicalImageUrl`, `avatarUrl`, `avatarAnimationUrl` and their `*Generation` companions migrated into `ownerUid` + `likeness.*` and dropped by `scripts/drop-legacy-likeness.mjs`; rules, `listOwnedPeople` and the roster/voice reads match `ownerUid` only; `photos` kept (mirrors `likeness.photos`) |
 | 2026-11-05 | Slice 6.4a: `promptConfigs`, `storyPhases`, `storyTypes`, `storyOutputTypes`, `printLayouts` are no longer browser-writable by writers (admin only); writers and admins change them, `printProducts` and `storyGenerators` through `/api/admin/catalog/**`, which stamps `createdAt`/`updatedAt` |

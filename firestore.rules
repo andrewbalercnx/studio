@@ -315,6 +315,15 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Personal Styles (docs/sprints/personal-styles/PLAN.md): one family's own
+    // picture Style. The owner may read it; every write, admins' included, goes
+    // through the routes, which record the rights statement, status changes and
+    // who made them. Kept out of `imageStyles`, which every user can read.
+    match /personalStyles/{styleId} {
+      allow read: if isAdmin() || ownsDoc();
+      allow write: if false;
+    }
+
     // ========== DENY ALL OTHER COLLECTIONS ==========
     match /{document=**} {
       allow read, write: if false;

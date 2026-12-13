@@ -1,7 +1,9 @@
 /**
  * Job kinds of the Book pipeline (pipeline.md):
  *
- *   manuscript.paginate  (ai-text)  one call → every page's text + scene; Manuscript ready | failed;
+ *   manuscript.paginate  (ai-text)  one call → every page's text + scene, then one continuity call
+ *                                   (continuity.ts: one look per place, time/season/weather per page);
+ *                                   Manuscript ready | failed;
  *                                   then narration per page, and cast sheets for Books waiting on it
  *   manuscript.narrate   (tts)      one page's narration clip; never blocks art
  *   book.prepareCast     (render)   coordinator: one book.castSheet per cast member;
@@ -28,7 +30,7 @@ import { TEST_MODE_AUDIO_DATA_URL, TEST_MODE_IMAGE_DATA_URL } from '@/lib/test-m
 import { DEFAULT_TTS_VOICE, getModelCapabilities } from '@/lib/tts-config';
 import { DEFAULT_PAGINATION_PROMPT } from '@/lib/types';
 import { NoImageReturnedError } from '../ai/harness';
-import { artAspectRatio, loadForm, loadLayout, loadStyle, styleExamplesFor, styleReferencesFor } from '../catalog';
+import { artAspectRatio, checkStyle, loadForm, loadLayout, styleExamplesFor, styleReferencesFor, type Style } from '../catalog';
 import { imagePromptConfig, paginationPromptConfig } from '../config/definitions';
 import { bookPages, books, castSheets, manuscriptPages, manuscripts } from '../data/repositories';
 import type { WithId } from '../data/repository';
@@ -60,6 +62,7 @@ import {
   type RawPage,
 } from './pagination';
 import { loadStorySource } from './story-source';
+import { applyContinuity, buildContinuityPrompt, continuityOutputSchema, type ContinuityOutput } from './continuity';
 
 export const BOOK_JOB_KINDS = {
   paginate: 'manuscript.paginate',
@@ -163,6 +166,17 @@ async function storeImage(
   return stored.url;
 }
 
+/**
+ * The Book's Style, checked against the Book's owner: a personal Style that was
+ * suspended or deleted after the Book was made stops here, at every drawing step.
+ */
+async function requireStyle(db: Firestore, book: { styleId: string; ownerUid: string }): Promise<Style> {
+  const checked = await checkStyle(db, book.styleId, book.ownerUid);
+  if (checked.ok) return checked.style;
+  const code = checked.code === 'STYLE_NOT_FOUND' ? 'STYLE_MISSING' : checked.code;
+  throw new JobFailure(code, `Style ${book.styleId} cannot be used (${checked.code})`, { retryable: false });
+}
+
 function heroOf(cast: Cast): CastEntry | undefined {
   return cast.members.find((m) => m.role === 'hero');
 }
@@ -260,6 +274,47 @@ async function paginateWithModel(
   return { pages, cover: coverScene(result.output, pages, args.cast), backCover: backCoverScene(result.output, pages, args.cast) };
 }
 
+type Paginated = { pages: ManuscriptPageData[]; cover: Scene; backCover: Scene };
+
+function parseContinuity(text: string): ContinuityOutput | null {
+  if (!text?.trim()) return null;
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
+  try {
+    const parsed = continuityOutputSchema.safeParse(JSON.parse((fenced ? fenced[1] : text).trim()));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The continuity pass (continuity.ts): one call that reads the whole paginated book and fixes each
+ * place's look and each page's time of day, season, weather and light. Best effort: any failure
+ * keeps pagination's scenes, since a book with less consistent pictures beats no book.
+ */
+async function withContinuity(
+  deps: BookJobDeps,
+  args: { job: WithId<Job>; cast: Cast; title: string | null; synopsis: string | null },
+  paginated: Paginated
+): Promise<Paginated & { setting: Manuscript['setting'] }> {
+  try {
+    const response = await deps.ai.generateText({
+      purpose: 'manuscript.text',
+      flowName: 'manuscript.continuity',
+      ownerUid: args.job.ownerUid,
+      prompt: buildContinuityPrompt({ ...paginated, cast: args.cast, title: args.title, synopsis: args.synopsis }),
+      output: { schema: continuityOutputSchema },
+      config: { temperature: 0.3, maxOutputTokens: 16000 },
+    });
+    const applied = applyContinuity(response.output ?? parseContinuity(response.text), { ...paginated, cast: args.cast });
+    if (applied) return applied;
+    console.warn('[manuscript.continuity] unusable plan; keeping the pagination scenes');
+  } catch (error) {
+    console.warn(`[manuscript.continuity] failed; keeping the pagination scenes: ${(error as Error)?.message ?? error}`);
+  }
+  return { ...paginated, setting: null };
+}
+
 /** Narration for every page; cast sheets for Books created while the words were being written. */
 async function afterPagination(ctx: JobContext, manuscript: WithId<Manuscript>): Promise<void> {
   const waiting = await books.using(ctx.db).where({ manuscriptId: manuscript.id, status: 'illustrating' });
@@ -318,7 +373,7 @@ function paginateHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['ru
     if (manuscript.status !== 'paginating') return;
 
     const deps = await getDeps();
-    let result: { pages: ManuscriptPageData[]; cover: Scene; backCover: Scene };
+    let result: Paginated & { setting: Manuscript['setting'] };
     let title: string | null;
     try {
       const story = await loadStorySource(ctx.db, manuscript.storyId);
@@ -327,9 +382,9 @@ function paginateHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['ru
       if (!story.text.trim()) throw new JobFailure('STORY_EMPTY', 'The story has no text', { retryable: false });
       if (deps.testMode()) {
         const pages = testModePages(story.text, manuscript.length, cast);
-        result = { pages, cover: coverScene(null, pages, cast), backCover: backCoverScene(null, pages, cast) };
+        result = { pages, cover: coverScene(null, pages, cast), backCover: backCoverScene(null, pages, cast), setting: null };
       } else {
-        result = await paginateWithModel(deps, {
+        const paginated = await paginateWithModel(deps, {
           job: ctx.job,
           manuscript,
           cast,
@@ -338,6 +393,7 @@ function paginateHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['ru
           synopsis: story.synopsis,
           db: ctx.db,
         });
+        result = await withContinuity(deps, { job: ctx.job, cast, title: story.title, synopsis: story.synopsis }, paginated);
       }
     } catch (error) {
       if (isFinalAttempt(ctx.job, error)) await failManuscript(ctx.db, manuscriptId);
@@ -363,6 +419,7 @@ function paginateHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['ru
         cover: result.cover,
         backCover: result.backCover,
         outfits: outfitsFrom(result.pages, 'first'),
+        setting: result.setting,
         title,
       });
       return true;
@@ -506,8 +563,7 @@ function castSheetHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['r
     if (deps.testMode()) {
       imageUrl = TEST_MODE_IMAGE_DATA_URL;
     } else {
-      const style = await loadStyle(ctx.db, book.styleId);
-      if (!style) throw new JobFailure('STYLE_MISSING', `Style ${book.styleId} not found`, { retryable: false });
+      const style = await requireStyle(ctx.db, book);
       const styleImages = await imageParts(deps, styleExamplesFor(style));
       const references = await imageParts(deps, castSheetReferences(member));
       const text = buildCastSheetPrompt({
@@ -678,11 +734,10 @@ function pageArtHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['run
       const manuscript = await manuscripts.using(ctx.db).require(book.manuscriptId);
       const scene = await sceneFor(ctx.db, page, manuscript);
       const [style, story, globalPrompt] = await Promise.all([
-        loadStyle(ctx.db, book.styleId),
+        requireStyle(ctx.db, book),
         loadStorySource(ctx.db, book.storyId),
         deps.config.get(imagePromptConfig),
       ]);
-      if (!style) throw new JobFailure('STYLE_MISSING', `Style ${book.styleId} not found`, { retryable: false });
       const cast = await loadCast(ctx.db, story, deps.now());
       const hero = heroOf(cast);
       const level = artLevelForAttempt(ctx.job.attempt);

@@ -28,6 +28,15 @@ const parent = client('parent', { sub: 'p1', user_id: 'p1' });
 const admin = client('admin', { sub: 'a1', user_id: 'a1', isAdmin: true });
 const writer = client('writer', { sub: 'w1', user_id: 'w1', isWriter: true });
 
+/** Write a document of string fields as the emulator's owner, which the rules do not apply to. */
+async function seedBypassingRules(collectionId, documentId, fields) {
+  const projectId = process.env.GCLOUD_PROJECT ?? 'demo-rules';
+  const url = `http://${host}:${port}/v1/projects/${projectId}/databases/(default)/documents/${collectionId}?documentId=${documentId}`;
+  const body = { fields: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, { stringValue: String(value) }])) };
+  const response = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!response.ok) throw new Error(`seed ${collectionId}/${documentId} failed: ${response.status} ${await response.text()}`);
+}
+
 let failures = 0;
 async function check(label, expected, operation) {
   let actual;
@@ -196,6 +205,19 @@ await check('list own jobs', 'allow', () => getDocs(query(collection(parent, 'jo
 await check("read another family's job", 'deny', () => getDoc(doc(parent, 'jobs', 'j2')));
 await check('mark own job succeeded', 'deny', () => updateDoc(doc(parent, 'jobs', 'j1'), { status: 'succeeded' }));
 await check('admin updates a book', 'allow', () => updateDoc(doc(admin, 'books', 'k1'), { status: 'ready' }));
+
+// personalStyles: the owner reads their own; nobody writes from a client; never in imageStyles.
+// Seeded past the rules (the emulator's owner token), since no client may write them.
+await seedBypassingRules('personalStyles', 'ps_a', { ownerUid: 'p1', name: 'Our crayons', status: 'ready' });
+await seedBypassingRules('personalStyles', 'ps_b', { ownerUid: 'p2', name: 'Their paints', status: 'ready' });
+await check('read own personal style', 'allow', () => getDoc(doc(parent, 'personalStyles', 'ps_a')));
+await check('list own personal styles', 'allow', () => getDocs(query(collection(parent, 'personalStyles'), where('ownerUid', '==', 'p1'))));
+await check("read another family's personal style", 'deny', () => getDoc(doc(parent, 'personalStyles', 'ps_b')));
+await check('list all personal styles', 'deny', () => getDocs(collection(parent, 'personalStyles')));
+await check('create a personal style directly', 'deny', () => setDoc(doc(parent, 'personalStyles', 'ps_c'), { ownerUid: 'p1', name: 'x', status: 'ready' }));
+await check('mark own personal style ready directly', 'deny', () => updateDoc(doc(parent, 'personalStyles', 'ps_a'), { status: 'ready' }));
+await check('admin reads a personal style', 'allow', () => getDoc(doc(admin, 'personalStyles', 'ps_b')));
+await check('admin writes a personal style directly', 'deny', () => updateDoc(doc(admin, 'personalStyles', 'ps_b'), { status: 'suspended' }));
 
 // systemConfig: only diagnostics is readable by non-admins.
 await check('read diagnostics', 'allow', () => getDoc(doc(parent, 'systemConfig', 'diagnostics')));

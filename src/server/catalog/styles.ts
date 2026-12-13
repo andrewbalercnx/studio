@@ -12,9 +12,19 @@
  */
 import type { Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
+import {
+  isPersonalStyleId,
+  PERSONAL_STYLES_COLLECTION,
+  personalStyleFromDocument,
+  personalStyleRefusal,
+  usableImages,
+  type PersonalStyleRefusal,
+} from './personal-styles';
 
 export type Style = {
   styleId: string;
+  /** `curated`: Storypic's own (`imageStyles`); `personal`: one family's (`personalStyles`). */
+  kind: 'curated' | 'personal';
   name: string;
   /** The art-style prompt every image in a Book of this Style uses. */
   prompt: string;
@@ -51,6 +61,7 @@ export function styleFromDocument(styleId: string, raw: unknown): Style | null {
   }
   return {
     styleId,
+    kind: 'curated',
     name: doc.title ?? styleId,
     prompt,
     exampleImages: (doc.exampleImages ?? []).map((image) => image.url).filter((url): url is string => !!url),
@@ -62,10 +73,44 @@ export function styleFromDocument(styleId: string, raw: unknown): Style | null {
 /** Today's collection holding Styles. */
 export const STYLES_COLLECTION = 'imageStyles';
 
-export async function loadStyle(db: Firestore, styleId: string): Promise<Style | null> {
-  if (!styleId) return null;
+export type StyleCheck = { ok: true; style: Style } | { ok: false; code: PersonalStyleRefusal };
+
+/**
+ * The Style a Book owned by `ownerUid` may use. Curated Styles are open to
+ * every family; a personal Style (`ps_…`) only to its own family, and only
+ * while it is `ready` (personal-styles.ts). Every Book path (create, cast
+ * sheets, page art, print art) reads its Style here, so a suspended or deleted
+ * personal Style stops all of them at once.
+ */
+export async function checkStyle(db: Firestore, styleId: string, ownerUid: string | null): Promise<StyleCheck> {
+  if (!styleId) return { ok: false, code: 'STYLE_NOT_FOUND' };
+  if (isPersonalStyleId(styleId)) {
+    const snapshot = await db.collection(PERSONAL_STYLES_COLLECTION).doc(styleId).get();
+    const personal = snapshot.exists ? personalStyleFromDocument(snapshot.id, snapshot.data()) : null;
+    const refusal = personalStyleRefusal(personal, ownerUid);
+    if (refusal || !personal) return { ok: false, code: refusal ?? 'STYLE_NOT_FOUND' };
+    return {
+      ok: true,
+      style: {
+        styleId: personal.styleId,
+        kind: 'personal',
+        name: personal.name,
+        prompt: personal.stylePrompt as string,
+        exampleImages: usableImages(personal),
+        sampleImageUrl: personal.sampleImageUrl,
+        sceneReferences: {},
+      },
+    };
+  }
   const snapshot = await db.collection(STYLES_COLLECTION).doc(styleId).get();
-  return snapshot.exists ? styleFromDocument(snapshot.id, snapshot.data()) : null;
+  const style = snapshot.exists ? styleFromDocument(snapshot.id, snapshot.data()) : null;
+  return style ? { ok: true, style } : { ok: false, code: 'STYLE_NOT_FOUND' };
+}
+
+/** `checkStyle` without the reason: the Style, or null when this owner cannot use it. */
+export async function loadStyle(db: Firestore, styleId: string, ownerUid: string | null): Promise<Style | null> {
+  const result = await checkStyle(db, styleId, ownerUid);
+  return result.ok ? result.style : null;
 }
 
 /**

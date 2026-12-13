@@ -17,6 +17,7 @@ import { registerOrderJobs } from '../../orders/jobs';
 import { FakeMixamGateway } from '../../orders/mixam';
 import type { BookServiceDeps } from '../service';
 import type { PaginationOutput } from '../pagination';
+import { CONTINUITY_PROMPT_TITLE, type ContinuityOutput } from '../continuity';
 import type { ConfigDefinition } from '../../config/config-service';
 
 export const PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgo=';
@@ -27,7 +28,7 @@ export function user(uid: string, claims: Record<string, unknown> = {}): Verifie
   return { uid, email: null, claims: { uid, ...claims } as unknown as VerifiedUser['claims'] };
 }
 
-/** A model response with `count` pages, Emma and Rex on each, a garden then a kitchen; Emma's outfit on page 1. */
+/** A model response with `count` pages, Emma and Rex on each, a garden then a kitchen. */
 export function paginationResponse(count: number): PaginationOutput {
   return {
     pages: Array.from({ length: count }, (_, i) => ({
@@ -38,8 +39,7 @@ export function paginationResponse(count: number): PaginationOutput {
         locationKey: i < count / 2 ? 'garden' : 'kitchen',
         locationDescription: i === 0 ? 'a sunny garden with tall sunflowers' : i === Math.ceil(count / 2) ? 'a cosy yellow kitchen' : '',
         actors: [
-          // Emma is dressed once, on her first page; every later picture keeps it.
-          { id: 'c1', action: `jumping over $$ch1$$ (page ${i + 1})`, ...(i === 0 ? { outfit: 'a yellow sundress and red sandals' } : {}) },
+          { id: 'c1', action: `jumping over $$ch1$$ (page ${i + 1})` },
           { id: 'ch1', action: 'wagging happily' },
         ],
         atmosphere: 'bright morning light',
@@ -53,6 +53,30 @@ export function paginationResponse(count: number): PaginationOutput {
       atmosphere: 'Cover composition: wide shot',
       sceneTag: 'outdoor-day',
     },
+  };
+}
+
+/** A continuity plan for `count` pages: one garden, one season, the day passing to evening. */
+export function continuityResponse(count: number): ContinuityOutput {
+  return {
+    setting: { season: 'late spring', timeline: 'one day, morning to evening', tone: 'sunny and playful', feelingArc: 'playful all day, sleepy at the end' },
+    locations: [
+      { key: 'garden', description: 'a walled garden: a blue gate on the left, a tall sunflower bed along the back wall, a stone birdbath in the middle' },
+      { key: 'kitchen', description: 'a cosy yellow kitchen: a round oak table, a red kettle on the stove, a window over the sink' },
+    ],
+    pages: Array.from({ length: count }, (_, i) => ({
+      pageNumber: i + 1,
+      locationKey: i < count / 2 ? 'garden' : 'kitchen',
+      timeOfDay: i === count - 1 ? 'evening' : 'morning',
+      season: 'late spring',
+      weather: 'clear and still',
+      lighting: i === count - 1 ? 'warm lamplight' : 'soft sun from the right',
+      feeling: i === count - 1 ? 'sleepy and content' : 'playful',
+      notes: i === 1 ? 'Same garden as page 1: the blue gate and the birdbath' : '',
+    })),
+    // Emma is dressed once, from page 1; Rex is left to the cast sheet.
+    wardrobe: [{ castId: 'c1', fromPage: 1, outfit: 'a yellow sundress and red sandals' }],
+    cover: { locationKey: 'garden', timeOfDay: 'golden hour', weather: 'clear', lighting: 'warm low sun' },
   };
 }
 
@@ -86,6 +110,10 @@ export function createBench(): Bench {
 
   const ai = {
     generateText: vi.fn(async (options: { prompt: string }) => {
+      if (String(options.prompt).startsWith(CONTINUITY_PROMPT_TITLE)) {
+        const pages = /1 to (\d+):/.exec(String(options.prompt));
+        return { text: '', output: continuityResponse(pages ? Number(pages[1]) : 12), model: {}, usage: null, attempts: 1 };
+      }
       const match = /EXACTLY (\d+) pages/.exec(String(options.prompt));
       return { text: '', output: paginationResponse(match ? Number(match[1]) : 12), model: {}, usage: null, attempts: 1 };
     }),

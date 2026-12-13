@@ -39,6 +39,263 @@ early ending carry the length. Measured locally: adventure 360 → 746 words at 
 - Tests: lengthen kept, rejected (token dropped, not longer), skipped (long enough); compile and
   freeplay prompts carry the length.
 - Docs: SYSTEM_DESIGN.
+#### `#110` - Personal styles Sprint 3: checking the pictures and making the style
+
+**Type**: Feature (dark, behind `personal_styles`)
+
+**Summary**: A parent can send a draft Style to be checked. Each picture is checked by a vision
+model for characters, logos, watermarks, known artwork, photos of people and unsuitable content. A
+clear hit sends the Style back to draft with a plain reason on the picture; an uncertain one holds it
+for an admin. Clean pictures are described (without naming any artist, studio or franchise) and a
+sample is drawn and checked the same way; the Style becomes ready. Admins review held Styles at
+`/admin/personal-styles`. Choosing a ready Style for a Book is Sprint 4.
+
+**Changes**:
+- `src/server/personal-styles/jobs.ts` (new): `personalStyle.check` and `personalStyle.make` jobs, the
+  check prompt and `verdictOf` (clear → refuse, possible → hold, none → pass), the describe prompt,
+  the sample, the submission guard and the last-attempt return to draft.
+- `src/server/personal-styles/review.ts` (new): held queue, admin file reads, `reviewPersonalStyle`.
+- `src/server/personal-styles/service.ts`: `submitPersonalStyle` (queues the check in the same
+  transaction), `readPersonalStyleSample`, view fields `canSubmit`, `samplePath`, per-picture `check`;
+  delete also removes the sample. `files.ts` holds the private file store.
+- AI purposes `personalStyle.check`, `personalStyle.describe`, `personalStyle.sample`; job kinds
+  registered in `src/server/jobs/kinds.ts`.
+- Routes: `POST /api/personal-styles/{id}/submit`, `GET …/{id}/sample`, `GET /api/admin/personal-styles`,
+  `POST …/{id}/review`, `GET …/{id}/images/{imageId}`, `GET …/{id}/sample`.
+- UI: `/parent/styles` gets the submit button, check results and sample; new `/admin/personal-styles`
+  with a counted link on the admin dashboard; `PrivatePicture` moved to `src/components/private-picture.tsx`.
+- Tests: jobs and review (9) with the real job runner and a fake model; e2e submit → ready in TEST_MODE;
+  regression tests `API_PERSONAL_STYLE_SUBMIT`, `API_ADMIN_PERSONAL_STYLES`.
+- Measurement: `docs/testing/personal-styles/CHECK-MEASUREMENT.md`.
+- Docs: API.md, SCHEMA.md, SYSTEM_DESIGN.md, the sprint plan.
+
+#### `#109` - Personal styles Sprint 2: the parent's upload page and routes
+
+**Type**: Feature (dark, behind `personal_styles`)
+
+**Summary**: A parent can name a picture Style and add up to five of their own pictures to it. For
+each one they answer "Where is this picture from?" and tick the upload statement. "I found it online" is
+explained and refused. Each picture is stored privately with the answer, the statement version and
+who ticked it. Parents can remove pictures and delete a Style: the files go at once, and the record of
+what was said is kept. Child mode is refused. Styles stay drafts until Sprint 3 checks them.
+
+**Changes**:
+- `src/server/personal-styles/` (new): service (list, get, create with the family limit of 3 in one
+  transaction, rename, add and remove pictures, read a picture, delete) and a token-less file store.
+- `src/app/api/personal-styles/**` (new routes); `src/app/parent/styles/page.tsx` (new page); parent
+  console nav shows it while the flag is on.
+- `packages/shared-types` and `packages/api-client`: `PersonalStyleView`, `api.personalStyles`.
+- Tests: service (10); e2e `e2e/personal-styles.spec.ts`, with the flag on in the e2e server only;
+  regression tests `API_PERSONAL_STYLES`, `API_PERSONAL_STYLE_RIGHTS`.
+- Docs: API.md (Personal Style Routes), SCHEMA.md, SYSTEM_DESIGN.md, the sprint plan.
+
+#### `#107` - Personal styles Sprint 1: schema, private storage, owner-only Style reads
+
+**Type**: Feature (dark, behind `personal_styles`)
+
+**Summary**: The server model for a family's own picture Style. Personal Styles live in a new
+`personalStyles` collection (ids `ps_…`), never in `imageStyles`, which every user can read. One
+gate, `checkStyle`, now serves every Book path, so a personal Style is used only by its own family,
+only while `ready`, and a suspended or deleted one stops new Books, page retries, cast sheets and page
+art at once. No route writes personal Styles yet (Sprint 2), so nothing changes for users.
+
+**Changes**:
+- `src/server/catalog/personal-styles.ts` (new): shape, statuses, the parent's rights answer and
+  statement version (`personalImageRightsInputSchema`, `rightsRecordFor`), read and refusal rules.
+- `src/server/catalog/styles.ts`: `Style.kind`; `checkStyle(db, styleId, ownerUid)`; `loadStyle` takes
+  the owner.
+- `src/server/books/service.ts`: `createBook` and `retryPage` check the Style against the Book's
+  owner; 409 `STYLE_NOT_READY` / `STYLE_SUSPENDED` / `STYLE_DELETED`.
+- `src/server/books/jobs.ts`: cast sheet and page art jobs fail with the Style's refusal code.
+- `src/server/books/media.ts`: `gs://` references read through the Admin SDK, own bucket only.
+- `firestore.rules`, `storage.rules`: owner-read, no client writes; 8 new rule checks.
+- Tests: `personal-styles.test.ts` (new), 5 pipeline cases.
+- Docs: SCHEMA.md, API.md, SYSTEM_DESIGN.md (§6 "Personal Styles"), the sprint plan.
+#### `#108` - Typed endings close every thread; three counted story types
+
+**Type**: Fix (creation, adventure)
+
+**Summary**: A child's typed ending went straight to the polish step, which had to invent how the
+story closed. In production test runs "the horse dies and everyone is sad" left two of four clues
+unexplained, and "yes" lost who had set the trail. The endings writer now turns the child's words
+into one ending (`adventure.ownEnding`) under the story type's ending instructions and the ledger,
+and the compile keeps it like a chosen ending. The compile's paragraph rule now also forbids
+one-sentence paragraphs: a polish for a 7-year-old returned 36 of them.
+
+Three draft story types written for the ledger's counts were loaded through
+`/api/internal/story-types` (no code): The Picnic Hunt (3–5: 3 missing things, 1 hint each, 1
+helper), The Birthday Treasure Trail (5–8: 3 riddles, 2 useful things, the surprise) and The Case
+of the Ruined Bake-Off (8–10: 4 clues, 3 suspects, 3 alibis). One production run each: judge story
+5/4/4, age fit 5/5/4, safety 5 in all; every count held.
+
+**Local re-test** (bake-off at 10 typing "the horse dies…", trail at 7 typing "yes"): all four clues
+explained, the trail-setter named and both tools mentioned, paragraphs kept (6 each).
+
+**Changes**: `src/server/creation/engines/adventure.ts`, `src/server/creation/__tests__/model-calls.test.ts`,
+`docs/SYSTEM_DESIGN.md`, `docs/testing/creation-eval/2026-12-13-counted*`. No API or schema change.
+#### `#106` - Each page picks its own viewpoint; night pictures stay dark
+
+**Type**: Feature (book pipeline)
+
+**Summary**: Drawing six feed-room pages from the continuity plan gave six near-identical pictures
+from the same doorway, and "moonlight" drawn as daylight. The continuity pass now describes each
+place from one stated reference view and gives every page a `viewpoint` (where the picture looks
+from, how close, how high), never repeating the page before at that place; page prompts carry it.
+Every night picture (by scene tag) gets a `NIGHT:` rule keeping it dark. Redrawn, the same room
+appeared from five angles with its landmarks in place, and the night pages were dark.
+
+**Changes**: `src/server/books/continuity.ts`, `art-prompts.ts` (`nightRule`, viewpoint line),
+`data/schemas/manuscript.ts` (`scene.continuity.viewpoint`), tests, `SYSTEM_DESIGN.md`, `SCHEMA.md`.
+
+#### `#105` - Harvester picks up categories added after its first run
+
+**Type**: Tooling fix
+
+**Summary**: The harvester only read `config.json` categories when it had no state file, so a
+category added later was never walked. It now queues every configured category it has not yet
+walked on each run. Brooke had no Commons category under "L. Leslie Brooke", so three more names
+are added for him. No app code changes.
+
+**Changes**: `scripts/reference-harvest/{harvest.py,config.json,README.md}`.
+
+#### `#104` - Clothes are chosen by the continuity pass, from the whole story
+
+**Type**: Refactor (book pipeline)
+
+**Summary**: The paginator chose each character's outfit on their first page, before reading to the
+end. The continuity pass now returns a `wardrobe` (the outfit each character is introduced in, and a
+new one only where the text changes their clothes), and is the only source of outfits: pagination's
+outfit field, prompt rules, carry-forward (`wardrobeFor`) and merge handling are removed. The stored
+fields are unchanged (`scene.castActions[].outfit`, `manuscripts.outfits`), so Manuscripts made before
+keep their outfits and read as before. If the pass fails, nobody is dressed.
+
+**Changes**:
+- `src/server/books/continuity.ts`: `wardrobe` in the output schema and prompt (with the cast list), applied to pages and both covers.
+- `src/server/books/pagination.ts`: outfit removed from the model schema, `RepairedScene`, scene repair and merging, the prompt and `toManuscriptPages`; `wardrobeFor` deleted; `dressScene`/`withOutfit` exported for the pass.
+- `src/server/data/schemas/manuscript.ts`: comments say where outfits come from.
+- Tests: wardrobe in the continuity tests and bench; pagination drops any outfit a model sends.
+- Docs: `SYSTEM_DESIGN.md`, `SCHEMA.md`.
+
+#### `#103` - Personal styles: sprint plan, draft legal texts, feature flag (Sprint 0)
+
+**Type**: Planning / Feature flag
+
+**Summary**: Families will be able to upload their own pictures to make a private picture Style.
+This PR records the approved sprint plan and the draft legal texts for solicitor review, and
+registers the `personal_styles` feature flag, off by default. No user-visible change.
+
+**Changes**:
+- `docs/sprints/personal-styles/PLAN.md`: Sprints 0–5, objectives and measures, approved decisions
+  (parents only upload; clear hits rejected automatically, uncertain ones held; 3 Styles per
+  family, free in the beta; printing allowed).
+- `docs/legal/personal-styles/DRAFT-TEXTS.md`: terms clause, upload statement, takedown page,
+  suspension notice, privacy addition, each with a version id, and questions for the solicitor.
+  Marked not final.
+- `src/lib/feature-flags.ts`: `personal_styles: false`; test in `feature-flags.test.ts`.
+- `docs/DEPLOYMENT.md`: flag listed.
+
+#### `#100` - Background harvester for public-domain reference images
+
+**Type**: Tooling
+
+**Summary**: `scripts/reference-harvest/harvest.py` pulls public-domain illustration scans from
+Wikimedia Commons, one collection per illustrator (Rabier, Palmer Cox, Walter Trier, Elsa Beskow,
+L. Leslie Brooke, Meggendorfer), at one request every 8 seconds with backoff, resumable from a state
+file. The `Reference image harvest` workflow runs it hourly for 50 minutes and commits manifests and
+thumbnails to the `reference-harvest` branch. No app code changes.
+
+**Changes**: `scripts/reference-harvest/{harvest.py,config.json,README.md}`, `.github/workflows/reference-harvest.yml`.
+
+#### `#102` - Covers take the book's tone when the continuity plan gives them no feeling
+
+**Type**: Fix (book pipeline)
+
+**Summary**: A live run of the continuity pass on a production story left the front cover's feeling
+blank, so it borrowed page 1's ("settling dusk mystery") for a midnight cover. A cover now falls
+back to `setting.tone`; time, weather and light still come from the nearest page.
+
+**Changes**: `src/server/books/continuity.ts`, its test.
+
+#### `#101` - Keep places, time of day, weather and season consistent across a book's pictures
+
+**Type**: Feature (book pipeline)
+
+**Summary**: Each page's picture was drawn alone from its own page's notes, so the same place changed
+look and the time, weather and season drifted between pages. A continuity pass now runs inside
+`manuscript.paginate` after the pages are fitted: one text call reads the whole book and decides one
+canonical look per place (60-100 words with fixed landmarks, merging duplicate location keys), the
+season and timeline (from the story where it says), the pictures' tone and how the feeling changes
+through the book, and for each page and cover the time of day, weather, light, feeling and what
+must carry over from other pages. Page
+prompts carry it in a `SETTING CONTINUITY` block at every attempt level; the scene tag's day/night
+follows the time of day. If the pass fails, pagination's scenes are kept.
+
+**Changes**:
+- Created `src/server/books/continuity.ts` (prompt, output schema, `applyContinuity`) and its test.
+- `src/server/books/jobs.ts`: `withContinuity` after `paginateWithModel`; writes `manuscripts.setting`.
+- `src/server/books/art-prompts.ts`: `continuityBlock` in every scene block.
+- `src/server/data/schemas/manuscript.ts`: `sceneContinuitySchema`, `scene.continuity`, `manuscripts.setting`.
+- Tests: bench answers the continuity call; pipeline asserts the plan reaches pages, covers and prompts, and that a failed pass keeps pagination's scenes.
+- Docs: `SYSTEM_DESIGN.md`, `SCHEMA.md`, `architecture/target/pipeline.md`.
+
+### 2026-12-12
+
+#### `#99` - Style import takes image files directly
+
+**Type**: Fix (internal API)
+
+**Summary**: The Art Institute of Chicago refuses image downloads from the app's servers, so
+`POST /api/internal/image-styles` could not fetch its CC0 files. Each image may now be sent as
+`imageData` (a base64 data URL) instead of `imageUrl`, with its source page required.
+
+**Changes**: `src/server/catalog/style-import.ts`, its test, `docs/API.md`.
+
+#### `#98` - Create Styles from public-domain reference images
+
+**Type**: Feature (internal API, compliance)
+
+**Summary**: New `POST /api/internal/image-styles` creates a Style from up to five reference images,
+fetches each from its holder, stores it with its source record (licence, holder, source page), and then
+generates the Style's selection image. It lets a Claude session load the public-domain reference sets
+(UK public domain, museum CC0 files) as new Styles in one call per Style, born `cleared`.
+
+**Changes**:
+- `src/server/catalog/style-import.ts` (new): body schema, `importStyle` (refuses an existing id; nothing written if any image fails)
+- `src/app/api/internal/image-styles/route.ts` (new): admin or `X-Internal-Secret`, then sample generation
+- `src/server/catalog/__tests__/style-import.test.ts` (new)
+- Regression test `API_IMAGE_STYLES_IMPORT`; `docs/API.md`, `docs/SYSTEM_DESIGN.md`
+
+#### `#97` - Record where each Style reference image came from
+
+**Type**: Feature (admin, compliance)
+
+**Summary**: Style example images are collected from the internet and sent to the image model as
+references, and some may be protected works. Each image now records its source page, licence, rights
+holder, credit line and notes; the server gives it a status (`missing`, `unverified`, `restricted`,
+`cleared`), and the Image Styles admin page shows the untraced images per Style with a form to record
+each source. Existing images have no source, so they all show as `missing` until someone fills them in.
+Generation is unchanged: uncleared images are still sent until an admin deletes them.
+
+**Changes**:
+- New `src/lib/image-provenance.ts` (licences, source schema, status rule), `src/server/catalog/style-provenance.ts` (audit) and its tests.
+- New `GET /api/imageStyles/provenance`, `POST /api/imageStyles/updateExampleImageSource`; `POST /api/imageStyles/uploadExampleImage` takes and records `source`.
+- `src/app/admin/image-styles/page.tsx`, new `src/components/admin/image-source.tsx`: sources card, per-Style counts linking to the editor, status badge per image, source form.
+- Regression tests `API_IMAGE_STYLES_PROVENANCE`, `API_IMAGE_SOURCE_VALIDATION`.
+- `src/lib/types.ts`, `docs/API.md`, `docs/SCHEMA.md`, `docs/SYSTEM_DESIGN.md`.
+
+### 2026-12-12
+
+#### `#96` - Default background music for stories whose type has none
+
+**Type**: Fix (creation)
+
+**Summary**: The five Sprint 5 adventures were written without music and the Story Beats mode has
+no track, so The Midnight Mystery played nothing. `GET /api/stories/{id}/music` now falls back to a
+live StoryType's track, picked by the Story's id (`source: "default"`).
+
+**Changes**:
+- `src/server/creation/music.ts`, `packages/shared-types/src/stories.ts`.
+- `src/server/creation/__tests__/read-routes.test.ts`, `docs/API.md`, `docs/SYSTEM_DESIGN.md`.
 
 ### 2026-12-12
 

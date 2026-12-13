@@ -26,6 +26,11 @@ import type {
   OrderSettings,
   OrderStatus,
   OrderView,
+  HeldPersonalStyleView,
+  PersonalImageRights,
+  PersonalStyleReviewInput,
+  PersonalStyleListView,
+  PersonalStyleView,
   PersonKind,
   PersonView,
   PrintOption,
@@ -191,6 +196,32 @@ function catalogApi(t: Transport) {
   };
 }
 
+function personalStylesApi(t: Transport) {
+  const item = (styleId: string, rest = '') => `/personal-styles/${seg(styleId)}${rest}`;
+  return {
+    /** The family's own picture Styles, the family limit and the upload statement version. Parent only; 404 FEATURE_OFF while dark. */
+    list: () => t.call<PersonalStyleListView>('GET', '/personal-styles'),
+    get: (styleId: string) => t.call<PersonalStyleView>('GET', item(styleId)),
+    /** 409 STYLE_LIMIT at the family limit. */
+    create: (input: { name: string; ageFrom?: number | null; ageTo?: number | null }) => t.call<PersonalStyleView>('POST', '/personal-styles', input),
+    update: (styleId: string, patch: { name?: string; ageFrom?: number | null; ageTo?: number | null }) => t.call<PersonalStyleView>('PATCH', item(styleId), patch),
+    /** The files go at once; the record of what was said about each picture is kept. */
+    remove: (styleId: string) => t.call<{ styleId: string; status: 'deleted'; filesDeleted: number }>('DELETE', item(styleId)),
+    /** A JPEG, PNG or WebP data URL (≤ 8 MB, ≤ 5 per Style) with the parent's answer and ticked statement. */
+    addImage: (styleId: string, dataUrl: string, rights: PersonalImageRights) => t.call<PersonalStyleView>('POST', item(styleId, '/images'), { dataUrl, rights }),
+    removeImage: (styleId: string, imageId: string) => t.call<PersonalStyleView>('DELETE', item(styleId, `/images/${seg(imageId)}`)),
+    /** Send a draft to be checked; it becomes ready, held for a person, or a draft again with reasons. 409 NO_IMAGES / IMAGES_REFUSED. */
+    submit: (styleId: string) => t.call<PersonalStyleView>('POST', item(styleId, '/submit')),
+    admin: {
+      /** Styles held for a person to look at, oldest first. Admin only. */
+      held: () => t.call<{ styles: HeldPersonalStyleView[]; count: number }>('GET', '/admin/personal-styles'),
+      /** 409 STYLE_NOT_HELD when it has moved on; 400 DECISIONS_MISSING / DECISION_MISSING. */
+      review: (styleId: string, input: PersonalStyleReviewInput) =>
+        t.call<{ style: PersonalStyleView; outcome: 'ready' | 'draft' | 'making' }>('POST', `/admin/personal-styles/${seg(styleId)}/review`, input),
+    },
+  };
+}
+
 export function createStoryPicClient(config: StoryPicClientConfig) {
   const t = createTransport(config);
   return {
@@ -199,6 +230,7 @@ export function createStoryPicClient(config: StoryPicClientConfig) {
     orders: ordersApi(t),
     people: peopleApi(t),
     catalog: catalogApi(t),
+    personalStyles: personalStylesApi(t),
     /** The family's Story and Book counts, in total and per child. */
     librarySummary: () => t.call<LibrarySummary>('GET', '/library/summary'),
     /** Text to speech; answers the audio URL. */

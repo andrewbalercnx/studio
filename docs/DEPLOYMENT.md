@@ -242,6 +242,11 @@ body and skips the Firestore probe; set `true` (or remove) to restore. Proves
 "a flag disables a feature in production without a deploy", and doubles as a
 probe load-shed switch.
 
+**`personal_styles`** (default `false`): families upload their own pictures to
+make a private Style (`docs/sprints/personal-styles/PLAN.md`). Stays off until a
+solicitor has signed off `docs/legal/personal-styles/DRAFT-TEXTS.md`; then UID
+allowlist first.
+
 ### Rules of thumb
 
 - Ship risky features **dark** (flag default `false`), enable for
