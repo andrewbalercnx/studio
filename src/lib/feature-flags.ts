@@ -35,6 +35,13 @@ export const FLAG_DEFAULTS = {
    * switch for the Firestore probe.
    */
   health_verbose: true,
+  /**
+   * Personal Styles: a family uploads its own reference pictures to make a
+   * Style only its children see (docs/sprints/personal-styles/PLAN.md). Off
+   * until a solicitor has signed off the texts in
+   * docs/legal/personal-styles/DRAFT-TEXTS.md; then on per UID allowlist first.
+   */
+  personal_styles: false,
 } as const satisfies Record<string, boolean>;
 
 export type FeatureFlagKey = keyof typeof FLAG_DEFAULTS;

@@ -22,6 +22,11 @@ describe('flag registry', () => {
     expect(FEATURE_FLAG_KEYS).toContain('health_verbose');
   });
 
+  it('personal_styles is registered and off by default (no launch before legal sign-off)', () => {
+    expect(FLAG_DEFAULTS.personal_styles).toBe(false);
+    expect(FEATURE_FLAG_KEYS).toContain('personal_styles');
+  });
+
   it('flagEnvVarName uppercases with FLAG_ prefix', () => {
     expect(flagEnvVarName('health_verbose')).toBe('FLAG_HEALTH_VERBOSE');
   });
