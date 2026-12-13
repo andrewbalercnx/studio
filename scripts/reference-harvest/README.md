@@ -4,7 +4,7 @@ Pulls public-domain illustration scans from Wikimedia Commons, one illustrator p
 for building StoryPic Styles (see `POST /api/internal/image-styles`). Slow on purpose: one request
 every 8 seconds with backoff on 429, so it can run all day without being blocked.
 
-- `config.json`: the illustrators, their death year (the UK test: 1955 or earlier) and Commons categories.
+- `config.json`: the illustrators, their death year (the UK test: 1955 or earlier) and Commons categories. Categories added later are queued on the next run; ones already walked are not walked again.
 - `harvest.py`: stdlib Python. Resumable: all progress is in `<out>/state.json`.
 - Run locally: `python3 scripts/reference-harvest/harvest.py --config scripts/reference-harvest/config.json --out /tmp/harvest --minutes 10`
 - In CI: `.github/workflows/reference-harvest.yml` runs hourly (and on demand), 50 minutes a run,
