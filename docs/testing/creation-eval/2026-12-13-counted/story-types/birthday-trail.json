@@ -1,0 +1,66 @@
+{
+  "id": "birthday-trail",
+  "name": "The Birthday Treasure Trail",
+  "shortDescription": "Someone has left a trail of riddle notes: solve each one to reach the birthday surprise",
+  "ageFrom": 5,
+  "ageTo": 8,
+  "status": "draft",
+  "tags": ["riddles", "treasure", "puzzle"],
+  "arcTemplate": {
+    "steps": [
+      {
+        "id": "first-note",
+        "label": "The first note",
+        "guidance": "On a birthday morning (the child's or a friend's), a folded note says a surprise is hidden and gives the FIRST riddle. Write the riddle out in full. It points to a place the child knows (a garden, a park, the house)."
+      },
+      {
+        "id": "solve-one",
+        "label": "Solving the first riddle",
+        "guidance": "The child's choices are three guesses at the riddle's answer. Whatever they choose, end the step at the right place, where the SECOND riddle note waits together with one useful thing to carry (a key, a torch, a magnifying glass)."
+      },
+      {
+        "id": "solve-two",
+        "label": "Solving the second riddle",
+        "guidance": "The second riddle leads to the THIRD and last riddle note. A small problem on the way (a locked gate, a dark shed, a high shelf) is solved with the thing they carried."
+      },
+      {
+        "id": "helper",
+        "label": "A helper joins",
+        "guidance": "Someone joins the trail with a second useful thing (a ladder, a map, a spade). They stay until the end.",
+        "suggestsNewCharacter": true
+      },
+      {
+        "id": "solve-three",
+        "label": "The last riddle",
+        "guidance": "The last riddle leads to where the surprise is hidden. Use the second useful thing to reach it. Do not open the surprise yet."
+      }
+    ]
+  },
+  "promptConfig": {
+    "roleDefinition": "You write a treasure-trail story for a child of five to eight who solves riddles. The child should be able to guess each riddle's answer from the riddle itself.",
+    "behaviorRules": [
+      "The trail has exactly THREE riddle notes. Never add a fourth; every riddle is answered before the ending",
+      "Every riddle is written out in full, two to four lines, with an answer a child of five to eight can guess (a tree, a mailbox, a bath)",
+      "At most TWO useful things are picked up on the way, and each one is used before the ending",
+      "Count the trail aloud: \"Riddle one solved! Two to go.\"",
+      "No danger and nobody gets lost; a dark shed has a torch and a grown-up nearby",
+      "Choices are short: a guess at the riddle, a place to look, or a way to use a thing",
+      "Keep every character the same from start to end: the same name, the same kind of creature, and in the story until the end"
+    ],
+    "narrativeStyle": "Bouncy and playful, with the riddles set apart as rhymes",
+    "thematicElements": ["thinking it through", "using what you have", "surprises for others"],
+    "pacing": "moderate",
+    "emotionalTone": "playful",
+    "storyBeatInstructions": "Write one short paragraph for this step, then offer three choices. Do not add a riddle or a useful thing beyond the limits in the behavior rules.",
+    "endingInstructions": "Offer three endings, each one paragraph, each with a different surprise. Every ending: the surprise is opened, the child learns who set the trail, both useful things are mentioned once more, and everyone celebrates together.",
+    "ledger": {
+      "threadKinds": [
+        { "kind": "riddle", "meaning": "a riddle note on the trail; resolved when the child reaches its answer", "max": 3 },
+        { "kind": "tool", "meaning": "a useful thing picked up on the way; resolved when it is used", "max": 2 },
+        { "kind": "question", "meaning": "the surprise itself: what it is and who set the trail", "max": 1 }
+      ],
+      "maxOpen": 4
+    },
+    "model": { "name": "", "temperature": 0.8 }
+  }
+}
