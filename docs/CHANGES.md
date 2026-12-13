@@ -18,7 +18,7 @@
 
 ### 2026-12-13
 
-#### `#107` - Typed endings close every thread; three counted story types
+#### `#108` - Typed endings close every thread; three counted story types
 
 **Type**: Fix (creation, adventure)
 
