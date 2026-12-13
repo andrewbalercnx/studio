@@ -788,6 +788,33 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_PERSONAL_STYLE_RIGHTS', { status: 'FAIL', message: e.message });
   }
 
+  // Test: API_PERSONAL_STYLE_SUBMIT — submitting a Style that is not the caller's answers 404
+  // (STYLE_NOT_FOUND, or FEATURE_OFF while the flag is off) and starts nothing.
+  try {
+      const response = await authFetch('/api/personal-styles/ps_regression_none/submit', { method: 'POST' });
+      const result = await response.json();
+      if (response.status !== 404 || !['STYLE_NOT_FOUND', 'FEATURE_OFF'].includes(result?.error?.code)) {
+          throw new Error(`Expected 404 STYLE_NOT_FOUND or FEATURE_OFF, got ${response.status} ${result?.error?.code}.`);
+      }
+      updateTestResult('API_PERSONAL_STYLE_SUBMIT', { status: 'PASS', message: `Unknown Style refused (${result.error.code}).` });
+  } catch (e: any) {
+      updateTestResult('API_PERSONAL_STYLE_SUBMIT', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_ADMIN_PERSONAL_STYLES — the admin review queue is admin only and well formed.
+  try {
+      const anonymous = await globalThis.fetch('/api/admin/personal-styles');
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const response = await authFetch('/api/admin/personal-styles');
+      const result = await response.json();
+      if (response.status !== 200 || !Array.isArray(result?.data?.styles) || typeof result.data.count !== 'number') {
+          throw new Error(`Expected 200 with styles and count, got ${response.status}.`);
+      }
+      updateTestResult('API_ADMIN_PERSONAL_STYLES', { status: 'PASS', message: `anonymous 401; ${result.data.count} held.` });
+  } catch (e: any) {
+      updateTestResult('API_ADMIN_PERSONAL_STYLES', { status: 'FAIL', message: e.message });
+  }
+
   setDiagnostics((prev: any) => ({...prev, apiSummary: {...prev.apiSummary, ...apiSummary } }));
   } finally {
       await cleanupRegressionArtifacts(firestore, artifacts);

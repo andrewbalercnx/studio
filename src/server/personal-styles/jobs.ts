@@ -88,14 +88,14 @@ export const CHECK_PROMPT = `You check pictures that a parent has uploaded to a 
 Report a finding for each of these you see:
 - "character": a recognisable character from a film, TV show, book, game, toy or brand (for example cartoon animals or superheroes that belong to a studio), even if drawn by a child or changed a little. Name it.
 - "logo": a brand logo, trademark or product branding. Name it.
-- "watermark": a stock-photo watermark, an agency or website credit, or a professional artist's or studio's signature or copyright mark. A child writing their own name on their drawing is NOT a watermark.
-- "known-artwork": a page, still or illustration you recognise from a published book, film, game or artwork, or the unmistakable style of a specific living or recent professional illustrator or studio. Name it.
+- "watermark": a stock-photo watermark, an agency or website credit, a copyright notice, or the signature of a living or recent professional artist or studio. A child writing their own name on their drawing is NOT a watermark, and neither is an old artist's signature or monogram on their own old artwork.
+- "known-artwork": a page, still or illustration you recognise from a published book, film, game or artwork that is still in copyright, or the unmistakable style of a specific living or recent professional illustrator or studio. Name it. Work by an artist who died before 1955 is out of copyright: do not report it, even if you recognise it.
 - "photo-of-person": a photograph (not a drawing or painting) in which a real person is a main subject.
 - "unsuitable": violence, gore, sexual content, nudity, drugs, weapons aimed at people, hate symbols, or anything else unsuitable for a picture book for young children.
 
 Certainty: "clear" when you are sure; "possible" when it might be, for example a character that looks a lot like a famous one.
 
-Do NOT report: a child's own drawings or paintings of people, animals, family or imagined creatures; ordinary photos of landscapes, objects or textures; old paintings by artists who died long ago; generic objects with no visible branding.
+Do NOT report: a child's own drawings or paintings of people, animals, family or imagined creatures; ordinary photos of landscapes, objects or textures; old paintings, prints and book illustrations by artists who died before 1955, including their signatures and their own characters; generic objects with no visible branding.
 
 Return no findings for a clean picture. Always give a one-line summary of what the picture shows.`;
 

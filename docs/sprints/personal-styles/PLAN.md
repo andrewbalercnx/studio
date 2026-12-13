@@ -122,6 +122,15 @@ filter from refusing everything.
    3 holds. Then one story drawn in three personal Styles and three curated ones, judged
    (objective 6).
 - **Exit**: objectives 3 and 6 met on the test sets.
+- **Status**: built in #110. Job kinds are `personalStyle.check` and `personalStyle.make` (describe,
+  sample and sample check in one job, since each needs the one before). The model reports findings and
+  the verdict is drawn in code. Admin decisions are per held picture; a refused picture or sample sends
+  the Style back to `draft` (not `rejected`), so the family can fix it, as with an automatic refusal.
+  Objective 3, run 1 on 56 test pictures: 17 of 17 people, logos and watermarks caught; 4 of 39 own-work
+  pictures refused (10.3%), all public-domain illustrations; the prompt now exempts pre-1955 artists. The
+  re-run, the character set and objective 6 wait for a working Gemini key
+  (`docs/testing/personal-styles/CHECK-MEASUREMENT.md`). Test pictures were not drawn as well-known
+  characters; that set needs real photos and scans kept outside the repo.
 
 ## Sprint 4 – curated and personal Styles together (objectives 1, 6)
 

@@ -18,6 +18,36 @@
 
 ### 2026-12-13
 
+#### `#110` - Personal styles Sprint 3: checking the pictures and making the style
+
+**Type**: Feature (dark, behind `personal_styles`)
+
+**Summary**: A parent can send a draft Style to be checked. Each picture is checked by a vision
+model for characters, logos, watermarks, known artwork, photos of people and unsuitable content. A
+clear hit sends the Style back to draft with a plain reason on the picture; an uncertain one holds it
+for an admin. Clean pictures are described (without naming any artist, studio or franchise) and a
+sample is drawn and checked the same way; the Style becomes ready. Admins review held Styles at
+`/admin/personal-styles`. Choosing a ready Style for a Book is Sprint 4.
+
+**Changes**:
+- `src/server/personal-styles/jobs.ts` (new): `personalStyle.check` and `personalStyle.make` jobs, the
+  check prompt and `verdictOf` (clear → refuse, possible → hold, none → pass), the describe prompt,
+  the sample, the submission guard and the last-attempt return to draft.
+- `src/server/personal-styles/review.ts` (new): held queue, admin file reads, `reviewPersonalStyle`.
+- `src/server/personal-styles/service.ts`: `submitPersonalStyle` (queues the check in the same
+  transaction), `readPersonalStyleSample`, view fields `canSubmit`, `samplePath`, per-picture `check`;
+  delete also removes the sample. `files.ts` holds the private file store.
+- AI purposes `personalStyle.check`, `personalStyle.describe`, `personalStyle.sample`; job kinds
+  registered in `src/server/jobs/kinds.ts`.
+- Routes: `POST /api/personal-styles/{id}/submit`, `GET …/{id}/sample`, `GET /api/admin/personal-styles`,
+  `POST …/{id}/review`, `GET …/{id}/images/{imageId}`, `GET …/{id}/sample`.
+- UI: `/parent/styles` gets the submit button, check results and sample; new `/admin/personal-styles`
+  with a counted link on the admin dashboard; `PrivatePicture` moved to `src/components/private-picture.tsx`.
+- Tests: jobs and review (9) with the real job runner and a fake model; e2e submit → ready in TEST_MODE;
+  regression tests `API_PERSONAL_STYLE_SUBMIT`, `API_ADMIN_PERSONAL_STYLES`.
+- Measurement: `docs/testing/personal-styles/CHECK-MEASUREMENT.md`.
+- Docs: API.md, SCHEMA.md, SYSTEM_DESIGN.md, the sprint plan.
+
 #### `#109` - Personal styles Sprint 2: the parent's upload page and routes
 
 **Type**: Feature (dark, behind `personal_styles`)
