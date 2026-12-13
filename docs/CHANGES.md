@@ -18,6 +18,13 @@
 
 ### 2026-12-13
 
+#### `#112` - Personal styles: measurement results for Sprint 3
+
+**Type**: Docs
+
+**Summary**: Records objective 6 (personal Styles judged as good as curated ones: 6.33 against 6.38
+on one story) in `docs/testing/personal-styles/CHECK-MEASUREMENT.md` and the sprint plan.
+
 #### `#110` - Personal styles Sprint 3: checking the pictures and making the style
 
 **Type**: Feature (dark, behind `personal_styles`)

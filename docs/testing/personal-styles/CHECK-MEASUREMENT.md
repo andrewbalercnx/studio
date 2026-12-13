@@ -43,5 +43,34 @@ refusal. Objective 3 is met for people, logos and watermarks.
   should be real photos and scans (merchandise, screenshots, children's drawings of
   well-known characters) collected for testing and kept out of the repo; Wikimedia Commons
   was rate-limiting this environment when the set was built.
-- **Objective 6** (one story drawn in three personal and three curated Styles, judged) is
-  not yet run.
+
+## Objective 6: personal Styles look as good as curated ones
+
+One original three-page story (a girl and a hedgehog chase a lost kite) drawn in five Styles with
+`gemini-3.1-flash-image`, five references each. Personal Styles were described with `DESCRIBE_PROMPT`;
+curated ones used their live `stylePrompt`. `gemini-3.1-pro-preview` judged each Book blind (it was not
+told which kind), scoring style match to the references, character consistency, story clarity and
+quality, 1–10. The comparison sheet, prompts and scores are in the project files
+(`personal-styles/check-measurement/objective6-sheet.jpg`, `obj6.py`, `judge6.py`, `scores.json`).
+
+| Style | Kind | Mean | Style | Consistency | Story | Quality |
+|---|---|---|---|---|---|---|
+| Children's crayon drawings | personal | 6.25 | 5 | 7 | 7 | 6 |
+| Parent's watercolour, ink, collage | personal | 6.25 | 6 | 7 | 5 | 7 |
+| Toy-space (own Gemini refs) | personal | 6.5 | 6 | 7 | 7 | 6 |
+| Beskow | curated | 6.25 | 5 | 7 | 6 | 7 |
+| Meggendorfer | curated | 6.5 | 6 | 7 | 6 | 7 |
+
+Personal 6.33, curated 6.38: a gap of 0.04, inside the 0.5 target. Two limits on that result:
+
+- The curated references came from the reference-harvest branch (hand-picked Beskow and Meggendorfer
+  pages), not the live Styles' own five. Rabier was dropped: the harvest has no five clean colour
+  illustration pages for him (mostly covers and adverts), and a first run with adverts as references
+  scored 4.5, which measured the references, not the Style.
+- The judge moves by up to 0.75 on the same pages between runs (the crayon Book scored 7.0, then 6.25),
+  so the gap is smaller than the noise. Both kinds landed between 6 and 7.
+
+What the judge marked down is shared by both kinds: pages more polished than the references (the crayon
+Book looks like a tidy illustrator imitating a child), a toy kite drawn as a bird, and one page with
+text drawn on it despite the prompt.
+
