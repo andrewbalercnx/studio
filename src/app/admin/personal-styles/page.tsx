@@ -6,11 +6,13 @@
  * refuses clear hits itself; this queue holds the uncertain ones. At the
  * pictures stage the admin decides each held picture, with the parent's
  * answer about its source beside it; at the sample stage, the sample drawn
- * in the Style. Refreshes every 30 s.
+ * in the Style. Refreshes every 30 s. Below it, takedown reports and the
+ * moderation tools (pause, unpause, remove) for any family's Style.
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, LoaderCircle, X } from 'lucide-react';
+import { ReportsAndModeration } from '@/components/admin/personal-style-moderation';
 import { PrivatePicture } from '@/components/private-picture';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -176,7 +178,7 @@ export default function AdminPersonalStylesPage() {
     <div className="container mx-auto max-w-5xl space-y-6 px-4 py-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Family picture styles to review</h1>
+          <h1 className="text-2xl font-bold">Family picture styles</h1>
           <p className="text-sm text-muted-foreground">
             The check refuses clear hits on its own. These are the ones it was unsure about.
           </p>
@@ -185,6 +187,7 @@ export default function AdminPersonalStylesPage() {
           Back to Admin
         </Link>
       </div>
+      <h2 className="text-xl font-semibold">Held for review</h2>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {styles === null ? (
         <LoaderCircle className="h-6 w-6 animate-spin" />
@@ -193,6 +196,7 @@ export default function AdminPersonalStylesPage() {
       ) : (
         styles.map((style) => <HeldStyleCard key={`${style.styleId}:${style.submission}:${style.holdStage}`} style={style} onDone={() => void load()} />)
       )}
+      <ReportsAndModeration />
     </div>
   );
 }

@@ -95,6 +95,23 @@ export type PersonalStyleReview = {
   reviewedAt: unknown;
 };
 
+/**
+ * One entry in a Style's audit trail (Sprint 5): every suspend, unsuspend and
+ * removal by an admin, and every deletion, with who, when and why. Appended,
+ * never rewritten, and kept on the document after its files are gone.
+ */
+export type PersonalStyleAuditAction = 'suspend' | 'unsuspend' | 'remove' | 'delete' | 'purge';
+export type PersonalStyleAuditEntry = {
+  action: PersonalStyleAuditAction;
+  /** uid of the admin or parent who acted. */
+  by: string;
+  role: 'admin' | 'parent';
+  at: unknown;
+  reason: string | null;
+  /** The content report that led to it, when there is one. */
+  reportId: string | null;
+};
+
 export type PersonalStyleImage = {
   id: string;
   /** `gs://bucket/users/{uid}/styles/{styleId}/{imageId}.{ext}`: no download token. */
@@ -127,6 +144,9 @@ export type PersonalStyleDocument = {
   sampleCheck?: PersonalImageCheck | null;
   readyAt?: unknown;
   reviews?: PersonalStyleReview[];
+  /** Status before a suspension, so unsuspending can restore it. */
+  suspendedFrom?: PersonalStyleStatus | null;
+  audit?: PersonalStyleAuditEntry[];
   createdAt: unknown;
   updatedAt: unknown;
 };

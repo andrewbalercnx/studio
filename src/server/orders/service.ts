@@ -12,6 +12,7 @@ import type { PrintOrderAddress } from '@/lib/types';
 import { chargeAllowance, checkAllowance, readLedgerIn, returnConsumable } from '../books/allowance';
 import type { ConfigService } from '../config/config-service';
 import { ordersConfig } from '../config/definitions';
+import { STYLE_SUSPENDED_MESSAGE, stylePrintRefusal } from '../catalog';
 import { books, printOrders, renders, stripeEvents } from '../data/repositories';
 import type { WithId } from '../data/repository';
 import { addressSchema, type OrderAddress, type OrderStatus, type PrintOrderV2, type StatusEntry } from '../data/schemas/order';
@@ -159,6 +160,16 @@ type z_input_address = Omit<OrderAddress, 'line2' | 'state' | 'country'> & { lin
  * 409 PRINT_NOT_READY while the pictures for print are being made (or failed).
  * The same key returns the same order.
  */
+/** 409 STYLE_SUSPENDED while the Book's personal Style is paused after a report (objective 4). */
+async function assertStylePrintable(db: Firestore, styleId: string | null | undefined): Promise<void> {
+  if (styleId && (await stylePrintRefusal(db, styleId))) throw new ConflictError(STYLE_SUSPENDED_MESSAGE, { code: 'STYLE_SUSPENDED' });
+}
+
+async function assertBookStylePrintable(db: Firestore, bookId: string): Promise<void> {
+  const book = await books.using(db).get(bookId);
+  await assertStylePrintable(db, book?.styleId);
+}
+
 export async function createOrder(deps: OrderDeps, user: VerifiedUser, body: CreateOrderInput): Promise<OrderView> {
   const { db } = deps;
   const orderId = orderIdFor(user.uid, body.idempotencyKey);
@@ -177,6 +188,7 @@ export async function createOrder(deps: OrderDeps, user: VerifiedUser, body: Cre
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) throw new BadRequestError('An email address is needed for the order', { code: 'INVALID_EMAIL' });
 
   const book = await loadOwned(user, books.using(db), body.bookId);
+  await assertStylePrintable(db, book.styleId);
   if (!book.layoutId) throw new ConflictError('Choose a print template for this book first', { code: 'LAYOUT_NOT_SET' });
   if (book.layoutId !== body.layoutId) {
     throw new ConflictError("This book's pictures are drawn for another print template", { code: 'LAYOUT_MISMATCH', details: { layoutId: book.layoutId } });
@@ -317,6 +329,7 @@ export async function checkout(deps: OrderDeps, user: VerifiedUser, orderId: str
       code: order.status === 'rendering' ? 'ORDER_RENDERING' : 'ORDER_STATE',
     });
   }
+  await assertBookStylePrintable(deps.db, order.bookId);
   const stripe = await deps.stripe();
   if (!stripe) throw new ServiceUnavailableError('Card payments are not set up yet', { code: 'STRIPE_NOT_CONFIGURED' });
   const priceDoc = await deps.db.collection('prices').doc(order.priceId).get();
@@ -340,7 +353,8 @@ export async function checkout(deps: OrderDeps, user: VerifiedUser, orderId: str
 
 /** Pay with print credits: one per copy, spent in the transaction that marks the order paid. */
 export async function payWithCredits(deps: OrderDeps, user: VerifiedUser, orderId: string): Promise<OrderView> {
-  await loadOwnedOrder(deps, user, orderId);
+  const owned = await loadOwnedOrder(deps, user, orderId);
+  await assertBookStylePrintable(deps.db, owned.bookId);
   await promoteIfRendered(deps, orderId);
   const repo = printOrders.using(deps.db);
   const outcome = await deps.db.runTransaction(async (tx) => {
