@@ -11,6 +11,7 @@ import type { PersonalStyleDeps } from './service';
 
 export * from './service';
 export * from './review';
+export * from './choices';
 export { firebasePrivateFileStore } from './files';
 
 export async function getPersonalStyleDeps(): Promise<PersonalStyleDeps> {

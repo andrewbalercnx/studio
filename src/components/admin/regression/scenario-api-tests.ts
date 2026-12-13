@@ -774,6 +774,25 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_PERSONAL_STYLES', { status: 'FAIL', message: e.message });
   }
 
+  // Test: API_BOOK_STYLES — sign-in required; the chooser list is well formed, family Styles first,
+  // and another family's sample is not found.
+  try {
+      const anonymous = await globalThis.fetch('/api/book-styles');
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const response = await authFetch('/api/book-styles');
+      const result = await response.json();
+      if (response.status !== 200 || result.ok !== true) throw new Error(`Expected 200, got ${response.status}`);
+      const { styles, familyCount } = result.data ?? {};
+      if (!Array.isArray(styles) || typeof familyCount !== 'number') throw new Error('Response missing styles / familyCount.');
+      const kindsInOrder = styles.every((s: any, i: number) => s.kind === (i < familyCount ? 'personal' : 'curated'));
+      if (!kindsInOrder) throw new Error('Family Styles are not all first.');
+      const sample = await authFetch('/api/book-styles/ps_regression_none/sample');
+      if (sample.status !== 404) throw new Error(`unknown sample: expected 404, got ${sample.status}`);
+      updateTestResult('API_BOOK_STYLES', { status: 'PASS', message: `anonymous 401; ${familyCount} family + ${styles.length - familyCount} curated Styles; unknown sample 404.` });
+  } catch (e: any) {
+      updateTestResult('API_BOOK_STYLES', { status: 'FAIL', message: e.message });
+  }
+
   // Test: API_PERSONAL_STYLE_RIGHTS — a picture without the ticked statement is refused with 400
   // before anything is stored.
   try {

@@ -18,6 +18,34 @@
 
 ### 2026-12-13
 
+#### `#113` - Personal styles Sprint 4: choosing a family style when making a book
+
+**Type**: Feature (dark, behind `personal_styles`) and fix
+
+**Summary**: Children choose their family's own picture Styles under "Made by your family" in every
+Book chooser, from a new server list that also does the age filtering the clients used to do. Parents
+see how many Styles they have and which Books were made in each. The parent console now clears the
+child persona cookie, so a parent coming back from kids mode is not refused as the child.
+
+**Changes**:
+- New `GET /api/book-styles?childId=` (`src/server/catalog/book-styles.ts`): ready personal Styles
+  first, then curated ones, both filtered by the child's age; `familyCount` marks the split.
+- New `GET /api/book-styles/{styleId}/sample` (`src/server/personal-styles/choices.ts`): a personal
+  Style's sample for the chooser, through `checkStyle`, open in child mode.
+- `useBookCatalog(childId)` reads the new route; client `styleSuitsAge` and age helpers removed (web
+  and mobile). `BookChooser` takes `childId` and shows two headed groups; private samples load with
+  the bearer token (`PrivatePicture` on web, Image headers on mobile).
+- api-client `catalog.bookStyles` replaces `catalog.imageStyles`; shared-types `BookStyleChoice` and
+  `BookStyleList` replace `ImageStyle` and `StyleOption`.
+- `PersonalStyleView.books`: the Books made in a Style, shown on `/parent/styles` with links.
+- `GET /api/library/summary` gains `personalStyles`; the parent home shows "N picture styles of your
+  own →" linking to `/parent/styles`.
+- `ParentGuard` clears the persona cookie before rendering parent pages; the kids layout sets it
+  whenever a lock is present (also on restore). `syncPersonaCookie` returns its promise.
+- `/parent/styles` shows an error with "Try again" instead of a spinner when the list fails.
+- Tests: unit tests for the list, the sample route and the summary count; e2e "a child chooses the
+  family style" and "the parent console clears the persona cookie"; regression `API_BOOK_STYLES`.
+
 #### `#112` - Personal styles: measurement results for Sprint 3
 
 **Type**: Docs

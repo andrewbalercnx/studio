@@ -10,6 +10,7 @@ import type { CreationServiceDeps } from './service';
 
 export * from './service';
 export * from './views';
+export { ageInYears } from './context';
 export { getStoryMusic, type StoryMusicView } from './music';
 export { STORY_FINISH_KIND, registerCreationJobs, finishSpec } from './finish';
 export { MODE_SOURCE_IDS, listCreationModes, loadCreationMode, type CreationMode } from './modes';

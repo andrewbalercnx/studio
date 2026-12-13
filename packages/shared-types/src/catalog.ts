@@ -27,28 +27,32 @@ export type StoryOutputType = {
   tags: string[];
 };
 
-/**
- * Image style for storybook illustrations.
- * Stored at: imageStyles/{styleId}
- */
-export type ImageStyle = {
-  id: string;
-  title: string;
-  description: string;
-  ageRange: string;
-  ageFrom?: number | null;
-  ageTo?: number | null;
-  stylePrompt: string;
-  sampleDescription: string;
-  sampleImageUrl?: string | null;
-  preferred?: boolean;
-};
 
 /** A Form as the chooser shows it (`GET /api/storyOutputTypes`). */
 export type FormOption = Pick<StoryOutputType, 'id'> & Partial<Pick<StoryOutputType, 'name' | 'childFacingLabel' | 'shortDescription'>>;
 
-/** An art Style as the chooser shows it (`GET /api/imageStyles`). */
-export type StyleOption = Pick<ImageStyle, 'id'> & Partial<Pick<ImageStyle, 'title' | 'sampleImageUrl' | 'ageFrom' | 'ageTo'>>;
+/**
+ * An art Style a child can choose for a Book (`GET /api/book-styles`): the
+ * family's own ready Styles first, then curated ones, already filtered to the
+ * child's age by the server.
+ */
+export type BookStyleChoice = {
+  id: string;
+  kind: 'curated' | 'personal';
+  title: string;
+  /** Curated: a public URL. Personal: an API path (`/api/book-styles/{id}/sample`) fetched with the caller's token. */
+  sampleImageUrl: string | null;
+  /** True when `sampleImageUrl` needs the caller's token. */
+  samplePrivate: boolean;
+  ageFrom: number | null;
+  ageTo: number | null;
+};
+
+export type BookStyleList = {
+  styles: BookStyleChoice[];
+  /** How many of `styles` (the first ones) are the family's own. */
+  familyCount: number;
+};
 
 // ============================================================================
 // Personal Styles (a family's own picture Style; docs/sprints/personal-styles/PLAN.md)
@@ -89,6 +93,8 @@ export type PersonalStyleView = {
   canSubmit: boolean;
   /** Owner-only route to the sample picture, once one is drawn. */
   samplePath: string | null;
+  /** Books made in this Style, newest first; `href` is the parent Book page. */
+  books: Array<{ bookId: string; title: string; href: string }>;
   createdAt: string | null;
 };
 

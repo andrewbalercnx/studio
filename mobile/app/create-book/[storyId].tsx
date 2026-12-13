@@ -15,27 +15,11 @@ import {
   useApiClient,
   newIdempotencyKey,
   kidSafeMessage,
+  API_BASE_URL,
   type FormOption,
-  type StyleOption,
+  type BookStyleChoice,
 } from '../../src/contexts/ApiClientContext';
-
-/** Age in whole years from a date of birth string (null = unknown). */
-function ageFromDateOfBirth(dob?: string): number | null {
-  if (!dob) return null;
-  const date = new Date(dob);
-  if (Number.isNaN(date.getTime())) return null;
-  const diff = Date.now() - date.getTime();
-  if (diff <= 0) return null;
-  return Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25));
-}
-
-/** Whether a Style suits a child of this age (unknown age: every Style). */
-function styleSuitsAge(style: StyleOption, age: number | null): boolean {
-  if (age === null) return true;
-  if (age < (style.ageFrom ?? 0)) return false;
-  if (style.ageTo && age > style.ageTo) return false;
-  return true;
-}
+import { useAuth } from '../../src/contexts/AuthContext';
 
 /**
  * Turn a finished Story into a picture book (ADR-0011): the child picks a Form
@@ -47,11 +31,14 @@ export default function CreateBookScreen() {
   const router = useRouter();
   const { storyId } = useLocalSearchParams<{ storyId: string }>();
   const apiClient = useApiClient();
-  const { childProfile } = useChild();
-  const childAge = ageFromDateOfBirth(childProfile?.dateOfBirth);
+  const { childId } = useChild();
+  const { getToken } = useAuth();
 
   const [forms, setForms] = useState<FormOption[]>([]);
-  const [styles_, setStyles] = useState<StyleOption[]>([]);
+  const [styles_, setStyles] = useState<BookStyleChoice[]>([]);
+  const [familyCount, setFamilyCount] = useState(0);
+  // Family Style samples are served only with the caller's token.
+  const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -64,24 +51,27 @@ export default function CreateBookScreen() {
     setLoadError(null);
     setLoading(true);
     try {
-      const [formList, styleList] = await Promise.all([apiClient.catalog.outputTypes(), apiClient.catalog.imageStyles()]);
+      const [formList, styleList, idToken] = await Promise.all([apiClient.catalog.outputTypes(), apiClient.catalog.bookStyles(childId), getToken()]);
       setForms(formList);
-      setStyles(styleList);
+      setStyles(styleList.styles);
+      setFamilyCount(styleList.familyCount);
+      setToken(idToken ?? null);
     } catch (e) {
       console.error('Error loading book choices:', e);
       setLoadError("We couldn't load the book choices.");
     } finally {
       setLoading(false);
     }
-  }, [apiClient]);
+  }, [apiClient, childId, getToken]);
 
   useEffect(() => {
     loadCatalog();
   }, [loadCatalog]);
 
-  const suitableStyles = styles_.filter((style) => styleSuitsAge(style, childAge));
+  const familyStyles = styles_.slice(0, familyCount);
+  const curatedStyles = styles_.slice(familyCount);
 
-  const chooseStyle = async (style: StyleOption) => {
+  const chooseStyle = async (style: BookStyleChoice) => {
     if (!form || !storyId || creating) return;
     setChosenStyleId(style.id);
     setCreating(true);
@@ -155,6 +145,41 @@ export default function CreateBookScreen() {
     );
   }
 
+  const renderStyle = (style: BookStyleChoice) => {
+    const chosen = chosenStyleId === style.id;
+    return (
+      <TouchableOpacity
+        key={style.id}
+        style={[styles.styleItem, creating && !chosen && styles.dimmed]}
+        onPress={() => chooseStyle(style)}
+        disabled={creating}
+      >
+        <View style={[styles.styleThumb, chosen && styles.styleThumbChosen]}>
+          {style.sampleImageUrl && (!style.samplePrivate || token) ? (
+            <Image
+              source={
+                style.samplePrivate
+                  ? { uri: `${API_BASE_URL}${style.sampleImageUrl}`, headers: { Authorization: `Bearer ${token}` } }
+                  : { uri: style.sampleImageUrl }
+              }
+              style={styles.styleImage}
+            />
+          ) : (
+            <View style={styles.styleImagePlaceholder}>
+              <Text style={styles.styleImagePlaceholderIcon}>🎨</Text>
+            </View>
+          )}
+          {chosen ? (
+            <View style={styles.styleOverlay}>
+              {creating ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.styleCheck}>✓</Text>}
+            </View>
+          ) : null}
+        </View>
+        <Text style={styles.styleTitle}>{style.title}</Text>
+      </TouchableOpacity>
+    );
+  };
+
   // Step 2: choose the Style (tapping one creates the Book).
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -170,36 +195,15 @@ export default function CreateBookScreen() {
         <Text style={styles.title}>Pick Your Art Style</Text>
         <Text style={styles.subtitle}>Tap the picture you like best!</Text>
         {createError ? <Text style={styles.createError}>{createError}</Text> : null}
-        <View style={styles.styleGrid}>
-          {suitableStyles.map((style) => {
-            const chosen = chosenStyleId === style.id;
-            return (
-              <TouchableOpacity
-                key={style.id}
-                style={[styles.styleItem, creating && !chosen && styles.dimmed]}
-                onPress={() => chooseStyle(style)}
-                disabled={creating}
-              >
-                <View style={[styles.styleThumb, chosen && styles.styleThumbChosen]}>
-                  {style.sampleImageUrl ? (
-                    <Image source={{ uri: style.sampleImageUrl }} style={styles.styleImage} />
-                  ) : (
-                    <View style={styles.styleImagePlaceholder}>
-                      <Text style={styles.styleImagePlaceholderIcon}>🎨</Text>
-                    </View>
-                  )}
-                  {chosen ? (
-                    <View style={styles.styleOverlay}>
-                      {creating ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.styleCheck}>✓</Text>}
-                    </View>
-                  ) : null}
-                </View>
-                <Text style={styles.styleTitle}>{style.title}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        {suitableStyles.length === 0 ? (
+        {familyStyles.length > 0 ? (
+          <>
+            <Text style={styles.groupTitle}>Made by your family</Text>
+            <View style={styles.styleGrid}>{familyStyles.map(renderStyle)}</View>
+            {curatedStyles.length > 0 ? <Text style={styles.groupTitle}>More art styles</Text> : null}
+          </>
+        ) : null}
+        <View style={styles.styleGrid}>{curatedStyles.map(renderStyle)}</View>
+        {styles_.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyText}>No art styles available right now.</Text>
           </View>
@@ -250,6 +254,7 @@ const styles = StyleSheet.create({
   },
   formTitle: { fontSize: 18, fontWeight: 'bold', fontFamily: 'PTSans_700Bold', color: '#1f2937' },
   formDescription: { fontSize: 14, color: '#6b7280', marginTop: 4 },
+  groupTitle: { fontSize: 18, fontWeight: '700', fontFamily: 'PTSans_700Bold', color: '#3b2f7a', textAlign: 'center', marginTop: 8, marginBottom: 8 },
   styleGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   styleItem: { width: '47%', alignItems: 'center', marginBottom: 20 },
   dimmed: { opacity: 0.5 },

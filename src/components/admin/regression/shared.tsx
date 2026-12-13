@@ -186,6 +186,7 @@ export const initialTests: TestResult[] = [
   { id: 'API_IMAGE_STYLES_PROVENANCE', name: 'API: GET /api/imageStyles/provenance (reference image sources)', status: 'PENDING', message: '' },
   { id: 'API_IMAGE_SOURCE_VALIDATION', name: 'API: POST /api/imageStyles/updateExampleImageSource (rejects bad input)', status: 'PENDING', message: '' },
   { id: 'API_PERSONAL_STYLES', name: 'API: /api/personal-styles (parent only, dark behind personal_styles)', status: 'PENDING', message: '' },
+  { id: 'API_BOOK_STYLES', name: 'API: GET /api/book-styles (chooser list, family Styles first)', status: 'PENDING', message: '' },
   { id: 'API_PERSONAL_STYLE_RIGHTS', name: 'API: POST /api/personal-styles/{id}/images (refuses an unticked statement)', status: 'PENDING', message: '' },
   { id: 'API_PERSONAL_STYLE_SUBMIT', name: 'API: POST /api/personal-styles/{id}/submit (unknown Style refused)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_PERSONAL_STYLES', name: 'API: GET /api/admin/personal-styles (admin review queue)', status: 'PENDING', message: '' },

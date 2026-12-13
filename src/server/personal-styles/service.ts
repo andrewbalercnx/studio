@@ -111,6 +111,8 @@ export type PersonalStyleView = {
   canSubmit: boolean;
   /** Owner-only route to the sample picture, once one is drawn. */
   samplePath: string | null;
+  /** Books the family made in this Style, newest first, each linking to its parent Book page. */
+  books: Array<{ bookId: string; title: string; href: string }>;
   createdAt: string | null;
 };
 
@@ -159,7 +161,7 @@ function countsAgainstLimit(status: PersonalStyleStatus): boolean {
   return status !== 'deleted' && status !== 'rejected';
 }
 
-export function personalStyleView(styleId: string, raw: Raw): PersonalStyleView {
+export function personalStyleView(styleId: string, raw: Raw, books: PersonalStyleView['books'] = []): PersonalStyleView {
   const status = statusOf(raw);
   const images = imagesOf(raw);
   const editable = status === 'draft';
@@ -190,6 +192,7 @@ export function personalStyleView(styleId: string, raw: Raw): PersonalStyleView 
     canEdit: status !== 'deleted',
     canSubmit: editable && submitRefusal(images) === null,
     samplePath: typeof raw.sampleStoragePath === 'string' && raw.sampleStoragePath ? `/api/personal-styles/${styleId}/sample` : null,
+    books,
     createdAt: iso(raw.createdAt),
   };
 }
@@ -222,13 +225,39 @@ function ownedOrNotFound(user: VerifiedUser, raw: Raw | undefined): Raw {
 // Reads
 // ---------------------------------------------------------------------------
 
+/**
+ * The family's Books per personal Style, titled from their Story. Only drafts
+ * are ever changed through the other functions here, and a draft has never
+ * made a Book, so only the reads need this.
+ */
+async function booksByStyle(deps: PersonalStyleDeps, ownerUid: string): Promise<Map<string, PersonalStyleView['books']>> {
+  const bookSnap = await deps.db.collection('books').where('ownerUid', '==', ownerUid).get();
+  const books = bookSnap.docs
+    .map((doc) => ({ id: doc.id, data: doc.data() ?? {} }))
+    .filter(({ data }) => typeof data.styleId === 'string' && isPersonalStyleId(data.styleId))
+    .sort((a, b) => (b.data.createdAt?.toMillis?.() ?? 0) - (a.data.createdAt?.toMillis?.() ?? 0));
+  const storyIds = [...new Set(books.map(({ data }) => data.storyId).filter((id): id is string => typeof id === 'string' && id.length > 0))];
+  const stories = storyIds.length ? await deps.db.getAll(...storyIds.map((id) => deps.db.collection('stories').doc(id))) : [];
+  const titles = new Map(stories.map((doc) => [doc.id, typeof doc.data()?.title === 'string' ? (doc.data()!.title as string) : null]));
+  const byStyle = new Map<string, PersonalStyleView['books']>();
+  for (const { id, data } of books) {
+    const list = byStyle.get(data.styleId) ?? [];
+    list.push({ bookId: id, title: titles.get(data.storyId) || 'Untitled book', href: `/parent/books/${id}` });
+    byStyle.set(data.styleId, list);
+  }
+  return byStyle;
+}
+
 export async function listPersonalStyles(deps: PersonalStyleDeps, user: VerifiedUser): Promise<PersonalStyleListView> {
   await assertParent(deps, user);
-  const snapshot = await deps.db.collection(PERSONAL_STYLES_COLLECTION).where('ownerUid', '==', user.uid).get();
+  const [snapshot, books] = await Promise.all([
+    deps.db.collection(PERSONAL_STYLES_COLLECTION).where('ownerUid', '==', user.uid).get(),
+    booksByStyle(deps, user.uid),
+  ]);
   const styles = snapshot.docs
     .map((doc) => ({ id: doc.id, raw: (doc.data() ?? {}) as Raw }))
     .filter(({ raw }) => statusOf(raw) !== 'deleted')
-    .map(({ id, raw }) => personalStyleView(id, raw))
+    .map(({ id, raw }) => personalStyleView(id, raw, books.get(id) ?? []))
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
   const used = styles.filter((style) => countsAgainstLimit(style.status)).length;
   return {
@@ -243,8 +272,8 @@ export async function listPersonalStyles(deps: PersonalStyleDeps, user: Verified
 
 export async function getPersonalStyle(deps: PersonalStyleDeps, user: VerifiedUser, styleId: string): Promise<PersonalStyleView> {
   await assertParent(deps, user);
-  const snapshot = await styleRef(deps, styleId).get();
-  return personalStyleView(styleId, ownedOrNotFound(user, snapshot.data()));
+  const [snapshot, books] = await Promise.all([styleRef(deps, styleId).get(), booksByStyle(deps, user.uid)]);
+  return personalStyleView(styleId, ownedOrNotFound(user, snapshot.data()), books.get(styleId) ?? []);
 }
 
 /** One picture's file, for its owner only. */

@@ -21,11 +21,11 @@ import type {
   CreateOrderRequest,
   CreateStoryRequest,
   CreationModeView,
-  ImageStyle,
   LibrarySummary,
   OrderSettings,
   OrderStatus,
   OrderView,
+  BookStyleList,
   HeldPersonalStyleView,
   PersonalImageRights,
   PersonalStyleReviewInput,
@@ -174,8 +174,8 @@ function catalogApi(t: Transport) {
     /** The Forms a finished Story can become (live output types). */
     outputTypes: async (): Promise<StoryOutputType[]> =>
       (await t.raw<{ ok: boolean; outputTypes?: StoryOutputType[] }>('GET', '/storyOutputTypes')).outputTypes ?? [],
-    /** The art Styles a Book can be drawn in (preferred first). */
-    imageStyles: async (): Promise<ImageStyle[]> => (await t.raw<{ ok: boolean; imageStyles?: ImageStyle[] }>('GET', '/imageStyles')).imageStyles ?? [],
+    /** The Styles a child can choose for a Book: the family's own first, then curated, filtered to the child's age. */
+    bookStyles: (childId?: string | null) => t.call<BookStyleList>('GET', `/book-styles${query({ childId: childId ?? null })}`),
     /**
      * Writers and admins: change the authored configuration (story types and phases, prompt configs,
      * output types, print layouts; print products and story generators are admin only). The server
