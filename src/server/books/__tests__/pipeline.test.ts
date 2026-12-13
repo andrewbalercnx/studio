@@ -591,3 +591,69 @@ describe('TEST_MODE', () => {
     expect(sheets.every((s) => s.imageUrl === TEST_MODE_IMAGE_DATA_URL)).toBe(true);
   });
 });
+
+describe('personal Styles (ps_…)', () => {
+  const readyStyle = (ownerUid: string, extra: Record<string, unknown> = {}) => ({
+    ownerUid,
+    name: 'Our crayons',
+    status: 'ready',
+    stylePrompt: 'thick wax crayon on rough paper',
+    sampleImageUrl: null,
+    images: [
+      {
+        id: 'i1',
+        url: 'gs://bucket/users/p1/styles/ps_mine/i1.png',
+        storagePath: 'users/p1/styles/ps_mine/i1.png',
+        source: { sourceUrl: null, licence: 'own-work', rightsHolder: null, attribution: null, notes: null },
+        attestation: { textVersion: 'ps-attest-v0-draft', origin: 'made-it', uid: ownerUid },
+      },
+    ],
+    ...extra,
+  });
+
+  it("draws a family's Book from its own ready Style and its references", async () => {
+    await bench.db.collection('personalStyles').doc('ps_mine').set(readyStyle('p1'));
+    const result = await makeBook({ styleId: 'ps_mine' });
+    expect((await books.using(bench.db).require(result.bookId)).status).toBe('ready');
+    expect(bench.fetched).toContain('gs://bucket/users/p1/styles/ps_mine/i1.png');
+    expect(bench.fetched).not.toContain('https://img.test/style-1.png');
+  });
+
+  it("refuses another family's Style as not found, even for an admin acting for this family", async () => {
+    await bench.db.collection('personalStyles').doc('ps_theirs').set(readyStyle('p2'));
+    await expect(createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'ps_theirs' })).rejects.toMatchObject({ status: 404, code: 'STYLE_NOT_FOUND' });
+    await expect(createBook(bench.services, user('a1', { isAdmin: true }), { storyId: 's1', formId: 'picture', styleId: 'ps_theirs' })).rejects.toMatchObject({ code: 'STYLE_NOT_FOUND' });
+    expect(await ledgerUsed('p1')).toBe(0);
+  });
+
+  it('refuses a Style that is not ready, suspended or deleted, with the reason', async () => {
+    const cases: Array<[Record<string, unknown>, string, number]> = [
+      [{ status: 'checking' }, 'STYLE_NOT_READY', 409],
+      [{ status: 'ready', stylePrompt: null }, 'STYLE_NOT_READY', 409],
+      [{ status: 'suspended' }, 'STYLE_SUSPENDED', 409],
+      [{ status: 'deleted' }, 'STYLE_DELETED', 409],
+      [{ status: 'rejected' }, 'STYLE_NOT_FOUND', 404],
+    ];
+    for (const [extra, code, status] of cases) {
+      await bench.db.collection('personalStyles').doc('ps_mine').set(readyStyle('p1', extra));
+      await expect(createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'ps_mine' })).rejects.toMatchObject({ code, status });
+    }
+    expect(await ledgerUsed('p1')).toBe(0);
+  });
+
+  it('stops drawing when the Style is suspended after the Book was made, and refuses a page retry', async () => {
+    await bench.db.collection('personalStyles').doc('ps_mine').set(readyStyle('p1'));
+    const result = await createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'ps_mine' });
+    await bench.db.collection('personalStyles').doc('ps_mine').set(readyStyle('p1', { status: 'suspended' }));
+    await bench.drain();
+    const failed = (await jobsOfKind('book.castSheet')).filter((job) => job.status === 'failed');
+    expect(failed.length).toBeGreaterThan(0);
+    expect(failed[0].error).toMatchObject({ code: 'STYLE_SUSPENDED' });
+    await expect(retryPage(bench.services, p1, result.bookId, 3)).rejects.toMatchObject({ code: 'STYLE_SUSPENDED' });
+  });
+
+  it('never resolves a curated id to a personal Style, or a ps_ id to a curated one', async () => {
+    await bench.db.collection('imageStyles').doc('ps_fake').set({ title: 'Planted', stylePrompt: 'x' });
+    await expect(createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'ps_fake' })).rejects.toMatchObject({ code: 'STYLE_NOT_FOUND' });
+  });
+});

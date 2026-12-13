@@ -36,6 +36,13 @@ service firebase.storage {
       allow write: if false;
     }
 
+    // Personal Style reference pictures: written by the personal-style routes
+    // (Admin SDK) only, stored without download tokens; the owner may read them.
+    match /users/{parentUid}/styles/{styleId}/{fileName} {
+      allow read: if isAdmin() || (isAuthenticated() && request.auth.uid == parentUid);
+      allow write: if false;
+    }
+
     // Story assets - owner or admin
     match /stories/{storyId}/{restOfPath=**} {
       allow read: if isAdmin() || storyOwnedByParent(storyId);

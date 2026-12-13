@@ -61,9 +61,11 @@ filter from refusing everything.
    `suspended`, `deleted`), `stylePrompt` (generated, Sprint 3), `sampleImageUrl`,
    `ageFrom`/`ageTo` (optional, parent-set), `images[]` (same shape as
    `imageStyles.exampleImages`, max 5) where each image carries:
-   - `source` – the PR 97 record, with `licence` limited to `own-work`, `licensed`,
-     `public-domain`, `permission` (new value); `unknown` and `all-rights-reserved` refused;
-   - `attestation { textVersion, acceptedAt, uid }` – which version of the statement was ticked;
+   - `source` – the PR 97 record, with `licence` limited to `own-work`, `licensed` and
+     `public-domain`, set from the parent's answer; `unknown` and `all-rights-reserved` refused;
+   - `attestation { textVersion, origin, acceptedAt, uid }` – which version of the statement was
+     ticked, and the parent's answer (`made-it`, `permission`, `bought-licence`, `out-of-copyright`),
+     so the shared licence list needs no new value;
    - `check { verdict, reasons[], model, checkedAt }` – Sprint 3.
 2. Storage path `users/{uid}/styles/{styleId}/{imageId}`, owner-read, server-write (same rule
    shape as the child photos). Files are never given public download tokens.
@@ -74,6 +76,11 @@ filter from refusing everything.
 4. `POST /api/books` checks the Style's owner against the Book's owner.
 5. Firestore and Storage rules tests for cross-family reads.
 - **Exit**: rules and service tests show objective 1 at 0 leaks.
+- **Status**: built in #107. `src/server/catalog/personal-styles.ts`; `checkStyle` in
+  `styles.ts` used by Book create, page retry, cast sheets and page art; `gs://` references read by
+  `fetchImageAsDataUri`; rules and tests (8 rule checks, 5 pipeline cases, 5 unit cases).
+  Correction to Sprint 5 item 3: print copies are drawn from the Book's own pictures, not the
+  references, so a deleted Style does not stop a change of print template; only page redraws.
 
 ## Sprint 2 – the parent's upload flow and consent (objective 2)
 
@@ -131,10 +138,10 @@ filter from refusing everything.
    orders using it are refused; the parent gets the Sprint 0 notice. Unsuspend or delete after
    review. Every action is logged with who, when and why.
 3. Parent **delete**: original files removed from Storage at once and the Style marked
-   `deleted`. Books already made keep their pictures and can still be read and printed in their
-   current template; redrawing a page or changing template is refused, because that needs the
-   references we deleted. That is the cost of deleting the originals, and the right one: keeping
-   them after the parent asked us not to is worse.
+   `deleted`. Books already made keep their pictures and can still be read and printed, in any
+   template (print copies are made from the Book's own pictures). Redrawing a page is refused,
+   because that needs the references we deleted. That is the cost of deleting the originals, and
+   the right one: keeping them after the parent asked us not to is worse.
 4. Account deletion removes personal Styles with the rest of the family's data. The attestation
    record (who said what, when, no image) is kept for the evidence period the solicitor sets.
 5. SYSTEM_DESIGN.md section on personal Styles; CHANGES.md per PR.

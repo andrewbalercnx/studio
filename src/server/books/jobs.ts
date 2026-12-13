@@ -30,7 +30,7 @@ import { TEST_MODE_AUDIO_DATA_URL, TEST_MODE_IMAGE_DATA_URL } from '@/lib/test-m
 import { DEFAULT_TTS_VOICE, getModelCapabilities } from '@/lib/tts-config';
 import { DEFAULT_PAGINATION_PROMPT } from '@/lib/types';
 import { NoImageReturnedError } from '../ai/harness';
-import { artAspectRatio, loadForm, loadLayout, loadStyle, styleExamplesFor, styleReferencesFor } from '../catalog';
+import { artAspectRatio, checkStyle, loadForm, loadLayout, styleExamplesFor, styleReferencesFor, type Style } from '../catalog';
 import { imagePromptConfig, paginationPromptConfig } from '../config/definitions';
 import { bookPages, books, castSheets, manuscriptPages, manuscripts } from '../data/repositories';
 import type { WithId } from '../data/repository';
@@ -164,6 +164,17 @@ async function storeImage(
   const { contentType, data } = await decodeMedia(mediaUrl);
   const stored = await deps.blobs.save(`${path}.${extensionFor(contentType)}`, data, contentType, metadata);
   return stored.url;
+}
+
+/**
+ * The Book's Style, checked against the Book's owner: a personal Style that was
+ * suspended or deleted after the Book was made stops here, at every drawing step.
+ */
+async function requireStyle(db: Firestore, book: { styleId: string; ownerUid: string }): Promise<Style> {
+  const checked = await checkStyle(db, book.styleId, book.ownerUid);
+  if (checked.ok) return checked.style;
+  const code = checked.code === 'STYLE_NOT_FOUND' ? 'STYLE_MISSING' : checked.code;
+  throw new JobFailure(code, `Style ${book.styleId} cannot be used (${checked.code})`, { retryable: false });
 }
 
 function heroOf(cast: Cast): CastEntry | undefined {
@@ -552,8 +563,7 @@ function castSheetHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['r
     if (deps.testMode()) {
       imageUrl = TEST_MODE_IMAGE_DATA_URL;
     } else {
-      const style = await loadStyle(ctx.db, book.styleId);
-      if (!style) throw new JobFailure('STYLE_MISSING', `Style ${book.styleId} not found`, { retryable: false });
+      const style = await requireStyle(ctx.db, book);
       const styleImages = await imageParts(deps, styleExamplesFor(style));
       const references = await imageParts(deps, castSheetReferences(member));
       const text = buildCastSheetPrompt({
@@ -724,11 +734,10 @@ function pageArtHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['run
       const manuscript = await manuscripts.using(ctx.db).require(book.manuscriptId);
       const scene = await sceneFor(ctx.db, page, manuscript);
       const [style, story, globalPrompt] = await Promise.all([
-        loadStyle(ctx.db, book.styleId),
+        requireStyle(ctx.db, book),
         loadStorySource(ctx.db, book.storyId),
         deps.config.get(imagePromptConfig),
       ]);
-      if (!style) throw new JobFailure('STYLE_MISSING', `Style ${book.styleId} not found`, { retryable: false });
       const cast = await loadCast(ctx.db, story, deps.now());
       const hero = heroOf(cast);
       const level = artLevelForAttempt(ctx.job.attempt);
