@@ -96,11 +96,22 @@ You will be given a DRAFT STORY TEXT that was assembled from story beats. Your j
 const CHOSEN_ENDING_RULE = 'Keep the ending the child chose (THE CHOSEN ENDING below, also the last part of the draft): everything that happens in it still happens, in the same way, with nothing added or left out. Polish its wording like the rest: the same tense as the story, and the same reading level.';
 
 /**
- * A typed ending is the child's words, not an ending the model wrote. Sprint 5
- * ledger re-test: "yes" typed at the endings became the whole ending, and the
- * story stopped at the open treasure chest with nobody home.
+ * A typed ending is the child's words, not an ending. Sprint 5: "yes" typed at
+ * the endings became the whole ending. Asked of the compile, a typed ending
+ * still left clues unexplained (12-13: "the horse dies" closed two of four), so
+ * the endings writer turns the child's words into one ending under the story
+ * type's ending instructions and the ledger, and the compile keeps it like a
+ * chosen one.
  */
-export const OWN_ENDING_RULE = "The child typed their own ending (THE CHILD'S OWN ENDING below, also the last part of the draft). Make what they asked for happen as the ending, within the story rules. If their words are too short to be an ending (\"yes\", \"ok\", \"the end\"), finish the story briefly in its own spirit. Either way the story ends properly: every open thread in the ledger is closed and everyone is safely where they belong.";
+export const OWN_ENDING_RULE = "The child typed their own ending instead of picking one (their words are the last message). Write ONE ending, not three, that makes what they asked for happen, within the story rules. If their words are too short to be an ending (\"yes\", \"ok\", \"the end\"), write the ending that best fits the story so far. It follows every ending instruction and ledger rule above: each open thread closed plainly, and everyone safely where they belong.";
+
+const ownEndingSchema = z.object({ text: z.string().min(1).describe('The one ending, written as the instructions ask for each ending') });
+
+/**
+ * Paragraphs follow the draft's parts. Asked only not to run the story into one
+ * paragraph, a polish for a 7-year-old (12-13) put every sentence on its own (36).
+ */
+const PARAGRAPH_RULE = 'Keep the paragraphs of the draft: one paragraph for each part of the draft (they are separated by blank lines), as in the draft. Never run the whole story into one paragraph, and never split a part into one-sentence paragraphs.';
 
 const TOKEN_KEEP_RULE = `**Character References (overrides anything above):**
 Keep every character token such as ${castToken('abc123')} exactly as written in the draft. Do not replace tokens with names, and refer to every character listed below only by their token.`;
@@ -428,7 +439,8 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     }
   }
 
-  async function endings(ctx: StoryContext, type: StoryTypeConfig, childWords: string, addCast: NewCastMember[]): Promise<Turn> {
+  /** The story so far as a conversation (beats and the child's answers), ending with `childWords`. */
+  function endingMessages(ctx: StoryContext, childWords: string): MessageData[] {
     const messages: MessageData[] = [];
     const beatIndexes = new Set((ctx.modeState.beatTurnIndexes as number[] | undefined) ?? []);
     for (const turn of ctx.turns) {
@@ -436,6 +448,11 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
       else if (turn.kind === 'input' && messages.length > 0) messages.push({ role: 'user', content: [{ text: turnWords(turn) }] });
     }
     messages.push({ role: 'user', content: [{ text: childWords }] });
+    return messages;
+  }
+
+  async function endings(ctx: StoryContext, type: StoryTypeConfig, childWords: string, addCast: NewCastMember[]): Promise<Turn> {
+    const messages = endingMessages(ctx, childWords);
     const ledger = ledgerOf(ctx.modeState);
     const write = async (extraRule: string | null) => {
       const output = await generate(deps, ctx, {
@@ -470,6 +487,28 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
   }
 
   /**
+   * The child's typed ending, written as one ending by the endings writer. A
+   * failure keeps the child's words as the ending, as before this call existed.
+   */
+  async function ownEnding(ctx: StoryContext, type: StoryTypeConfig, words: string): Promise<string> {
+    try {
+      const output = await generate(deps, ctx, {
+        flowName: 'adventure.ownEnding',
+        system: `${buildEndingPrompt(ctx, type)}\n\n${toCastTokenPrompt(ledgerEndingSection(ledgerOf(ctx.modeState)))}\n${OWN_ENDING_RULE}`,
+        messages: endingMessages(ctx, words),
+        schema: ownEndingSchema,
+        temperature: type.promptConfig?.model?.temperature ?? 0.4,
+        maxOutputTokens: type.promptConfig?.model?.maxOutputTokens ?? 2000,
+        fixture: () => ({ text: words }),
+      });
+      return normalizeText(ctx, output.text);
+    } catch (error) {
+      console.warn('[creation] adventure.ownEnding kept the child\'s words', (error as Error)?.message ?? error);
+      return words;
+    }
+  }
+
+  /**
    * Which endings bring in someone the story never showed. A failed check finds
    * nobody: the endings prompt already forbids newcomers, so this is a second net.
    */
@@ -492,9 +531,7 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     }
   }
 
-  /** `typed`: the ending is the child's own words, not one of the offered endings. */
-  async function compile(ctx: StoryContext, type: StoryTypeConfig, endingText: string, typed = false): Promise<Done> {
-    const endingRule = typed ? OWN_ENDING_RULE : CHOSEN_ENDING_RULE;
+  async function compile(ctx: StoryContext, type: StoryTypeConfig, endingText: string): Promise<Done> {
     const draft = [...beatTurns(ctx).map((t) => t.prompt ?? ''), endingText].filter((p) => p.trim()).join('\n\n');
     const config = await deps.config.get(compilePromptConfig);
     const instructions = config.enabled && config.compilePrompt.trim() ? config.compilePrompt : DEFAULT_COMPILE_INSTRUCTIONS;
@@ -507,8 +544,8 @@ ${TOKEN_KEEP_RULE}
 
 **Reader and rules (override anything above):**
 - The main child is ${ageWords(ctx.childAge)}.
-- ${endingRule}
-- Keep the paragraphs: a blank line between the parts of the draft, as in the draft. Never run the whole story into one paragraph.
+- ${CHOSEN_ENDING_RULE}
+- ${PARAGRAPH_RULE}
 ${storyRules(ctx).split('\n').slice(1).join('\n')}
 
 ${toCastTokenPrompt(ledgerCompileSection(ledgerOf(ctx.modeState)))}
@@ -523,7 +560,7 @@ ${reference}
 **DRAFT STORY TEXT TO POLISH:**
 ${draft}
 
-**${typed ? "THE CHILD'S OWN ENDING (their words, verbatim)" : 'THE CHOSEN ENDING (keep every event; polish the wording)'}:**
+**THE CHOSEN ENDING (keep every event; polish the wording):**
 ${endingText}
 
 **OUTPUT FORMAT — STRICT:**
@@ -598,7 +635,7 @@ Your entire response must be a single raw JSON object. No markdown. No code fenc
         ctx.modeState.lastInputTyped = true;
         if (phase === 'ending') {
           ctx.modeState.selectedEndingId = 'own';
-          return compile(ctx, type, words, true);
+          return compile(ctx, type, await ownEnding(ctx, type, words));
         }
         const next = ((ctx.modeState.arcStepIndex as number | undefined) ?? 0) + 1;
         if (next > arcOf(type).total - 1) return endings(ctx, type, words, []);
