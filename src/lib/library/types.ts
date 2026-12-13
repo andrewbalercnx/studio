@@ -5,4 +5,9 @@ export type LibrarySummary = {
   totals: LibraryCounts;
   /** Per child id; a child with nothing yet is absent (read it as zeros). */
   byChild: Record<string, LibraryCounts>;
+  /**
+   * The family's picture Styles, counted as `/parent/styles` lists them (not
+   * deleted); null while the `personal_styles` flag is off for the caller.
+   */
+  personalStyles: number | null;
 };

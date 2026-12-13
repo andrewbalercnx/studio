@@ -37,7 +37,6 @@ export default function StoryDetailPage({ params }: { params: Promise<{ storyId:
 
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const { createBook, pending: isCreating } = useCreateBook();
-  const { forms, styles } = useBookCatalog();
   // Books from the server pipeline for this story (status from the server).
   const { books, loading: booksLoading } = useBooks({ storyId });
   const [selectedOutputTypeId, setSelectedOutputTypeId] = useState<string>('');
@@ -45,6 +44,8 @@ export default function StoryDetailPage({ params }: { params: Promise<{ storyId:
 
   // The Story as the server renders it (names resolved, status from the server).
   const { story, loading: storyLoading, error: storyError } = useStoryView(storyId);
+  // Styles for the Story's child: their age, and the family's own first.
+  const { forms, styles } = useBookCatalog(story?.childId ?? null);
   const childName = story?.cast.find((member) => member.role === 'hero')?.displayName;
 
   const handleCreateBook = async () => {

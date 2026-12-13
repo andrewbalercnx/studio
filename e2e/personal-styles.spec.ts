@@ -1,9 +1,9 @@
 import { test, expect } from 'playwright/test';
-import { cleanupFunnelAccount, emulatorFirestore } from './helpers/emulator';
-import { passParentPinGuardIfPresent, signUpNewParent, type ParentAccount } from './helpers/flows';
+import { SEED, WIZARD_FIXTURE, cleanupFunnelAccount, emulatorFirestore, seedCatalog } from './helpers/emulator';
+import { createChildViaParentUI, lockKidsModeToChild, passParentPinGuardIfPresent, signUpNewParent, type ParentAccount } from './helpers/flows';
 
 /**
- * @personal-styles — Sprints 2 and 3 of docs/sprints/personal-styles/PLAN.md,
+ * @personal-styles — Sprints 2 to 4 of docs/sprints/personal-styles/PLAN.md,
  * with the `personal_styles` flag on (scripts/start-e2e-server.mjs).
  *
  *   name a style → "I found it online" is explained and cannot be uploaded →
@@ -12,6 +12,20 @@ import { passParentPinGuardIfPresent, signUpNewParent, type ParentAccount } from
  *   and a sample drawn (TEST_MODE passes every check) → ready → delete removes
  *   the style and its files
  */
+/** Make a style from one picture and send it for checking (TEST_MODE passes it), waiting until it is ready. */
+async function makeReadyStyle(page: import('playwright/test').Page, name: string) {
+  await page.getByPlaceholder('Name it, e.g. Our crayon drawings').fill(name);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByText('0 of 5 pictures')).toBeVisible({ timeout: 15_000 });
+  await page.locator('input[type="file"]').setInputFiles({ name: 'drawing.png', mimeType: 'image/png', buffer: PNG });
+  await page.getByLabel('I made it myself').check();
+  await page.getByLabel(/I confirm this picture is mine to use like this/).check();
+  await page.getByRole('button', { name: 'Add picture' }).click();
+  await expect(page.getByText('1 of 5 pictures')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Check and make the style' }).click();
+  await expect(page.getByText('Ready', { exact: true })).toBeVisible({ timeout: 60_000 });
+}
+
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI6QAAAABJRU5ErkJggg==', 'base64');
 
 test.describe('personal picture styles @personal-styles', () => {
@@ -79,5 +93,55 @@ test.describe('personal picture styles @personal-styles', () => {
     expect(after?.status).toBe('deleted');
     expect(after?.images[0]).toMatchObject({ url: null, attestation: { origin: 'made-it' } });
     expect(after?.sampleStoragePath).toBeNull();
+  });
+
+  test('a child chooses the family style under "Made by your family" and a book is made in it', async ({ page }) => {
+    test.setTimeout(300_000);
+    await seedCatalog();
+    account = await signUpNewParent(page, 'stylebook');
+    const childName = 'Robin Test';
+    await createChildViaParentUI(page, account, childName);
+
+    // ── 1. The parent makes a ready style; the console counts it and links to the list ──
+    await page.goto('/parent/styles');
+    await passParentPinGuardIfPresent(page, account.pin, page.getByRole('heading', { name: 'Your picture styles' }));
+    await makeReadyStyle(page, 'Robin crayons');
+    await page.goto('/parent');
+    await passParentPinGuardIfPresent(page, account.pin, page.getByText('Who is playing?'));
+    const countLink = page.getByRole('link', { name: /1 picture style of your own/ });
+    await expect(countLink).toBeVisible({ timeout: 15_000 });
+    await expect(countLink).toHaveAttribute('href', '/parent/styles');
+
+    // ── 2. Kids mode: play the wizard to a finished story ──
+    await lockKidsModeToChild(page, childName);
+    await page.getByText('Create New Story').click();
+    await page.getByTestId('mode-card').filter({ hasText: SEED.generatorName }).click();
+    await page.waitForURL(/\/kids\/create\/st_[0-9a-f]+$/, { timeout: 30_000 });
+    for (let q = 0; q < WIZARD_FIXTURE.questions.length; q++) {
+      await expect(page.getByTestId('story-prompt')).toHaveText(WIZARD_FIXTURE.questions[q], { timeout: 30_000 });
+      await page.getByTestId('story-option').first().click();
+    }
+
+    // ── 3. The chooser: family style first, under its own heading; the curated ones after ──
+    await expect(page.getByRole('heading', { name: 'Choose Your Book Type' })).toBeVisible({ timeout: 60_000 });
+    await page.getByText(SEED.outputTypeLabel).click();
+    await expect(page.getByRole('heading', { name: 'Made by your family' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'More art styles' })).toBeVisible();
+    await expect(page.getByText(SEED.imageStyleTitle)).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Robin crayons' })).toBeVisible({ timeout: 15_000 });
+    await page.getByText('Robin crayons').click();
+
+    // ── 4. The Book is made in the family style ──
+    await page.waitForURL(/\/kids\/book\/bk_[0-9a-f]+$/, { timeout: 30_000 });
+    await expect(page.getByTestId('book-reader')).toBeVisible({ timeout: 90_000 });
+    const bookId = page.url().split('/').pop()!;
+    const book = (await emulatorFirestore().collection('books').doc(bookId).get()).data();
+    expect(book?.styleId).toMatch(/^ps_/);
+
+    // ── 5. The parent sees the book listed under the style, linking to it ──
+    await page.goto('/parent/styles');
+    await passParentPinGuardIfPresent(page, account.pin, page.getByRole('heading', { name: 'Your picture styles' }));
+    await expect(page.getByText('1 book made in this style')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('link', { name: `${WIZARD_FIXTURE.title(childName)} →`, exact: true })).toHaveAttribute('href', `/parent/books/${bookId}`);
   });
 });

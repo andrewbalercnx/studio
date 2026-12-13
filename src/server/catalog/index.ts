@@ -6,3 +6,4 @@ export * from './forms';
 export * from './styles';
 export * from './layouts';
 export * from './personal-styles';
+export * from './book-styles';

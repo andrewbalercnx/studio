@@ -4,13 +4,18 @@
 import { useParentGuard } from '@/hooks/use-parent-guard';
 import { useUser } from '@/firebase/auth/use-user';
 import { useAppContext } from '@/hooks/use-app-context';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { syncPersonaCookie } from '@/lib/persona-client';
 import { LoaderCircle } from 'lucide-react';
 
 export function ParentGuard({ children }: { children: ReactNode }) {
   const { isParentGuardValidated, isGuardHydrated, showPinModal } = useParentGuard();
   const { user, loading: userLoading } = useUser();
   const { roleMode } = useAppContext();
+  // The parent console is parent use, even on a device locked to a child in kids
+  // mode: clear the child persona cookie before any parent page sends a request,
+  // or parent-only routes refuse it as the child. Kids mode sets it again.
+  const [personaCleared, setPersonaCleared] = useState(false);
 
   useEffect(() => {
     // Only trigger the PIN modal once the user is loaded AND the persisted
@@ -20,6 +25,17 @@ export function ParentGuard({ children }: { children: ReactNode }) {
       showPinModal();
     }
   }, [isParentGuardValidated, isGuardHydrated, showPinModal, userLoading, user]);
+
+  useEffect(() => {
+    if (!user || !isParentGuardValidated || personaCleared) return;
+    let live = true;
+    void syncPersonaCookie(user, null).then(() => {
+      if (live) setPersonaCleared(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [user, isParentGuardValidated, personaCleared]);
 
   // Show loading state while user is being loaded
   if (userLoading) {
@@ -45,7 +61,7 @@ export function ParentGuard({ children }: { children: ReactNode }) {
   }
 
   // Show waiting state while PIN modal is being shown
-  if (!isParentGuardValidated) {
+  if (!isParentGuardValidated || !personaCleared) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="text-center p-8">

@@ -3,7 +3,7 @@ import { createStoryPicClient, StoryPicApiError, type StoryPicClient, type Creat
 import { useAuth } from './AuthContext';
 
 // API base URL - use your deployed backend
-const API_BASE_URL = 'https://storypic.rcnx.io';
+export const API_BASE_URL = 'https://storypic.rcnx.io';
 
 // The app is API-only and uses the same client and types as the web app
 // (`@storypic/api-client`, Phase 6.1).

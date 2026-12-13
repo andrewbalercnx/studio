@@ -17,6 +17,8 @@ import {
  *  2. Persona cookie — locking the kids PWA to a child sets the signed
  *     httpOnly `storypic.persona` cookie that the generation chokepoints
  *     enforce server-side.
+ *  3. The parent console clears that cookie (it is parent use, even on a
+ *     device locked to a child), and kids mode sets it again on return.
  */
 
 const PERSONA_COOKIE_NAME = 'storypic.persona';
@@ -68,5 +70,22 @@ test.describe('PIN guard grace + persona cookie', () => {
     expect(cookie?.httpOnly).toBe(true);
     // Signed format: payload.signature
     expect(cookie?.value).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+  });
+
+  test('the parent console clears the persona cookie and kids mode sets it again', async ({ page, context }) => {
+    account = await signUpNewParent(page, 'persona-parent');
+    await createChildViaParentUI(page, account, 'Return Kid');
+    await lockKidsModeToChild(page, 'Return Kid');
+    const personaCookie = async () =>
+      (await context.cookies()).find((c) => c.name === PERSONA_COOKIE_NAME)?.value ?? '';
+    await expect.poll(personaCookie, { timeout: 15_000 }).not.toBe('');
+
+    await page.goto('/parent/children');
+    await passParentPinGuardIfPresent(page, account.pin, page.getByRole('button', { name: /add new child/i }));
+    await expect.poll(personaCookie, { timeout: 15_000 }).toBe('');
+
+    await page.goto('/kids');
+    await expect(page.getByText('Welcome back')).toBeVisible({ timeout: 30_000 });
+    await expect.poll(personaCookie, { timeout: 15_000 }).not.toBe('');
   });
 });

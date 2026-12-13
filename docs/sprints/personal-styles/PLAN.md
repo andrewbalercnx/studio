@@ -145,6 +145,13 @@ filter from refusing everything.
    each Style shows its status and the Books made with it.
 4. e2e: parent uploads, Style becomes ready (test mode), child picks it, Book is made.
 - **Exit**: Playwright run green; a second family cannot see the first family's Style.
+- **Status**: built in #113. The list is a new `GET /api/book-styles?childId=` rather than a change to
+  `GET /api/imageStyles`, which returns whole Style documents (reference URLs included) that the admin
+  pages depend on; api-client `catalog.bookStyles` replaces `catalog.imageStyles`. Personal samples are
+  served through `GET /api/book-styles/{id}/sample` (no public URL). The e2e found that a parent coming
+  back from kids mode was refused on `/parent/styles` as the child, because the persona cookie stayed
+  set; the parent console now clears it and kids mode sets it again. Playwright: the personal-styles and
+  pin-guard specs pass; another family never sees a Style (unit tests on the list and the sample route).
 
 ## Sprint 5 – takedown, deletion and audit (objectives 4, 5)
 
