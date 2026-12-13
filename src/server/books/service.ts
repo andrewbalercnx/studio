@@ -5,7 +5,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
-import { layoutSupports, loadForm, loadLayout, loadStyle, readerShape, resolveManuscriptShape, type Form, type Layout, type ManuscriptShape } from '../catalog';
+import { checkStyle, layoutSupports, loadForm, loadLayout, readerShape, resolveManuscriptShape, type Form, type Layout, type ManuscriptShape } from '../catalog';
 import { ageInYears } from '../creation/context';
 import { bookPages, books, castSheets, manuscripts } from '../data/repositories';
 import type { WithId } from '../data/repository';
@@ -225,6 +225,23 @@ export function bookPagePlan(storyPages: number): Array<{ pageNumber: number; ki
   return pages;
 }
 
+/** The Style, or the error a client can act on: not found (also another family's), not ready, suspended, deleted. */
+async function requireUsableStyle(db: Firestore, styleId: string, ownerUid: string) {
+  const checked = await checkStyle(db, styleId, ownerUid);
+  if (checked.ok) return checked.style;
+  const details = { styleId };
+  switch (checked.code) {
+    case 'STYLE_NOT_READY':
+      throw new ConflictError('This picture style is not ready yet', { code: checked.code, details });
+    case 'STYLE_SUSPENDED':
+      throw new ConflictError('This picture style has been paused', { code: checked.code, details });
+    case 'STYLE_DELETED':
+      throw new ConflictError('This picture style was deleted', { code: checked.code, details });
+    default:
+      throw new NotFoundError('Style not found', { code: 'STYLE_NOT_FOUND', details });
+  }
+}
+
 export async function createBook(deps: BookServiceDeps, user: VerifiedUser, body: CreateBookInput): Promise<CreateBookResult> {
   const { db } = deps;
   const now = deps.now ?? (() => new Date());
@@ -254,8 +271,8 @@ export async function createBook(deps: BookServiceDeps, user: VerifiedUser, body
     throw new BadRequestError('Give a manuscriptId, or a storyId and formId', { code: 'INVALID_BODY' });
   }
 
-  const style = await loadStyle(db, body.styleId);
-  if (!style) throw new NotFoundError('Style not found', { code: 'STYLE_NOT_FOUND', details: { styleId: body.styleId } });
+  // A personal Style is usable only by its own family: checked against the Book's owner, not the caller (an admin may act for a family).
+  const style = await requireUsableStyle(db, body.styleId, story.ownerUid);
   if (layout) {
     const supported = layoutSupports(layout, shape.length, shape.density);
     if (!supported.ok) throw new BadRequestError(supported.reason, { code: 'LAYOUT_INCOMPATIBLE' });
@@ -341,6 +358,8 @@ export async function retryPage(
   const { db } = deps;
   const bookRepo = books.using(db);
   const owned = await loadOwned(user, bookRepo, bookId);
+  // Redrawing needs the Style's references: refuse early with the reason rather than queue a job that fails.
+  await requireUsableStyle(db, owned.styleId, owned.ownerUid);
   const pageRepo = bookPages.using(db).of(bookId);
 
   const outcome = await db.runTransaction(async (tx) => {

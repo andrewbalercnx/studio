@@ -58,6 +58,7 @@ export type FetchImage = (url: string) => Promise<string | null>;
 export const fetchImageAsDataUri: FetchImage = async (url) => {
   if (!url) return null;
   if (url.startsWith('data:')) return url;
+  if (url.startsWith('gs://')) return readStorageAsDataUri(url);
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
     if (!response.ok) {
@@ -72,6 +73,31 @@ export const fetchImageAsDataUri: FetchImage = async (url) => {
     return null;
   }
 };
+
+/**
+ * Read a `gs://bucket/path` file through the Admin SDK. Personal Style
+ * references are stored without download tokens, so this is the only way
+ * they are read; a bucket other than the app's own is refused.
+ */
+async function readStorageAsDataUri(url: string): Promise<string | null> {
+  const match = /^gs:\/\/([^/]+)\/(.+)$/.exec(url);
+  if (!match) return null;
+  try {
+    const { getStoryBucket } = await import('@/firebase/admin/storage');
+    const bucket = await getStoryBucket();
+    if (bucket.name !== match[1]) {
+      console.warn('[books/media] Refused a reference image from another bucket');
+      return null;
+    }
+    const file = bucket.file(match[2]);
+    const [[data], [metadata]] = await Promise.all([file.download(), file.getMetadata()]);
+    const contentType = (typeof metadata.contentType === 'string' && metadata.contentType) || sniffImageType(data) || 'image/jpeg';
+    return `data:${contentType};base64,${data.toString('base64')}`;
+  } catch (error) {
+    console.warn('[books/media] Failed to read reference image from Storage', (error as Error)?.message ?? error);
+    return null;
+  }
+}
 
 function sniffImageType(buffer: Buffer): string | null {
   if (buffer.length > 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return 'image/png';

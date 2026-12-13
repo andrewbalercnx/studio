@@ -18,6 +18,29 @@
 
 ### 2026-12-13
 
+#### `#107` - Personal styles Sprint 1: schema, private storage, owner-only Style reads
+
+**Type**: Feature (dark, behind `personal_styles`)
+
+**Summary**: The server model for a family's own picture Style. Personal Styles live in a new
+`personalStyles` collection (ids `ps_…`), never in `imageStyles`, which every user can read. One
+gate, `checkStyle`, now serves every Book path, so a personal Style is used only by its own family,
+only while `ready`, and a suspended or deleted one stops new Books, page retries, cast sheets and page
+art at once. No route writes personal Styles yet (Sprint 2), so nothing changes for users.
+
+**Changes**:
+- `src/server/catalog/personal-styles.ts` (new): shape, statuses, the parent's rights answer and
+  statement version (`personalImageRightsInputSchema`, `rightsRecordFor`), read and refusal rules.
+- `src/server/catalog/styles.ts`: `Style.kind`; `checkStyle(db, styleId, ownerUid)`; `loadStyle` takes
+  the owner.
+- `src/server/books/service.ts`: `createBook` and `retryPage` check the Style against the Book's
+  owner; 409 `STYLE_NOT_READY` / `STYLE_SUSPENDED` / `STYLE_DELETED`.
+- `src/server/books/jobs.ts`: cast sheet and page art jobs fail with the Style's refusal code.
+- `src/server/books/media.ts`: `gs://` references read through the Admin SDK, own bucket only.
+- `firestore.rules`, `storage.rules`: owner-read, no client writes; 8 new rule checks.
+- Tests: `personal-styles.test.ts` (new), 5 pipeline cases.
+- Docs: SCHEMA.md, API.md, SYSTEM_DESIGN.md (§6 "Personal Styles"), the sprint plan.
+
 #### `#105` - Harvester picks up categories added after its first run
 
 **Type**: Tooling fix
