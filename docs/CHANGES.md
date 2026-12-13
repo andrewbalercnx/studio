@@ -18,6 +18,26 @@
 
 ### 2026-12-13
 
+#### `#109` - Personal styles Sprint 2: the parent's upload page and routes
+
+**Type**: Feature (dark, behind `personal_styles`)
+
+**Summary**: A parent can name a picture Style and add up to five of their own pictures to it. For
+each one they answer "Where is this picture from?" and tick the upload statement. "I found it online" is
+explained and refused. Each picture is stored privately with the answer, the statement version and
+who ticked it. Parents can remove pictures and delete a Style: the files go at once, and the record of
+what was said is kept. Child mode is refused. Styles stay drafts until Sprint 3 checks them.
+
+**Changes**:
+- `src/server/personal-styles/` (new): service (list, get, create with the family limit of 3 in one
+  transaction, rename, add and remove pictures, read a picture, delete) and a token-less file store.
+- `src/app/api/personal-styles/**` (new routes); `src/app/parent/styles/page.tsx` (new page); parent
+  console nav shows it while the flag is on.
+- `packages/shared-types` and `packages/api-client`: `PersonalStyleView`, `api.personalStyles`.
+- Tests: service (10); e2e `e2e/personal-styles.spec.ts`, with the flag on in the e2e server only;
+  regression tests `API_PERSONAL_STYLES`, `API_PERSONAL_STYLE_RIGHTS`.
+- Docs: API.md (Personal Style Routes), SCHEMA.md, SYSTEM_DESIGN.md, the sprint plan.
+
 #### `#107` - Personal styles Sprint 1: schema, private storage, owner-only Style reads
 
 **Type**: Feature (dark, behind `personal_styles`)
