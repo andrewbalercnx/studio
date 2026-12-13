@@ -22,6 +22,9 @@ export const AI_PURPOSES = [
   'book.castSheet',
   'book.pageArt',
   'book.printArt',
+  'personalStyle.check',
+  'personalStyle.describe',
+  'personalStyle.sample',
   'narration',
 ] as const;
 export type AIPurpose = (typeof AI_PURPOSES)[number];
@@ -41,6 +44,9 @@ export const AI_PURPOSE_KIND: Record<AIPurpose, AIPurposeKind> = {
   'book.castSheet': 'image',
   'book.pageArt': 'image',
   'book.printArt': 'image',
+  'personalStyle.check': 'text',
+  'personalStyle.describe': 'text',
+  'personalStyle.sample': 'image',
   narration: 'tts',
 };
 
@@ -70,6 +76,11 @@ export const DEFAULT_AI_MODELS: Record<AIPurpose, string> = {
   'book.castSheet': 'googleai/gemini-3.1-flash-image',
   'book.pageArt': 'googleai/gemini-3.1-flash-image',
   'book.printArt': 'googleai/gemini-3.1-flash-image',
+  // Personal Styles (docs/sprints/personal-styles/PLAN.md): a vision check of each upload, a
+  // description of the look, and a sample picture.
+  'personalStyle.check': 'googleai/gemini-3.8-flash',
+  'personalStyle.describe': 'googleai/gemini-3.8-flash',
+  'personalStyle.sample': 'googleai/gemini-3.1-flash-image',
   narration: 'elevenlabs/eleven_v3',
 };
 
