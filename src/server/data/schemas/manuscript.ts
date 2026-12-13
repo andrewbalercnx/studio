@@ -6,6 +6,24 @@ export const MANUSCRIPT_STATUSES = ['draft', 'paginating', 'ready', 'failed'] as
 export const manuscriptStatusSchema = z.enum(MANUSCRIPT_STATUSES);
 export type ManuscriptStatus = z.infer<typeof manuscriptStatusSchema>;
 
+/**
+ * How a picture keeps to the rest of the book, written by the continuity pass that runs after
+ * pagination (`continuity.ts`). Every field is plain prose for the image prompt; '' = not decided.
+ */
+export const sceneContinuitySchema = z.object({
+  /** e.g. "late afternoon, the sun low over the hill"; follows the story's timeline page to page. */
+  timeOfDay: z.string().default(''),
+  /** e.g. "early autumn, golden leaves on the trees"; normally the same on every page. */
+  season: z.string().default(''),
+  /** e.g. "clear and still"; changes only where the story text changes it. */
+  weather: z.string().default(''),
+  /** Direction, colour and source of the light, matching the time of day and weather. */
+  lighting: z.string().default(''),
+  /** What this picture must keep from other pages: landmarks, viewpoint, things left behind. */
+  notes: z.string().default(''),
+});
+export type SceneContinuity = z.infer<typeof sceneContinuitySchema>;
+
 /** What a page shows; image prompts are built from `presentCast`, never by scraping text. */
 export const sceneSchema = z.object({
   /** Visual description of the setting (the same text for every page at the same `locationKey`). */
@@ -25,6 +43,8 @@ export const sceneSchema = z.object({
    * clothes they were introduced in, until the story text changes them (absent = not described).
    */
   castActions: z.array(z.object({ castId: z.string().min(1), action: z.string(), outfit: z.string().optional() })).default([]),
+  /** Time of day, season, weather, light and cross-page notes; absent on Manuscripts paginated before the pass. */
+  continuity: sceneContinuitySchema.optional(),
 });
 export type Scene = z.infer<typeof sceneSchema>;
 
@@ -54,6 +74,18 @@ export const manuscriptSchema = z.object({
   backCover: sceneSchema.nullable().default(null),
   /** castId → the outfit each character is introduced in (their cast sheet is drawn wearing it). */
   outfits: z.record(z.string(), z.string()).default({}),
+  /**
+   * The book-wide setting decided by the continuity pass: the season, how time passes, and the one
+   * canonical look of each place (locationKey → description). Null when the pass did not run or failed.
+   */
+  setting: z
+    .object({
+      season: z.string().default(''),
+      timeline: z.string().default(''),
+      locations: z.record(z.string(), z.string()).default({}),
+    })
+    .nullable()
+    .default(null),
   /** The Story's title when the Manuscript was paginated (cover text). */
   title: z.string().nullable().default(null),
   ...stampFields,

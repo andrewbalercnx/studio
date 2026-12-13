@@ -45,7 +45,7 @@ That is the only status vocabulary for work: `queued`, `running`, `succeeded`, `
 | `likeness.describe` | One Child or Character | `appearance` (from photos only) |
 | `likeness.portrait` | One Child or Character | `portrait` |
 | `story.finish` | One Story | `title`, `synopsis`; charges the story allowance |
-| `manuscript.paginate` | One Manuscript | all pages' `text` and `scene` |
+| `manuscript.paginate` | One Manuscript | all pages' `text` and `scene`, then the continuity pass's `scene.continuity` and `setting` |
 | `manuscript.narrate` | One Manuscript page | `narrationUrl` |
 | `book.castSheet` | One cast member in one Book | `castSheets/{castId}` |
 | `book.pageArt` | One Book page | `artUrl` |

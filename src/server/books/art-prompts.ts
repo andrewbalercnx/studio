@@ -126,6 +126,27 @@ function roleOf(member: CastEntry): string {
  * carries the character's role, pronouns, appearance and description, so the
  * cast is named once rather than repeated as a separate JSON block.
  */
+/**
+ * The continuity pass's notes for this picture (continuity.ts): the same place, season, weather
+ * and passage of time as the rest of the book. Empty for Manuscripts paginated before the pass.
+ */
+export function continuityBlock(scene: Scene): string {
+  const c = scene.continuity;
+  if (!c) return '';
+  const lines = [
+    c.timeOfDay ? `- Time of day: ${c.timeOfDay}` : null,
+    c.season ? `- Season: ${c.season}` : null,
+    c.weather ? `- Weather: ${c.weather}` : null,
+    c.lighting ? `- Light: ${c.lighting}` : null,
+    c.notes ? `- Keep from other pages: ${c.notes}` : null,
+  ].filter(Boolean);
+  if (lines.length === 0) return '';
+  return `SETTING CONTINUITY (this picture is one of a series; every page shows the same world):
+${lines.join('\n')}
+- Draw the Location exactly as described, with the same layout, colours and landmarks it has on every other page set there.
+Where the Atmosphere line disagrees with these, these win.`;
+}
+
 function sceneBlock(scene: Scene, present: PresentMember[], detailed: boolean): string {
   const count = present.length;
   const countWord = count === 1 ? '1 character' : `${count} characters`;
@@ -141,11 +162,12 @@ function sceneBlock(scene: Scene, present: PresentMember[], detailed: boolean): 
       return extra.length ? `${head}\n${extra.join('\n')}` : head;
     })
     .join('\n');
+  const continuity = continuityBlock(scene);
+  const setting = `Location: ${scene.location}\nAtmosphere: ${scene.mood}${continuity ? `\n\n${continuity}` : ''}`;
   if (count === 0) {
-    return `Location: ${scene.location}\nAtmosphere: ${scene.mood}\n\nNo characters appear in this illustration.`;
+    return `${setting}\n\nNo characters appear in this illustration.`;
   }
-  return `Location: ${scene.location}
-Atmosphere: ${scene.mood}
+  return `${setting}
 
 Characters in this scene (EXACTLY ${countWord} — no other people or figures):
 ${lines}
