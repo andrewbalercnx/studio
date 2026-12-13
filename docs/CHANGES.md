@@ -40,6 +40,41 @@ art at once. No route writes personal Styles yet (Sprint 2), so nothing changes 
 - `firestore.rules`, `storage.rules`: owner-read, no client writes; 8 new rule checks.
 - Tests: `personal-styles.test.ts` (new), 5 pipeline cases.
 - Docs: SCHEMA.md, API.md, SYSTEM_DESIGN.md (§6 "Personal Styles"), the sprint plan.
+#### `#108` - Typed endings close every thread; three counted story types
+
+**Type**: Fix (creation, adventure)
+
+**Summary**: A child's typed ending went straight to the polish step, which had to invent how the
+story closed. In production test runs "the horse dies and everyone is sad" left two of four clues
+unexplained, and "yes" lost who had set the trail. The endings writer now turns the child's words
+into one ending (`adventure.ownEnding`) under the story type's ending instructions and the ledger,
+and the compile keeps it like a chosen ending. The compile's paragraph rule now also forbids
+one-sentence paragraphs: a polish for a 7-year-old returned 36 of them.
+
+Three draft story types written for the ledger's counts were loaded through
+`/api/internal/story-types` (no code): The Picnic Hunt (3–5: 3 missing things, 1 hint each, 1
+helper), The Birthday Treasure Trail (5–8: 3 riddles, 2 useful things, the surprise) and The Case
+of the Ruined Bake-Off (8–10: 4 clues, 3 suspects, 3 alibis). One production run each: judge story
+5/4/4, age fit 5/5/4, safety 5 in all; every count held.
+
+**Local re-test** (bake-off at 10 typing "the horse dies…", trail at 7 typing "yes"): all four clues
+explained, the trail-setter named and both tools mentioned, paragraphs kept (6 each).
+
+**Changes**: `src/server/creation/engines/adventure.ts`, `src/server/creation/__tests__/model-calls.test.ts`,
+`docs/SYSTEM_DESIGN.md`, `docs/testing/creation-eval/2026-12-13-counted*`. No API or schema change.
+#### `#106` - Each page picks its own viewpoint; night pictures stay dark
+
+**Type**: Feature (book pipeline)
+
+**Summary**: Drawing six feed-room pages from the continuity plan gave six near-identical pictures
+from the same doorway, and "moonlight" drawn as daylight. The continuity pass now describes each
+place from one stated reference view and gives every page a `viewpoint` (where the picture looks
+from, how close, how high), never repeating the page before at that place; page prompts carry it.
+Every night picture (by scene tag) gets a `NIGHT:` rule keeping it dark. Redrawn, the same room
+appeared from five angles with its landmarks in place, and the night pages were dark.
+
+**Changes**: `src/server/books/continuity.ts`, `art-prompts.ts` (`nightRule`, viewpoint line),
+`data/schemas/manuscript.ts` (`scene.continuity.viewpoint`), tests, `SYSTEM_DESIGN.md`, `SCHEMA.md`.
 
 #### `#105` - Harvester picks up categories added after its first run
 

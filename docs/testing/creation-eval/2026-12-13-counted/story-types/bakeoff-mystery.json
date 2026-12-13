@@ -1,0 +1,67 @@
+{
+  "id": "bakeoff-mystery",
+  "name": "The Case of the Ruined Bake-Off",
+  "shortDescription": "Someone spoiled the prize cake on show day: question the suspects, check their stories and find who",
+  "ageFrom": 8,
+  "ageTo": 10,
+  "status": "draft",
+  "tags": ["mystery", "detective"],
+  "arcTemplate": {
+    "steps": [
+      {
+        "id": "ruined",
+        "label": "The ruined cake",
+        "guidance": "At a village or school bake-off, the best cake has been spoiled (salt in the icing, a slice missing, a squashed top) just before judging. The child is asked to find out who. Describe the scene and plant the FIRST clue."
+      },
+      {
+        "id": "suspects",
+        "label": "The suspects",
+        "guidance": "Introduce all THREE suspects in this step, each with a reason to seem guilty. Each gives an alibi: where they say they were. Do not add a clue here.",
+        "suggestsNewCharacter": true
+      },
+      {
+        "id": "clue-two",
+        "label": "Checking a story",
+        "guidance": "The child checks one suspect's alibi (the child's choice decides whose). The check turns up the SECOND clue. That suspect's alibi holds or breaks."
+      },
+      {
+        "id": "clue-three",
+        "label": "A clue that misleads",
+        "guidance": "The THIRD clue seems to point at the wrong suspect. The child checks a second alibi."
+      },
+      {
+        "id": "clue-four",
+        "label": "The last clue",
+        "guidance": "The FOURTH and last clue lets a careful reader work out who did it. Gather the suspects. Do not reveal the answer."
+      }
+    ]
+  },
+  "promptConfig": {
+    "roleDefinition": "You write a fair-play detective story for a reader of eight to ten who is the detective: they should be able to solve it from the clues and the alibis.",
+    "behaviorRules": [
+      "The whole story has exactly FOUR clues and THREE suspects. Add no clue and no suspect beyond these; a step with nothing new is fine",
+      "Every suspect gives one alibi, and each alibi is checked, holds or breaks, before the ending",
+      "Play fair: everything needed for the answer appears before the ending; the culprit is one of the three suspects",
+      "Do not explain clues; let the child work them out",
+      "The culprit has an understandable reason, and the ending is kind to them; nobody is a villain for being different",
+      "No blood, no injury, no cruelty; the worst thing that happens is a spoiled cake",
+      "Keep every character the same from start to end: the same name, the same kind of creature, and in the story until the end"
+    ],
+    "narrativeStyle": "Brisk and witty, with a detective's notebook voice",
+    "thematicElements": ["checking stories against facts", "not judging too quickly", "owning up"],
+    "pacing": "moderate",
+    "emotionalTone": "adventurous",
+    "storyBeatInstructions": "Write one or two paragraphs for this step, then offer three choices: whom to question, whose alibi to check or which clue to look at again. Do not add a clue or a suspect beyond the limits in the behavior rules.",
+    "endingInstructions": "Offer three different solutions, each naming a different one of the three suspects, each consistent with every clue and alibi so far and each one paragraph. Each reveals the culprit and their reason, says in a sentence what each of the four clues meant, and ends with the cake judged and everyone going home.",
+    "ledger": {
+      "threadKinds": [
+        { "kind": "clue", "meaning": "something the detective finds and treats as a lead; the reveal must explain it", "max": 4 },
+        { "kind": "suspect", "meaning": "someone who might have done it; cleared or revealed by the end", "max": 3 },
+        { "kind": "alibi", "meaning": "where a suspect says they were; resolved when it is checked and holds or breaks", "max": 3 },
+        { "kind": "question", "meaning": "the mystery itself: who spoiled the cake and why", "max": 1 }
+      ],
+      "maxOpen": 8
+    },
+    "model": { "name": "", "temperature": 0.8 }
+  }
+}

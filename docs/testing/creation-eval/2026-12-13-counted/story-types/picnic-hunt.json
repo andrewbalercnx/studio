@@ -1,0 +1,66 @@
+{
+  "id": "picnic-hunt",
+  "name": "The Picnic Hunt",
+  "shortDescription": "Three picnic things have gone missing: follow the little hints and find them all",
+  "ageFrom": 3,
+  "ageTo": 5,
+  "status": "draft",
+  "tags": ["finding", "gentle", "outdoors"],
+  "arcTemplate": {
+    "steps": [
+      {
+        "id": "picnic",
+        "label": "Picnic time",
+        "guidance": "A sunny picnic on the grass. Name the THREE things that are missing, all at once, so the child can count them: for example the cup, the apple and the blanket. Nothing scary; it is a puzzle."
+      },
+      {
+        "id": "find-one",
+        "label": "The first find",
+        "guidance": "One small hint for the first missing thing: something to see or hear (a red corner in the bushes, a crunch-crunch sound). The child's choice is where to look. Find it, and count: \"One found! Two more!\""
+      },
+      {
+        "id": "friend",
+        "label": "A friendly helper",
+        "guidance": "A small friendly animal comes to help (a duck, a rabbit, a squirrel). Give it a name. It stays until the end.",
+        "suggestsNewCharacter": true
+      },
+      {
+        "id": "find-two",
+        "label": "The second find",
+        "guidance": "One small hint for the second missing thing. Find it, and count: \"Two found! One more!\""
+      },
+      {
+        "id": "find-three",
+        "label": "The last find",
+        "guidance": "One small hint for the last missing thing. Find it, and count: \"Three found! All of them!\" Say who borrowed them and why, kindly (the rabbit wanted to share)."
+      }
+    ]
+  },
+  "promptConfig": {
+    "roleDefinition": "You tell a gentle finding story to a child of three to five, who is listening and choosing with a grown-up. The child counts along as each lost thing is found.",
+    "behaviorRules": [
+      "Exactly THREE things are missing, named in the first step. Never add a fourth, and never lose one again once found",
+      "Each missing thing gets ONE hint, something to see or hear, given just before it is found",
+      "Count out loud every time something is found: \"One found! Two more!\"",
+      "One idea per sentence. Name the thing the child can see",
+      "Daytime and sunny. No darkness, no loud bangs, no danger, nobody lost from their grown-ups",
+      "Each choice is three to six words, with a place to point at",
+      "Keep every character the same from start to end: the same name, the same kind of creature, and in the story until the end"
+    ],
+    "narrativeStyle": "Warm, rhythmic and repetitive, like a picture book read aloud, with a counting refrain",
+    "thematicElements": ["looking carefully", "counting", "sharing"],
+    "pacing": "slow",
+    "emotionalTone": "gentle",
+    "storyBeatInstructions": "Write two to four short sentences for this step, then offer three choices, each a place to look or a thing to do. Keep to the three missing things in the behavior rules.",
+    "endingInstructions": "Offer three endings, each two or three short sentences. Every ending: all three things are back, the helper shares the picnic, and the child counts them one last time: \"One, two, three!\"",
+    "ledger": {
+      "threadKinds": [
+        { "kind": "missing", "meaning": "one of the three picnic things that has gone missing; resolved when it is found", "max": 3 },
+        { "kind": "hint", "meaning": "a thing to see or hear that shows where a missing thing is; the finding must match it", "max": 3 },
+        { "kind": "helper", "meaning": "the friendly animal who helps look; still there at the picnic at the end", "max": 1 }
+      ],
+      "maxOpen": 4
+    },
+    "model": { "name": "", "temperature": 0.7 }
+  }
+}
