@@ -19,6 +19,8 @@ export const sceneContinuitySchema = z.object({
   weather: z.string().default(''),
   /** Direction, colour and source of the light, matching the time of day and weather. */
   lighting: z.string().default(''),
+  /** The emotional feel of this picture, following the book's arc, e.g. "hushed and suspenseful". */
+  feeling: z.string().default(''),
   /** What this picture must keep from other pages: landmarks, viewpoint, things left behind. */
   notes: z.string().default(''),
 });
@@ -82,6 +84,10 @@ export const manuscriptSchema = z.object({
     .object({
       season: z.string().default(''),
       timeline: z.string().default(''),
+      /** The overall feel of the pictures, e.g. "warm, cosy and gently funny". */
+      tone: z.string().default(''),
+      /** How the feel changes through the book, by page range. */
+      feelingArc: z.string().default(''),
       locations: z.record(z.string(), z.string()).default({}),
     })
     .nullable()

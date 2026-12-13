@@ -25,8 +25,10 @@
 **Summary**: Each page's picture was drawn alone from its own page's notes, so the same place changed
 look and the time, weather and season drifted between pages. A continuity pass now runs inside
 `manuscript.paginate` after the pages are fitted: one text call reads the whole book and decides one
-canonical look per place (merging duplicate location keys), the season and timeline, and for each
-page and cover the time of day, weather, light and what must carry over from other pages. Page
+canonical look per place (60-100 words with fixed landmarks, merging duplicate location keys), the
+season and timeline (from the story where it says), the pictures' tone and how the feeling changes
+through the book, and for each page and cover the time of day, weather, light, feeling and what
+must carry over from other pages. Page
 prompts carry it in a `SETTING CONTINUITY` block at every attempt level; the scene tag's day/night
 follows the time of day. If the pass fails, pagination's scenes are kept.
 

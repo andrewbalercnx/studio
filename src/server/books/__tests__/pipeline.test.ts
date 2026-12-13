@@ -70,11 +70,12 @@ describe('story → manuscript → book (happy path)', () => {
       season: 'late spring',
       weather: 'clear and still',
       lighting: 'soft sun from the right',
+      feeling: 'playful',
       notes: 'Same garden as page 1: the blue gate and the birdbath',
     });
     // Evening indoors: the tag follows the time of day, so the night scene reference is used.
     expect(sorted[11].scene.tag).toBe('indoor-night');
-    expect(manuscript.setting).toMatchObject({ season: 'late spring', timeline: 'one day, morning to evening' });
+    expect(manuscript.setting).toMatchObject({ season: 'late spring', timeline: 'one day, morning to evening', tone: 'sunny and playful' });
     expect(Object.keys(manuscript.setting!.locations).sort()).toEqual(['garden', 'kitchen']);
     // The cover is set in the garden, so it gets the garden's look; its own time of day.
     expect(manuscript.cover?.location).toMatch(/^a walled garden/);

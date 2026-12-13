@@ -233,9 +233,12 @@ story complete ─▶ child picks Form + Style (BookChooser)
 - **Scene continuity** (`src/server/books/continuity.ts`): inside `manuscript.paginate`, once the
   pages are fitted and before they are committed, a second `manuscript.text` call (trace flow
   `manuscript.continuity`) reads the whole paginated book, both covers' draft scenes and the
-  synopsis, and returns a plan: the book's season and timeline, one canonical description per place
-  (layout, colours, materials, fixed landmarks; duplicate keys merged), and per page and cover the
-  `locationKey`, time of day, season, weather, light and notes on what carries over from other pages.
+  synopsis, and returns a plan: the book's season and timeline (from the story text where it says,
+  else chosen to suit its mood), the pictures' overall tone and how the feeling changes through the
+  book, one canonical description per place (60-100 words: layout, colours, materials, three to five
+  fixed landmarks; duplicate keys merged), and per page and cover the `locationKey`, time of day,
+  season, weather, light, feeling and notes on what carries over from other pages. The place
+  descriptions matter most: they are what makes the same place come out the same.
   `applyContinuity` writes the canonical description onto every scene at that place, the rest onto
   `scene.continuity`, re-derives the day/night half of `scene.tag` from the time of day (so the
   Style's night reference is used at bedtime), and stores the plan as `manuscripts.setting`. A page

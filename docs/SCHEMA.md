@@ -306,7 +306,7 @@ so one per shape.
 | `cover` | Scene \| null | Scene notes for the cover picture (written by pagination) |
 | `backCover` | Scene \| null | Scene notes for the back cover picture: everyone together, celebrating, the hero always present (written by pagination; older Manuscripts derive it from the last page) |
 | `outfits` | map castId → string | The outfit each character is introduced in; their cast sheet is drawn wearing it (written by pagination; `{}` on older Manuscripts) |
-| `setting` | `{ season, timeline, locations: map locationKey → description }` \| null | The book-wide setting decided by the continuity pass after pagination: the season, how time passes, and the one canonical look of each place. Null when the pass failed or on older Manuscripts |
+| `setting` | `{ season, timeline, tone, feelingArc, locations: map locationKey → description }` \| null | The book-wide setting decided by the continuity pass after pagination: the season, how time passes, the pictures' overall feel and how it changes through the book, and the one canonical look of each place. Null when the pass failed or on older Manuscripts |
 | `title` | string \| null | Story title at pagination (cover text) |
 
 #### `manuscripts/{manuscriptId}/pages/{n}`
@@ -317,7 +317,7 @@ so one per shape.
 | `pageNumber` | number | 1-based; also the doc id |
 | `text` | string | The words a child reads: names resolved, no `$$id$$` tokens, no audio directions |
 | `narrationText` | string \| null | What the narrator reads: names as pronounced, `[directions]` kept |
-| `scene` | Scene | `{ location, presentCast: castId[], action, locationKey, mood, tag, castActions: [{castId, action, outfit?}], continuity? }`. `continuity` = `{ timeOfDay, season, weather, lighting, notes }` from the continuity pass (`notes`: what the picture keeps from other pages); absent on older Manuscripts or when the pass failed. `outfit`: what the character wears on this page, carried forward from the page it was described on (their first page, or one whose text changes their clothes); absent when never described. `tag` ∈ `indoor-day`, `outdoor-day`, `indoor-night`, `outdoor-night`. `castId` = the child/character doc id |
+| `scene` | Scene | `{ location, presentCast: castId[], action, locationKey, mood, tag, castActions: [{castId, action, outfit?}], continuity? }`. `continuity` = `{ timeOfDay, season, weather, lighting, feeling, notes }` from the continuity pass (`notes`: what the picture keeps from other pages); absent on older Manuscripts or when the pass failed. `outfit`: what the character wears on this page, carried forward from the page it was described on (their first page, or one whose text changes their clothes); absent when never described. `tag` ∈ `indoor-day`, `outdoor-day`, `indoor-night`, `outdoor-night`. `castId` = the child/character doc id |
 | `narrationUrl` | string \| null | Storage URL of the page's narration |
 
 #### `books/{bookId}`

@@ -138,6 +138,7 @@ export function continuityBlock(scene: Scene): string {
     c.season ? `- Season: ${c.season}` : null,
     c.weather ? `- Weather: ${c.weather}` : null,
     c.lighting ? `- Light: ${c.lighting}` : null,
+    c.feeling ? `- Feeling: ${c.feeling}` : null,
     c.notes ? `- Keep from other pages: ${c.notes}` : null,
   ].filter(Boolean);
   if (lines.length === 0) return '';

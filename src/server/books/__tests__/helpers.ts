@@ -60,7 +60,7 @@ export function paginationResponse(count: number): PaginationOutput {
 /** A continuity plan for `count` pages: one garden, one season, the day passing to evening. */
 export function continuityResponse(count: number): ContinuityOutput {
   return {
-    setting: { season: 'late spring', timeline: 'one day, morning to evening' },
+    setting: { season: 'late spring', timeline: 'one day, morning to evening', tone: 'sunny and playful', feelingArc: 'playful all day, sleepy at the end' },
     locations: [
       { key: 'garden', description: 'a walled garden: a blue gate on the left, a tall sunflower bed along the back wall, a stone birdbath in the middle' },
       { key: 'kitchen', description: 'a cosy yellow kitchen: a round oak table, a red kettle on the stove, a window over the sink' },
@@ -72,6 +72,7 @@ export function continuityResponse(count: number): ContinuityOutput {
       season: 'late spring',
       weather: 'clear and still',
       lighting: i === count - 1 ? 'warm lamplight' : 'soft sun from the right',
+      feeling: i === count - 1 ? 'sleepy and content' : 'playful',
       notes: i === 1 ? 'Same garden as page 1: the blue gate and the birdbath' : '',
     })),
     cover: { locationKey: 'garden', timeOfDay: 'golden hour', weather: 'clear', lighting: 'warm low sun' },
