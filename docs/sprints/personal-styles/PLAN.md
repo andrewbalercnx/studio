@@ -129,7 +129,9 @@ filter from refusing everything.
   Objective 3, run 1 on 56 test pictures: 17 of 17 people, logos and watermarks caught; 4 of 39 own-work
   pictures refused (10.3%), all public-domain illustrations. With pre-1955 artists exempted, run 2:
   17 of 17 caught, 0 of 39 refused (`docs/testing/personal-styles/CHECK-MEASUREMENT.md`). The
-  character set and objective 6 are still open. Test pictures were not drawn as well-known
+  character set is still open. Objective 6: one story judged blind in three personal and two curated
+  Styles, personal 6.33 against curated 6.38 (target within 0.5); the judge's own run-to-run noise is
+  up to 0.75. Test pictures were not drawn as well-known
   characters; that set needs real photos and scans kept outside the repo.
 
 ## Sprint 4 – curated and personal Styles together (objectives 1, 6)
