@@ -26,7 +26,9 @@ import type {
   OrderSettings,
   OrderStatus,
   OrderView,
+  HeldPersonalStyleView,
   PersonalImageRights,
+  PersonalStyleReviewInput,
   PersonalStyleListView,
   PersonalStyleView,
   PersonKind,
@@ -208,6 +210,15 @@ function personalStylesApi(t: Transport) {
     /** A JPEG, PNG or WebP data URL (≤ 8 MB, ≤ 5 per Style) with the parent's answer and ticked statement. */
     addImage: (styleId: string, dataUrl: string, rights: PersonalImageRights) => t.call<PersonalStyleView>('POST', item(styleId, '/images'), { dataUrl, rights }),
     removeImage: (styleId: string, imageId: string) => t.call<PersonalStyleView>('DELETE', item(styleId, `/images/${seg(imageId)}`)),
+    /** Send a draft to be checked; it becomes ready, held for a person, or a draft again with reasons. 409 NO_IMAGES / IMAGES_REFUSED. */
+    submit: (styleId: string) => t.call<PersonalStyleView>('POST', item(styleId, '/submit')),
+    admin: {
+      /** Styles held for a person to look at, oldest first. Admin only. */
+      held: () => t.call<{ styles: HeldPersonalStyleView[]; count: number }>('GET', '/admin/personal-styles'),
+      /** 409 STYLE_NOT_HELD when it has moved on; 400 DECISIONS_MISSING / DECISION_MISSING. */
+      review: (styleId: string, input: PersonalStyleReviewInput) =>
+        t.call<{ style: PersonalStyleView; outcome: 'ready' | 'draft' | 'making' }>('POST', `/admin/personal-styles/${seg(styleId)}/review`, input),
+    },
   };
 }
 

@@ -24,6 +24,9 @@ export const JOB_KINDS = [
   'book.printArt',
   'book.render',
   'order.submit',
+  /** Personal Styles: check each uploaded picture, then describe the look and draw a checked sample. */
+  'personalStyle.check',
+  'personalStyle.make',
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 

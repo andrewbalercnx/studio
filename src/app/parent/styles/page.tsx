@@ -1,17 +1,18 @@
 'use client';
 
 /**
- * Your picture styles (Sprint 2 of docs/sprints/personal-styles/PLAN.md): the
- * parent makes a Style from up to five of their own pictures, saying where each
- * came from and ticking the upload statement. Everything is read and written
+ * Your picture styles (docs/sprints/personal-styles/PLAN.md): the parent makes
+ * a Style from up to five of their own pictures, saying where each came from
+ * and ticking the upload statement, then sends it to be checked; the page shows
+ * each picture's result and the sample drawn in the Style. Everything is read and written
  * through `/api/personal-styles/**`; limits, labels and what can be changed
  * come from the server. Hidden unless the `personal_styles` flag is on.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { LoaderCircle, Palette, Plus, Trash2, Upload, X } from 'lucide-react';
+import { LoaderCircle, Palette, Plus, Send, Trash2, Upload, X } from 'lucide-react';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { useToast } from '@/hooks/use-toast';
-import { authFetch } from '@/lib/auth-fetch';
+import { PrivatePicture } from '@/components/private-picture';
 import { api, fileToDataUrl, StoryPicApiError, type PersonalImageOrigin, type PersonalStyleListView, type PersonalStyleView } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -41,36 +42,6 @@ function errorMessage(error: unknown): string {
 }
 
 /** A picture has no public URL: fetch it with the parent's token and show it from a blob. */
-function PrivatePicture({ path, alt }: { path: string; alt: string }) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    let objectUrl: string | null = null;
-    let cancelled = false;
-    (async () => {
-      try {
-        const response = await authFetch(path);
-        if (!response.ok) return;
-        objectUrl = URL.createObjectURL(await response.blob());
-        if (!cancelled) setSrc(objectUrl);
-      } catch {
-        // Leave the placeholder.
-      }
-    })();
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [path]);
-  return src ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={alt} className="h-full w-full object-cover" />
-  ) : (
-    <div className="flex h-full w-full items-center justify-center bg-muted">
-      <LoaderCircle className="h-5 w-5 animate-spin text-muted-foreground" />
-    </div>
-  );
-}
-
 function AddPictureForm({
   style,
   list,
@@ -196,6 +167,32 @@ function StyleCard({
 }) {
   const { toast } = useToast();
   const [removing, setRemoving] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // While the checks run, look again every few seconds (they take about a minute).
+  useEffect(() => {
+    if (style.status !== 'checking') return;
+    const timer = setInterval(async () => {
+      try {
+        const latest = await api.personalStyles.get(style.styleId);
+        if (latest.status !== 'checking') onChanged(latest);
+      } catch {
+        // Try again on the next tick.
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [style.status, style.styleId, onChanged]);
+
+  const submit = async () => {
+    setSubmitting(true);
+    try {
+      onChanged(await api.personalStyles.submit(style.styleId));
+    } catch (error) {
+      toast({ title: "We couldn't send it for checking", description: errorMessage(error), variant: 'destructive' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const removeImage = async (imageId: string) => {
     setRemoving(imageId);
@@ -271,15 +268,41 @@ function StyleCard({
                   ) : null}
                 </div>
                 <figcaption className="text-xs text-muted-foreground">{image.originLabel}</figcaption>
+                {image.check?.verdict === 'reject' && (
+                  <p className="text-xs text-destructive">{image.check.reasons.join(' ') || "This picture can't be used."}</p>
+                )}
+                {image.check?.verdict === 'hold' && <p className="text-xs text-amber-700">A person will look at this one.</p>}
               </figure>
             ))}
           </div>
         )}
         {style.canAddImages && <AddPictureForm style={style} list={list} onAdded={onChanged} />}
+        {style.samplePath && (
+          <div className="space-y-1">
+            <p className="text-sm font-medium">A sample picture in this style</p>
+            <div className="relative aspect-[4/5] w-48 overflow-hidden rounded-md border">
+              <PrivatePicture path={style.samplePath} alt={`A sample picture in ${style.name}`} />
+            </div>
+          </div>
+        )}
         {style.status === 'draft' && (
-          <p className="text-sm text-muted-foreground">
-            Checking the pictures and using the style in books comes in the next update.
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={submit} disabled={!style.canSubmit || submitting}>
+              {submitting ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+              Check and make the style
+            </Button>
+            <p className="text-sm text-muted-foreground">
+              We check each picture for characters, logos and photos of people, then draw a sample. It takes about a minute.
+            </p>
+          </div>
+        )}
+        {style.status === 'checking' && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <LoaderCircle className="h-4 w-4 animate-spin" /> Checking the pictures and drawing a sample…
           </p>
+        )}
+        {style.status === 'ready' && (
+          <p className="text-sm text-muted-foreground">Ready. Choosing it when you make a book comes in the next update.</p>
         )}
       </CardContent>
     </Card>
@@ -309,8 +332,11 @@ export default function PersonalStylesPage() {
     if (enabled) void load();
   }, [enabled, load]);
 
-  const replace = (style: PersonalStyleView) =>
-    setList((current) => (current ? { ...current, styles: current.styles.map((s) => (s.styleId === style.styleId ? style : s)) } : current));
+  const replace = useCallback(
+    (style: PersonalStyleView) =>
+      setList((current) => (current ? { ...current, styles: current.styles.map((s) => (s.styleId === style.styleId ? style : s)) } : current)),
+    []
+  );
 
   const create = async () => {
     if (!name.trim()) return;

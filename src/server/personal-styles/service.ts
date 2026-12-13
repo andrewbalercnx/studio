@@ -2,8 +2,8 @@
  * Personal Styles, the parent's side (Sprint 2 of
  * docs/sprints/personal-styles/PLAN.md): make a Style, add up to five
  * pictures each with its rights answer and the ticked statement, remove
- * pictures, rename, delete. Checking and describing the pictures, and
- * making the Style usable, is Sprint 3.
+ * pictures, rename, delete, and submit it for checking (the jobs are in
+ * ./jobs.ts; the admin's review of held Styles is in ./review.ts).
  *
  * Rules every function here keeps:
  * - Off unless the `personal_styles` flag is on for the caller (404, so the
@@ -16,6 +16,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
+import type { JobRunner } from '../jobs/runner';
 import {
   CURRENT_ATTESTATION_VERSION,
   MAX_PERSONAL_STYLE_IMAGES,
@@ -29,9 +30,12 @@ import {
   rightsRecordFor,
   type PersonalImageOrigin,
   type PersonalImageRightsInput,
+  type PersonalImageCheck,
+  type PersonalStyleHoldStage,
   type PersonalStyleImage,
   type PersonalStyleStatus,
 } from '../catalog/personal-styles';
+import { checkSpec } from './jobs';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../errors';
 import type { VerifiedUser } from '../http/auth';
 
@@ -47,6 +51,7 @@ export interface PrivateFileStore {
 export type PersonalStyleDeps = {
   db: Firestore;
   files: PrivateFileStore;
+  runner: Pick<JobRunner, 'enqueueInTransaction'>;
   now: () => Date;
   /** The `personal_styles` flag for this caller. */
   enabledFor: (user: VerifiedUser) => Promise<boolean>;
@@ -84,6 +89,8 @@ export type PersonalStyleImageView = {
   notes: string | null;
   /** Route that returns the file to its owner (no public URL exists). */
   previewPath: string;
+  /** The check's result, null until the Style is submitted. */
+  check: { verdict: PersonalImageCheck['verdict']; reasons: string[] } | null;
 };
 
 export type PersonalStyleView = {
@@ -100,6 +107,10 @@ export type PersonalStyleView = {
   /** Pictures can be added or removed only while a draft, and up to the cap. */
   canAddImages: boolean;
   canEdit: boolean;
+  /** A draft with at least one picture and none the check refused. */
+  canSubmit: boolean;
+  /** Owner-only route to the sample picture, once one is drawn. */
+  samplePath: string | null;
   createdAt: string | null;
 };
 
@@ -130,6 +141,20 @@ function imagesOf(raw: Raw): PersonalStyleImage[] {
   return Array.isArray(raw.images) ? (raw.images as PersonalStyleImage[]) : [];
 }
 
+/** Why a draft's pictures cannot be submitted yet, or null. */
+function submitRefusal(images: PersonalStyleImage[]): { code: string; message: string } | null {
+  if (images.length === 0) return { code: 'NO_IMAGES', message: 'Add at least one picture first' };
+  const refused = images.filter((image) => image.check?.verdict === 'reject').length;
+  if (refused > 0) {
+    return { code: 'IMAGES_REFUSED', message: `Remove the ${refused === 1 ? "picture that can't" : `${refused} pictures that can't`} be used first` };
+  }
+  return null;
+}
+
+export function holdStageOf(raw: Raw): PersonalStyleHoldStage | null {
+  return raw.holdStage === 'pictures' || raw.holdStage === 'sample' ? raw.holdStage : null;
+}
+
 function countsAgainstLimit(status: PersonalStyleStatus): boolean {
   return status !== 'deleted' && status !== 'rejected';
 }
@@ -156,12 +181,15 @@ export function personalStyleView(styleId: string, raw: Raw): PersonalStyleView 
         rightsHolder: image.source?.rightsHolder ?? null,
         notes: image.source?.notes ?? null,
         previewPath: `/api/personal-styles/${styleId}/images/${image.id}`,
+        check: image.check ? { verdict: image.check.verdict, reasons: image.check.reasons ?? [] } : null,
       };
     }),
     imageCount: images.length,
     maxImages: MAX_PERSONAL_STYLE_IMAGES,
     canAddImages: editable && images.length < MAX_PERSONAL_STYLE_IMAGES,
     canEdit: status !== 'deleted',
+    canSubmit: editable && submitRefusal(images) === null,
+    samplePath: typeof raw.sampleStoragePath === 'string' && raw.sampleStoragePath ? `/api/personal-styles/${styleId}/sample` : null,
     createdAt: iso(raw.createdAt),
   };
 }
@@ -258,6 +286,7 @@ export async function createPersonalStyle(deps: PersonalStyleDeps, user: Verifie
     name: body.name,
     status: 'draft' as const,
     statusReason: null,
+    submission: 0,
     stylePrompt: null,
     sampleImageUrl: null,
     ageFrom: body.ageFrom ?? null,
@@ -411,9 +440,46 @@ export async function deletePersonalStyle(deps: PersonalStyleDeps, user: Verifie
       updatedAt: now,
       // The rights record stays; the file references go.
       images: images.map(({ id, source, attestation, uploadedAt }) => ({ id, source, attestation, uploadedAt, url: null, storagePath: null })),
+      sampleImageUrl: null,
+      sampleStoragePath: null,
     });
-    return images.map((image) => image.storagePath).filter((path): path is string => typeof path === 'string' && path.length > 0);
+    return [...images.map((image) => image.storagePath), raw.sampleStoragePath].filter((path): path is string => typeof path === 'string' && path.length > 0);
   });
   await Promise.all(paths.map((path) => deps.files.delete(path).catch((error) => console.warn('[personal-styles] Could not delete a picture file', (error as Error)?.message))));
   return { styleId, status: 'deleted', filesDeleted: paths.length };
+}
+
+/**
+ * Send a draft to be checked. Every picture is checked (a picture an admin
+ * already passed keeps that), then the look is described and a sample drawn;
+ * the Style ends `ready`, `held` for an admin, or back in `draft` with a
+ * reason on each refused picture. The job is queued in the same transaction
+ * as the status change, so a Style is never `checking` with nothing running.
+ */
+export async function submitPersonalStyle(deps: PersonalStyleDeps, user: VerifiedUser, styleId: string): Promise<PersonalStyleView> {
+  await assertParent(deps, user);
+  const ref = styleRef(deps, styleId);
+  const { next, pending } = await deps.db.runTransaction(async (tx) => {
+    const raw = ownedOrNotFound(user, (await tx.get(ref)).data());
+    if (statusOf(raw) !== 'draft') throw new ConflictError('Only a draft can be sent for checking', { code: 'STYLE_NOT_EDITABLE' });
+    const refusal = submitRefusal(imagesOf(raw));
+    if (refusal) throw new ConflictError(refusal.message, { code: refusal.code });
+    const submission = (typeof raw.submission === 'number' ? raw.submission : 0) + 1;
+    const queued = await deps.runner.enqueueInTransaction(tx, [checkSpec(styleId, user.uid, submission)]);
+    const update = { status: 'checking', statusReason: null, holdStage: null, submission, submittedAt: deps.now(), updatedAt: deps.now() };
+    tx.update(ref, update);
+    return { next: { ...raw, ...update }, pending: queued };
+  });
+  await pending.dispatch();
+  return personalStyleView(styleId, next);
+}
+
+/** The sample picture drawn in the Style, for its owner. */
+export async function readPersonalStyleSample(deps: PersonalStyleDeps, user: VerifiedUser, styleId: string): Promise<{ data: Buffer; contentType: string }> {
+  await assertParent(deps, user);
+  const raw = ownedOrNotFound(user, (await styleRef(deps, styleId).get()).data());
+  const path = typeof raw.sampleStoragePath === 'string' ? raw.sampleStoragePath : null;
+  const file = path ? await deps.files.read(path) : null;
+  if (!file) throw new NotFoundError('No sample picture yet', { code: 'SAMPLE_NOT_FOUND' });
+  return file;
 }

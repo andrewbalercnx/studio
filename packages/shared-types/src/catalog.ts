@@ -68,6 +68,8 @@ export type PersonalStyleImageView = {
   notes: string | null;
   /** API path that returns the file to its owner (no public URL exists). */
   previewPath: string;
+  /** The check's result; null until the Style is submitted. */
+  check: { verdict: 'pass' | 'hold' | 'reject'; reasons: string[] } | null;
 };
 
 export type PersonalStyleView = {
@@ -83,7 +85,45 @@ export type PersonalStyleView = {
   maxImages: number;
   canAddImages: boolean;
   canEdit: boolean;
+  /** A draft with at least one picture and none refused. */
+  canSubmit: boolean;
+  /** Owner-only route to the sample picture, once one is drawn. */
+  samplePath: string | null;
   createdAt: string | null;
+};
+
+/** Admin review queue: one held picture or sample (GET /api/admin/personal-styles). */
+export type HeldPersonalPictureView = {
+  imageId: string;
+  /** Admin-only route to the file. */
+  previewPath: string;
+  originLabel: string;
+  sourceUrl: string | null;
+  rightsHolder: string | null;
+  notes: string | null;
+  check: { verdict: 'pass' | 'hold' | 'reject'; reasons: string[]; summary: string | null; model: string | null } | null;
+  /** True for each picture the admin must decide. */
+  needsDecision: boolean;
+};
+
+export type HeldPersonalStyleView = {
+  styleId: string;
+  ownerUid: string;
+  name: string;
+  holdStage: 'pictures' | 'sample';
+  statusReason: string | null;
+  submission: number;
+  submittedAt: string | null;
+  pictures: HeldPersonalPictureView[];
+  sample: { previewPath: string; stylePrompt: string | null; reasons: string[]; summary: string | null } | null;
+};
+
+export type PersonalStyleReviewInput = {
+  /** Sample stage. */
+  decision?: 'approve' | 'reject';
+  /** Pictures stage: one decision per held picture. */
+  images?: Array<{ imageId: string; decision: 'approve' | 'reject' }>;
+  reason?: string;
 };
 
 export type PersonalStyleListView = {

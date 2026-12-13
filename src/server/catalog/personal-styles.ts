@@ -70,9 +70,29 @@ export type PersonalStyleAttestation = {
 
 export type PersonalImageCheck = {
   verdict: 'pass' | 'hold' | 'reject';
+  /** Plain words for the parent, one per finding. */
   reasons: string[];
   model: string | null;
   checkedAt: unknown;
+  /** The model's one-line description of the picture, for the admin. */
+  summary?: string;
+  /** Set when an admin decided a held picture; the verdict is then theirs. */
+  reviewedBy?: string | null;
+  reviewedAt?: unknown;
+};
+
+/** Where a held Style is waiting: its uploaded pictures, or the sample drawn from them. */
+export type PersonalStyleHoldStage = 'pictures' | 'sample';
+
+/** One admin decision on a held Style, kept on the document. */
+export type PersonalStyleReview = {
+  stage: PersonalStyleHoldStage;
+  decision: 'approve' | 'reject';
+  /** Pictures stage: the decision for each held picture. */
+  images?: Array<{ imageId: string; decision: 'approve' | 'reject' }>;
+  reason: string | null;
+  reviewedBy: string;
+  reviewedAt: unknown;
 };
 
 export type PersonalStyleImage = {
@@ -83,7 +103,7 @@ export type PersonalStyleImage = {
   uploadedAt: unknown;
   source: ImageSource;
   attestation: PersonalStyleAttestation;
-  /** Set by the Sprint 3 check; absent until then. */
+  /** Set by the check job (personalStyle.check); absent until the Style is submitted. */
   check?: PersonalImageCheck | null;
 };
 
@@ -91,7 +111,7 @@ export type PersonalStyleDocument = {
   ownerUid: string;
   name: string;
   status: PersonalStyleStatus;
-  /** Written by the Sprint 3 describe step; empty until then. */
+  /** Written by the describe step (personalStyle.make); empty until the Style is made. */
   stylePrompt: string | null;
   sampleImageUrl: string | null;
   ageFrom: number | null;
@@ -99,6 +119,14 @@ export type PersonalStyleDocument = {
   images: PersonalStyleImage[];
   /** Why it is held, rejected or suspended, for the parent and the admin. */
   statusReason: string | null;
+  /** Counts submits; each check or make job carries it and stops if it has moved on. */
+  submission: number;
+  holdStage?: PersonalStyleHoldStage | null;
+  /** Private file behind `sampleImageUrl`, and the check of that sample. */
+  sampleStoragePath?: string | null;
+  sampleCheck?: PersonalImageCheck | null;
+  readyAt?: unknown;
+  reviews?: PersonalStyleReview[];
   createdAt: unknown;
   updatedAt: unknown;
 };

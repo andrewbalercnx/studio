@@ -48,6 +48,7 @@ beforeEach(() => {
         files.delete(storagePath);
       },
     },
+    runner: { enqueueInTransaction: async () => ({ jobs: [], dispatch: async () => undefined }) },
     now: () => new Date('2026-12-13T12:00:00Z'),
     enabledFor: async () => flagOn,
     activeChildPersona: async () => persona,
