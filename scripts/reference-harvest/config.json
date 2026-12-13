@@ -1,0 +1,14 @@
+{
+  "userAgent": "StoryPicReferenceHarvest/1.0 (https://storypic.rcnx.io; public-domain reference survey)",
+  "secondsBetweenRequests": 8,
+  "maxFilesPerCollection": 150,
+  "thumbWidth": 800,
+  "collections": [
+    { "key": "rabier",       "artist": "Benjamin Rabier",     "died": 1939, "categories": ["Benjamin Rabier"] },
+    { "key": "cox",          "artist": "Palmer Cox",          "died": 1924, "categories": ["Palmer Cox"] },
+    { "key": "trier",        "artist": "Walter Trier",        "died": 1951, "categories": ["Walter Trier"] },
+    { "key": "beskow",       "artist": "Elsa Beskow",         "died": 1953, "categories": ["Elsa Beskow"] },
+    { "key": "brooke",       "artist": "L. Leslie Brooke",    "died": 1940, "categories": ["L. Leslie Brooke"] },
+    { "key": "meggendorfer", "artist": "Lothar Meggendorfer", "died": 1925, "categories": ["Lothar Meggendorfer"] }
+  ]
+}

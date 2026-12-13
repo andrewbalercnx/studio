@@ -1,0 +1,46 @@
+name: Reference image harvest
+
+# Slowly pulls public-domain illustration scans from Wikimedia Commons into the
+# `reference-harvest` branch. See scripts/reference-harvest/README.md.
+on:
+  schedule:
+    - cron: '5 * * * *'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Minutes to run'
+        default: '50'
+
+concurrency:
+  group: reference-harvest
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  harvest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+
+      - name: Check out the data branch
+        run: |
+          git clone --depth 1 --branch reference-harvest "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data \
+            || (mkdir data && cd data && git init -b reference-harvest && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git")
+
+      - name: Harvest
+        run: python3 code/scripts/reference-harvest/harvest.py --config code/scripts/reference-harvest/config.json --out data --minutes "${{ github.event.inputs.minutes || '50' }}"
+
+      - name: Commit progress
+        if: always()
+        run: |
+          cd data
+          git config user.name "reference-harvest bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -qm "Harvest progress $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin reference-harvest
