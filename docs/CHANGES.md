@@ -29,6 +29,7 @@ file. The `Reference image harvest` workflow runs it hourly for 50 minutes and c
 thumbnails to the `reference-harvest` branch. No app code changes.
 
 **Changes**: `scripts/reference-harvest/{harvest.py,config.json,README.md}`, `.github/workflows/reference-harvest.yml`.
+
 #### `#102` - Covers take the book's tone when the continuity plan gives them no feeling
 
 **Type**: Fix (book pipeline)
