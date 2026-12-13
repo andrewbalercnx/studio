@@ -18,7 +18,7 @@
 
 ### 2026-12-13
 
-#### `#103` - Clothes are chosen by the continuity pass, from the whole story
+#### `#104` - Clothes are chosen by the continuity pass, from the whole story
 
 **Type**: Refactor (book pipeline)
 
