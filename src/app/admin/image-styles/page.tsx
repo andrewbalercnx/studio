@@ -125,7 +125,7 @@ export default function ImageStylesAdminPage() {
             if (result.ok) {
                 alert('Sample image generated successfully!');
             } else {
-                alert(`Error: ${result.errorMessage}`);
+                alert(`Error: ${result.error?.message ?? 'Sample generation failed'}`);
             }
         } catch (error: any) {
             alert(`Error generating sample: ${error.message}`);
@@ -210,7 +210,6 @@ export default function ImageStylesAdminPage() {
             description: '',
             ageRange: '',
             stylePrompt: '',
-            sampleDescription: '',
             sampleImageUrl: null,
             createdAt: null,
             updatedAt: null,
@@ -724,17 +723,6 @@ function ImageStyleEditor({ style, onClose, firestore, user, provenance, onSourc
                     onChange={(e) => setFormData({ ...formData, stylePrompt: e.target.value })}
                     placeholder="flat, modern vector art with soft rounded corners..."
                     rows={3}
-                />
-            </div>
-
-            <div>
-                <Label htmlFor="sampleDescription">Sample Description</Label>
-                <Textarea
-                    id="sampleDescription"
-                    value={formData.sampleDescription}
-                    onChange={(e) => setFormData({ ...formData, sampleDescription: e.target.value })}
-                    placeholder="A friendly cartoon elephant playing with colorful building blocks"
-                    rows={2}
                 />
             </div>
 
