@@ -33,7 +33,7 @@ import { displayText, formatStoryContext, normalizeText, storyRules, type StoryC
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import type { StoryTypeConfig } from '../story-types';
 import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, ledgerBeatSection, ledgerCompileSection, ledgerEndingSection, ledgerOf, ledgerRecordPrompt, ledgerUpdateSchema, endingsWithNewcomers, newcomerCheckPrompt, newcomerCheckSchema, newcomerRetryRule, type LedgerUpdate, type StoryLedger } from '../ledger';
-import { beatLengthGuidance } from '../reading';
+import { beatLengthGuidance, storyLengthGuidance } from '../reading';
 import { castToken, extractCastIds, toCastTokenPrompt, tokenizeNames } from '../tokens';
 import { introduceFromOption } from './freeplay';
 import { addExistingToCast, ageWords, chosenOption, generate, inputNotExpected, storySystemMessage, turnWords, withPrefix } from './shared';
@@ -509,6 +509,7 @@ ${TOKEN_KEEP_RULE}
 - The main child is ${ageWords(ctx.childAge)}.
 - ${endingRule}
 - Keep the paragraphs: a blank line between the parts of the draft, as in the draft. Never run the whole story into one paragraph.
+- ${storyLengthGuidance(ctx.childAge)} Where the draft is shorter, write each scene out more fully (what the characters see, say and feel) rather than adding events.
 ${storyRules(ctx).split('\n').slice(1).join('\n')}
 
 ${toCastTokenPrompt(ledgerCompileSection(ledgerOf(ctx.modeState)))}
