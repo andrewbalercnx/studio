@@ -63,14 +63,19 @@ def log(msg):
 
 
 def load_state(path, config):
+    state = {"queue": [], "seenCategories": [], "pendingFiles": {}, "done": {}}
     if os.path.exists(path):
         with open(path) as f:
-            return json.load(f)
-    queue = []
+            state = json.load(f)
+    # Queue every configured category not yet walked, so categories added to
+    # config.json after the first run are picked up by the next one.
+    queued = {(t["key"], t["category"]) for t in state["queue"] if t["kind"] == "category"}
     for c in config["collections"]:
         for cat in c["categories"]:
-            queue.append({"kind": "category", "key": c["key"], "category": cat, "depth": 0})
-    return {"queue": queue, "seenCategories": [], "pendingFiles": {}, "done": {}}
+            tag = c["key"] + ":" + cat
+            if tag not in state["seenCategories"] and (c["key"], cat) not in queued:
+                state["queue"].append({"kind": "category", "key": c["key"], "category": cat, "depth": 0})
+    return state
 
 
 def save_state(path, state):
