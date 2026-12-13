@@ -392,6 +392,7 @@ export async function cleanupFunnelAccount(opts: { uid: string }): Promise<void>
   await deleteWhere('manuscripts', 'ownerUid');
   await deleteWhere('jobs', 'ownerUid');
   await deleteWhere('printOrders', 'ownerUid');
+  await deleteWhere('personalStyles', 'ownerUid');
   // Ledger docs are keyed by parentUid (see ledger.server.ts ledgerDocPath).
   await deleteDocWithSubcollections(db.collection('entitlementLedgers').doc(uid)).catch(() => {});
   await deleteDocWithSubcollections(db.collection('users').doc(uid)).catch(() => {});

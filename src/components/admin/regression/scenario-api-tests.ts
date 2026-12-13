@@ -752,6 +752,42 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_IMAGE_SOURCE_VALIDATION', { status: 'FAIL', message: e.message });
   }
 
+  // Test: API_PERSONAL_STYLES — sign-in required; signed in, the list is either hidden (flag off:
+  // 404 FEATURE_OFF) or well formed (flag on).
+  try {
+      const anonymous = await globalThis.fetch('/api/personal-styles');
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const response = await authFetch('/api/personal-styles');
+      const result = await response.json();
+      if (response.status === 404) {
+          if (result?.error?.code !== 'FEATURE_OFF') throw new Error(`404 without FEATURE_OFF: ${JSON.stringify(result?.error)}`);
+          updateTestResult('API_PERSONAL_STYLES', { status: 'PASS', message: 'anonymous 401; flag off for this account (404 FEATURE_OFF).' });
+      } else {
+          if (response.status !== 200 || result.ok !== true) throw new Error(`Expected 200, got ${response.status}`);
+          const data = result.data;
+          if (!Array.isArray(data?.styles) || typeof data.maxStyles !== 'number' || typeof data.statement?.version !== 'string') {
+              throw new Error('Response missing styles / maxStyles / statement.version.');
+          }
+          updateTestResult('API_PERSONAL_STYLES', { status: 'PASS', message: `anonymous 401; ${data.used} of ${data.maxStyles} styles used.` });
+      }
+  } catch (e: any) {
+      updateTestResult('API_PERSONAL_STYLES', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_PERSONAL_STYLE_RIGHTS — a picture without the ticked statement is refused with 400
+  // before anything is stored.
+  try {
+      const response = await authFetch('/api/personal-styles/ps_regression_none/images', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dataUrl: 'data:image/png;base64,iVBORw0KGgo=', rights: { origin: 'made-it', attestationVersion: 'x', attested: false } }),
+      });
+      if (response.status !== 400) throw new Error(`Expected 400 for an unticked statement, got ${response.status}.`);
+      updateTestResult('API_PERSONAL_STYLE_RIGHTS', { status: 'PASS', message: 'Unticked statement rejected with 400.' });
+  } catch (e: any) {
+      updateTestResult('API_PERSONAL_STYLE_RIGHTS', { status: 'FAIL', message: e.message });
+  }
+
   setDiagnostics((prev: any) => ({...prev, apiSummary: {...prev.apiSummary, ...apiSummary } }));
   } finally {
       await cleanupRegressionArtifacts(firestore, artifacts);

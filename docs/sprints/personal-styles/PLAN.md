@@ -97,6 +97,11 @@ filter from refusing everything.
 4. api-client + shared-types; API.md, SCHEMA.md, regression tests.
 - **Exit**: a parent makes a draft Style with five pictures on the web; every stored image has
   `source` and `attestation`.
+- **Status**: built in #109. Routes are JSON with data URLs (as child photos are), not multipart. The
+  "submit" route moves to Sprint 3, where there is something for it to start; until then Styles stay
+  `draft`. Deleting a Style (planned for Sprint 5) came early, because a parent who can upload must be
+  able to take it back; it keeps the rights record without the files. Pictures are shown to the parent
+  through an owner-only route, since there is no public URL.
 
 ## Sprint 3 – checking the pictures and making the Style (objectives 3, 6)
 
