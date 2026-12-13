@@ -19,6 +19,8 @@ export const sceneContinuitySchema = z.object({
   weather: z.string().default(''),
   /** Direction, colour and source of the light, matching the time of day and weather. */
   lighting: z.string().default(''),
+  /** Where the picture looks from, how close and how high, e.g. "close on the tub, low down"; never repeated on consecutive pages at one place. */
+  viewpoint: z.string().default(''),
   /** The emotional feel of this picture, following the book's arc, e.g. "hushed and suspenseful". */
   feeling: z.string().default(''),
   /** What this picture must keep from other pages: landmarks, viewpoint, things left behind. */

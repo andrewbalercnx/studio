@@ -70,6 +70,7 @@ describe('story → manuscript → book (happy path)', () => {
       season: 'late spring',
       weather: 'clear and still',
       lighting: 'soft sun from the right',
+      viewpoint: '',
       feeling: 'playful',
       notes: 'Same garden as page 1: the blue gate and the birdbath',
     });
