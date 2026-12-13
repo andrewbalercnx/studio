@@ -29,6 +29,37 @@ file. The `Reference image harvest` workflow runs it hourly for 50 minutes and c
 thumbnails to the `reference-harvest` branch. No app code changes.
 
 **Changes**: `scripts/reference-harvest/{harvest.py,config.json,README.md}`, `.github/workflows/reference-harvest.yml`.
+#### `#102` - Covers take the book's tone when the continuity plan gives them no feeling
+
+**Type**: Fix (book pipeline)
+
+**Summary**: A live run of the continuity pass on a production story left the front cover's feeling
+blank, so it borrowed page 1's ("settling dusk mystery") for a midnight cover. A cover now falls
+back to `setting.tone`; time, weather and light still come from the nearest page.
+
+**Changes**: `src/server/books/continuity.ts`, its test.
+
+#### `#101` - Keep places, time of day, weather and season consistent across a book's pictures
+
+**Type**: Feature (book pipeline)
+
+**Summary**: Each page's picture was drawn alone from its own page's notes, so the same place changed
+look and the time, weather and season drifted between pages. A continuity pass now runs inside
+`manuscript.paginate` after the pages are fitted: one text call reads the whole book and decides one
+canonical look per place (60-100 words with fixed landmarks, merging duplicate location keys), the
+season and timeline (from the story where it says), the pictures' tone and how the feeling changes
+through the book, and for each page and cover the time of day, weather, light, feeling and what
+must carry over from other pages. Page
+prompts carry it in a `SETTING CONTINUITY` block at every attempt level; the scene tag's day/night
+follows the time of day. If the pass fails, pagination's scenes are kept.
+
+**Changes**:
+- Created `src/server/books/continuity.ts` (prompt, output schema, `applyContinuity`) and its test.
+- `src/server/books/jobs.ts`: `withContinuity` after `paginateWithModel`; writes `manuscripts.setting`.
+- `src/server/books/art-prompts.ts`: `continuityBlock` in every scene block.
+- `src/server/data/schemas/manuscript.ts`: `sceneContinuitySchema`, `scene.continuity`, `manuscripts.setting`.
+- Tests: bench answers the continuity call; pipeline asserts the plan reaches pages, covers and prompts, and that a failed pass keeps pagination's scenes.
+- Docs: `SYSTEM_DESIGN.md`, `SCHEMA.md`, `architecture/target/pipeline.md`.
 
 ### 2026-12-12
 
