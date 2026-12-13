@@ -18,6 +18,17 @@
 
 ### 2026-12-13
 
+#### `#105` - Harvester picks up categories added after its first run
+
+**Type**: Tooling fix
+
+**Summary**: The harvester only read `config.json` categories when it had no state file, so a
+category added later was never walked. It now queues every configured category it has not yet
+walked on each run. Brooke had no Commons category under "L. Leslie Brooke", so three more names
+are added for him. No app code changes.
+
+**Changes**: `scripts/reference-harvest/{harvest.py,config.json,README.md}`.
+
 #### `#103` - Personal styles: sprint plan, draft legal texts, feature flag (Sprint 0)
 
 **Type**: Planning / Feature flag
