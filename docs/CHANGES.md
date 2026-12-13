@@ -40,6 +40,19 @@ explained, the trail-setter named and both tools mentioned, paragraphs kept (6 e
 
 **Changes**: `src/server/creation/engines/adventure.ts`, `src/server/creation/__tests__/model-calls.test.ts`,
 `docs/SYSTEM_DESIGN.md`, `docs/testing/creation-eval/2026-12-13-counted*`. No API or schema change.
+#### `#106` - Each page picks its own viewpoint; night pictures stay dark
+
+**Type**: Feature (book pipeline)
+
+**Summary**: Drawing six feed-room pages from the continuity plan gave six near-identical pictures
+from the same doorway, and "moonlight" drawn as daylight. The continuity pass now describes each
+place from one stated reference view and gives every page a `viewpoint` (where the picture looks
+from, how close, how high), never repeating the page before at that place; page prompts carry it.
+Every night picture (by scene tag) gets a `NIGHT:` rule keeping it dark. Redrawn, the same room
+appeared from five angles with its landmarks in place, and the night pages were dark.
+
+**Changes**: `src/server/books/continuity.ts`, `art-prompts.ts` (`nightRule`, viewpoint line),
+`data/schemas/manuscript.ts` (`scene.continuity.viewpoint`), tests, `SYSTEM_DESIGN.md`, `SCHEMA.md`.
 
 #### `#105` - Harvester picks up categories added after its first run
 

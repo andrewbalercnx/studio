@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FakeFirestore } from '../../testing/fake-firestore';
 import type { Scene } from '../../data/schemas/manuscript';
-import { buildPagePrompt, continuityBlock } from '../art-prompts';
+import { buildPagePrompt, continuityBlock, nightRule } from '../art-prompts';
 import { loadCast, type Cast } from '../cast';
 import { applyContinuity, buildContinuityPrompt, CONTINUITY_PROMPT_TITLE } from '../continuity';
 import type { ManuscriptPageData } from '../pagination';
@@ -33,7 +33,7 @@ const plan = {
     { key: 'bedroom', description: 'a small attic bedroom: a round window over the bed, star wallpaper' },
   ],
   pages: [
-    { pageNumber: 1, locationKey: 'garden', timeOfDay: 'early morning', season: 'early autumn', weather: 'clear', lighting: 'low sun from the right', feeling: 'playful', notes: '' },
+    { pageNumber: 1, locationKey: 'garden', timeOfDay: 'early morning', season: 'early autumn', weather: 'clear', lighting: 'low sun from the right', viewpoint: 'wide, from the gate', feeling: 'playful', notes: '' },
     // Page 2: the paginator's "back-garden" is the same place, merged into "garden".
     { pageNumber: 2, locationKey: 'garden', timeOfDay: 'mid-morning', notes: 'Same garden as page 1: the blue gate' },
     { pageNumber: 3, locationKey: 'bedroom', timeOfDay: 'bedtime', weather: 'a clear starry night', lighting: 'moonlight through the round window' },
@@ -53,6 +53,7 @@ describe('continuity pass', () => {
     expect(prompt).toContain('TITLE: Apple Day');
     expect(prompt).toContain('setting.feelingArc');
     expect(prompt).toContain('60 to 100 words');
+    expect(prompt).toContain('must NOT repeat the viewpoint of the page before');
   });
 
   it('gives every page at a place one look, merging duplicate keys, with time, season and weather per page', async () => {
@@ -62,8 +63,8 @@ describe('continuity pass', () => {
     expect(p1.location).toBe(plan.locations[0].description);
     expect(p2.location).toBe(plan.locations[0].description);
     expect(p2.locationKey).toBe('garden');
-    // Page 2 left season, weather and light out: they carry over from page 1, notes do not.
-    expect(p2.continuity).toEqual({ timeOfDay: 'mid-morning', season: 'early autumn', weather: 'clear', lighting: 'low sun from the right', feeling: 'playful', notes: 'Same garden as page 1: the blue gate' });
+    // Page 2 left season, weather and light out: they carry over from page 1; viewpoint and notes do not.
+    expect(p2.continuity).toEqual({ timeOfDay: 'mid-morning', season: 'early autumn', weather: 'clear', lighting: 'low sun from the right', viewpoint: '', feeling: 'playful', notes: 'Same garden as page 1: the blue gate' });
     expect(p3.location).toMatch(/^a small attic bedroom/);
     expect(p3.tag).toBe('indoor-night');
     expect(p3.continuity?.notes).toBe('');
@@ -95,7 +96,7 @@ describe('continuity pass', () => {
     expect(result.pages[0].scene.locationKey).toBe('garden');
     expect(result.pages[0].scene.location).toBe('a snowy garden');
     expect(result.pages[1].scene.location).toBe('a garden with an apple tree');
-    expect(result.pages[1].scene.continuity).toEqual({ timeOfDay: 'noon', season: 'winter', weather: 'snowing', lighting: '', feeling: '', notes: '' });
+    expect(result.pages[1].scene.continuity).toEqual({ timeOfDay: 'noon', season: 'winter', weather: 'snowing', lighting: '', viewpoint: '', feeling: '', notes: '' });
     expect(result.pages[2].scene.tag).toBe('indoor-day');
   });
 
@@ -145,7 +146,7 @@ describe('continuity pass', () => {
 describe('continuity in the page prompt', () => {
   const continuous: Scene = {
     ...scene('garden', 'a narrow garden with a blue gate'),
-    continuity: { timeOfDay: 'dusk', season: 'early autumn', weather: 'light drizzle', lighting: 'grey-violet sky', feeling: 'hushed and a little spooky', notes: 'The kite from page 4 is still in the tree' },
+    continuity: { timeOfDay: 'dusk', season: 'early autumn', weather: 'light drizzle', lighting: 'grey-violet sky', viewpoint: 'close on the kite, looking up', feeling: 'hushed and a little spooky', notes: 'The kite from page 4 is still in the tree' },
   };
 
   it('tells the artist the time, season, weather, light and what carries over, at every level', async () => {
@@ -168,12 +169,19 @@ describe('continuity in the page prompt', () => {
       expect(prompt).toContain('- Time of day: dusk');
       expect(prompt).toContain('- Weather: light drizzle');
       expect(prompt).toContain('- Feeling: hushed and a little spooky');
+      expect(prompt).toContain('- Viewpoint: close on the kite, looking up');
+      expect(prompt).not.toContain('NIGHT:'); // a day tag
       expect(prompt).toContain('- Keep from other pages: The kite from page 4 is still in the tree');
     }
   });
 
+  it('tells every night picture it is dark, by its tag, with or without the pass', () => {
+    expect(nightRule(scene('bedroom', 'a bedroom', 'indoor-night'))).toMatch(/^NIGHT: it is dark/);
+    expect(nightRule(scene('garden', 'a garden', 'outdoor-day'))).toBe('');
+  });
+
   it('adds nothing for a scene paginated before the pass', () => {
     expect(continuityBlock(scene('garden', 'a garden'))).toBe('');
-    expect(continuityBlock({ ...scene('garden', 'a garden'), continuity: { timeOfDay: '', season: '', weather: '', lighting: '', feeling: '', notes: '' } })).toBe('');
+    expect(continuityBlock({ ...scene('garden', 'a garden'), continuity: { timeOfDay: '', season: '', weather: '', lighting: '', viewpoint: '', feeling: '', notes: '' } })).toBe('');
   });
 });

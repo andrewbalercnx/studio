@@ -138,14 +138,25 @@ export function continuityBlock(scene: Scene): string {
     c.season ? `- Season: ${c.season}` : null,
     c.weather ? `- Weather: ${c.weather}` : null,
     c.lighting ? `- Light: ${c.lighting}` : null,
+    c.viewpoint ? `- Viewpoint: ${c.viewpoint}` : null,
     c.feeling ? `- Feeling: ${c.feeling}` : null,
     c.notes ? `- Keep from other pages: ${c.notes}` : null,
   ].filter(Boolean);
   if (lines.length === 0) return '';
   return `SETTING CONTINUITY (this picture is one of a series; every page shows the same world):
 ${lines.join('\n')}
-- Draw the Location exactly as described, with the same layout, colours and landmarks it has on every other page set there.
+- The Location is the same place on every page set there: keep its layout, colours and landmarks where the description puts them, seen from this picture's viewpoint. A different viewpoint shows a different side of the same place, never a rearranged one.
 Where the Atmosphere line disagrees with these, these win.`;
+}
+
+/**
+ * Image models draw "night" as daylight with a blue tint. Every night picture (by its scene tag,
+ * so older Manuscripts get it too) says plainly that it is dark.
+ */
+export function nightRule(scene: Scene): string {
+  return scene.tag.endsWith('-night')
+    ? 'NIGHT: it is dark. Keep most of the picture in deep blue-black shadow, lit only where a light source in the scene reaches (a lantern, a torch, a lit window, the moon). Moonlight is dim, cool and silvery, never as bright as day. Faces stay readable in that light.'
+    : '';
 }
 
 function sceneBlock(scene: Scene, present: PresentMember[], detailed: boolean): string {
@@ -164,7 +175,8 @@ function sceneBlock(scene: Scene, present: PresentMember[], detailed: boolean): 
     })
     .join('\n');
   const continuity = continuityBlock(scene);
-  const setting = `Location: ${scene.location}\nAtmosphere: ${scene.mood}${continuity ? `\n\n${continuity}` : ''}`;
+  const night = nightRule(scene);
+  const setting = `Location: ${scene.location}\nAtmosphere: ${scene.mood}${continuity ? `\n\n${continuity}` : ''}${night ? `\n\n${night}` : ''}`;
   if (count === 0) {
     return `${setting}\n\nNo characters appear in this illustration.`;
   }
