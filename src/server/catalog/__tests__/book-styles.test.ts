@@ -8,7 +8,7 @@ const image = (id: string, verdict = 'pass') => ({
   storagePath: `users/p1/styles/x/${id}.png`,
   uploadedAt: new Date(),
   source: { sourceUrl: null, licence: 'own-work', rightsHolder: null, attribution: null, notes: null },
-  attestation: { textVersion: 'ps-attest-v0-draft', origin: 'made-it', uid: 'p1', acceptedAt: new Date() },
+  attestation: { textVersion: 'ps-attest-v1', origin: 'made-it', uid: 'p1', acceptedAt: new Date() },
   check: { verdict, reasons: [], model: 'm', checkedAt: new Date() },
 });
 const personal = (ownerUid: string, status: string, extra: Record<string, unknown> = {}) => ({

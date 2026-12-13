@@ -57,9 +57,9 @@ export const LICENCE_FOR_ORIGIN: Record<PersonalImageOrigin, ImageLicence> = {
 /**
  * Version id of the upload statement the parent ticks. Stored with each
  * picture so a later wording change does not change what was agreed.
- * Draft until solicitor sign-off (docs/legal/personal-styles/DRAFT-TEXTS.md).
+ * Approved 2026-12-13 (docs/legal/personal-styles/DRAFT-TEXTS.md).
  */
-export const CURRENT_ATTESTATION_VERSION = 'ps-attest-v0-draft';
+export const CURRENT_ATTESTATION_VERSION = 'ps-attest-v1';
 
 export type PersonalStyleAttestation = {
   textVersion: string;

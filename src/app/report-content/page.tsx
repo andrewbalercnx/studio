@@ -3,10 +3,11 @@
 /**
  * Public takedown page ("Report content"): a rights holder tells us a family
  * may have uploaded their work as a picture style. No sign-in needed. Text is
- * the draft `ps-takedown-v0-draft` (docs/legal/personal-styles/DRAFT-TEXTS.md
- * §3), not final until a solicitor signs it off.
+ * `ps-takedown-v1`, approved 2026-12-13 (docs/legal/personal-styles/DRAFT-TEXTS.md
+ * §3).
  */
 import { useState } from 'react';
+import Link from 'next/link';
 import { CheckCircle2, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
 
 /** Must match CURRENT_TAKEDOWN_VERSION on the server; a stale page is refused and asked to reload. */
-const TEXT_VERSION = 'ps-takedown-v0-draft';
+const TEXT_VERSION = 'ps-takedown-v1';
 
 export default function ReportContentPage() {
   const [name, setName] = useState('');
@@ -120,6 +121,13 @@ export default function ReportContentPage() {
             </Label>
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
+          <p className="text-xs text-muted-foreground">
+            We use your details only to look into your report and reply to you. See our{' '}
+            <Link href="/privacy" className="underline">
+              Privacy Notice
+            </Link>
+            .
+          </p>
           <Button onClick={() => void send()} disabled={!ready || sending}>
             {sending && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
             Send report

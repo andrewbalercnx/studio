@@ -146,6 +146,13 @@ function AddPictureForm({
           photos of people outside my family.
         </Label>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Read the{' '}
+        <Link href="/terms#uploaded-pictures" target="_blank" className="underline">
+          rules for uploaded pictures
+        </Link>
+        .
+      </p>
 
       <Button onClick={upload} disabled={!canUpload}>
         {busy ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}

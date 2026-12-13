@@ -5,7 +5,7 @@
  * - Suspend: the Style stops at once for new Books, page redraws, print
  *   preparation and print orders (`checkStyle`, `stylePrintRefusal`). Books
  *   already made stay readable. The family is told by email and on the Style's
- *   page (notice `ps-suspend-v0-draft`, DRAFT-TEXTS.md §4).
+ *   page (notice `ps-suspend-v1`, DRAFT-TEXTS.md §4).
  * - Unsuspend: back to `ready` if it was ready, otherwise to `draft` (a check
  *   that was running when it was suspended has been stopped).
  * - Remove: an admin deletes it after review, as a parent's delete does: files
@@ -219,7 +219,7 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
-/** The notice to the family (DRAFT-TEXTS.md §4, `ps-suspend-v0-draft`). */
+/** The notice to the family (DRAFT-TEXTS.md §4, `ps-suspend-v1`). */
 export function suspendNoticeEmail(to: string, name: string, reason: SuspendReason, baseUrl: string) {
   const title = `We've paused your picture style "${name}"`;
   return {

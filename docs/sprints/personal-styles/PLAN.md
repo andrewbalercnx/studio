@@ -51,8 +51,9 @@ filter from refusing everything.
 - **Exit**: Andrew has the drafts to send to a solicitor; decisions recorded.
 - **Status**: drafts in [`docs/legal/personal-styles/DRAFT-TEXTS.md`](../../legal/personal-styles/DRAFT-TEXTS.md),
   with the questions for the solicitor at the end; flag `personal_styles` registered, default off.
-  Finding: the app has no Terms or Privacy page yet, so the terms clause has nowhere to live until
-  one exists. Launch needs both.
+  Finding: the app had no Terms or Privacy page, so the terms clause had nowhere to live. Both pages
+  were added in #116 (`/terms`, `/privacy`, proposed text), with the clause and the privacy addition
+  as their section 4.
 
 ## Sprint 1 – schema, storage and the server model (objectives 1, 2, 5)
 

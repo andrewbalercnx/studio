@@ -605,7 +605,7 @@ describe('personal Styles (ps_…)', () => {
         url: 'gs://bucket/users/p1/styles/ps_mine/i1.png',
         storagePath: 'users/p1/styles/ps_mine/i1.png',
         source: { sourceUrl: null, licence: 'own-work', rightsHolder: null, attribution: null, notes: null },
-        attestation: { textVersion: 'ps-attest-v0-draft', origin: 'made-it', uid: ownerUid },
+        attestation: { textVersion: 'ps-attest-v1', origin: 'made-it', uid: ownerUid },
       },
     ],
     ...extra,

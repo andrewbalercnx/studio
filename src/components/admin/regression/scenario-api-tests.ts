@@ -880,7 +880,7 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       const response = await globalThis.fetch('/api/content-reports', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: 'Regression', email: 'regression@example.com', work: 'Regression test work', whereSeen: 'Regression', statement: false, textVersion: 'ps-takedown-v0-draft' }),
+          body: JSON.stringify({ name: 'Regression', email: 'regression@example.com', work: 'Regression test work', whereSeen: 'Regression', statement: false, textVersion: 'ps-takedown-v1' }),
       });
       if (response.status !== 400) throw new Error(`Expected 400, got ${response.status}`);
       updateTestResult('API_CONTENT_REPORTS', { status: 'PASS', message: 'Unticked statement refused with 400, signed out.' });

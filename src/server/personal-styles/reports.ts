@@ -1,6 +1,6 @@
 /**
  * Content reports: the takedown route for personal Styles (Sprint 5 of
- * docs/sprints/personal-styles/PLAN.md; page text `ps-takedown-v0-draft`,
+ * docs/sprints/personal-styles/PLAN.md; page text `ps-takedown-v1`,
  * docs/legal/personal-styles/DRAFT-TEXTS.md §3).
  *
  * Anyone may report, signed in or not: a rights holder is not a Storypic
@@ -16,8 +16,8 @@ import { ConflictError, NotFoundError } from '../errors';
 import type { VerifiedUser } from '../http/auth';
 
 export const CONTENT_REPORTS_COLLECTION = 'contentReports';
-/** Version of the page text the reporter saw; draft until solicitor sign-off. */
-export const CURRENT_TAKEDOWN_VERSION = 'ps-takedown-v0-draft';
+/** Version of the page text the reporter saw (approved 2026-12-13). */
+export const CURRENT_TAKEDOWN_VERSION = 'ps-takedown-v1';
 /** Reports one address may send in a day before we stop storing them. */
 export const MAX_REPORTS_PER_EMAIL_PER_DAY = 5;
 

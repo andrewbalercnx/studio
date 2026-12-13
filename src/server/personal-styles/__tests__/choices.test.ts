@@ -20,7 +20,7 @@ const style = (ownerUid: string, status: string) => ({
       storagePath: 'users/p1/styles/ps_a/i1.png',
       uploadedAt: new Date(),
       source: { sourceUrl: null, licence: 'own-work', rightsHolder: null, attribution: null, notes: null },
-      attestation: { textVersion: 'ps-attest-v0-draft', origin: 'made-it', uid: ownerUid, acceptedAt: new Date() },
+      attestation: { textVersion: 'ps-attest-v1', origin: 'made-it', uid: ownerUid, acceptedAt: new Date() },
       check: { verdict: 'pass', reasons: [], model: 'm', checkedAt: new Date() },
     },
   ],

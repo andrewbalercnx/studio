@@ -217,14 +217,25 @@ export function WelcomeLanding() {
           </div>
         </div>
       </section>
-      {personalStyles.enabled && (
-        <p className="py-6 text-center text-sm text-muted-foreground">
-          Think something on Storypic uses your work?{' '}
-          <Link href="/report-content" className="underline">
-            Report it
+      <footer className="space-y-2 py-6 text-center text-sm text-muted-foreground">
+        <p>
+          <Link href="/terms" className="underline">
+            Terms
+          </Link>{' '}
+          ·{' '}
+          <Link href="/privacy" className="underline">
+            Privacy
           </Link>
         </p>
-      )}
+        {personalStyles.enabled && (
+          <p>
+            Think something on Storypic uses your work?{' '}
+            <Link href="/report-content" className="underline">
+              Report it
+            </Link>
+          </p>
+        )}
+      </footer>
     </div>
   );
 }

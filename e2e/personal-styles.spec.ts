@@ -73,7 +73,7 @@ test.describe('personal picture styles @personal-styles', () => {
     const image = styles.docs[0].data().images[0];
     expect(image.url).toMatch(/^gs:\/\//);
     expect(image.source.licence).toBe('own-work');
-    expect(image.attestation).toMatchObject({ origin: 'made-it', uid: account.uid, textVersion: 'ps-attest-v0-draft' });
+    expect(image.attestation).toMatchObject({ origin: 'made-it', uid: account.uid, textVersion: 'ps-attest-v1' });
 
     // ── 4. Submit: checked, described, sample drawn, ready ──
     await page.getByRole('button', { name: 'Check and make the style' }).click();

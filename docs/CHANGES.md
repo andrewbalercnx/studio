@@ -18,6 +18,26 @@
 
 ### 2026-12-13
 
+#### `#116` - Terms and Privacy pages with proposed text
+
+**Type**: Feature (legal pages, proposed text)
+
+**Summary**: Adds public `/terms` and `/privacy` pages. Both are proposed text with a visible notice
+until approved; company details are placeholders in `src/lib/legal.ts`. The personal picture styles
+clause and privacy addition (formerly only in `docs/legal/personal-styles/DRAFT-TEXTS.md`) are now
+section 4 of each page.
+
+**Changes**:
+- New `src/app/terms/page.tsx`, `src/app/privacy/page.tsx`, `src/components/legal/legal-page.tsx`,
+  `src/lib/legal.ts`.
+- Links: signup ("By signing up you agree…"), landing footer (Terms · Privacy), the upload statement
+  on `/parent/styles` (rules for uploaded pictures), the analytics consent banner, the report page.
+- `DRAFT-TEXTS.md` §1 and §5 point to the pages, which are now the only copy.
+- The personal styles texts Andrew approved on 2026-12-13 drop "draft" from their versions:
+  `ps-attest-v1`, `ps-takedown-v1`, `ps-suspend-v1` (pictures uploaded before keep the version they
+  ticked); `DRAFT-TEXTS.md` marked approved.
+- e2e: the pages open signed out and signup links to them.
+
 #### `#115` - Every Style's selection image shows the same scene
 
 **Type**: Feature / Schema cleanup

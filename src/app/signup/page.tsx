@@ -169,6 +169,17 @@ export default function SignUpPage() {
           <Button onClick={handleSignUp} disabled={isLoading} className="w-full">
             {isLoading ? 'Creating Account...' : 'Sign Up'}
           </Button>
+          <p className="text-center text-xs text-muted-foreground">
+            By signing up you agree to our{' '}
+            <Link href="/terms" className="underline">
+              Terms
+            </Link>{' '}
+            and{' '}
+            <Link href="/privacy" className="underline">
+              Privacy Notice
+            </Link>
+            .
+          </p>
           <p className="text-sm text-muted-foreground">
             Already have an account?{' '}
             <Link href="/login" className="text-primary hover:underline">
