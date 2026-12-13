@@ -219,6 +219,12 @@ await check('mark own personal style ready directly', 'deny', () => updateDoc(do
 await check('admin reads a personal style', 'allow', () => getDoc(doc(admin, 'personalStyles', 'ps_b')));
 await check('admin writes a personal style directly', 'deny', () => updateDoc(doc(admin, 'personalStyles', 'ps_b'), { status: 'suspended' }));
 
+// contentReports: a stranger's contact details; server only, admins included.
+await seedBypassingRules('contentReports', 'r1', { status: 'open', name: 'Rights Co', email: 'claims@rights.test' });
+await check('parent reads a content report', 'deny', () => getDoc(doc(parent, 'contentReports', 'r1')));
+await check('parent files a content report directly', 'deny', () => setDoc(doc(parent, 'contentReports', 'r2'), { status: 'open' }));
+await check('admin reads a content report directly', 'deny', () => getDoc(doc(admin, 'contentReports', 'r1')));
+
 // systemConfig: only diagnostics is readable by non-admins.
 await check('read diagnostics', 'allow', () => getDoc(doc(parent, 'systemConfig', 'diagnostics')));
 await check('read email config', 'deny', () => getDoc(doc(parent, 'systemConfig', 'email')));

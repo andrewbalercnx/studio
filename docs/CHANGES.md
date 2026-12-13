@@ -18,6 +18,36 @@
 
 ### 2026-12-13
 
+#### `#114` - Personal styles Sprint 5: takedown, suspend, deletion and audit
+
+**Type**: Feature (dark, behind `personal_styles`)
+
+**Summary**: A rights holder can report a picture style from a public page; an admin finds the style
+from the report and pauses it, which stops new books, redraws, print preparation and print orders at
+once, and tells the family. After review the admin unpauses or removes it. Every action is logged on
+the style with who, when and why.
+
+**Changes**:
+- New `src/server/personal-styles/moderation.ts`: suspend (with the family notice by email and on the
+  page), unsuspend, remove, family purge, and find by Book, Style or family; `audit[]` on each Style.
+- New `src/server/personal-styles/reports.ts` and collection `contentReports` (rules: no client
+  access); honeypot and 5 reports per address per day.
+- Routes: public `POST /api/content-reports`; admin `GET /api/admin/content-reports`, `POST
+  …/{reportId}/close`, `GET /api/admin/personal-styles/find`, `POST …/{styleId}/suspend`,
+  `…/unsuspend`, `…/remove`, `POST /api/admin/personal-styles/purge`.
+- `stylePrintRefusal` (catalog): 409 `STYLE_SUSPENDED` on `PUT /api/books/{id}/layout`, `POST
+  /api/orders`, checkout and pay-with-credits.
+- The parent's delete shares `deletedStyleUpdate` with removal and purge, and is logged too.
+- Pages: `/report-content` (public; linked from the landing page while the flag is on);
+  `/admin/personal-styles` gains content reports and the style finder with pause, unpause and remove;
+  admin dashboard counts open reports.
+- api-client and shared-types: `ModerationStyleView`, `ContentReportView`, `ContentReportInput`;
+  `personalStyles.report`, `personalStyles.admin.{find,suspend,unsuspend,remove,purgeFamily,reports,closeReport}`.
+- FakeFirestore stores a `Date` as a `Timestamp`, as Firestore does.
+- Tests: unit (moderation, reports, orders refused while suspended), rules (`contentReports`), e2e
+  (report → pause → family sees it → removal), regression `API_CONTENT_REPORTS`,
+  `API_ADMIN_PERSONAL_STYLE_FIND`.
+
 #### `#113` - Personal styles Sprint 4: choosing a family style when making a book
 
 **Type**: Feature (dark, behind `personal_styles`) and fix

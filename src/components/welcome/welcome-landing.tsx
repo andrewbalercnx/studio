@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { BookSparkMark } from '@/components/icons';
+import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import {
   Sparkles,
   UserPlus,
@@ -21,6 +22,8 @@ import {
  * Signed-in users never see this — the root page renders the app instead.
  */
 export function WelcomeLanding() {
+  // The takedown link appears with the personal picture styles it is for.
+  const personalStyles = useFeatureFlag('personal_styles');
   return (
     <div className="flex flex-col">
       {/* ---------- Hero ---------- */}
@@ -214,6 +217,14 @@ export function WelcomeLanding() {
           </div>
         </div>
       </section>
+      {personalStyles.enabled && (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          Think something on Storypic uses your work?{' '}
+          <Link href="/report-content" className="underline">
+            Report it
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

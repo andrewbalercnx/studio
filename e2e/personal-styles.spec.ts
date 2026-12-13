@@ -1,5 +1,5 @@
 import { test, expect } from 'playwright/test';
-import { SEED, WIZARD_FIXTURE, cleanupFunnelAccount, emulatorFirestore, seedCatalog } from './helpers/emulator';
+import { SEED, WIZARD_FIXTURE, cleanupAdminUser, cleanupFunnelAccount, createAdminUser, emulatorFirestore, seedCatalog } from './helpers/emulator';
 import { createChildViaParentUI, lockKidsModeToChild, passParentPinGuardIfPresent, signUpNewParent, type ParentAccount } from './helpers/flows';
 
 /**
@@ -143,5 +143,81 @@ test.describe('personal picture styles @personal-styles', () => {
     await passParentPinGuardIfPresent(page, account.pin, page.getByRole('heading', { name: 'Your picture styles' }));
     await expect(page.getByText('1 book made in this style')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('link', { name: `${WIZARD_FIXTURE.title(childName)} →`, exact: true })).toHaveAttribute('href', `/parent/books/${bookId}`);
+  });
+
+  test('a takedown report leads to a pause the family sees, then removal deletes the files', async ({ page, browser }) => {
+    test.setTimeout(180_000);
+    account = await signUpNewParent(page, 'takedown');
+    await page.goto('/parent/styles');
+    await passParentPinGuardIfPresent(page, account.pin, page.getByRole('heading', { name: 'Your picture styles' }));
+    await makeReadyStyle(page, 'Sunny copy');
+    const db = emulatorFirestore();
+    const styleSnap = await db.collection('personalStyles').where('ownerUid', '==', account.uid).get();
+    const styleId = styleSnap.docs[0].id;
+
+    // ── 1. A rights holder reports it, signed out ──
+    const reporterEmail = `e2e-reporter-${Date.now()}@example.com`;
+    const visitor = await browser.newContext();
+    const reporter = await visitor.newPage();
+    await reporter.goto('/report-content');
+    await reporter.getByLabel('Your name').fill('Rights Co');
+    await reporter.getByLabel('Email we can reply to').fill(reporterEmail);
+    await reporter.getByLabel('The work you own').fill('Our character Sunny Bear, drawn since 2001.');
+    await reporter.getByLabel('Why you think it has been used on Storypic').fill(`A book made in style ${styleId}`);
+    await reporter.getByLabel(/I own the rights to this work/).check();
+    await reporter.getByRole('button', { name: 'Send report' }).click();
+    await expect(reporter.getByText('Thank you, we have your report')).toBeVisible({ timeout: 15_000 });
+    await visitor.close();
+    const reportSnap = await db.collection('contentReports').where('email', '==', reporterEmail).get();
+    expect(reportSnap.size).toBe(1);
+    const reportId = reportSnap.docs[0].id;
+
+    // ── 2. An admin finds the style from the report and pauses it ──
+    const admin = await createAdminUser('takedown', 'e2e-admin-Passw0rd!');
+    const adminContext = await browser.newContext();
+    const adminPage = await adminContext.newPage();
+    try {
+      await adminPage.goto('/login');
+      await adminPage.getByLabel('Email').fill(admin.email);
+      await adminPage.getByLabel('Password').fill('e2e-admin-Passw0rd!');
+      await adminPage.getByRole('button', { name: 'Sign In' }).click();
+      await adminPage.waitForURL(/\/admin/, { timeout: 30_000 });
+      await adminPage.goto('/admin/personal-styles');
+      const report = adminPage.getByTestId('content-report').filter({ hasText: reporterEmail });
+      await expect(report).toBeVisible({ timeout: 30_000 });
+      await report.getByRole('button', { name: 'Act on this report' }).click();
+      await adminPage.getByPlaceholder(/Book id/).fill(styleId);
+      await adminPage.getByRole('button', { name: 'Find' }).click();
+      const card = adminPage.getByTestId('moderation-style').filter({ hasText: styleId });
+      await expect(card).toBeVisible({ timeout: 15_000 });
+      await card.getByPlaceholder(/Why/).fill('Claim looks credible');
+      await card.getByRole('button', { name: /Pause \(report\)/ }).click();
+      await expect(card.getByText('Paused', { exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect.poll(async () => (await db.collection('personalStyles').doc(styleId).get()).data()?.status).toBe('suspended');
+      const paused = (await db.collection('personalStyles').doc(styleId).get()).data()!;
+      expect(paused.audit).toEqual([expect.objectContaining({ action: 'suspend', role: 'admin', by: admin.uid, reportId, reason: 'Claim looks credible' })]);
+      expect((await db.collection('contentReports').doc(reportId).get()).data()?.styleIds).toEqual([styleId]);
+
+      // ── 3. The family sees the pause and why ──
+      await page.goto('/parent/styles');
+      await passParentPinGuardIfPresent(page, account.pin, page.getByRole('heading', { name: 'Your picture styles' }));
+      await expect(page.getByText('Paused', { exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(/may belong to them/)).toBeVisible();
+
+      // ── 4. The admin removes it (files gone, rights record kept) and closes the report ──
+      await card.getByRole('button', { name: /Remove/ }).click();
+      await expect(card.getByText('Deleted', { exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(card.getByText('File deleted')).toBeVisible();
+      const removed = (await db.collection('personalStyles').doc(styleId).get()).data()!;
+      expect(removed.status).toBe('deleted');
+      expect(removed.images[0]).toMatchObject({ storagePath: null, url: null, attestation: expect.objectContaining({ origin: 'made-it' }) });
+      await report.getByPlaceholder(/What was decided/).fill('Style removed; reporter told');
+      await report.getByRole('button', { name: 'Close report' }).click();
+      await expect(report.getByText(/Closed .* Style removed; reporter told/)).toBeVisible({ timeout: 15_000 });
+    } finally {
+      await adminContext.close();
+      await db.collection('contentReports').doc(reportId).delete();
+      await cleanupAdminUser(admin.uid, '__none__');
+    }
   });
 });

@@ -5,7 +5,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
-import { checkStyle, layoutSupports, loadForm, loadLayout, readerShape, resolveManuscriptShape, type Form, type Layout, type ManuscriptShape } from '../catalog';
+import { STYLE_SUSPENDED_MESSAGE, checkStyle, layoutSupports, stylePrintRefusal, loadForm, loadLayout, readerShape, resolveManuscriptShape, type Form, type Layout, type ManuscriptShape } from '../catalog';
 import { ageInYears } from '../creation/context';
 import { bookPages, books, castSheets, manuscripts } from '../data/repositories';
 import type { WithId } from '../data/repository';
@@ -475,6 +475,7 @@ export async function setBookLayout(deps: BookServiceDeps, user: VerifiedUser, b
     const manuscript = await manuscripts.using(db).require(owned.manuscriptId);
     const supported = layoutSupports(layout, manuscript.length, manuscript.density);
     if (!supported.ok) throw new ConflictError(supported.reason, { code: 'LAYOUT_UNSUPPORTED' });
+    if (await stylePrintRefusal(db, owned.styleId)) throw new ConflictError(STYLE_SUSPENDED_MESSAGE, { code: 'STYLE_SUSPENDED' });
   }
   const pageRepo = bookPages.using(db).of(bookId);
 
