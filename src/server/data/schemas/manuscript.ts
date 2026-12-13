@@ -41,8 +41,8 @@ export const sceneSchema = z.object({
   /** `indoor-day`, `outdoor-day`, `indoor-night` or `outdoor-night`: picks the Style's scene reference. */
   tag: z.string().default(''),
   /**
-   * Per cast member action, in `presentCast` order. `outfit` is what they wear on this page: the
-   * clothes they were introduced in, until the story text changes them (absent = not described).
+   * Per cast member action, in `presentCast` order. `outfit` is what they wear on this page, from the
+   * continuity pass's wardrobe (absent when the pass gave them none, or it failed).
    */
   castActions: z.array(z.object({ castId: z.string().min(1), action: z.string(), outfit: z.string().optional() })).default([]),
   /** Time of day, season, weather, light and cross-page notes; absent on Manuscripts paginated before the pass. */
@@ -74,7 +74,10 @@ export const manuscriptSchema = z.object({
   cover: sceneSchema.nullable().default(null),
   /** Scene notes for the back cover illustration (everyone together, celebrating), from `manuscript.paginate`. */
   backCover: sceneSchema.nullable().default(null),
-  /** castId → the outfit each character is introduced in (their cast sheet is drawn wearing it). */
+  /**
+   * castId → the outfit each character is introduced in, copied from their first page's
+   * `castActions[].outfit` so a cast sheet job need not read every page; drawn on their cast sheet.
+   */
   outfits: z.record(z.string(), z.string()).default({}),
   /**
    * The book-wide setting decided by the continuity pass: the season, how time passes, and the one

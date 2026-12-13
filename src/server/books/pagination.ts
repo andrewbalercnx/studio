@@ -9,9 +9,9 @@
  *   schema; each attempt decorrelates from the last.
  * - Deterministic scene repair (bad scene tags, missing actors/atmosphere) and
  *   scene continuity for pages the model left without a scene.
- * - The first description of a location becomes canonical for every page there.
- * - Clothes work the same way: a character's outfit is described on their first
- *   page and carried forward until a page whose text changes it.
+ * - The first description of a location becomes canonical for every page there (until the
+ *   continuity pass, continuity.ts, replaces it with one written from the whole book).
+ * - Clothes are not chosen here: the continuity pass decides them from the whole story.
  *
  * Differences from today, on purpose:
  * - The Manuscript fixes the page count (ADR-0001), so the result is fitted to
@@ -35,7 +35,7 @@ const looseSceneSchema = z.object({
   locationKey: z.string().optional(),
   locationDescription: z.string().optional(),
   actors: z
-    .array(z.object({ id: z.string(), action: z.string().optional(), facing: z.string().optional(), outfit: z.string().optional() }))
+    .array(z.object({ id: z.string(), action: z.string().optional(), facing: z.string().optional() }))
     .optional(),
   atmosphere: z.string().optional(),
   sceneTag: z.string().optional(),
@@ -89,8 +89,7 @@ export function coerceSceneTag(rawTag: unknown, context: string): SceneTag {
 export type RepairedScene = {
   locationKey: string;
   locationDescription: string;
-  /** `outfit` only where the model described one: a first appearance or a change of clothes. */
-  actors: Array<{ id: string; action: string; outfit?: string }>;
+  actors: Array<{ id: string; action: string }>;
   atmosphere: string;
   sceneTag: SceneTag;
 };
@@ -104,12 +103,7 @@ export function repairScene(scene: LooseScene | undefined | null, pageActorIds: 
     .filter((a) => a && typeof a.id === 'string' && a.id.trim())
     .map((a) => {
       const action = a.action?.trim() || 'in the scene';
-      const outfit = a.outfit?.trim();
-      return {
-        id: a.id.trim(),
-        action: a.facing?.trim() ? `${action}, ${a.facing.trim()}` : action,
-        ...(outfit ? { outfit } : {}),
-      };
+      return { id: a.id.trim(), action: a.facing?.trim() ? `${action}, ${a.facing.trim()}` : action };
     });
   if (actors.length === 0 && pageActorIds.length > 0) actors = pageActorIds.map((id) => ({ id, action: 'in the scene' }));
   if (!locationDescription && !scene.locationKey?.trim()) return null;
@@ -135,13 +129,9 @@ export function fillMissingScenes(pages: RawPage[]): RawPage[] {
     }
     return {
       ...page,
-      // Only the place carries over: outfits come from the wardrobe, not from the copied scene.
       scene: {
         ...last,
-        actors:
-          page.actors.length > 0
-            ? page.actors.map((id) => ({ id, action: 'in the scene' }))
-            : last.actors.map(({ id, action }) => ({ id, action })),
+        actors: page.actors.length > 0 ? page.actors.map((id) => ({ id, action: 'in the scene' })) : last.actors,
       },
     };
   });
@@ -178,13 +168,9 @@ function splitText(text: string): [string, string] | null {
   return [words.slice(0, middle).join(' '), words.slice(middle).join(' ')];
 }
 
-/** Two pages' scenes as one: the first page's place, everyone from both, and any change of clothes kept. */
+/** Two pages' scenes as one: the first page's place, everyone from both. */
 function mergeScenes(a: RepairedScene, b: RepairedScene | null): RepairedScene {
-  const later = new Map((b?.actors ?? []).map((x) => [x.id, x]));
-  const actors = a.actors.map((x) => {
-    const outfit = later.get(x.id)?.outfit ?? x.outfit;
-    return outfit ? { ...x, outfit } : x;
-  });
+  const actors = [...a.actors];
   for (const x of b?.actors ?? []) if (!actors.some((y) => y.id === x.id)) actors.push(x);
   return { ...a, actors };
 }
@@ -292,7 +278,7 @@ Return a JSON object with this exact structure:
         "locationKey": "kitchen",
         "locationDescription": "a cozy farmhouse kitchen with a round wooden table, yellow walls, and morning sunlight streaming through a checked curtain",
         "actors": [
-          { "id": "actor-id-1", "action": "standing at the table, reaching for a cookie jar, eyes wide with excitement", "outfit": "a red hooded raincoat over blue dungarees, yellow wellies" }
+          { "id": "actor-id-1", "action": "standing at the table, reaching for a cookie jar, eyes wide with excitement" }
         ],
         "atmosphere": "warm, bright morning light, cheerful and playful",
         "sceneTag": "indoor-day"
@@ -323,7 +309,6 @@ IMPORTANT:
   * locationKey: a short, consistent label for the setting. Use the EXACT same key for the same location across pages
   * locationDescription: a detailed visual description of the environment. For the FIRST use of a locationKey describe it fully; for later pages at the same locationKey use an empty string ("")
   * actors: EVERY character from the page's actors array — no more, no fewer — each with a vivid, specific action (observers: exactly how they watch or react)
-  * outfit: what the character wears, in concrete colours and garments. Give it on the character's FIRST page only, choosing clothes that suit the story; on later pages use "" so they stay in the same clothes. Describe a new outfit ONLY on a page whose story text says their clothes change (they put on pyjamas, a costume, a coat, a crown); they then keep the new outfit until the text changes it again. A new place, a new day or a new picture is NOT a reason to change clothes
   * atmosphere: mood, lighting, time of day and emotional tone
   * sceneTag: exactly one of indoor-day, outdoor-day, indoor-night, outdoor-night
 - cover designs the FRONT COVER: the hero moment of the story, characters large and engaging${required ? `; it MUST include ${required.castId} (${required.displayName})` : ''}
@@ -367,7 +352,7 @@ export function degenerateReason(pages: RawPage[], length: number): string | nul
   return null;
 }
 
-function toScene(scene: RepairedScene | null, pageActors: string[], cast: Cast, location: string, outfits?: Outfits): Scene {
+function toScene(scene: RepairedScene | null, pageActors: string[], cast: Cast, location: string): Scene {
   const ids = (list: string[]) => [...new Set(list.map((id) => castFor(cast, id)?.castId).filter((id): id is string => !!id))];
   const actorEntries = (scene?.actors ?? pageActors.map((id) => ({ id, action: 'in the scene' })))
     .map((a) => ({ member: castFor(cast, a.id), action: a.action }))
@@ -382,7 +367,6 @@ function toScene(scene: RepairedScene | null, pageActors: string[], cast: Cast, 
   for (const castId of presentCast) {
     if (!castActions.some((c) => c.castId === castId)) castActions.push({ castId, action: 'in the scene' });
   }
-  const dressed = outfits ? castActions.map((c) => withOutfit(c, outfits.get(c.castId))) : castActions;
   return {
     location: displayText(location, cast),
     presentCast,
@@ -390,32 +374,14 @@ function toScene(scene: RepairedScene | null, pageActors: string[], cast: Cast, 
     locationKey: scene?.locationKey ?? '',
     mood: displayText(scene?.atmosphere ?? '', cast),
     tag: scene?.sceneTag ?? '',
-    castActions: dressed,
+    castActions,
   };
 }
 
 type CastAction = Scene['castActions'][number];
 
-function withOutfit({ castId, action }: CastAction, outfit: string | undefined): CastAction {
+export function withOutfit({ castId, action }: CastAction, outfit: string | undefined): CastAction {
   return outfit ? { castId, action, outfit } : { castId, action };
-}
-
-/** castId → outfit description. */
-type Outfits = Map<string, string>;
-
-/**
- * Who wears what on each page: an outfit holds from the page it is described on
- * until a page describes another, whether or not the character is on the pages between.
- */
-export function wardrobeFor(pages: RawPage[], cast: Cast): Outfits[] {
-  const current: Outfits = new Map();
-  return pages.map((page) => {
-    for (const actor of page.scene?.actors ?? []) {
-      const castId = castFor(cast, actor.id)?.castId;
-      if (castId && actor.outfit) current.set(castId, displayText(actor.outfit, cast));
-    }
-    return new Map(current);
-  });
 }
 
 /** Each character's outfit on their first page (the clothes they are introduced in), or on their last. */
@@ -427,8 +393,8 @@ export function outfitsFrom(pages: ReadonlyArray<{ scene: Scene }>, which: 'firs
   return outfits;
 }
 
-/** A cover's cast in the given outfits (whatever the model wrote for the cover itself). */
-function dressScene(scene: Scene, outfits: Record<string, string>): Scene {
+/** A scene's cast in the given outfits (castId → outfit; anyone not listed is left undressed). */
+export function dressScene(scene: Scene, outfits: Record<string, string>): Scene {
   return { ...scene, castActions: scene.castActions.map((c) => withOutfit(c, outfits[c.castId])) };
 }
 
@@ -442,7 +408,6 @@ export function toManuscriptPages(pages: RawPage[], cast: Cast): ManuscriptPageD
       registry.set(page.scene.locationKey, page.scene.locationDescription);
     }
   }
-  const perPage = wardrobeFor(pages, cast);
   return pages.map((page, index) => {
     const location =
       (page.scene && (registry.get(page.scene.locationKey) || page.scene.locationDescription || page.scene.locationKey)) || '';
@@ -450,7 +415,7 @@ export function toManuscriptPages(pages: RawPage[], cast: Cast): ManuscriptPageD
       pageNumber: index + 1,
       text: displayText(page.text, cast),
       narrationText: narrationText(page.text, cast),
-      scene: toScene(page.scene, page.actors, cast, location, perPage[index]),
+      scene: toScene(page.scene, page.actors, cast, location),
     };
   });
 }

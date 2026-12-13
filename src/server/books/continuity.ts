@@ -9,6 +9,8 @@
  *   pictures (happy, thrilling, cosy) and how it changes through the book;
  * - one canonical look for each place (layout, colours, materials, landmarks), merging places the
  *   paginator labelled twice; every page set there gets exactly that description;
+ * - what each character wears, chosen for the whole story, and the pages where the text changes it
+ *   (the only source of outfits: pagination does not choose clothes);
  * - for each page (and both covers): time of day, season, weather, light, feeling, and notes on what the
  *   picture must keep from other pages (a landmark, the viewpoint, something left behind).
  *
@@ -17,8 +19,8 @@
  */
 import { z } from 'zod';
 import type { Manuscript, Scene, SceneContinuity } from '../data/schemas/manuscript';
-import { displayText, type Cast } from './cast';
-import { SCENE_TAGS, type ManuscriptPageData } from './pagination';
+import { castFor, displayText, type Cast } from './cast';
+import { dressScene, outfitsFrom, SCENE_TAGS, withOutfit, type ManuscriptPageData } from './pagination';
 
 // ---------------------------------------------------------------------------
 // Model output (loose, like pagination's: repaired below)
@@ -54,6 +56,8 @@ export const continuityOutputSchema = z.object({
     )
     .optional(),
   pages: z.array(looseContinuitySchema.extend({ pageNumber: z.number().int() })).optional(),
+  /** What each character wears: one entry per outfit, worn from `fromPage` until their next entry. */
+  wardrobe: z.array(z.object({ castId: z.string(), fromPage: z.number().int(), outfit: z.string() })).optional(),
   cover: looseContinuitySchema.optional(),
   backCover: looseContinuitySchema.optional(),
 });
@@ -75,6 +79,17 @@ export type ContinuityPromptInput = {
   synopsis: string | null;
 };
 
+function castSummary(cast: Cast): string {
+  return cast.members
+    .map((m) => {
+      const about = [m.role === 'hero' ? 'the main character' : m.characterType, m.age, m.description, m.likeness.appearance ? `looks: ${m.likeness.appearance}` : null]
+        .filter(Boolean)
+        .join('; ');
+      return `- ${m.castId}: ${m.displayName}${about ? ` (${about})` : ''}`;
+    })
+    .join('\n');
+}
+
 function sceneSummary(scene: Scene, cast: Cast): string {
   const who = scene.presentCast.map((id) => cast.byId.get(id)?.displayName ?? id).join(', ') || 'nobody';
   return [
@@ -92,6 +107,9 @@ export function buildContinuityPrompt(input: ContinuityPromptInput): string {
 
 You are the art director and continuity supervisor for an illustrated children's picture book. Each page's picture is painted separately by an artist who sees ONLY that page's notes. The story is finished: read all of it first, then write the notes that make every picture belong to the same book. Most important: a place that appears on more than one page must be described identically, in enough detail that separately painted pictures of it come out recognisably the same. Then: time passing in the right order, season and weather that fit the story, and an emotional feel for the pictures that follows the story's arc.
 ${input.title ? `\nTITLE: ${input.title}` : ''}${input.synopsis ? `\nSYNOPSIS: ${input.synopsis}` : ''}
+
+CHARACTERS (id: name):
+${castSummary(input.cast) || 'none'}
 
 THE BOOK AS PAGINATED (each page's text, and the scene notes the paginator wrote):
 
@@ -116,10 +134,11 @@ DECIDE, READING THE WHOLE STORY:
    * feeling: the emotional feel of this picture, following setting.feelingArc and this page's text (e.g. "hushed and suspenseful", "bursting with joy")
    * notes: one or two sentences on what this picture must keep from other pages, naming the page, e.g. "Same kitchen as page 3: the red kettle on the stove, the window over the sink" or "The kite stuck in the apple tree on page 5 is still there". Empty if nothing carries over.
    * sceneTag: exactly one of ${SCENE_TAGS.join(', ')}
-5. cover and backCover: the same fields (no pageNumber). Use a story location's key where the cover is set there; the covers may choose the most appealing time of day the story has.
+5. wardrobe: what each character wears, so they are drawn in the same clothes on every page. For EVERY character who appears in any picture, one entry with fromPage = the first page they appear on and an outfit chosen for the WHOLE story: what they do in it (riding, swimming, climbing), its place, season and weather, and who they are. Write concrete garments, colours and footwear, e.g. "a red hooded raincoat over blue dungarees, yellow wellies". Clothes and accessories only: never hair, face, skin or body. Add another entry for a character ONLY at a page whose story text says their clothes change (they put on pyjamas, a costume, a coat, a crown); they keep it until their next entry. A new place, a new day or a new picture is NOT a reason to change clothes. Use the character ids above.
+6. cover and backCover: the same fields (no pageNumber). Use a story location's key where the cover is set there; the covers may choose the most appealing time of day the story has.
 
 RULES:
-- Never change what happens or who is present; you decide only place, time, season, weather, light and feeling.
+- Never change what happens or who is present; you decide only place, time, season, weather, light, feeling and clothes.
 - No people, names or actions in location descriptions.
 - Write plain visual English an illustrator can follow; no camera jargon beyond "from the left", "in the background".
 
@@ -131,6 +150,10 @@ Return a JSON object with exactly this structure:
   ],
   "pages": [
     { "pageNumber": 1, "locationKey": "garden", "timeOfDay": "early morning", "season": "early autumn", "weather": "clear and still, dew on the grass", "lighting": "low golden sun from the right, long soft shadows", "feeling": "fresh and full of promise", "notes": "", "sceneTag": "outdoor-day" }
+  ],
+  "wardrobe": [
+    { "castId": "actor-id-1", "fromPage": 1, "outfit": "a yellow knitted jumper over green cord dungarees, red wellies" },
+    { "castId": "actor-id-1", "fromPage": 11, "outfit": "blue pyjamas with white stars, fluffy grey slippers" }
   ],
   "cover": { "locationKey": "garden", "timeOfDay": "late afternoon", "season": "early autumn", "weather": "clear", "lighting": "warm golden light", "notes": "the apple tree and blue gate as in the story", "sceneTag": "outdoor-day" },
   "backCover": { "locationKey": "garden", "timeOfDay": "sunset", "season": "early autumn", "weather": "clear", "lighting": "pink and gold sunset glow", "notes": "", "sceneTag": "outdoor-day" }
@@ -202,6 +225,15 @@ function applyTo(
 }
 
 /**
+ * What a character wears on a page: their latest outfit from that page or earlier; before their
+ * first entry (a plan that started them late), the outfit they are introduced in.
+ */
+function outfitOn(wardrobe: ReadonlyArray<{ castId: string; fromPage: number; outfit: string }>, castId: string, pageNumber: number): string | undefined {
+  const theirs = wardrobe.filter((w) => w.castId === castId);
+  return [...theirs].reverse().find((w) => w.fromPage <= pageNumber)?.outfit ?? theirs[0]?.outfit;
+}
+
+/**
  * Apply a continuity plan to the paginated pages and covers. Returns null when the plan is
  * unusable (no page entries and no locations), so the caller keeps pagination's scenes.
  */
@@ -219,7 +251,11 @@ export function applyContinuity(
   }
   const entries = new Map<number, LooseContinuity>();
   for (const entry of output.pages ?? []) if (!entries.has(entry.pageNumber)) entries.set(entry.pageNumber, entry);
-  if (entries.size === 0 && locations.size === 0) return null;
+  const wardrobe = (output.wardrobe ?? [])
+    .map((w) => ({ castId: castFor(cast, w.castId.replace(/\$/g, '').trim())?.castId, fromPage: w.fromPage, outfit: clean(w.outfit, cast) }))
+    .filter((w): w is { castId: string; fromPage: number; outfit: string } => !!w.castId && !!w.outfit)
+    .sort((a, b) => a.fromPage - b.fromPage);
+  if (entries.size === 0 && locations.size === 0 && wardrobe.length === 0) return null;
 
   const season = clean(output.setting?.season, cast);
   const tone = clean(output.setting?.tone, cast);
@@ -227,8 +263,9 @@ export function applyContinuity(
   const pages = input.pages.map((page) => {
     const entry = entries.get(page.pageNumber);
     // A page the plan skipped keeps the time, weather and light of the page before it.
-    const scene = applyTo(page.scene, entry, locations, cast, previous, season);
-    if (scene.continuity) previous = { ...scene.continuity, notes: '' };
+    const placed = applyTo(page.scene, entry, locations, cast, previous, season);
+    if (placed.continuity) previous = { ...placed.continuity, notes: '' };
+    const scene = { ...placed, castActions: placed.castActions.map((c) => withOutfit(c, outfitOn(wardrobe, c.castId, page.pageNumber))) };
     return { ...page, scene };
   });
   // A cover the plan left partly blank borrows the nearest page's time, weather and light, but
@@ -239,8 +276,9 @@ export function applyContinuity(
   const last = coverFallback(pages[pages.length - 1]?.scene.continuity);
   return {
     pages,
-    cover: applyTo(input.cover, output.cover, locations, cast, first, season),
-    backCover: applyTo(input.backCover, output.backCover, locations, cast, last, season),
+    // The cover in the clothes everyone is introduced in; the back cover in the clothes they end in.
+    cover: dressScene(applyTo(input.cover, output.cover, locations, cast, first, season), outfitsFrom(pages, 'first')),
+    backCover: dressScene(applyTo(input.backCover, output.backCover, locations, cast, last, season), outfitsFrom(pages, 'last')),
     setting: {
       season,
       timeline: clean(output.setting?.timeline, cast),
