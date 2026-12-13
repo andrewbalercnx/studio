@@ -75,6 +75,8 @@ describe('continuity pass', () => {
     // The back cover had no entry: it keeps its place's canonical look and the last page's time.
     expect(result.backCover.location).toMatch(/^a small attic bedroom/);
     expect(result.backCover.continuity?.timeOfDay).toBe('bedtime');
+    // A cover without its own feeling takes the book's tone, not a page's moment.
+    expect(result.cover.continuity?.feeling).toBe('cosy and gently funny');
     expect(result.setting).toEqual({
       season: 'early autumn',
       timeline: 'one day, morning to bedtime',

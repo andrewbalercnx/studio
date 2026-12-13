@@ -18,6 +18,16 @@
 
 ### 2026-12-13
 
+#### `#102` - Covers take the book's tone when the continuity plan gives them no feeling
+
+**Type**: Fix (book pipeline)
+
+**Summary**: A live run of the continuity pass on a production story left the front cover's feeling
+blank, so it borrowed page 1's ("settling dusk mystery") for a midnight cover. A cover now falls
+back to `setting.tone`; time, weather and light still come from the nearest page.
+
+**Changes**: `src/server/books/continuity.ts`, its test.
+
 #### `#101` - Keep places, time of day, weather and season consistent across a book's pictures
 
 **Type**: Feature (book pipeline)

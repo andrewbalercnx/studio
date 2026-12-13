@@ -222,6 +222,7 @@ export function applyContinuity(
   if (entries.size === 0 && locations.size === 0) return null;
 
   const season = clean(output.setting?.season, cast);
+  const tone = clean(output.setting?.tone, cast);
   let previous: SceneContinuity | undefined;
   const pages = input.pages.map((page) => {
     const entry = entries.get(page.pageNumber);
@@ -230,16 +231,20 @@ export function applyContinuity(
     if (scene.continuity) previous = { ...scene.continuity, notes: '' };
     return { ...page, scene };
   });
-  const first = pages[0]?.scene.continuity;
-  const last = pages[pages.length - 1]?.scene.continuity;
+  // A cover the plan left partly blank borrows the nearest page's time, weather and light, but
+  // its feeling is the whole book's tone, not that page's moment (a run gave the midnight cover
+  // page 1's "settling dusk mystery").
+  const coverFallback = (c: SceneContinuity | undefined) => c && { ...c, notes: '', feeling: tone || c.feeling };
+  const first = coverFallback(pages[0]?.scene.continuity);
+  const last = coverFallback(pages[pages.length - 1]?.scene.continuity);
   return {
     pages,
-    cover: applyTo(input.cover, output.cover, locations, cast, first && { ...first, notes: '' }, season),
-    backCover: applyTo(input.backCover, output.backCover, locations, cast, last && { ...last, notes: '' }, season),
+    cover: applyTo(input.cover, output.cover, locations, cast, first, season),
+    backCover: applyTo(input.backCover, output.backCover, locations, cast, last, season),
     setting: {
       season,
       timeline: clean(output.setting?.timeline, cast),
-      tone: clean(output.setting?.tone, cast),
+      tone,
       feelingArc: clean(output.setting?.feelingArc, cast),
       locations: Object.fromEntries(locations),
     },
