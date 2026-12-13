@@ -18,6 +18,24 @@
 
 ### 2026-12-13
 
+#### `#103` - Clothes are chosen by the continuity pass, from the whole story
+
+**Type**: Refactor (book pipeline)
+
+**Summary**: The paginator chose each character's outfit on their first page, before reading to the
+end. The continuity pass now returns a `wardrobe` (the outfit each character is introduced in, and a
+new one only where the text changes their clothes), and is the only source of outfits: pagination's
+outfit field, prompt rules, carry-forward (`wardrobeFor`) and merge handling are removed. The stored
+fields are unchanged (`scene.castActions[].outfit`, `manuscripts.outfits`), so Manuscripts made before
+keep their outfits and read as before. If the pass fails, nobody is dressed.
+
+**Changes**:
+- `src/server/books/continuity.ts`: `wardrobe` in the output schema and prompt (with the cast list), applied to pages and both covers.
+- `src/server/books/pagination.ts`: outfit removed from the model schema, `RepairedScene`, scene repair and merging, the prompt and `toManuscriptPages`; `wardrobeFor` deleted; `dressScene`/`withOutfit` exported for the pass.
+- `src/server/data/schemas/manuscript.ts`: comments say where outfits come from.
+- Tests: wardrobe in the continuity tests and bench; pagination drops any outfit a model sends.
+- Docs: `SYSTEM_DESIGN.md`, `SCHEMA.md`.
+
 #### `#100` - Background harvester for public-domain reference images
 
 **Type**: Tooling

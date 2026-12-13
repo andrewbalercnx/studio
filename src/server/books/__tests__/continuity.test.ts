@@ -99,6 +99,41 @@ describe('continuity pass', () => {
     expect(result.pages[2].scene.tag).toBe('indoor-day');
   });
 
+  it("dresses each character from the wardrobe: introduced once, changed only where the plan says", async () => {
+    const cast = await emmaCast();
+    const result = applyContinuity(
+      {
+        pages: [{ pageNumber: 1, timeOfDay: 'morning' }],
+        wardrobe: [
+          { castId: 'c1', fromPage: 3, outfit: 'blue star pyjamas' },
+          { castId: 'c1', fromPage: 1, outfit: 'a red raincoat and yellow wellies' },
+          { castId: 'nobody', fromPage: 1, outfit: 'a cape' },
+        ],
+      },
+      { pages: pages(), cover: scene('garden', 'a garden'), backCover: scene('bedroom', 'a bedroom'), cast }
+    )!;
+    const wearing = (n: number) => result.pages[n - 1].scene.castActions[0].outfit;
+    expect([wearing(1), wearing(2), wearing(3)]).toEqual(['a red raincoat and yellow wellies', 'a red raincoat and yellow wellies', 'blue star pyjamas']);
+    // The cover in the clothes they are introduced in, the back cover in the clothes they end in.
+    expect(result.cover.castActions[0].outfit).toBe('a red raincoat and yellow wellies');
+    expect(result.backCover.castActions[0].outfit).toBe('blue star pyjamas');
+  });
+
+  it('dresses a character the plan started late in their first outfit, and leaves the undressed bare', async () => {
+    const cast = await emmaCast();
+    const late = applyContinuity({ wardrobe: [{ castId: 'c1', fromPage: 2, outfit: 'a green coat' }] }, { pages: pages(), cover: scene('g', 'g'), backCover: scene('g', 'g'), cast })!;
+    expect(late.pages[0].scene.castActions[0].outfit).toBe('a green coat');
+    const bare = applyContinuity({ pages: [{ pageNumber: 1, timeOfDay: 'noon' }] }, { pages: pages(), cover: scene('g', 'g'), backCover: scene('g', 'g'), cast })!;
+    expect(bare.pages[0].scene.castActions[0]).toEqual({ castId: 'c1', action: 'playing' });
+  });
+
+  it('asks for clothes only, chosen for the whole story', async () => {
+    const cast = await emmaCast();
+    const prompt = buildContinuityPrompt({ pages: pages(), cover: scene('g', 'g'), backCover: scene('g', 'g'), cast, title: null, synopsis: null });
+    expect(prompt).toContain('- c1: Emma');
+    expect(prompt).toContain('Clothes and accessories only: never hair, face, skin or body');
+  });
+
   it('returns null for an empty plan, so pagination scenes are kept', async () => {
     const cast = await emmaCast();
     const input = { pages: pages(), cover: scene('g', 'g'), backCover: scene('g', 'g'), cast };

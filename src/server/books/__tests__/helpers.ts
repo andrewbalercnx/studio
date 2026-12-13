@@ -28,7 +28,7 @@ export function user(uid: string, claims: Record<string, unknown> = {}): Verifie
   return { uid, email: null, claims: { uid, ...claims } as unknown as VerifiedUser['claims'] };
 }
 
-/** A model response with `count` pages, Emma and Rex on each, a garden then a kitchen; Emma's outfit on page 1. */
+/** A model response with `count` pages, Emma and Rex on each, a garden then a kitchen. */
 export function paginationResponse(count: number): PaginationOutput {
   return {
     pages: Array.from({ length: count }, (_, i) => ({
@@ -39,8 +39,7 @@ export function paginationResponse(count: number): PaginationOutput {
         locationKey: i < count / 2 ? 'garden' : 'kitchen',
         locationDescription: i === 0 ? 'a sunny garden with tall sunflowers' : i === Math.ceil(count / 2) ? 'a cosy yellow kitchen' : '',
         actors: [
-          // Emma is dressed once, on her first page; every later picture keeps it.
-          { id: 'c1', action: `jumping over $$ch1$$ (page ${i + 1})`, ...(i === 0 ? { outfit: 'a yellow sundress and red sandals' } : {}) },
+          { id: 'c1', action: `jumping over $$ch1$$ (page ${i + 1})` },
           { id: 'ch1', action: 'wagging happily' },
         ],
         atmosphere: 'bright morning light',
@@ -75,6 +74,8 @@ export function continuityResponse(count: number): ContinuityOutput {
       feeling: i === count - 1 ? 'sleepy and content' : 'playful',
       notes: i === 1 ? 'Same garden as page 1: the blue gate and the birdbath' : '',
     })),
+    // Emma is dressed once, from page 1; Rex is left to the cast sheet.
+    wardrobe: [{ castId: 'c1', fromPage: 1, outfit: 'a yellow sundress and red sandals' }],
     cover: { locationKey: 'garden', timeOfDay: 'golden hour', weather: 'clear', lighting: 'warm low sun' },
   };
 }
