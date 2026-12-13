@@ -18,7 +18,7 @@
 
 ### 2026-12-13
 
-#### `#PRNUM` - Stories reach the length for the child's age
+#### `#111` - Stories reach the length for the child's age
 
 **Type**: Fix (creation engines)
 
