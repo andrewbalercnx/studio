@@ -18,6 +18,23 @@
 
 ### 2026-12-13
 
+#### `#115` - Every Style's selection image shows the same scene
+
+**Type**: Feature / Schema cleanup
+
+**Summary**: The owner's standing rule: every Style's sample (selection) image draws "Two small
+children, one afro-caribbean and one white, talking to a bright red dragon." The scene is one code
+constant, so the per-Style `sampleDescription` field is removed everywhere; regenerating a sample
+deletes it from old Style documents. `POST /api/imageStyles/generateSample` also takes the internal
+secret, so every existing sample can be redrawn without an admin session.
+
+**Changes**:
+- `src/ai/flows/image-style-sample-flow.ts`: `STYLE_SAMPLE_SCENE`; prompt is the scene plus `stylePrompt`; saving a sample deletes `sampleDescription`.
+- `src/app/api/imageStyles/generateSample/route.ts`: `withRoute` + `assertSecretOrAdmin`; 400/404/503 errors.
+- `sampleDescription` removed from `ImageStyle` (`src/lib/types.ts`), the import schema (`src/server/catalog/style-import.ts` + test), the seed styles, and the admin Style form (`src/app/admin/image-styles/page.tsx`, which now reads the new error envelope).
+- Regression test `API_IMAGE_STYLES_GENERATE_SAMPLE`.
+- Docs: `SCHEMA.md`, `API.md`, `SYSTEM_DESIGN.md`.
+
 #### `#113` - Personal styles Sprint 4: choosing a family style when making a book
 
 **Type**: Feature (dark, behind `personal_styles`) and fix

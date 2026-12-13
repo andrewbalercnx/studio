@@ -1,48 +1,30 @@
-import { NextResponse } from 'next/server';
-import { initFirebaseAdminApp } from '@/firebase/admin/app';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { BadRequestError, ok, withRoute } from '@/server/http';
+import { NotFoundError, ServiceUnavailableError } from '@/server/errors';
+import { assertSecretOrAdmin } from '@/server/http/secret-or-admin';
 import { imageStyleSampleFlow } from '@/ai/flows/image-style-sample-flow';
 
-export async function POST(request: Request) {
-    try {
-        await initFirebaseAdminApp();
-        const user = await requireParentOrAdminUser(request);
+export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
 
-        if (!user.claims.isAdmin) {
-            return NextResponse.json(
-                { ok: false, errorMessage: 'Admin access required' },
-                { status: 403 }
-            );
-        }
-
-        const { imageStyleId } = await request.json();
-
-        if (!imageStyleId) {
-            return NextResponse.json({ ok: false, errorMessage: 'Missing imageStyleId' }, { status: 400 });
-        }
-
-        const result = await imageStyleSampleFlow({ imageStyleId });
-
-        if (result.ok) {
-            return NextResponse.json(result, { status: 200 });
-        } else {
-            return NextResponse.json(
-                {
-                    ok: false,
-                    errorMessage: result.errorMessage ?? 'Unknown error in imageStyleSampleFlow',
-                },
-                { status: 500 }
-            );
-        }
-
-    } catch (e: any) {
-        const errorMessage = e.message || 'An unexpected error occurred in the API route.';
-        return NextResponse.json(
-            {
-                ok: false,
-                errorMessage: `API /imageStyles/generateSample route error: ${errorMessage}`
-            },
-            { status: 500 }
-        );
+/**
+ * POST /api/imageStyles/generateSample — (re)generate a Style's sample
+ * (selection) image from its stylePrompt and the fixed sample scene.
+ * Admin or X-Internal-Secret. Body `{ imageStyleId }`.
+ */
+export const POST = withRoute(
+  { auth: 'public', name: 'imageStyles.generateSample' },
+  async ({ request }) => {
+    // Credentials first, so an unauthenticated caller learns nothing about the body rules.
+    await assertSecretOrAdmin(request);
+    const body = (await request.json().catch(() => undefined)) as { imageStyleId?: unknown } | undefined;
+    const imageStyleId = typeof body?.imageStyleId === 'string' ? body.imageStyleId.trim() : '';
+    if (!imageStyleId) throw new BadRequestError('Missing imageStyleId', { code: 'INVALID_BODY' });
+    const result = await imageStyleSampleFlow({ imageStyleId });
+    if (!result.ok) {
+      const message = result.errorMessage ?? 'Sample generation failed';
+      if (message.includes('not found')) throw new NotFoundError(message);
+      throw new ServiceUnavailableError(message, { code: 'SAMPLE_FAILED' });
     }
-}
+    return ok({ imageUrl: result.imageUrl });
+  },
+);

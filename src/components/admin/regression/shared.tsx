@@ -182,6 +182,7 @@ export const initialTests: TestResult[] = [
   { id: 'API_TICKETS_GET', name: 'API: /api/tickets (GET shape)', status: 'PENDING', message: '' },
   { id: 'API_REPORT_ISSUE_VALIDATION', name: 'API: /api/report-issue (POST validation)', status: 'PENDING', message: '' },
   { id: 'API_MY_ORDERS_TIMELINE', name: 'API: GET /api/orders (timeline and actions)', status: 'PENDING', message: '' },
+  { id: 'API_IMAGE_STYLES_GENERATE_SAMPLE', name: 'API: POST /api/imageStyles/generateSample (auth and validation, nothing drawn)', status: 'PENDING', message: '' },
   { id: 'API_IMAGE_STYLES_IMPORT', name: 'API: POST /api/internal/image-styles (auth and validation, no write)', status: 'PENDING', message: '' },
   { id: 'API_IMAGE_STYLES_PROVENANCE', name: 'API: GET /api/imageStyles/provenance (reference image sources)', status: 'PENDING', message: '' },
   { id: 'API_IMAGE_SOURCE_VALIDATION', name: 'API: POST /api/imageStyles/updateExampleImageSource (rejects bad input)', status: 'PENDING', message: '' },

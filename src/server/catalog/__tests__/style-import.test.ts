@@ -9,7 +9,6 @@ const body = (images = 2) =>
     title: 'Japanese Woodblock',
     description: 'Bold outlines and flat colour.',
     stylePrompt: 'flat colour woodblock print',
-    sampleDescription: 'A child flying a kite',
     ageFrom: 4,
     ageTo: 8,
     images: Array.from({ length: images }, (_, i) => ({

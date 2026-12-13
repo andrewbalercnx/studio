@@ -713,6 +713,24 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_IMAGE_STYLES_IMPORT', { status: 'FAIL', message: e.message });
   }
 
+  // Test: API_IMAGE_STYLES_GENERATE_SAMPLE — anonymous 401; a body without imageStyleId 400
+  // after auth (no image is drawn).
+  try {
+      const sampleToken = await auth?.currentUser?.getIdToken?.();
+      if (!sampleToken) throw new Error('Admin authentication required.');
+      const anonymous = await globalThis.fetch('/api/imageStyles/generateSample', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const bad = await authFetch('/api/imageStyles/generateSample', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${sampleToken}`, 'Content-Type': 'application/json' },
+          body: '{}',
+      });
+      if (bad.status !== 400) throw new Error(`missing imageStyleId: expected 400, got ${bad.status}`);
+      updateTestResult('API_IMAGE_STYLES_GENERATE_SAMPLE', { status: 'PASS', message: 'anonymous 401; missing imageStyleId 400.' });
+  } catch (e: any) {
+      updateTestResult('API_IMAGE_STYLES_GENERATE_SAMPLE', { status: 'FAIL', message: e.message });
+  }
+
   // Test: API_IMAGE_STYLES_PROVENANCE — every Style example image comes back with a provenance
   // status, and the per-style counts add up to the summary.
   try {

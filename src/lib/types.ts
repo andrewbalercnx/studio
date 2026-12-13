@@ -1646,7 +1646,6 @@ export type ImageStyle = {
   ageFrom?: number | null; // Minimum age (0, null, or undefined = no minimum)
   ageTo?: number | null; // Maximum age (0, null, or undefined = no maximum)
   stylePrompt: string;
-  sampleDescription: string;
   sampleImageUrl?: string | null;
   exampleImages?: ImageStyleExampleImage[]; // Reference images for AI generation
   // Scene-specific style exemplars (generated once, keyed by sceneTag)
