@@ -16,6 +16,20 @@
 
 ## Changes
 
+### 2026-12-13
+
+#### `#100` - Background harvester for public-domain reference images
+
+**Type**: Tooling
+
+**Summary**: `scripts/reference-harvest/harvest.py` pulls public-domain illustration scans from
+Wikimedia Commons, one collection per illustrator (Rabier, Palmer Cox, Walter Trier, Elsa Beskow,
+L. Leslie Brooke, Meggendorfer), at one request every 8 seconds with backoff, resumable from a state
+file. The `Reference image harvest` workflow runs it hourly for 50 minutes and commits manifests and
+thumbnails to the `reference-harvest` branch. No app code changes.
+
+**Changes**: `scripts/reference-harvest/{harvest.py,config.json,README.md}`, `.github/workflows/reference-harvest.yml`.
+
 ### 2026-12-12
 
 #### `#99` - Style import takes image files directly
