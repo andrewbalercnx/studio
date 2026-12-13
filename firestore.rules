@@ -324,6 +324,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Takedown reports (POST /api/content-reports): written and read only by the
+    // server, since they hold a stranger's contact details.
+    match /contentReports/{reportId} {
+      allow read, write: if false;
+    }
+
     // ========== DENY ALL OTHER COLLECTIONS ==========
     match /{document=**} {
       allow read, write: if false;

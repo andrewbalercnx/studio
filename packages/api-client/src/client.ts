@@ -26,7 +26,10 @@ import type {
   OrderStatus,
   OrderView,
   BookStyleList,
+  ContentReportInput,
+  ContentReportView,
   HeldPersonalStyleView,
+  ModerationStyleView,
   PersonalImageRights,
   PersonalStyleReviewInput,
   PersonalStyleListView,
@@ -218,7 +221,27 @@ function personalStylesApi(t: Transport) {
       /** 409 STYLE_NOT_HELD when it has moved on; 400 DECISIONS_MISSING / DECISION_MISSING. */
       review: (styleId: string, input: PersonalStyleReviewInput) =>
         t.call<{ style: PersonalStyleView; outcome: 'ready' | 'draft' | 'making' }>('POST', `/admin/personal-styles/${seg(styleId)}/review`, input),
+      /** By Style id, Book id or family uid; with no query, the suspended Styles. */
+      find: (q?: string) => t.call<{ styles: ModerationStyleView[] }>('GET', `/admin/personal-styles/find${query({ q: q ?? null })}`),
+      /** Pause at once and email the family. 409 STYLE_NOT_SUSPENDABLE. */
+      suspend: (styleId: string, input: { reason: 'report' | 'check'; note?: string; reportId?: string }) =>
+        t.call<{ style: ModerationStyleView; notified: boolean }>('POST', `/admin/personal-styles/${seg(styleId)}/suspend`, input),
+      /** Back to ready if it was ready, else draft. 409 STYLE_NOT_SUSPENDED. */
+      unsuspend: (styleId: string, input: { note?: string; reportId?: string } = {}) =>
+        t.call<{ style: ModerationStyleView }>('POST', `/admin/personal-styles/${seg(styleId)}/unsuspend`, input),
+      /** Delete after review: files gone, rights record kept. 409 STYLE_DELETED. */
+      remove: (styleId: string, input: { note?: string; reportId?: string } = {}) =>
+        t.call<{ style: ModerationStyleView; filesDeleted: number }>('POST', `/admin/personal-styles/${seg(styleId)}/remove`, input),
+      /** Delete every Style of one family (account closure or erasure request). */
+      purgeFamily: (ownerUid: string, note?: string) =>
+        t.call<{ ownerUid: string; deleted: number; filesDeleted: number }>('POST', '/admin/personal-styles/purge', { ownerUid, note }),
+      /** Takedown reports: open first, then the latest closed. */
+      reports: () => t.call<{ reports: ContentReportView[]; openCount: number }>('GET', '/admin/content-reports'),
+      /** 409 REPORT_CLOSED. */
+      closeReport: (reportId: string, outcome: string) => t.call<ContentReportView>('POST', `/admin/content-reports/${seg(reportId)}/close`, { outcome }),
     },
+    /** Public takedown report; always `{ received: true }` for a valid body. */
+    report: (input: ContentReportInput) => t.call<{ received: true }>('POST', '/content-reports', input),
   };
 }
 

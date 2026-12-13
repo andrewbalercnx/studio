@@ -834,6 +834,42 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_ADMIN_PERSONAL_STYLES', { status: 'FAIL', message: e.message });
   }
 
+  // Test: API_ADMIN_PERSONAL_STYLE_FIND — moderation finder and report queue are admin only and
+  // well formed; an unknown Style cannot be suspended.
+  try {
+      const anonymous = await globalThis.fetch('/api/admin/personal-styles/find');
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const found = await authFetch('/api/admin/personal-styles/find');
+      const foundResult = await found.json();
+      if (found.status !== 200 || !Array.isArray(foundResult?.data?.styles)) throw new Error(`find: expected 200 with styles, got ${found.status}.`);
+      const reports = await authFetch('/api/admin/content-reports');
+      const reportsResult = await reports.json();
+      if (reports.status !== 200 || typeof reportsResult?.data?.openCount !== 'number') throw new Error(`reports: expected 200 with openCount, got ${reports.status}.`);
+      const suspend = await authFetch('/api/admin/personal-styles/ps_regression_none/suspend', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason: 'check' }),
+      });
+      if (suspend.status !== 404) throw new Error(`suspend unknown: expected 404, got ${suspend.status}`);
+      updateTestResult('API_ADMIN_PERSONAL_STYLE_FIND', { status: 'PASS', message: `anonymous 401; ${foundResult.data.styles.length} paused, ${reportsResult.data.openCount} open reports; unknown suspend 404.` });
+  } catch (e: any) {
+      updateTestResult('API_ADMIN_PERSONAL_STYLE_FIND', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_CONTENT_REPORTS — the public report route refuses a report without the ticked
+  // statement (400) before storing anything. A valid report is not sent: it would land in the queue.
+  try {
+      const response = await globalThis.fetch('/api/content-reports', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'Regression', email: 'regression@example.com', work: 'Regression test work', whereSeen: 'Regression', statement: false, textVersion: 'ps-takedown-v0-draft' }),
+      });
+      if (response.status !== 400) throw new Error(`Expected 400, got ${response.status}`);
+      updateTestResult('API_CONTENT_REPORTS', { status: 'PASS', message: 'Unticked statement refused with 400, signed out.' });
+  } catch (e: any) {
+      updateTestResult('API_CONTENT_REPORTS', { status: 'FAIL', message: e.message });
+  }
+
   setDiagnostics((prev: any) => ({...prev, apiSummary: {...prev.apiSummary, ...apiSummary } }));
   } finally {
       await cleanupRegressionArtifacts(firestore, artifacts);

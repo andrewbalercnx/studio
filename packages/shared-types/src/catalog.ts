@@ -142,6 +142,70 @@ export type PersonalStyleListView = {
   origins: Array<{ value: PersonalImageOrigin; label: string }>;
 };
 
+/** Admin moderation: any family's Style with its rights record and audit trail. */
+export type ModerationStyleView = {
+  styleId: string;
+  ownerUid: string;
+  name: string;
+  status: PersonalStyleStatus;
+  statusLabel: string;
+  statusReason: string | null;
+  createdAt: string | null;
+  /** `previewPath` is null once the file is deleted; the parent's answer stays. */
+  pictures: Array<{
+    imageId: string;
+    previewPath: string | null;
+    originLabel: string;
+    sourceUrl: string | null;
+    rightsHolder: string | null;
+    notes: string | null;
+    statementVersion: string | null;
+    attestedAt: string | null;
+  }>;
+  samplePath: string | null;
+  bookCount: number;
+  audit: Array<{
+    action: 'suspend' | 'unsuspend' | 'remove' | 'delete' | 'purge';
+    by: string;
+    role: 'admin' | 'parent';
+    at: string | null;
+    reason: string | null;
+    reportId: string | null;
+  }>;
+  canSuspend: boolean;
+  canUnsuspend: boolean;
+  canRemove: boolean;
+};
+
+/** A takedown report (POST /api/content-reports), as admins see it. */
+export type ContentReportView = {
+  reportId: string;
+  status: 'open' | 'closed';
+  name: string;
+  email: string;
+  work: string;
+  whereSeen: string;
+  link: string | null;
+  textVersion: string;
+  createdAt: string | null;
+  styleIds: string[];
+  outcome: string | null;
+  closedBy: string | null;
+  closedAt: string | null;
+};
+
+export type ContentReportInput = {
+  name: string;
+  email: string;
+  work: string;
+  whereSeen: string;
+  link?: string;
+  statement: true;
+  textVersion: string;
+  /** Honeypot: leave empty. */
+  website?: string;
+};
+
 /** What the parent says about one picture, sent with the upload. */
 export type PersonalImageRights = {
   origin: PersonalImageOrigin;

@@ -203,6 +203,28 @@ describe('creating an order', () => {
   });
 });
 
+describe("a book in a family's own Style that is paused (personal styles, objective 4)", () => {
+  async function useFamilyStyle(bookId: string, status: string) {
+    await bench.db.collection('personalStyles').doc('ps_paused').set({ ownerUid: 'p1', name: 'Crayons', status, images: [] });
+    await books.using(bench.db).update(bookId, { styleId: 'ps_paused' });
+  }
+
+  it('refuses print preparation, new orders and payment while suspended; a deleted Style still prints', async () => {
+    const { bookId, orderId } = await payableOrder();
+    await useFamilyStyle(bookId, 'suspended');
+    const suspended = { status: 409, code: 'STYLE_SUSPENDED' };
+    await expect(createOrder(deps, p1, { bookId, layoutId: 'spread', quantity: 1, shippingAddress: address, idempotencyKey: 'order-key-2' })).rejects.toMatchObject(suspended);
+    await expect(checkout(deps, p1, orderId)).rejects.toMatchObject(suspended);
+    await expect(payWithCredits(deps, p1, orderId)).rejects.toMatchObject(suspended);
+    await unlockBook(bench.services, p1, bookId).catch(() => undefined);
+    await expect(setBookLayout(bench.services, p1, bookId, 'spread')).rejects.toMatchObject(suspended);
+
+    // Deleted by the family: the Book's own pictures still print.
+    await useFamilyStyle(bookId, 'deleted');
+    await expect(checkout(deps, p1, orderId)).resolves.toMatchObject({ url: expect.any(String) });
+  });
+});
+
 describe('paying by card (Stripe)', () => {
   it('waits for approval when the switch is on, applies each event once, then submits on approval', async () => {
     const { orderId } = await payableOrder();

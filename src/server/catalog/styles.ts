@@ -107,6 +107,20 @@ export async function checkStyle(db: Firestore, styleId: string, ownerUid: strin
   return style ? { ok: true, style } : { ok: false, code: 'STYLE_NOT_FOUND' };
 }
 
+/**
+ * Whether a finished Book may be prepared for print or ordered, given its
+ * Style. Only a suspended personal Style stops it (objective 4: a takedown
+ * stops prints in one action). A deleted one does not: the family asked us to
+ * delete their pictures, and the Book's own pictures are all that print uses.
+ */
+export async function stylePrintRefusal(db: Firestore, styleId: string): Promise<'STYLE_SUSPENDED' | null> {
+  if (!isPersonalStyleId(styleId)) return null;
+  const snapshot = await db.collection(PERSONAL_STYLES_COLLECTION).doc(styleId).get();
+  return snapshot.data()?.status === 'suspended' ? 'STYLE_SUSPENDED' : null;
+}
+
+export const STYLE_SUSPENDED_MESSAGE = "This book's picture style is paused while we look into it, so it can't be printed for now";
+
 /** `checkStyle` without the reason: the Style, or null when this owner cannot use it. */
 export async function loadStyle(db: Firestore, styleId: string, ownerUid: string | null): Promise<Style | null> {
   const result = await checkStyle(db, styleId, ownerUid);

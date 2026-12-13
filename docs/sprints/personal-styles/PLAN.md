@@ -169,6 +169,14 @@ filter from refusing everything.
    record (who said what, when, no image) is kept for the evidence period the solicitor sets.
 5. SYSTEM_DESIGN.md section on personal Styles; CHANGES.md per PR.
 - **Exit**: objectives 4 and 5 shown by tests; Andrew turns the flag on for his own account.
+- **Status**: built in #114. Suspend, unsuspend, remove and a family purge on `/admin/personal-styles`,
+  each logged in the Style's `audit`; suspension also refuses print preparation, new orders and
+  payment (`stylePrintRefusal`); a deleted Style still prints. Public `/report-content` page and
+  `POST /api/content-reports` (`contentReports`, no client access) into the admin queue. The parent
+  sees the notice on `/parent/styles` and by email. Objectives 4 and 5: unit tests (suspend stops
+  Books, redraws and prints; removal leaves no files) and the e2e report → pause → family sees it →
+  removal. Not done: the app has no account deletion, so item 4 is an admin purge for now; the
+  takedown page has no named email address yet (DRAFT-TEXTS.md §3 leaves it to be set up).
 
 ## Decisions (approved 2026-12-13)
 

@@ -32,6 +32,7 @@ import {
   type PersonalImageRightsInput,
   type PersonalImageCheck,
   type PersonalStyleHoldStage,
+  type PersonalStyleAuditEntry,
   type PersonalStyleImage,
   type PersonalStyleStatus,
 } from '../catalog/personal-styles';
@@ -135,11 +136,11 @@ function iso(value: unknown): string | null {
   return typeof withToDate?.toDate === 'function' ? withToDate.toDate().toISOString() : null;
 }
 
-function statusOf(raw: Raw): PersonalStyleStatus {
+export function statusOf(raw: Raw): PersonalStyleStatus {
   return (PERSONAL_STYLE_STATUSES as readonly string[]).includes(raw.status as string) ? (raw.status as PersonalStyleStatus) : 'draft';
 }
 
-function imagesOf(raw: Raw): PersonalStyleImage[] {
+export function imagesOf(raw: Raw): PersonalStyleImage[] {
   return Array.isArray(raw.images) ? (raw.images as PersonalStyleImage[]) : [];
 }
 
@@ -450,31 +451,53 @@ export async function removePersonalStyleImage(deps: PersonalStyleDeps, user: Ve
 }
 
 /**
- * Delete a Style at the parent's request: the files go at once and the
- * document is kept as `deleted`, holding who ticked which statement for which
- * picture (no files), as evidence if a claim comes later. Books already made
- * keep their pictures; redrawing them is refused (catalog `checkStyle`).
+ * The write that deletes a Style, shared by the parent's delete, an admin's
+ * removal and a family purge: the file references go and the rights record
+ * (who ticked which statement for which picture, no files) stays as evidence
+ * if a claim comes later. Returns the files the caller must delete once the
+ * write has committed. Books already made keep their pictures; redrawing them
+ * is refused (catalog `checkStyle`).
  */
+export function deletedStyleUpdate(raw: Raw, now: Date, reason: string, audit: PersonalStyleAuditEntry): { update: Raw; paths: string[] } {
+  const images = imagesOf(raw);
+  const previous = Array.isArray(raw.audit) ? (raw.audit as PersonalStyleAuditEntry[]) : [];
+  const update: Raw = {
+    status: 'deleted',
+    statusReason: reason,
+    deletedAt: now,
+    updatedAt: now,
+    images: images.map(({ id, source, attestation, uploadedAt }) => ({ id, source, attestation, uploadedAt, url: null, storagePath: null })),
+    sampleImageUrl: null,
+    sampleStoragePath: null,
+    suspendedFrom: null,
+    // Any check or make job still running for the old submission stops.
+    submission: (typeof raw.submission === 'number' ? raw.submission : 0) + 1,
+    audit: [...previous, audit],
+  };
+  const paths = [...images.map((image) => image.storagePath), raw.sampleStoragePath].filter(
+    (path): path is string => typeof path === 'string' && path.length > 0
+  );
+  return { update, paths };
+}
+
+/** Delete files after the write that dropped them; a failure is logged, not thrown. */
+export async function deleteFiles(files: PrivateFileStore, paths: string[]): Promise<void> {
+  await Promise.all(paths.map((path) => files.delete(path).catch((error) => console.warn('[personal-styles] Could not delete a picture file', (error as Error)?.message))));
+}
+
+/** Delete a Style at the parent's request (see `deletedStyleUpdate`). */
 export async function deletePersonalStyle(deps: PersonalStyleDeps, user: VerifiedUser, styleId: string): Promise<{ styleId: string; status: 'deleted'; filesDeleted: number }> {
   await assertParent(deps, user);
   const ref = styleRef(deps, styleId);
   const paths = await deps.db.runTransaction(async (tx) => {
     const raw = ownedOrNotFound(user, (await tx.get(ref)).data());
-    const images = imagesOf(raw);
     const now = deps.now();
-    tx.update(ref, {
-      status: 'deleted',
-      statusReason: 'Deleted by the family',
-      deletedAt: now,
-      updatedAt: now,
-      // The rights record stays; the file references go.
-      images: images.map(({ id, source, attestation, uploadedAt }) => ({ id, source, attestation, uploadedAt, url: null, storagePath: null })),
-      sampleImageUrl: null,
-      sampleStoragePath: null,
-    });
-    return [...images.map((image) => image.storagePath), raw.sampleStoragePath].filter((path): path is string => typeof path === 'string' && path.length > 0);
+    const audit: PersonalStyleAuditEntry = { action: 'delete', by: user.uid, role: 'parent', at: now, reason: null, reportId: null };
+    const { update, paths } = deletedStyleUpdate(raw, now, 'Deleted by the family', audit);
+    tx.update(ref, update as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>);
+    return paths;
   });
-  await Promise.all(paths.map((path) => deps.files.delete(path).catch((error) => console.warn('[personal-styles] Could not delete a picture file', (error as Error)?.message))));
+  await deleteFiles(deps.files, paths);
   return { styleId, status: 'deleted', filesDeleted: paths.length };
 }
 
