@@ -70,6 +70,9 @@ export type AICallLogEntry = {
   /** Job, Book, Manuscript, Story the call worked for (trace-context.ts). */
   trace: TraceContext;
   model: string;
+  /** What the call made, and how much of it, so /admin/ai-costs can price it (./pricing.ts). */
+  kind: AIPurposeKind;
+  units?: AICallUnits;
   ownerUid: string | null;
   prompt: string;
   /** The conversation sent with the prompt (multi-turn flows), as text. */
@@ -83,6 +86,26 @@ export type AICallLogEntry = {
 };
 
 export type AICallLogger = (entry: AICallLogEntry) => Promise<void>;
+
+/** Billable units a call produced that its token usage does not show. */
+export type AICallUnits = { images?: number; characters?: number; clips?: number };
+
+/**
+ * Units for a call of `kind`: one picture or clip when it succeeded, the characters read for
+ * speech (the logged prompt is the text narrated). Text calls are priced from token usage.
+ */
+export function callUnits(kind: AIPurposeKind, succeeded: boolean, prompt: string): AICallUnits | undefined {
+  switch (kind) {
+    case 'image':
+      return { images: succeeded ? 1 : 0 };
+    case 'video':
+      return { clips: succeeded ? 1 : 0 };
+    case 'tts':
+      return { characters: succeeded ? prompt.length : 0 };
+    default:
+      return undefined;
+  }
+}
 
 /** One conversation message as logged: its role and its text (media as `[media]`). */
 export type AILogMessage = { role: string; content: string };
@@ -125,6 +148,8 @@ const defaultLogger: AICallLogger = async (entry) => {
     error: entry.error,
     startTime: entry.startTime,
     modelName: entry.model,
+    kind: entry.kind,
+    units: entry.units ?? null,
     attemptNumber: entry.attempts,
     purpose: entry.purpose,
     storyId: entry.trace.storyId ?? null,
@@ -261,6 +286,8 @@ export class AIHarness {
       purpose: options.purpose,
       trace: currentTraceContext(),
       model: model.model,
+      kind: model.kind,
+      units: callUnits(model.kind, failure === undefined, options.logPrompt ?? ''),
       ownerUid: options.ownerUid ?? null,
       prompt: options.logPrompt ?? '',
       ...(options.logMessages ? { messages: options.logMessages } : {}),

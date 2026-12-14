@@ -193,6 +193,11 @@ export default function AdminDashboardPage() {
                 </Link>
               </Button>
               <Button asChild variant="outline" size="sm">
+                <Link href="/admin/ai-costs">
+                  <Cpu className="mr-2 h-4 w-4" /> AI Costs
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
                 <Link href="/admin/products">
                   <Tag className="mr-2 h-4 w-4" /> Products &amp; Pricing
                 </Link>

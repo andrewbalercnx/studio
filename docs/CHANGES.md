@@ -18,6 +18,24 @@
 
 ### 2026-12-14
 
+#### `#120` - Purchasing 1a: what AI costs us (cost report and price table)
+
+**Type**: Feature (admin tools, purchasing phase 1a)
+
+**Summary**: Harness AI calls log what they made (`kind`) and their billable units (`units`); a new
+admin page `/admin/ai-costs` prices the last 1–90 days of `aiFlowLogs` with an admin price table
+(`config/aiPricing`) by purpose, per Book, per Manuscript, per story and by family. Costs are worked
+out when read, never stored; unpriced models are reported, never counted as free. Adds the purchasing
+build plan with the owner's decisions.
+
+**Changes**:
+- `src/server/ai/harness.ts`: log entries carry `kind` and `units` (`callUnits`).
+- `src/lib/ai-flow-logger.ts`: stores `kind` and `units`.
+- New `src/lib/ai-costs.ts` (price table and report shapes), `src/server/ai/pricing.ts` (`config/aiPricing`, `estimateCallCost`), `src/server/ai/costs.ts` (report).
+- New routes `GET /api/admin/ai-costs`, `GET/PUT /api/admin/ai-costs/pricing`; new page `src/app/admin/ai-costs/page.tsx`; link on the admin dashboard.
+- Tests `src/server/ai/__tests__/costs.test.ts`; regression test `API_ADMIN_AI_COSTS`.
+- Docs: API, SCHEMA, SYSTEM_DESIGN, new `docs/sprints/purchasing/PLAN.md`.
+
 #### `#119` - Admin cleanup removes AI logs on the privacy notice's 90 days; dashboard link
 
 **Type**: Fix (admin tools, data retention)
