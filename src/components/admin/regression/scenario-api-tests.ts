@@ -169,6 +169,28 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_STORIES_READ', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_ADMIN_AI_COSTS — anonymous 401; the admin reads the 7-day cost report and the
+  // price table (read-only: no prices are saved).
+  try {
+      const anonymous = await globalThis.fetch('/api/admin/ai-costs?days=7', { cache: 'no-store' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const [reportRes, pricingRes] = await Promise.all([
+        authFetch('/api/admin/ai-costs?days=7', { cache: 'no-store' }),
+        authFetch('/api/admin/ai-costs/pricing', { cache: 'no-store' }),
+      ]);
+      const report = await reportRes.json();
+      const pricing = await pricingRes.json();
+      if (!reportRes.ok || typeof report?.data?.total?.calls !== 'number' || !Array.isArray(report?.data?.byPurpose)) {
+          throw new Error(`report: unexpected response ${reportRes.status}: ${JSON.stringify(report).slice(0, 200)}`);
+      }
+      if (!pricingRes.ok || typeof pricing?.data?.pricing?.models !== 'object' || !Array.isArray(pricing?.data?.models)) {
+          throw new Error(`pricing: unexpected response ${pricingRes.status}: ${JSON.stringify(pricing).slice(0, 200)}`);
+      }
+      updateTestResult('API_ADMIN_AI_COSTS', { status: 'PASS', message: `${report.data.total.calls} calls in 7 days (${report.data.total.unpricedCalls} unpriced); ${pricing.data.models.length} models in the price table.` });
+  } catch (e: any) {
+      updateTestResult('API_ADMIN_AI_COSTS', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_ADMIN_ALLOWANCES — anonymous 401; the admin reads their own family's
   // allowances (read-only: nothing is adjusted).
   try {

@@ -161,6 +161,7 @@ export const initialTests: TestResult[] = [
   { id: 'API_BOOKS_V3_AUTH', name: 'API: /api/manuscripts + /api/books + print renders (Auth + Not Found)', status: 'PENDING', message: '' },
   { id: 'API_STORIES_V3_AUTH', name: 'API: /api/stories + turns/abandon/finish (Auth + Not Found)', status: 'PENDING', message: '' },
   { id: 'API_STORIES_READ', name: 'API: GET /api/stories, /api/stories/{id}, /api/creation-modes (Auth + shape)', status: 'PENDING', message: '' },
+  { id: 'API_ADMIN_AI_COSTS', name: 'API: /api/admin/ai-costs and …/pricing (admin only, read)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_ALLOWANCES', name: 'API: /api/admin/allowances (admin only, read own family)', status: 'PENDING', message: '' },
   { id: 'API_ANSWER_ANIMATIONS', name: 'API: /api/answer-animations (auth + shape)', status: 'PENDING', message: '' },
   { id: 'API_LIBRARY_SUMMARY', name: 'API: /api/library/summary (auth + shape)', status: 'PENDING', message: '' },
