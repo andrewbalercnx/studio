@@ -18,7 +18,7 @@
 
 ### 2026-12-14
 
-#### `#PRNUM` - Style sample images carry no words
+#### `#118` - Style sample images carry no words
 
 **Type**: Fix (image prompts)
 
