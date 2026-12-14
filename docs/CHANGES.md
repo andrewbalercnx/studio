@@ -16,6 +16,24 @@
 
 ## Changes
 
+### 2026-12-14
+
+#### `#117` - Terms and Privacy approved; AI request logs kept 90 days
+
+**Type**: Feature (legal pages, data retention)
+
+**Summary**: Fills in the company details Andrew gave (Rich Connexions Ltd, 16198074, registered
+address, contact and privacy emails, ICO ZB957187), sets the retention periods, and turns off the
+"proposed text" notice. AI request logs now expire after 90 days through Firestore TTL.
+
+**Changes**:
+- `src/lib/legal.ts`: company facts, `draft: false`, versions `terms-v1` / `privacy-v1`,
+  `aiLogRetentionDays: 90`, `uploadRecordYears: 6`.
+- `src/app/privacy/page.tsx`: retention lines read those two values.
+- `src/lib/ai-flow-logger.ts`: every log gets `expireAt` = now + 90 days.
+- Docs: SCHEMA (`aiFlowLogs.expireAt`), SYSTEM_DESIGN, DEPLOYMENT §13 (turn on the TTL policy; clear
+  older logs once), DRAFT-TEXTS versions.
+
 ### 2026-12-13
 
 #### `#116` - Terms and Privacy pages with proposed text

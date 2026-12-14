@@ -516,3 +516,17 @@ The animated avatar (`likeness.animate`) uses `FAL_KEY` (already mounted in `app
 `config/aiModels` `purposes['likeness.animate']` set to a `veo-…` model with Veo enabled on the Gemini key.
 Without either, avatars are still drawn; only the animation is skipped (the job fails with
 `ANIMATION_NOT_CONFIGURED`).
+
+## 13. AI request log retention (the #117 release)
+
+The privacy notice says AI request logs are kept for 90 days (`LEGAL.aiLogRetentionDays` in
+`src/lib/legal.ts`). Every new `aiFlowLogs` document carries `expireAt`; Firestore deletes it once a
+TTL policy is on that field. Turn the policy on once per project:
+
+```bash
+gcloud firestore fields ttls update expireAt --collection-group=aiFlowLogs --enable-ttl --project=<project>
+```
+
+Logs written before #117 have no `expireAt` and TTL never touches them. Remove them once with the
+admin cleanup (Admin → Cleanup, AI logs older than 90 days), repeated until it finds none (it takes
+500 a pass).

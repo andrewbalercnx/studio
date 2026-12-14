@@ -34,7 +34,7 @@ the wording does not change what an earlier parent agreed to.
 ## 1. Terms of Service clause
 
 Now part of the Terms page, section 4 "Pictures you upload to make your own style"
-(`src/app/terms/page.tsx`, `/terms#uploaded-pictures`, version `terms-v0-draft`). The page is the
+(`src/app/terms/page.tsx`, `/terms#uploaded-pictures`, version `terms-v1`). The page is the
 only copy; review and change the text there.
 
 ## 2. Upload statement (shown with every picture)
@@ -105,7 +105,7 @@ You can also delete the style at any time from Your styles.
 ## 5. Privacy notice addition
 
 Now part of the Privacy page, section 4 "Pictures you upload to make your own style"
-(`src/app/privacy/page.tsx`, `/privacy#uploaded-pictures`, version `privacy-v0-draft`). The page is
+(`src/app/privacy/page.tsx`, `/privacy#uploaded-pictures`, version `privacy-v1`). The page is
 the only copy.
 
 ---

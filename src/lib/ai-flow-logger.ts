@@ -1,7 +1,8 @@
 
 'use server';
 
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { LEGAL } from '@/lib/legal';
 import { getServerFirestore } from '@/lib/server-firestore';
 
 type LogAIFlowParams = {
@@ -76,6 +77,8 @@ export async function logAIFlow({
       parentId: parentId || null,
       prompt,
       createdAt: FieldValue.serverTimestamp(),
+      // Firestore TTL deletes the log after this time (policy on aiFlowLogs.expireAt).
+      expireAt: Timestamp.fromMillis(Date.now() + LEGAL.aiLogRetentionDays * 24 * 60 * 60 * 1000),
     };
 
     // Add storybook context if provided (for storybook-related flows)
