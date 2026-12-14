@@ -939,7 +939,7 @@ Takedown reports from the public page `/report-content` (`POST /api/content-repo
 | `work` / `whereSeen` | string | Yes | The work they own; where they saw it on Storypic |
 | `link` | string \| null | No | A link to their work |
 | `statement` | boolean | Yes | The ticked good-faith statement (always true) |
-| `textVersion` | string | Yes | The page text they saw (`ps-takedown-v0-draft`) |
+| `textVersion` | string | Yes | The page text they saw (`ps-takedown-v1`) |
 | `styleIds` | array | Yes | Styles an admin suspended, unsuspended or removed citing this report |
 | `outcome` / `closedBy` / `closedAt` | string / string / timestamp | No | Set when an admin closes it |
 | `createdAt` | timestamp | Yes | |

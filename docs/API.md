@@ -1436,7 +1436,7 @@ Add a picture to a draft Style.
   "dataUrl": "data:image/png;base64,…",
   "rights": {
     "origin": "made-it | permission | bought-licence | out-of-copyright",
-    "attestationVersion": "ps-attest-v0-draft",
+    "attestationVersion": "ps-attest-v1",
     "attested": true,
     "source": { "sourceUrl": "https://…", "rightsHolder": "Aunt Jo", "notes": "…" }
   }
@@ -1509,7 +1509,7 @@ reportId }`); a `reportId` also adds the Style to that report's `styleIds`.
   statementVersion, attestedAt }], samplePath, bookCount, audit, canSuspend, canUnsuspend, canRemove }`.
 - **POST `…/{styleId}/suspend`**: `{ reason: 'report' | 'check', note?, reportId? }`. The Style stops at
   once for new Books, redraws, print preparation and print orders; Books already made stay readable;
-  running jobs stop. The family sees the notice (`ps-suspend-v0-draft`) on `/parent/styles` and by
+  running jobs stop. The family sees the notice (`ps-suspend-v1`) on `/parent/styles` and by
   email. **Response**: `{ style, notified }` (`notified` false when no email could be sent). 409
   `STYLE_NOT_SUSPENDABLE` (deleted or already suspended).
 - **POST `…/{styleId}/unsuspend`**: `{ note?, reportId? }`. Back to `ready` if it was ready, else
@@ -1524,7 +1524,7 @@ reportId }`); a `reportId` also adds the Style to that report's `styleIds`.
 
 - **POST `/api/content-reports`**: public, no sign-in (page `/report-content`). **Body**: `{ name,
   email, work (≥ 10 chars), whereSeen (≥ 5), link?, statement: true, textVersion:
-  'ps-takedown-v0-draft', website? }` (`website` is a honeypot). **Response**: always `{ received:
+  'ps-takedown-v1', website? }` (`website` is a honeypot). **Response**: always `{ received:
   true }` for a valid body; a filled honeypot or a sixth report from one address within 24 hours is
   dropped silently. 400 for a missing field, an unticked statement or an old `textVersion`.
 - **GET `/api/admin/content-reports`**: admin. `{ reports: ContentReportView[], openCount }`: open ones

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useDiagnostics } from '@/hooks/use-diagnostics';
@@ -35,7 +36,10 @@ export function ConsentBanner() {
       <div className="mx-auto flex max-w-3xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
           We use privacy-friendly analytics to understand how families use StoryPic and improve it.
-          We never collect children&apos;s names, photos, or story content. You can change this anytime.
+          We never collect children&apos;s names, photos, or story content. You can change this anytime.{' '}
+          <Link href="/privacy" className="underline">
+            Privacy Notice
+          </Link>
         </p>
         <div className="flex shrink-0 gap-2">
           <Button variant="outline" size="sm" onClick={() => setConsent('denied')}>

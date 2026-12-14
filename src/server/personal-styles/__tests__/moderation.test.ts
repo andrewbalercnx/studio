@@ -29,7 +29,7 @@ const style = (ownerUid: string, status: string, id = 'ps_a') => ({
       storagePath: `users/${ownerUid}/styles/${id}/i1.png`,
       uploadedAt: new Date(),
       source: { sourceUrl: null, licence: 'own-work', rightsHolder: null, attribution: null, notes: null },
-      attestation: { textVersion: 'ps-attest-v0-draft', origin: 'made-it', uid: ownerUid, acceptedAt: new Date('2026-12-13T10:00:00Z') },
+      attestation: { textVersion: 'ps-attest-v1', origin: 'made-it', uid: ownerUid, acceptedAt: new Date('2026-12-13T10:00:00Z') },
       check: { verdict: 'pass', reasons: [], model: 'm', checkedAt: new Date() },
     },
   ],
@@ -119,7 +119,7 @@ describe('removing and deleting (objective 5: no files left)', () => {
     expect(stored).toMatchObject({ status: 'deleted', sampleStoragePath: null, sampleImageUrl: null, suspendedFrom: null });
     expect(stored.images[0]).toMatchObject({ url: null, storagePath: null, attestation: { origin: 'made-it', uid: 'p1' } });
     expect(stored.audit.map((e: { action: string }) => e.action)).toEqual(['suspend', 'remove']);
-    expect(result.style.pictures[0]).toMatchObject({ previewPath: null, originLabel: 'I made it myself', statementVersion: 'ps-attest-v0-draft' });
+    expect(result.style.pictures[0]).toMatchObject({ previewPath: null, originLabel: 'I made it myself', statementVersion: 'ps-attest-v1' });
     expect(await checkStyle(deps.db, 'ps_a', 'p1')).toEqual({ ok: false, code: 'STYLE_DELETED' });
     expect(await stylePrintRefusal(deps.db, 'ps_a')).toBeNull();
     await expect(removePersonalStyle(deps, admin, 'ps_a', {})).rejects.toMatchObject({ status: 409, code: 'STYLE_DELETED' });

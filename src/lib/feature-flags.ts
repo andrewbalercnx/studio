@@ -37,9 +37,9 @@ export const FLAG_DEFAULTS = {
   health_verbose: true,
   /**
    * Personal Styles: a family uploads its own reference pictures to make a
-   * Style only its children see (docs/sprints/personal-styles/PLAN.md). Off
-   * until a solicitor has signed off the texts in
-   * docs/legal/personal-styles/DRAFT-TEXTS.md; then on per UID allowlist first.
+   * Style only its children see (docs/sprints/personal-styles/PLAN.md). Off by
+   * default; the owner turns it on in Remote Config once the Terms and Privacy
+   * pages are approved (texts in docs/legal/personal-styles/DRAFT-TEXTS.md).
    */
   personal_styles: false,
 } as const satisfies Record<string, boolean>;
