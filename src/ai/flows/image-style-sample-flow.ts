@@ -4,6 +4,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { logAIFlow } from '@/lib/ai-flow-logger';
 import { getImageGenerationModel } from '@/lib/ai-model-config';
+import { NO_WORDS_RULE } from '@/server/books/art-prompts';
 
 // Fallback model name if config fails to load
 const FALLBACK_IMAGE_MODEL = 'googleai/gemini-3.1-flash-image';
@@ -59,9 +60,13 @@ export async function imageStyleSampleFlow(input: z.infer<typeof ImageStyleSampl
         }
 
         // 2. Generate the image using Gemini image generation
+        // The sample is a picture from a Book, so it follows the Book pages' no-words rule:
+        // period styles (Meggendorfer, Trier) otherwise letter captions and shop signs.
         const fullPrompt = `${STYLE_SAMPLE_SCENE}
 
-Style: ${stylePrompt}`;
+Style: ${stylePrompt}
+
+${NO_WORDS_RULE}`;
 
         // Load the image generation model from central config
         const imageModel = await getImageGenerationModel().catch(() => FALLBACK_IMAGE_MODEL);

@@ -197,6 +197,9 @@ IMPORTANT: Only the ${countWord} listed above may appear in this illustration. D
 export const NO_EXTRA_MARKS =
   'Do not add any signature, artist name, initials, monogram, watermark, logo, stamp, caption, label or page number anywhere in the image.';
 
+/** The rule for every picture that carries no words: Book pages and each Style's sample image. */
+export const NO_WORDS_RULE = `Do not add any words, letters or numbers. ${NO_EXTRA_MARKS}`;
+
 export function coverTextRule(hasTitle: boolean): string {
   return hasTitle
     ? `The only words in the image are the title and the author line listed above. Do not letter these instructions, the words "TITLE" or "AUTHOR LINE", or quotation marks. ${NO_EXTRA_MARKS}`
@@ -204,7 +207,7 @@ export function coverTextRule(hasTitle: boolean): string {
 }
 
 function textRule(kind: PagePromptInput['kind'], title: string | null | undefined): string {
-  return kind === 'cover' ? coverTextRule(!!title) : `Do not add any words, letters or numbers. ${NO_EXTRA_MARKS}`;
+  return kind === 'cover' ? coverTextRule(!!title) : NO_WORDS_RULE;
 }
 
 export function buildPagePrompt(input: PagePromptInput): string {
