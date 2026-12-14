@@ -18,6 +18,20 @@
 
 ### 2026-12-14
 
+#### `#121` - AI Costs: starting prices for every default model
+
+**Type**: Improvement (admin tools, purchasing phase 1a)
+
+**Summary**: The AI price table started with only the Gemini Flash text price, so pictures, speech and
+video showed as unpriced. Its defaults now hold starting guesses researched online for every model the
+app uses by default (Gemini 3.1 Flash Image $0.067 a picture, ElevenLabs eleven_v3 $0.08 per 1,000
+characters, Kling 1.6 Pro about $0.66 a 5-second clip), with sources in the code. An admin save on
+`/admin/ai-costs` still replaces them.
+
+**Changes**:
+- `src/server/ai/pricing.ts`: `DEFAULT_AI_PRICING` and its sources.
+- `src/app/admin/ai-costs/page.tsx`: the price table says the defaults are guesses to check.
+
 #### `#120` - Purchasing 1a: what AI costs us (cost report and price table)
 
 **Type**: Feature (admin tools, purchasing phase 1a)

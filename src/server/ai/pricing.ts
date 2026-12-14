@@ -14,13 +14,26 @@ import { defineConfig } from '../config/config-service';
 export { aiPricingSchema, modelPriceSchema, type AIPricing, type ModelPrice } from '@/lib/ai-costs';
 
 /**
- * Starting prices. Only the Gemini Flash text rate is filled in, from published rate guides read on
- * 2026-12-14 (a promotional rate said to double on 2027-01-01); every other model starts unpriced
- * until an admin enters the price from the provider's bill or price page.
+ * Starting prices, researched online on 2026-12-14 for the models the app uses by default. They are
+ * a first guess for the cost report, not a bill: check each against the provider's price page or
+ * invoice and correct it on /admin/ai-costs, which stores the table in `config/aiPricing` and then
+ * replaces these defaults.
+ * - Gemini 3.8 Flash text: $0.75 / $3.75 per million input / output tokens (rate guides; said to be a
+ *   promotional rate that doubles on 2027-01-01).
+ * - Gemini 3.1 Flash Image: $0.067 per picture at the default 1K size (Vertex AI list price as quoted
+ *   by litellm and others); input $0.50 per million tokens (aggregator figure).
+ * - ElevenLabs eleven_v3: $0.08 per 1,000 characters (ElevenLabs API pricing page).
+ * - Kling 1.6 Pro image-to-video: about $0.66 per 5-second clip ($0.13125 a second at AIMLAPI; fal.ai
+ *   no longer lists v1.6, so this is another provider's price).
  */
+const FLASH_IMAGE = { perImageUsd: 0.067, inputPerMTokUsd: 0.5 };
+
 export const DEFAULT_AI_PRICING: AIPricing = {
   models: {
     'googleai/gemini-3.8-flash': { inputPerMTokUsd: 0.75, outputPerMTokUsd: 3.75 },
+    'googleai/gemini-3.1-flash-image': FLASH_IMAGE,
+    'elevenlabs/eleven_v3': { perThousandCharsUsd: 0.08 },
+    'fal-ai/kling-video/v1.6/pro/image-to-video': { perClipUsd: 0.66 },
   },
   usdToGbp: null,
 };
