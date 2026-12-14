@@ -201,8 +201,8 @@ function PriceTable({ view, onSave }: { view: PricingView; onSave: (pricing: Pic
       <CardHeader>
         <CardTitle className="text-base">Price table (US dollars)</CardTitle>
         <CardDescription>
-          Enter what each model costs from the provider&apos;s price page or bill. Blank means not priced. The Gemini Flash text price
-          was filled in from published rate guides on 14 Dec 2026; check it.
+          Enter what each model costs from the provider&apos;s price page or bill. Blank means not priced. Until prices are saved here,
+          the table holds starting guesses researched online on 14 Dec 2026 (see src/server/ai/pricing.ts for sources); check each one.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
