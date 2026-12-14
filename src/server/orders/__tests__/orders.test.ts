@@ -33,6 +33,7 @@ import {
   type OrderDeps,
 } from '../service';
 import { FakeStripeGateway, type StripeEvent } from '../stripe';
+import { ledgerWith } from '../../testing/free-plan';
 
 const p1 = { ...user('p1'), email: 'p1@test.local' };
 const p2 = user('p2');
@@ -121,7 +122,8 @@ async function status(orderId: string): Promise<OrderStatus> {
 
 async function credits(): Promise<number> {
   const ledger = await bench.db.collection('entitlementLedgers').doc('p1').get();
-  return (ledger.data()?.family?.print_credit?.balance as number | undefined) ?? 0;
+  const lots = (ledger.data()?.lots ?? []) as Array<{ component: string; quantity: number; spent: number }>;
+  return lots.filter((lot) => lot.component === 'print_credit').reduce((n, lot) => n + lot.quantity - lot.spent, 0);
 }
 
 describe('order lifecycle rules', () => {
@@ -289,12 +291,12 @@ describe('paying with print credits', () => {
     await expect(payWithCredits(deps, p1, orderId)).rejects.toMatchObject({ code: 'ENTITLEMENT_LIMIT' });
     expect(await status(orderId)).toBe('awaiting_payment');
 
-    await bench.db.collection('entitlementLedgers').doc('p1').set({ family: { print_credit: { granted: 3, consumed: 0, balance: 3 } } }, { merge: true });
+    await bench.db.collection('entitlementLedgers').doc('p1').set(ledgerWith('print_credit', 3, 0, 'admin'), { merge: true });
     expect(await getOrder(deps, p1, orderId)).toMatchObject({ creditsAvailable: 3, actions: { canPayWithCredits: true } });
     const paid = await payWithCredits(deps, p1, orderId);
     expect(paid.status).toBe('awaiting_approval');
     expect(await credits()).toBe(1);
-    expect((await printOrders.using(bench.db).require(orderId)).payment).toMatchObject({ method: 'credit', credits: { quantity: 2, source: 'family', returned: false } });
+    expect((await printOrders.using(bench.db).require(orderId)).payment).toMatchObject({ method: 'credit', credits: { quantity: 2, lots: [{ lotId: 'admin:test:print_credit', units: 2 }], returned: false } });
 
     await cancelOrder(deps, p1, orderId);
     expect(await credits()).toBe(3);

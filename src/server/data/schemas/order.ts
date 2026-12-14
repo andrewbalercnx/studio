@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ownerFields, stampFields } from './common';
+import { lotTakeSchema, ownerFields, stampFields } from './common';
 
 /**
  * PrintOrder lifecycle (slice 5.5b, pipeline.md):
@@ -45,8 +45,11 @@ export const orderPaymentSchema = z.object({
   checkoutSessionId: z.string().nullable().default(null),
   paymentIntentId: z.string().nullable().default(null),
   paidAt: z.string().nullable().default(null),
-  /** Print credits spent, and the pool they came from, so a cancel can return them. */
-  credits: z.object({ quantity: z.number().int().positive(), source: z.enum(['child', 'family']), returned: z.boolean().default(false) }).nullable().default(null),
+  /**
+   * Print credits spent, and the lots they came from, so a cancel can return them. `lots` is empty
+   * for orders paid before the ledger had lots (phase 1b), which give nothing back.
+   */
+  credits: z.object({ quantity: z.number().int().positive(), lots: z.array(lotTakeSchema).default([]), returned: z.boolean().default(false) }).nullable().default(null),
   refundId: z.string().nullable().default(null),
   refundedAt: z.string().nullable().default(null),
   /** Audited admin mark-paid. */

@@ -25,6 +25,7 @@ import { POST as turnRoute } from '@/app/api/stories/[storyId]/turns/route';
 import { POST as abandonRoute } from '@/app/api/stories/[storyId]/abandon/route';
 import { POST as finishRoute } from '@/app/api/stories/[storyId]/finish/route';
 import { createBench, ledgerUsed, NOW, seed, user } from './helpers';
+import { ledgerWith } from '../../testing/free-plan';
 
 function post(path: string, body?: unknown) {
   return new Request(`https://app.test${path}`, {
@@ -114,10 +115,7 @@ describe('story routes: auth, ownership, persona', () => {
 
 describe('story routes: allowance and idempotency', () => {
   it('refuse to start when no story allowance is left (402), before creating anything', async () => {
-    await bench.db.collection('entitlementLedgers').doc('p1').set({
-      freeTierGranted: true,
-      family: { story_allowance: { allowance: 1, used: 1, reset: 'lifetime' } },
-    });
+    await bench.db.collection('entitlementLedgers').doc('p1').set(ledgerWith('story_allowance', 1, 1));
     const refused = await create({ childId: 'c1', modeId: 'wizard', idempotencyKey: 'route-key-0020' });
     expect(refused).toMatchObject({ status: 402, body: { error: { code: 'ENTITLEMENT_LIMIT' } } });
     expect(bench.fake.store.size).toBe([...bench.fake.store.keys()].filter((k) => !k.startsWith('stories/')).length);

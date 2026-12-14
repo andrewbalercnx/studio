@@ -530,3 +530,26 @@ gcloud firestore fields ttls update expireAt --collection-group=aiFlowLogs --ena
 Logs written before #117 have no `expireAt` and TTL never touches them. Remove them once with the
 admin cleanup (Admin → Cleanup, AI logs older than 90 days), repeated until it finds none (it takes
 500 a pass).
+
+## 14. Entitlement lots and the Free plan (purchasing phase 1b)
+
+From this release a family's allowances are dated lots, and the free plan every new family starts
+with is the active product of kind `free` in Admin → Products, no longer a code constant. Without one,
+**new families can make nothing** (the server logs `no active free product`).
+
+1. **Before merging** (or straight after), make sure the Free plan exists: in Admin → Products create
+   a product named Free, kind `free`, scope family, grants 1 story allowance and 2 storybook
+   allowances (both `lifetime`), active. The old code ignores it, so it is safe to add early. Step 2
+   creates it if you skip this.
+2. **After the deploy**, convert every stored ledger (it also creates the Free plan if none is
+   active). Dry run first, then write:
+
+   ```bash
+   npx tsx scripts/migrate-ledger-lots.ts
+   npx tsx scripts/migrate-ledger-lots.ts --confirm --project <projectId>
+   ```
+
+   Credentials as for the other scripts (`FIREBASE_SERVICE_ACCOUNT_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`,
+   or ADC with `GCLOUD_PROJECT`). Safe to run twice. Until it runs, each old ledger is converted the
+   first time the family makes something, so nothing breaks in between.
+3. Tell the purchasing thread it ran: phase 1c removes the read-time conversion.

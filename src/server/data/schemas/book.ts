@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { jobSummarySchema, ownerFields, stampFields } from './common';
+import { jobSummarySchema, lotTakeSchema, ownerFields, stampFields } from './common';
 import { castMemberSchema } from './story';
 
 /** Book lifecycle (pipeline.md). `partial` is an outcome, not an error (ADR-0003). */
@@ -37,11 +37,12 @@ export const bookSchema = z.object({
    * or before its copies were asked for.
    */
   /**
-   * The `storybook_allowance` unit this Book used: the pool it came from, and whether it was given
-   * back (a Book whose words could not be written). Null for Books made before this was recorded.
+   * The `storybook_allowance` unit this Book used: the lots it came from, and whether it was given
+   * back (a Book whose words could not be written). Null for Books made before this was recorded;
+   * `lots` is empty for Books made before the ledger had lots (phase 1b), which give nothing back.
    */
   allowance: z
-    .object({ source: z.enum(['child', 'family']), refunded: z.boolean().default(false) })
+    .object({ lots: z.array(lotTakeSchema).default([]), refunded: z.boolean().default(false) })
     .nullable()
     .default(null),
   print: z

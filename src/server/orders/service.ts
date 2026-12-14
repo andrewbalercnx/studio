@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { validateUKAddress } from '@/lib/mixam/address-validator';
 import type { PrintOrderAddress } from '@/lib/types';
-import { chargeAllowance, checkAllowance, readLedgerIn, returnConsumable } from '../books/allowance';
+import { chargeIn, checkAllowance, giveBackIn, readLedgerIn } from '../entitlements/ledger';
 import type { ConfigService } from '../config/config-service';
 import { ordersConfig } from '../config/definitions';
 import { STYLE_SUSPENDED_MESSAGE, stylePrintRefusal } from '../catalog';
@@ -364,15 +364,16 @@ export async function payWithCredits(deps: OrderDeps, user: VerifiedUser, orderI
         code: order.status === 'rendering' ? 'ORDER_RENDERING' : 'ORDER_STATE',
       });
     }
-    const ledger = await readLedgerIn(tx, deps.db, order.ownerUid);
-    const charge = chargeAllowance(tx, ledger, 'print_credit', order.ownerUid, order.childId, deps.now(), order.quantity);
+    const now = deps.now();
+    const ledger = await readLedgerIn(tx, deps.db, order.ownerUid, now);
+    const charge = chargeIn(tx, ledger, 'print_credit', order.childId, now, order.quantity);
     if (!charge.allowed) {
       throw new PaymentRequiredError(`Not enough print credits (${charge.remaining} left, ${order.quantity} needed)`, {
         code: 'ENTITLEMENT_LIMIT',
         details: { component: 'print_credit', remaining: charge.remaining },
       });
     }
-    const paid = await markPaidIn(tx, deps, order, { method: 'credit', credits: { quantity: order.quantity, source: charge.source, returned: false } }, user.uid, 'Paid with print credits');
+    const paid = await markPaidIn(tx, deps, order, { method: 'credit', credits: { quantity: order.quantity, lots: charge.taken, returned: false } }, user.uid, 'Paid with print credits');
     charge.write();
     return paid;
   });
@@ -388,10 +389,11 @@ export async function payWithCredits(deps: OrderDeps, user: VerifiedUser, orderI
 /** The cancel writes; returns the Stripe payment to refund after the commit, if any. */
 async function cancelIn(tx: Transaction, deps: OrderDeps, order: WithId<PrintOrderV2>, by: string, note: string | null): Promise<string | null> {
   const repo = printOrders.using(deps.db);
-  const ledger = order.payment.credits && !order.payment.credits.returned ? await readLedgerIn(tx, deps.db, order.ownerUid) : null;
-  const patch: Parameters<typeof repo.updateIn>[2] = transition(order, 'cancelled', by, deps.now(), note);
+  const now = deps.now();
+  const ledger = order.payment.credits && !order.payment.credits.returned ? await readLedgerIn(tx, deps.db, order.ownerUid, now) : null;
+  const patch: Parameters<typeof repo.updateIn>[2] = transition(order, 'cancelled', by, now, note);
   if (ledger && order.payment.credits) {
-    returnConsumable(tx, ledger, 'print_credit', order.payment.credits.source, order.childId, order.payment.credits.quantity);
+    giveBackIn(tx, ledger, order.payment.credits.lots, now);
     patch.payment = { ...order.payment, credits: { ...order.payment.credits, returned: true } };
   }
   await repo.updateIn(tx, order.id, patch);

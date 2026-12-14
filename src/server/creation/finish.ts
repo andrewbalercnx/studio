@@ -23,7 +23,7 @@ import type { WithId } from '../data/repository';
 import type { Job } from '../data/schemas/job';
 import { JobFailure, type JobDefinition, type JobRegistry, type JobSpec } from '../jobs/registry';
 import { toJobError } from '../jobs/runner';
-import { chargeAllowance, readLedgerIn } from '../books/allowance';
+import { chargeIn, readLedgerIn } from '../entitlements/ledger';
 import { loadFamilyRoster } from './context';
 import { renderCastTokens } from './tokens';
 
@@ -159,8 +159,8 @@ function finishHandler(getDeps: () => Promise<FinishDeps>): JobDefinition['run']
     await ctx.db.runTransaction(async (tx) => {
       const current = await repo.requireIn(tx, storyId);
       if (current.status !== 'finishing') return;
-      const ledger = await readLedgerIn(tx, ctx.db, current.ownerUid);
-      const charge = chargeAllowance(tx, ledger, 'story_allowance', current.ownerUid, current.childId, now);
+      const ledger = await readLedgerIn(tx, ctx.db, current.ownerUid, now);
+      const charge = chargeIn(tx, ledger, 'story_allowance', current.childId, now);
       if (charge.allowed) charge.write();
       else console.warn(`[creation] story ${storyId} completed without allowance: ${charge.reason}`);
       await repo.updateIn(tx, storyId, {

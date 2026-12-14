@@ -2,7 +2,7 @@
 
 /**
  * Admin: a family's allowances (GET/POST /api/admin/allowances). Find a family
- * by email, see the family pool and each child's own balances, adjust one with
+ * by email, see the family's lots and each child's own, adjust one with
  * a reason. Every change is kept in the family's grant history.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -77,7 +77,11 @@ function BalanceTable({ rows, onApply }: { rows: AllowanceRow[]; onApply: (row: 
             <tr key={r.component} className="border-t align-middle">
               <td className="pr-3 py-2">
                 {r.label}
-                {r.reset && <span className="ml-1 text-xs text-muted-foreground">({r.reset})</span>}
+                {r.lots.length > 0 && (
+                  <div className="text-xs text-muted-foreground">
+                    {r.lots.map((lot) => `${lot.source} ${lot.remaining}/${lot.quantity}${lot.validTo ? ` until ${new Date(lot.validTo).toLocaleDateString()}` : ''}`).join(' · ')}
+                  </div>
+                )}
               </td>
               <td className="pr-3 py-2 text-right text-lg font-bold">{r.remaining}</td>
               <td className="pr-3 py-2 text-right">{r.used}</td>
@@ -149,7 +153,7 @@ export default function AdminAllowancesPage() {
         <CardHeader>
           <CardTitle>Allowances</CardTitle>
           <CardDescription>
-            Find a family by email (or uid) and adjust what they can still make. A child&apos;s own allowance is used before the family pool. Every change is
+            Find a family by email (or uid) and adjust what they can still make. A child&apos;s own allowance is used before the family&apos;s. Every change is
             recorded with your name and the reason.
           </CardDescription>
         </CardHeader>
@@ -166,8 +170,8 @@ export default function AdminAllowancesPage() {
         <>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Family pool · {family.email ?? family.uid}</CardTitle>
-              {!family.ledgerExists && <CardDescription>This family has not made anything yet; these are the free-tier balances it starts with.</CardDescription>}
+              <CardTitle className="text-base">Family · {family.email ?? family.uid}</CardTitle>
+              {!family.ledgerExists && <CardDescription>This family has not made anything yet; these are the free plan's lots it starts with.</CardDescription>}
             </CardHeader>
             <CardContent>
               <BalanceTable rows={family.family} onApply={apply()} />
@@ -178,7 +182,7 @@ export default function AdminAllowancesPage() {
             <Card key={child.childId}>
               <CardHeader>
                 <CardTitle className="text-base">{child.displayName}&apos;s own allowance</CardTitle>
-                <CardDescription>Used first; when it runs out, {child.displayName} draws on the family pool.</CardDescription>
+                <CardDescription>Used first; when it runs out, {child.displayName} draws on the family's.</CardDescription>
               </CardHeader>
               <CardContent>
                 <BalanceTable rows={child.rows} onApply={apply(child.childId)} />

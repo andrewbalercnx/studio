@@ -168,7 +168,7 @@ export default function ProductsAdminPage() {
           <Link href="/admin"><Button variant="ghost" size="icon"><ArrowLeft className="h-5 w-5" /></Button></Link>
           <div>
             <h1 className="text-2xl font-bold">Products &amp; Pricing</h1>
-            <p className="text-sm text-muted-foreground">Assemble purchasable products from entitlement components. No payment is taken yet.</p>
+            <p className="text-sm text-muted-foreground">Assemble purchasable products from entitlement components. The one active product of kind <code>free</code> is the free plan every new family starts with; without one, new families get nothing.</p>
           </div>
         </div>
         <Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" /> New product</Button>

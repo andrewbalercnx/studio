@@ -19,7 +19,7 @@
 import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp, type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import { enforcePersonaScope } from '@/lib/persona.server';
-import { checkAllowance } from '../books/allowance';
+import { checkAllowance } from '../entitlements/ledger';
 import { avatarSpec } from '../characters/likeness-jobs';
 import { stories, storyTurns } from '../data/repositories';
 import type { CreateInput, WithId } from '../data/repository';
