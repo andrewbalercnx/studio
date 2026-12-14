@@ -5,6 +5,7 @@ import { initFirebaseAdminApp } from '@/firebase/admin/app';
 import { requireAdminUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { deleteStorageObject, getStoryBucket } from '@/firebase/admin/storage';
+import { LEGAL } from '@/lib/legal';
 
 // The only valid parent email - all other user data can be cleaned
 const VALID_PARENT_EMAIL = 'parent@rcnx.io';
@@ -356,7 +357,7 @@ async function scanOrphanedPrintDocs(
 async function scanOrphanedAILogs(
   firestore: FirebaseFirestore.Firestore,
   validParentUid: string | null,
-  maxAge: number = 30 // days
+  maxAge: number // days
 ): Promise<CleanupItem[]> {
   const items: CleanupItem[] = [];
   const cutoffDate = new Date();
@@ -609,7 +610,7 @@ export async function GET(request: Request) {
       scanOrphanedStories(firestore, validParentUid),
       scanNonProductionUsers(firestore, validParentUid),
       scanOrphanedPrintDocs(firestore, validParentUid),
-      scanOrphanedAILogs(firestore, validParentUid, 30),
+      scanOrphanedAILogs(firestore, validParentUid, LEGAL.aiLogRetentionDays),
       scanDeprecatedCollections(firestore),
     ]);
 
@@ -789,7 +790,7 @@ export async function DELETE(request: Request) {
         items = await scanOrphanedPrintDocs(firestore, validParentUid);
         break;
       case 'Old AI Logs':
-        items = await scanOrphanedAILogs(firestore, validParentUid, 30);
+        items = await scanOrphanedAILogs(firestore, validParentUid, LEGAL.aiLogRetentionDays);
         break;
       case 'Deprecated Collections':
         items = await scanDeprecatedCollections(firestore);

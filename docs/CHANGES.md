@@ -18,6 +18,20 @@
 
 ### 2026-12-14
 
+#### `#119` - Admin cleanup removes AI logs on the privacy notice's 90 days; dashboard link
+
+**Type**: Fix (admin tools, data retention)
+
+**Summary**: The admin cleanup's "old AI logs" category used a hard-coded 30 days, which disagreed
+with the 90 days the privacy notice states and the Firestore TTL applies. It now reads
+`LEGAL.aiLogRetentionDays`, and the admin dashboard links to `/admin/cleanup` (there was no link).
+
+**Changes**:
+- `src/app/api/admin/cleanup/route.ts`: `scanOrphanedAILogs` takes the age from `src/lib/legal.ts`;
+  the 30-day default is gone.
+- `src/app/admin/page.tsx`: "Cleanup" button in System Maintenance.
+- `docs/API.md`.
+
 #### `#118` - Style sample images carry no words
 
 **Type**: Fix (image prompts)
