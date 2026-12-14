@@ -18,6 +18,20 @@
 
 ### 2026-12-14
 
+#### `#PRNUM` - Style sample images carry no words
+
+**Type**: Fix (image prompts)
+
+**Summary**: Style sample (selection) images are drawn with the same no-words rule as Book pages,
+so period styles stop lettering captions and shop signs (Meggendorfer's German caption, Trier's
+"BAKERY"). Book pages were already protected; only the samples showed text. Existing samples
+change only when regenerated.
+
+**Changes**:
+- `src/server/books/art-prompts.ts`: `NO_WORDS_RULE`, the page text rule as one constant.
+- `src/ai/flows/image-style-sample-flow.ts`: the sample prompt ends with `NO_WORDS_RULE`.
+- `docs/SYSTEM_DESIGN.md` §6 "Style sample images".
+
 #### `#117` - Terms and Privacy approved; AI request logs kept 90 days
 
 **Type**: Feature (legal pages, data retention)
