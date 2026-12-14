@@ -243,9 +243,9 @@ body and skips the Firestore probe; set `true` (or remove) to restore. Proves
 probe load-shed switch.
 
 **`personal_styles`** (default `false`): families upload their own pictures to
-make a private Style (`docs/sprints/personal-styles/PLAN.md`). Stays off until a
-solicitor has signed off `docs/legal/personal-styles/DRAFT-TEXTS.md`; then UID
-allowlist first.
+make a private Style (`docs/sprints/personal-styles/PLAN.md`). The owner switched
+it on for every family on 2026-12-14 (Remote Config default `true`, no
+conditions). Once it has run without trouble, delete the flag and its checks.
 
 ### Rules of thumb
 

@@ -31,6 +31,7 @@ change only when regenerated.
 - `src/server/books/art-prompts.ts`: `NO_WORDS_RULE`, the page text rule as one constant.
 - `src/ai/flows/image-style-sample-flow.ts`: the sample prompt ends with `NO_WORDS_RULE`.
 - `docs/SYSTEM_DESIGN.md` §6 "Style sample images".
+- `docs/DEPLOYMENT.md` §6: `personal_styles` is on for every family (owner's decision, 2026-12-14).
 
 #### `#117` - Terms and Privacy approved; AI request logs kept 90 days
 
