@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Terms – StoryPic Kids' };
 /**
  * Terms of Service (proposed text). Includes the personal picture styles
  * clause (`#uploaded-pictures`) that the upload statement links to; it was
- * drafted as `ps-terms-v0-draft` in docs/legal/personal-styles/DRAFT-TEXTS.md.
+ * drafted as `ps-terms-v1` in docs/legal/personal-styles/DRAFT-TEXTS.md.
  */
 export default function TermsPage() {
   return (

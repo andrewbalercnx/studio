@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Privacy – StoryPic Kids' };
 
 /**
  * Privacy Notice (proposed text). Includes the uploaded-pictures section
- * (`#uploaded-pictures`) drafted as `ps-privacy-v0-draft` in
+ * (`#uploaded-pictures`) drafted as `ps-privacy-v1` in
  * docs/legal/personal-styles/DRAFT-TEXTS.md. The service providers listed
  * here are the ones the code calls; keep the list in step when one is added.
  */
@@ -145,14 +145,14 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>How long:</strong> until you delete the style or your account. We keep the record of your answer and ticked statement,
-          without the picture, for [period to be set] in case of a claim.
+          without the picture, for {LEGAL.uploadRecordYears} years after you delete the style, in case of a claim.
         </li>
       </ul>
 
       <h2>5. How long we keep it</h2>
       <ul>
         <li>Your account, children&apos;s profiles, photos, stories and books: until you delete them or close your account.</li>
-        <li>Records of AI requests, kept to investigate problems: [period to be set].</li>
+        <li>Records of AI requests, kept to investigate problems: {LEGAL.aiLogRetentionDays} days.</li>
         <li>Order and payment records: six years, for tax.</li>
         <li>Copies in our backups are deleted within 30 days of the original.</li>
       </ul>
