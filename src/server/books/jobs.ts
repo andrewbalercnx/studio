@@ -27,7 +27,8 @@
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import type { Part } from 'genkit';
 import { TEST_MODE_AUDIO_DATA_URL, TEST_MODE_IMAGE_DATA_URL } from '@/lib/test-mode';
-import { DEFAULT_TTS_VOICE, getModelCapabilities } from '@/lib/tts-config';
+import { DEFAULT_TTS_VOICE } from '@/lib/tts-config';
+import { spokenText } from '../speech/spoken';
 import { DEFAULT_PAGINATION_PROMPT } from '@/lib/types';
 import { NoImageReturnedError } from '../ai/harness';
 import { artAspectRatio, checkStyle, loadForm, loadLayout, styleExamplesFor, styleReferencesFor, type Style } from '../catalog';
@@ -41,7 +42,7 @@ import type { Manuscript, Scene } from '../data/schemas/manuscript';
 import { JobFailure, type JobContext, type JobDefinition, type JobRegistry, type JobSpec } from '../jobs/registry';
 import { toJobError } from '../jobs/runner';
 import { artLevelForAttempt, buildCastSheetPrompt, buildPagePrompt, type CastSheetSource, type PresentMember } from './art-prompts';
-import { loadCast, stripAudioTags, type Cast, type CastEntry } from './cast';
+import { loadCast, type Cast, type CastEntry } from './cast';
 import type { BookJobDeps } from './deps';
 import { giveBackIn, readLedgerIn } from '../entitlements/ledger';
 import { decodeMedia, extensionFor } from './media';
@@ -448,9 +449,7 @@ function narrateHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['run
       logPrompt: text,
       run: (resolved) => {
         const modelId = resolved.model.replace(/^elevenlabs\//, '');
-        // eleven_v3 renders [directions]; older models would read them aloud.
-        const spoken = getModelCapabilities(modelId).supportsAudioTags ? `[British accent] ${text}` : stripAudioTags(text).trim();
-        return deps.tts({ text: spoken, voiceId, modelId });
+        return deps.tts({ text: spokenText(modelId, text), voiceId, modelId });
       },
     });
     const stored = await deps.blobs.save(

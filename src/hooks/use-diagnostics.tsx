@@ -20,7 +20,6 @@ interface DiagnosticsContextType {
   enableMixamWebhookLogging: boolean;
   showReportIssueButton: boolean;
   enableAnalytics: boolean;
-  elevenLabsApiVersion: DiagnosticsConfig['elevenLabsApiVersion'];
   updateConfig: (updates: Partial<DiagnosticsConfig>) => Promise<void>;
   toggleDiagnosticsPanel: () => Promise<void>;
 }
@@ -90,7 +89,6 @@ export function DiagnosticsProvider({ children }: { children: React.ReactNode })
     enableMixamWebhookLogging: config.enableMixamWebhookLogging,
     showReportIssueButton: config.showReportIssueButton,
     enableAnalytics: config.enableAnalytics,
-    elevenLabsApiVersion: config.elevenLabsApiVersion,
     updateConfig,
     toggleDiagnosticsPanel,
   };

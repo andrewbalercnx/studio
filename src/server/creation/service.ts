@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp, type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import { enforcePersonaScope } from '@/lib/persona.server';
 import { checkAllowance } from '../entitlements/ledger';
+import { meterAction } from '../entitlements/ai-meter';
 import { assertChildMayStart, readChildSlots } from '../entitlements/child-slots';
 import { avatarSpec } from '../characters/likeness-jobs';
 import { stories, storyTurns } from '../data/repositories';
@@ -53,7 +54,7 @@ export type CreationServiceDeps = {
   now?: () => Date;
   /** How long a claimed turn blocks others if its request dies (default 4 minutes). */
   turnLeaseMs?: number;
-  /** The `purchasing` flag for a family: child slots are enforced only while it is on. Absent: off. */
+  /** The `purchasing` flag for a family: child slots and the AI safety cap apply only while it is on. Absent: off. */
   purchasingOn?: (ownerUid: string) => Promise<boolean>;
 };
 
@@ -322,6 +323,8 @@ export async function createStory(deps: CreationServiceDeps, user: VerifiedUser,
       details: { remaining: allowance.remaining },
     });
   }
+  // Starting a story counts towards the family's AI safety cap (D15).
+  await meterAction(deps, ownerUid, 'story_start');
 
   let storyTypeId: string | null = null;
   if (body.storyTypeId) {
@@ -492,6 +495,8 @@ export async function submitTurn(deps: CreationServiceDeps, user: VerifiedUser, 
   let recorded: Recorded;
   let ctx: StoryContext;
   try {
+    // Every turn counts towards the family's AI safety cap (D15); past it the claim is released.
+    await meterAction(deps, story.ownerUid, 'story_turn');
     const mode = await loadCreationMode(db, story.modeId);
     if (!mode) throw new NotFoundError('Mode not found', { code: 'MODE_NOT_FOUND' });
     const now = nowOf(deps);

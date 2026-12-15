@@ -1557,11 +1557,6 @@ export type ImageStyle = {
   updatedAt: any;
 };
 
-// ElevenLabs API version selection
-// v2: eleven_multilingual_v2 - Current stable version, good for real-time TTS
-// v3: eleven_v3 - Latest model with enhanced expressiveness, better for pre-generated content
-export type ElevenLabsApiVersion = 'v2' | 'v3';
-
 // System configuration for diagnostics and logging
 export type DiagnosticsConfig = {
   id?: string;
@@ -1572,7 +1567,6 @@ export type DiagnosticsConfig = {
   showApiDocumentation: boolean;     // Expose API docs at /api-documentation
   enableMixamWebhookLogging: boolean; // Debug logging for Mixam webhooks
   showReportIssueButton: boolean;    // Show "Report Issue" button in header
-  elevenLabsApiVersion: ElevenLabsApiVersion; // ElevenLabs TTS model version
   enableAnalytics: boolean;          // Master runtime kill-switch for product analytics (PostHog). Default off until consent/compliance is in place.
   updatedAt?: any;
   updatedBy?: string;
@@ -1587,7 +1581,6 @@ export const DEFAULT_DIAGNOSTICS_CONFIG: DiagnosticsConfig = {
   showApiDocumentation: false,
   enableMixamWebhookLogging: true, // Default on while testing
   showReportIssueButton: false,
-  elevenLabsApiVersion: 'v3', // Default to latest v3 model (most expressive)
   enableAnalytics: false, // Off by default — must be explicitly enabled after DPA/consent (see docs/sprints/SPRINT-01)
 };
 
@@ -2250,7 +2243,7 @@ export type DevTodo = {
 // ============================================================
 
 /** Code-defined entitlement components (the grantable building blocks). */
-export type EntitlementComponentKey = 'print_credit' | 'story_allowance' | 'storybook_allowance' | 'personal_style_slots' | 'child_slots';
+export type EntitlementComponentKey = 'print_credit' | 'story_allowance' | 'storybook_allowance' | 'personal_style_slots' | 'child_slots' | 'ai_credit';
 /** quota and consumable: units spent from lots. capacity: how many may exist at once (live lots' quantities summed; never spent). */
 export type EntitlementMeter = 'consumable' | 'quota' | 'capacity';
 export type EntitlementScope = 'family' | 'child';
@@ -2360,6 +2353,8 @@ export type EntitlementLedger = {
 export type EntitlementSummary = {
   story: { remaining: number };
   storybook: { remaining: number };
+  /** The family's AI credits left; null while the `purchasing` flag is off for the family. */
+  aiCredits: { remaining: number } | null;
 };
 
 // ============================================================================

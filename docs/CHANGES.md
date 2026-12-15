@@ -18,6 +18,34 @@
 
 ### 2026-12-15
 
+#### `#130` - AI credits and a per-family safety cap, behind `purchasing`
+
+**Type**: Feature (purchasing 1c-3, dark behind the `purchasing` flag)
+
+**Summary**: Every costly AI action that is not a Story or a Book now has a limit (D13–D15). A new
+consumable component, `ai_credit`, is spent per action at prices in an admin table (`config/aiCredits`,
+Admin → AI costs): adding or removing a photo, a likeness refresh, a drawn avatar, the dance, a new
+character, read-aloud (per 1,000 characters) and voice cloning. Every family also has a safety cap on
+AI actions per hour and per day (`aiUsage/{uid}`), which counts story starts and turns, new Books and
+page retries too; reaching it emails the maintenance users once per window. Past a limit nothing runs
+(402 or 429). The parent overview shows the credits left. The pronunciation test, voice preview and
+voice cloning now run through the AI harness, so they are logged and priced; previews use the
+`narration` model the Books use, and the diagnostics "ElevenLabs API version" switch is removed. Also:
+the child-limit message says "Your plan allows N active children".
+
+**Created**: `src/lib/ai-credits.ts`, `src/server/entitlements/ai-meter.ts`, `src/server/speech/{index,spoken,http}.ts`,
+`src/app/api/admin/ai-credits/route.ts`, tests `src/server/entitlements/__tests__/ai-meter.test.ts`,
+`src/server/characters/__tests__/metering.test.ts`.
+
+**Modified**: `src/server/characters/service.ts`, `src/server/creation/service.ts`, `src/server/books/{service,index,jobs}.ts`,
+`src/server/ai/{model-registry,pricing}.ts`, `src/app/api/{tts,voices/preview,voices/clone}/route.ts`,
+`src/app/api/entitlements/summary/route.ts`, `src/components/entitlements/entitlement-summary.tsx`,
+`src/app/admin/{ai-costs/page,page}.tsx`, `src/hooks/use-diagnostics.tsx`, `src/lib/{types,tts-config,resolve-placeholders.server}.ts`,
+`src/lib/catalog/entitlement-components.ts`, `src/server/entitlements/child-slots.ts`, `firestore.rules` (`aiUsage` server only), docs.
+
+**Removed**: `src/lib/get-elevenlabs-config.server.ts`, `replacePlaceholdersForTTS`, `ELEVENLABS_MODELS`,
+`getElevenLabsModel`, `ElevenLabsApiVersion`, `systemConfig/diagnostics.elevenLabsApiVersion`.
+
 #### `#129` - Children page: active child count stays current
 
 **Type**: Fix (parent UI, behind `purchasing`)

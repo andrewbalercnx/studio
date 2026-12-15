@@ -2,8 +2,6 @@
 
 import { getServerFirestore } from '@/lib/server-firestore';
 import type { Character, ChildProfile } from '@/lib/types';
-import { getElevenLabsModelId } from '@/lib/get-elevenlabs-config.server';
-import { getModelCapabilities } from '@/lib/tts-config';
 
 export type EntityMap = Map<string, { displayName: string; document: Character | ChildProfile }>;
 
@@ -169,49 +167,6 @@ export async function stripTTSDirectiveTags(text: string): Promise<string> {
   // Remove [...] tags, being careful not to remove markdown links [text](url)
   // TTS directives are standalone [...] without a following (url)
   return text.replace(/\[([^\]]+)\](?!\()/g, '').trim();
-}
-
-/**
- * Replace placeholders in text for TTS (Text-to-Speech).
- * Uses namePronunciation if available, otherwise falls back to displayName.
- * This ensures names like "Siobhan" are pronounced correctly as "shiv-AWN".
- *
- * Also handles TTS directive tags like [emphasis], [British accent]:
- * - models with supportsAudioTags=false: strips all [...] tags
- * - models with supportsAudioTags=true: keeps [...] tags and prepends [British accent]
- */
-export async function replacePlaceholdersForTTS(text: string, entityMap: EntityMap): Promise<string> {
-  if (!text) return '';
-
-  const resolveEntity = (id: string): string | null => {
-    const entity = entityMap.get(id);
-    if (!entity) return null;
-    // Use pronunciation if available, otherwise fall back to displayName
-    const doc = entity.document;
-    const pronunciation = 'namePronunciation' in doc ? doc.namePronunciation : undefined;
-    return pronunciation || entity.displayName;
-  };
-
-  // First, replace double $$ format (the correct format)
-  let result = text.replace(/\$\$([^$]+)\$\$/g, (match, id) => {
-    return resolveEntity(id) || match;
-  });
-  // Fallback: also replace single $ format in case AI didn't follow instructions
-  result = result.replace(/\$([a-zA-Z0-9_-]{15,})\$/g, (match, id) => {
-    return resolveEntity(id) || match;
-  });
-
-  // Handle TTS directive tags based on model capabilities
-  const modelId = await getElevenLabsModelId();
-  const capabilities = getModelCapabilities(modelId);
-
-  if (capabilities.supportsAudioTags) {
-    result = '[British accent] ' + result;
-  } else {
-    result = await stripTTSDirectiveTags(result);
-  }
-
-  return result;
 }
 
 export async function getEntitiesInText(text: string, entityMap: EntityMap): Promise<Character[]> {

@@ -26,6 +26,7 @@ export const AI_PURPOSES = [
   'personalStyle.describe',
   'personalStyle.sample',
   'narration',
+  'voice.clone',
 ] as const;
 export type AIPurpose = (typeof AI_PURPOSES)[number];
 
@@ -48,6 +49,8 @@ export const AI_PURPOSE_KIND: Record<AIPurpose, AIPurposeKind> = {
   'personalStyle.describe': 'text',
   'personalStyle.sample': 'image',
   narration: 'tts',
+  // ElevenLabs instant voice cloning: logged and behind the ElevenLabs breaker; no characters read.
+  'voice.clone': 'tts',
 };
 
 /**
@@ -62,7 +65,8 @@ export const AI_PURPOSE_KIND: Record<AIPurpose, AIPurposeKind> = {
  *   former name, kept so a configured model still applies)
  * - likeness.animate: fal.ai Kling 1.6 pro image-to-video (the former avatar-animation-flow); a `veo-…` model id
  *   uses Veo through the Gemini API instead
- * - narration: ElevenLabs eleven_v3 (default ElevenLabs version in diagnostics config)
+ * - narration: ElevenLabs eleven_v3; also the pronunciation test and voice previews (src/server/speech)
+ * - voice.clone: ElevenLabs instant voice cloning (the model id only names it in the logs)
  */
 export const DEFAULT_AI_MODELS: Record<AIPurpose, string> = {
   'creation.text': 'googleai/gemini-3.8-flash',
@@ -82,6 +86,7 @@ export const DEFAULT_AI_MODELS: Record<AIPurpose, string> = {
   'personalStyle.describe': 'googleai/gemini-3.8-flash',
   'personalStyle.sample': 'googleai/gemini-3.1-flash-image',
   narration: 'elevenlabs/eleven_v3',
+  'voice.clone': 'elevenlabs/voice-clone',
 };
 
 const purposeModelsSchema = z

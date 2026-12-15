@@ -46,6 +46,14 @@ export const ENTITLEMENT_COMPONENTS: Record<EntitlementComponentKey, Entitlement
     unit: 'children',
     defaultScope: 'family',
   },
+  ai_credit: {
+    key: 'ai_credit',
+    label: 'AI credits',
+    description: 'Spent on costly AI actions other than stories and books (a redraw, a dance, read-aloud), priced per action in Admin → AI costs. Enforced while the purchasing flag is on.',
+    meter: 'consumable',
+    unit: 'credits',
+    defaultScope: 'family',
+  },
 };
 
 export const ENTITLEMENT_COMPONENT_LIST: EntitlementComponentDef[] = Object.values(ENTITLEMENT_COMPONENTS);
