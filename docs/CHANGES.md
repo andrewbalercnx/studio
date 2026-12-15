@@ -18,6 +18,27 @@
 
 ### 2026-12-15
 
+#### `#147` - Story tests judged against their story type; each story gets its own names
+
+**Type**: Fix (eval judge, creation engines)
+
+**Summary**: The 2026-12-15 story catalogue review found the judge scoring only the test child's
+goals (A Travel Adventure 33/35 for a pirate story) and the model naming a made-up character
+"Barnaby" in 7 of 16 tests. In the adventure mode the judge now reads the story type played and
+scores `storyTypeFit` with each arc step met, partly or missed. Every mode's story rules give the
+story eight names for made-up characters, chosen by the story id.
+
+**Changes**:
+- `eval/judge.ts`: story type section in the judge prompt; `scores.storyTypeFit` and `arcSteps`
+  (adventure only); missed arc steps cap `storyTypeFit` (1 → 3, 2+ → 2).
+- `eval/session.ts`: `sessionStoryType`, the one loader for the step and the judge.
+- `creation/names.ts` (new): name pool and `storyNames`; `context.ts` `storyRules` adds the naming
+  rule; example names removed from the new-character instructions in `shared.ts`, `adventure.ts`,
+  `guided.ts`, `freeplay.ts`.
+- MCP `judge_story_test` description and `goals` field say what each judges.
+- Tests: `names.test.ts` (new), `eval.test.ts`, `story-tools.test.ts`.
+- Docs: SYSTEM_DESIGN (story rules, eval judge), API (judge verdict, MCP tools table).
+
 #### `#133` - The child's ideas stay in the story; stand-ins are not copies; the judge counts both
 
 **Type**: Fix (creation engines, eval judge)
