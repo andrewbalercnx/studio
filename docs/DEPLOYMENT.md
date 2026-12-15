@@ -560,6 +560,13 @@ live** (`/api/health` shows the new version; the fields do not exist before):
    pronunciation, preview or clone a voice. Credit prices and the safety cap (default 60 AI actions an
    hour, 300 a day per family) are on Admin → AI costs. The flag also turns on the safety cap, which
    counts story turns.
+5. **As soon as the 1c-4 release is live** (Stripe ids): click **Publish to Stripe** on every
+   product sold by card, at least each printed-book product. Card payment for a print order now uses
+   the price's published Stripe Price and answers "isn't set up for card payment yet" until it is
+   published; paying with print credits is unaffected. Ids are kept per Stripe mode, so **publish
+   everything again after switching `STRIPE_SECRET_KEY` from test to live**. A published price keeps
+   its amount: to change it, add a new price, publish, and switch the old one off. See
+   `docs/PRODUCTS.md` §"Stripe".
 
 ## 15. MCP server for writers and admins
 

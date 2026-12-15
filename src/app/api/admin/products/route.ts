@@ -4,7 +4,8 @@ import { getFirestore, FieldValue, type Firestore } from 'firebase-admin/firesto
 import { requireAdminUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { validateProduct } from '@/lib/catalog/validate';
-import type { Product } from '@/lib/types';
+import type { Price, Product } from '@/lib/types';
+import { isPublishedPrice } from '@/server/stripe/publish';
 
 const COLLECTION = 'products';
 const PRICES = 'prices';
@@ -120,6 +121,10 @@ export async function DELETE(request: Request) {
     const firestore = getFirestore();
     // Remove the product and any attached prices (avoid orphans).
     const priceSnap = await firestore.collection(PRICES).where('productId', '==', productId).get();
+    const product = (await firestore.collection(COLLECTION).doc(productId).get()).data() as Product | undefined;
+    if (product?.stripe || priceSnap.docs.some((d) => isPublishedPrice(d.data() as Price))) {
+      return err(409, "This product is on Stripe, so it can't be deleted. Switch it off instead.");
+    }
     const batch = firestore.batch();
     priceSnap.docs.forEach((d) => batch.delete(d.ref));
     batch.delete(firestore.collection(COLLECTION).doc(productId));

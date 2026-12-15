@@ -54,7 +54,7 @@ Everything customer-facing is behind the flag `purchasing` (off by default).
   3. Consumable `ai_credit` priced per action (`config/aiCredits`, Admin → AI costs), the per-family
      safety cap (`aiUsage`), `/api/tts` and voice preview and clone onto the harness (the diagnostics
      ElevenLabs version switch removed). Feature components wait for plans (phase 3).
-  4. Stripe ids per mode and Publish to Stripe; `externalPriceId` removed; `docs/PRODUCTS.md` rewritten.
+  4. Stripe ids per mode and Publish to Stripe; `externalPriceId` removed; `docs/PRODUCTS.md` rewritten. Built: `src/server/stripe/` (gateway moved from orders, `publish.ts`), `POST /api/admin/products/{id}/stripe`; Stripe Product id `sp_{id}`, Price lookup key `sp_{id}`; published prices keep their amount.
 
 ### Phase 2 – one-time purchases
 ### Phase 3 – plans (Stripe Billing, Customer Portal)

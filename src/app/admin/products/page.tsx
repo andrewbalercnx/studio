@@ -20,7 +20,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
 } from '@/components/ui/dialog';
-import { LoaderCircle, ArrowLeft, Plus, Trash2, Pencil } from 'lucide-react';
+import { LoaderCircle, ArrowLeft, Plus, Trash2, Pencil, UploadCloud } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { ENTITLEMENT_COMPONENT_LIST } from '@/lib/catalog/entitlement-components';
 import { formatPrice } from '@/lib/catalog/validate';
@@ -57,6 +57,9 @@ export default function ProductsAdminPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Partial<Product>>(emptyForm());
   const [saving, setSaving] = useState(false);
+  /** The mode of the server's Stripe key: which ids Publish writes and checkout reads. */
+  const [stripeMode, setStripeMode] = useState<'test' | 'live' | 'fake' | null>(null);
+  const [publishing, setPublishing] = useState<string | null>(null);
 
   // Print products to link a product to (the template form reads them the same way).
   const firestore = useFirestore();
@@ -73,9 +76,11 @@ export default function ProductsAdminPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const [pRes, prRes] = await Promise.all([authed('/api/admin/products'), authed('/api/admin/prices')]);
+      const [pRes, prRes, sRes] = await Promise.all([authed('/api/admin/products'), authed('/api/admin/prices'), authed('/api/admin/orders/settings')]);
       const pData = await pRes.json();
       const prData = await prRes.json();
+      const sData = await sRes.json();
+      setStripeMode(sData.ok ? sData.data.stripeMode : null);
       if (!pData.ok) throw new Error(pData.errorMessage || 'Failed to load products');
       const pricesByProduct = new Map<string, Price[]>();
       (prData.prices || []).forEach((pr: Price) => {
@@ -148,6 +153,34 @@ export default function ProductsAdminPage() {
       toast({ title: 'Price add failed', description: e.message, variant: 'destructive' });
     }
   };
+  const setPriceActive = async (price: Price, active: boolean) => {
+    try {
+      const res = await authed('/api/admin/prices', {
+        method: 'PUT',
+        body: JSON.stringify({ priceId: price.id, productId: price.productId, currency: price.currency, amountMinor: price.amountMinor, interval: price.interval ?? null, active }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.errorMessage || 'Price update failed');
+      toast({ title: active ? 'Price switched on' : 'Price switched off', description: 'Publish to Stripe again to pass this on.' });
+      await load();
+    } catch (e: any) {
+      toast({ title: 'Price update failed', description: e.message, variant: 'destructive' });
+    }
+  };
+  const publish = async (productId: string) => {
+    setPublishing(productId);
+    try {
+      const res = await authed(`/api/admin/products/${encodeURIComponent(productId)}/stripe`, { method: 'POST' });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error?.message || 'Publish failed');
+      toast({ title: `Published to Stripe (${data.data.mode})`, description: `${data.data.prices.length} price(s)` });
+      await load();
+    } catch (e: any) {
+      toast({ title: 'Publish failed', description: e.message, variant: 'destructive' });
+    } finally {
+      setPublishing(null);
+    }
+  };
   const deletePrice = async (priceId: string) => {
     try {
       const res = await authed(`/api/admin/prices?priceId=${priceId}`, { method: 'DELETE' });
@@ -170,6 +203,9 @@ export default function ProductsAdminPage() {
           <div>
             <h1 className="text-2xl font-bold">Products &amp; Pricing</h1>
             <p className="text-sm text-muted-foreground">Assemble purchasable products from entitlement components. The one active product of kind <code>free</code> is the free plan every new family starts with; without one, new families get nothing.</p>
+            <p className="text-sm text-muted-foreground" data-testid="stripe-mode">
+              Stripe: {stripeMode === null ? 'not set up (no key)' : stripeMode === 'fake' ? 'fake (test mode, no key)' : `${stripeMode} mode`}. A product is sold by card only once it is published in this mode; publish again after changing it.
+            </p>
           </div>
         </div>
         <Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" /> New product</Button>
@@ -205,8 +241,18 @@ export default function ProductsAdminPage() {
                         {p.printProductId && (
                           <CardDescription data-testid="linked-print-product">Prints: {printProductName(p.printProductId)}</CardDescription>
                         )}
+                        {p.kind !== 'free' && (
+                          <CardDescription data-testid="stripe-status">
+                            Stripe: {(['test', 'live'] as const).map((m) => (p.stripe?.[m] ? `${m} published ${new Date(p.stripe[m]!.publishedAt).toLocaleString()}` : `${m} not published`)).join(' · ')}
+                          </CardDescription>
+                        )}
                       </div>
                       <div className="flex gap-1">
+                        {p.kind !== 'free' && stripeMode && (
+                          <Button variant="outline" size="sm" disabled={publishing === p.id} onClick={() => publish(p.id)}>
+                            {publishing === p.id ? <LoaderCircle className="mr-1 h-3 w-3 animate-spin" /> : <UploadCloud className="mr-1 h-3 w-3" />} Publish to Stripe
+                          </Button>
+                        )}
                         <Button variant="ghost" size="icon" onClick={() => openEdit(p)}><Pencil className="h-4 w-4" /></Button>
                         <Button variant="ghost" size="icon" onClick={() => deleteProduct(p.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                       </div>
@@ -221,7 +267,7 @@ export default function ProductsAdminPage() {
                         ))}
                       </div>
                     </div>
-                    <PriceManager product={p} onAdd={addPrice} onDelete={deletePrice} />
+                    <PriceManager product={p} onAdd={addPrice} onDelete={deletePrice} onSetActive={setPriceActive} />
                   </CardContent>
                 </Card>
                 ))}
@@ -331,11 +377,12 @@ export default function ProductsAdminPage() {
 }
 
 function PriceManager({
-  product, onAdd, onDelete,
+  product, onAdd, onDelete, onSetActive,
 }: {
   product: ProductWithPrices;
   onAdd: (productId: string, currency: Currency, major: string, interval: BillingInterval | null, active: boolean) => void;
   onDelete: (priceId: string) => void;
+  onSetActive: (price: Price, active: boolean) => void;
 }) {
   const [currency, setCurrency] = useState<Currency>('GBP');
   const [amount, setAmount] = useState('');
@@ -351,7 +398,14 @@ function PriceManager({
           <div key={pr.id} className="flex items-center gap-2 text-sm">
             <Badge variant={pr.active ? 'default' : 'outline'}>{formatPrice(pr.amountMinor, pr.currency)}{pr.interval ? `/${pr.interval}` : ''}</Badge>
             <span className="text-muted-foreground">{pr.active ? 'active' : 'inactive'}</span>
-            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onDelete(pr.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+            {pr.stripe?.test || pr.stripe?.live ? (
+              <>
+                <span className="text-xs text-muted-foreground">on Stripe ({(['test', 'live'] as const).filter((m) => pr.stripe?.[m]).join(', ')})</span>
+                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => onSetActive(pr, !pr.active)}>{pr.active ? 'Switch off' : 'Switch on'}</Button>
+              </>
+            ) : (
+              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onDelete(pr.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
+            )}
           </div>
         ))}
       </div>

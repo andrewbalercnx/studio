@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { validateUKAddress } from '@/lib/mixam/address-validator';
-import type { PrintOrderAddress } from '@/lib/types';
+import type { Price, PrintOrderAddress } from '@/lib/types';
 import { chargeIn, checkAllowance, giveBackIn, readLedgerIn } from '../entitlements/ledger';
 import type { ConfigService } from '../config/config-service';
 import { ordersConfig } from '../config/definitions';
@@ -24,7 +24,7 @@ import { approvalNeededEmail, paidEmail, shippedEmail, type SendEmail } from './
 import { submitSpec } from './jobs';
 import { canTransition, isForwardFulfilment, mixamStatusToOrder, PARENT_CANCELLABLE, transition } from './lifecycle';
 import type { MixamGateway } from './mixam';
-import type { StripeEvent, StripeGateway } from './stripe';
+import { stripeIdMode, type StripeEvent, type StripeGateway } from '../stripe/gateway';
 
 export type OrderDeps = {
   db: Firestore;
@@ -332,16 +332,15 @@ export async function checkout(deps: OrderDeps, user: VerifiedUser, orderId: str
   await assertBookStylePrintable(deps.db, order.bookId);
   const stripe = await deps.stripe();
   if (!stripe) throw new ServiceUnavailableError('Card payments are not set up yet', { code: 'STRIPE_NOT_CONFIGURED' });
-  const priceDoc = await deps.db.collection('prices').doc(order.priceId).get();
-  const externalPriceId = typeof priceDoc.data()?.externalPriceId === 'string' ? (priceDoc.data()!.externalPriceId as string) : null;
-  const productDoc = await deps.db.collection('products').doc(order.productId).get();
+  const price = (await deps.db.collection('prices').doc(order.priceId).get()).data() as Price | undefined;
+  const stripePriceId = price?.stripe?.[stripeIdMode(stripe)]?.priceId;
+  if (!stripePriceId) {
+    throw new ServiceUnavailableError("This book's price isn't set up for card payment yet", { code: 'PRICE_NOT_PUBLISHED' });
+  }
   const session = await stripe.createCheckoutSession({
     orderId,
-    externalPriceId,
-    unitAmountMinor: order.unitAmountMinor,
+    stripePriceId,
     quantity: order.quantity,
-    currency: order.currency,
-    productName: String(productDoc.data()?.name ?? 'Printed book'),
     customerEmail: order.contactEmail,
     successUrl: `${deps.baseUrl}/orders/${encodeURIComponent(orderId)}?paid=1`,
     cancelUrl: `${deps.baseUrl}/orders/${encodeURIComponent(orderId)}`,

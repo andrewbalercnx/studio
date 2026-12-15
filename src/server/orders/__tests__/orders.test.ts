@@ -32,7 +32,8 @@ import {
   updateOrderSettings,
   type OrderDeps,
 } from '../service';
-import { FakeStripeGateway, type StripeEvent } from '../stripe';
+import { FakeStripeGateway, type StripeEvent } from '../../stripe/gateway';
+import { publishProductToStripe } from '../../stripe/publish';
 import { ledgerWith } from '../../testing/free-plan';
 
 const p1 = { ...user('p1'), email: 'p1@test.local' };
@@ -71,6 +72,7 @@ beforeEach(async () => {
   await bench.db.collection('products').doc('book-hardcover').set({ active: true, printProductId: 'hardcover', name: 'Hardcover book' });
   await bench.db.collection('prices').doc('gbp').set({ active: true, productId: 'book-hardcover', currency: 'GBP', amountMinor: 2499 });
   stripe = new FakeStripeGateway();
+  await publishProductToStripe({ db: bench.db, stripe: async () => stripe, now: () => new Date('2026-11-05T09:00:00Z') }, 'book-hardcover', 'admin@test');
   sendEmail = vi.fn(async () => undefined);
   ordersSettings = { requireAdminApproval: true, notifyEmails: ['ops@storypic.test'] };
   deps = {
@@ -233,7 +235,7 @@ describe('paying by card (Stripe)', () => {
     const { url } = await checkout(deps, p1, orderId);
     expect(url).toMatch(/^https:\/\/checkout\.stripe\.test\//);
     const session = [...stripe.sessions.values()][0];
-    expect(session).toMatchObject({ orderId, unitAmountMinor: 2499, quantity: 1, currency: 'GBP', successUrl: `https://app.test/orders/${orderId}?paid=1` });
+    expect(session).toMatchObject({ orderId, stripePriceId: stripe.prices.get('sp_gbp')!.id, quantity: 1, successUrl: `https://app.test/orders/${orderId}?paid=1` });
 
     const event = stripe.completedEvent([...stripe.sessions.keys()][0]);
     expect(await handleStripeEvent(deps, JSON.stringify(event), 'fake')).toMatchObject({ outcome: 'paid' });
@@ -271,6 +273,9 @@ describe('paying by card (Stripe)', () => {
     await expect(handleStripeEvent({ ...deps, stripe: async () => null }, '{}', 'fake')).rejects.toMatchObject({ code: 'STRIPE_NOT_CONFIGURED' });
     const { orderId } = await payableOrder();
     await expect(checkout({ ...deps, stripe: async () => null }, p1, orderId)).rejects.toMatchObject({ code: 'STRIPE_NOT_CONFIGURED' });
+    // A price that isn't published in this mode can't be paid by card.
+    await bench.db.collection('prices').doc('gbp').update({ stripe: { live: { priceId: 'price_live' } } });
+    await expect(checkout(deps, p1, orderId)).rejects.toMatchObject({ code: 'PRICE_NOT_PUBLISHED' });
   });
 
   it('refunds a card order the parent cancels, and records the refund from the webhook', async () => {

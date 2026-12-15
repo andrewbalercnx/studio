@@ -18,6 +18,31 @@
 
 ### 2026-12-15
 
+#### `#146` - Stripe ids per mode and Publish to Stripe (purchasing 1c-4)
+
+**Type**: Feature
+
+**Summary**: Products and prices are made in our admin and published to Stripe (D9). A new **Publish
+to Stripe** button on Admin → Products makes or updates the Stripe Product (`sp_{productId}`) and a
+Stripe Price for each price (lookup key `sp_{priceId}`, VAT-inclusive, recurring for an interval), in
+the mode of the server's key, and saves the ids per mode (`products.stripe`, `prices.stripe`).
+Publishing again updates what was made instead of making duplicates. Print order Checkout now names the
+published Stripe Price; the inline `price_data` path and the unused `prices.externalPriceId` field are
+gone, so a price that isn't published answers 503 `PRICE_NOT_PUBLISHED`. A published price keeps its
+amount, currency and interval and can't be deleted: the admin page offers Switch off instead. The Stripe
+gateway moved from `src/server/orders/stripe.ts` to `src/server/stripe/`, ready for top-ups.
+`docs/PRODUCTS.md` rewritten for the current catalogue, ledger and Stripe.
+
+**Owner step**: once live, Publish to Stripe every product sold by card (DEPLOYMENT §14 step 5), and
+again after switching to the live key.
+
+**Files**: `src/server/stripe/{gateway,publish,index}.ts` (gateway moved from `src/server/orders/stripe.ts`),
+`src/server/stripe/__tests__/publish.test.ts`, `src/app/api/admin/products/[productId]/stripe/route.ts`,
+`src/app/api/admin/{prices,products}/route.ts`, `src/app/admin/products/page.tsx`,
+`src/server/orders/{index,service}.ts`, `src/server/orders/__tests__/orders.test.ts`, `src/lib/types.ts`,
+`docs/{PRODUCTS,API,SCHEMA,SYSTEM_DESIGN,DEPLOYMENT}.md`, `docs/sprints/purchasing/PLAN.md`,
+`docs/architecture/target/slices/5.5-print-orders.md`.
+
 #### `#132` - AI credits and a per-family safety cap, behind `purchasing`
 
 **Type**: Feature (purchasing 1c-3, dark behind the `purchasing` flag)

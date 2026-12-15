@@ -5,6 +5,7 @@ import { requireAdminUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { validatePrice } from '@/lib/catalog/validate';
 import type { Price } from '@/lib/types';
+import { isPublishedPrice, publishedPriceRefusal } from '@/server/stripe/publish';
 
 const COLLECTION = 'prices';
 
@@ -19,7 +20,6 @@ function priceFromBody(body: any): Partial<Price> {
     amountMinor: typeof body.amountMinor === 'number' ? body.amountMinor : Number(body.amountMinor),
     interval: body.interval ?? null,
     active: body.active === true,
-    externalPriceId: body.externalPriceId ?? null,
   };
 }
 
@@ -83,7 +83,10 @@ export async function PUT(request: Request) {
 
     const firestore = getFirestore();
     const ref = firestore.collection(COLLECTION).doc(priceId);
-    if (!(await ref.get()).exists) return err(404, 'Price not found');
+    const before = await ref.get();
+    if (!before.exists) return err(404, 'Price not found');
+    const refusal = publishedPriceRefusal({ id: before.id, ...before.data() } as Price, price);
+    if (refusal) return err(409, refusal);
     await ref.update({ ...price, updatedAt: FieldValue.serverTimestamp(), updatedBy: user.email || user.uid });
     return NextResponse.json({ ok: true });
   } catch (e) {
@@ -101,7 +104,12 @@ export async function DELETE(request: Request) {
     const priceId = searchParams.get('priceId');
     if (!priceId) return err(400, 'priceId query parameter is required');
     const firestore = getFirestore();
-    await firestore.collection(COLLECTION).doc(priceId).delete();
+    const ref = firestore.collection(COLLECTION).doc(priceId);
+    // Orders and Stripe refer to a published price: switch it off instead.
+    if (isPublishedPrice((await ref.get()).data() as Price | undefined)) {
+      return err(409, "This price is on Stripe, so it can't be deleted. Switch it off instead.");
+    }
+    await ref.delete();
     return NextResponse.json({ ok: true });
   } catch (e) {
     if (e instanceof AuthError) return err(e.status, e.message);
