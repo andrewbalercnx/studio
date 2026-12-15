@@ -227,6 +227,14 @@ await check('parent reads a content report', 'deny', () => getDoc(doc(parent, 'c
 await check('parent files a content report directly', 'deny', () => setDoc(doc(parent, 'contentReports', 'r2'), { status: 'open' }));
 await check('admin reads a content report directly', 'deny', () => getDoc(doc(admin, 'contentReports', 'r1')));
 
+// MCP connections and the audit log: server only, admins included.
+await seedBypassingRules('mcpTokens', 't1', { kind: 'access', uid: 'admin-uid', grantId: 'g1' });
+await seedBypassingRules('mcpGrants', 'g1', { uid: 'admin-uid', active: true });
+await check('admin reads an MCP token record directly', 'deny', () => getDoc(doc(admin, 'mcpTokens', 't1')));
+await check('admin reads an MCP connection directly', 'deny', () => getDoc(doc(admin, 'mcpGrants', 'g1')));
+await check('parent writes an MCP token record', 'deny', () => setDoc(doc(parent, 'mcpTokens', 't2'), { kind: 'access' }));
+await check('admin writes the audit log directly', 'deny', () => setDoc(doc(admin, 'adminActions', 'a1'), { tool: 'x' }));
+
 // systemConfig: only diagnostics is readable by non-admins.
 await check('read diagnostics', 'allow', () => getDoc(doc(parent, 'systemConfig', 'diagnostics')));
 await check('read email config', 'deny', () => getDoc(doc(parent, 'systemConfig', 'email')));

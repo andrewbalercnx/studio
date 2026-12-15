@@ -331,6 +331,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // MCP connections (src/server/mcp): token hashes, one-time codes, confirm
+    // tokens, per-account usage and the audit log. Server only, admins included:
+    // the admin page reads connections through /api/admin/mcp/grants.
+    match /mcpGrants/{id} { allow read, write: if false; }
+    match /mcpTokens/{id} { allow read, write: if false; }
+    match /mcpAuthCodes/{id} { allow read, write: if false; }
+    match /mcpConfirms/{id} { allow read, write: if false; }
+    match /mcpUsage/{id} { allow read, write: if false; }
+    match /adminActions/{id} { allow read, write: if false; }
+
     // ========== DENY ALL OTHER COLLECTIONS ==========
     match /{document=**} {
       allow read, write: if false;
