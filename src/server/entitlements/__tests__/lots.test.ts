@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EntitlementLot } from '@/lib/types';
-import { adjust, giveBack, lotsFromGrants, prune, remaining, spend } from '../lots';
-import { lotsFromLegacy } from '../legacy';
+import { adjust, capacity, giveBack, lotsFromGrants, prune, remaining, spend } from '../lots';
 
 const NOW = new Date('2026-12-14T10:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -79,27 +78,14 @@ describe('lotsFromGrants and prune', () => {
   });
 });
 
-describe('lotsFromLegacy', () => {
-  it('splits the old free tier from the rest, keeps children apart, and converts print credits', () => {
-    const lots = lotsFromLegacy(
-      {
-        freeTierGranted: true,
-        family: { storybook_allowance: { allowance: 7, used: 3 }, print_credit: { granted: 5, consumed: 2, balance: 3 } },
-        children: { emma: { story_allowance: { allowance: 2, used: 0 } } },
-      },
-      NOW
-    );
-    expect(lots.map((l) => [l.id, l.source, l.quantity, l.spent])).toEqual([
-      ['legacy:family:storybook_allowance:free', 'free', 2, 2],
-      ['legacy:family:storybook_allowance', 'admin', 5, 1],
-      ['legacy:family:print_credit', 'admin', 5, 2],
-      ['legacy:child:emma:story_allowance', 'admin', 2, 0],
-      // The old free tier was given: an empty free lot keeps the free plan from being given again.
-      ['legacy:family:story_allowance:free', 'free', 0, 0],
-    ]);
-  });
-
-  it('gives no free lot to a ledger that never had the free tier', () => {
-    expect(lotsFromLegacy({ family: { story_allowance: { allowance: 3, used: 1 } } }, NOW).map((l) => l.source)).toEqual(['admin']);
+describe('capacity', () => {
+  it('sums the quantities of live lots and is never spent', () => {
+    const lots = [
+      lot({ id: 'free', component: 'personal_style_slots', quantity: 3, spent: 0 }),
+      lot({ id: 'plan', component: 'personal_style_slots', quantity: 2, validTo: new Date(NOW.getTime() - 1) }),
+      lot({ id: 'emma', component: 'personal_style_slots', scope: 'child', childId: 'emma', quantity: 1 }),
+    ];
+    expect(capacity(lots, 'personal_style_slots', NOW)).toBe(4);
+    expect(spend(lots, 'personal_style_slots', null, NOW)).toMatchObject({ allowed: false });
   });
 });

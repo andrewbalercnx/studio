@@ -5,14 +5,14 @@
  * transaction").
  *
  * The free plan is the active product of kind `free` (one at a time; the admin products route
- * refuses a second). A ledger with no `free` lot is given that product's grants as `free` lots on
- * its first read, in memory, and they are stored by the first write. Without an active free product
- * a family gets no free lots, and the error is logged.
+ * refuses a second). For each component the free plan grants, a ledger with no `free` lot of that
+ * component is given one on read, in memory, stored by the first write; so a component added to the
+ * free plan later reaches every family once, and changing a quantity never tops a family up. Without
+ * an active free product a family gets no free lots, and the error is logged.
  */
 import { FieldValue, Timestamp, type DocumentReference, type Firestore, type QuerySnapshot, type Transaction } from 'firebase-admin/firestore';
 import type { EntitlementComponentKey, EntitlementLot, Product } from '@/lib/types';
 import { giveBack, lotsFromGrants, prune, remaining, spend, type LotTake } from './lots';
-import { isLegacyLedger, lotsFromLegacy, LEGACY_LEDGER_FIELDS, type LegacyLedgerData } from './legacy';
 
 export const LEDGERS_COLLECTION = 'entitlementLedgers';
 export const PRODUCTS_COLLECTION = 'products';
@@ -23,8 +23,6 @@ export type LedgerHandle = {
   ownerUid: string;
   lots: EntitlementLot[];
   exists: boolean;
-  /** The stored document still has the old balance fields: the next write removes them. */
-  legacy: boolean;
 };
 
 function toDate(value: unknown): Date | null {
@@ -52,24 +50,21 @@ export function lotFromStored(raw: Record<string, unknown>): EntitlementLot {
   };
 }
 
-/** The lots in a stored ledger document, converting an old one. */
-export function lotsFromDocument(data: Record<string, unknown> | undefined, now: Date): { lots: EntitlementLot[]; legacy: boolean } {
-  if (!data) return { lots: [], legacy: false };
-  const stored = Array.isArray(data.lots) ? (data.lots as Record<string, unknown>[]).map(lotFromStored) : [];
-  if (!isLegacyLedger(data)) return { lots: stored, legacy: false };
-  return { lots: [...stored, ...lotsFromLegacy(data as LegacyLedgerData, now)], legacy: true };
+/** The lots in a stored ledger document. */
+export function lotsFromDocument(data: Record<string, unknown> | undefined): EntitlementLot[] {
+  return Array.isArray(data?.lots) ? (data.lots as Record<string, unknown>[]).map(lotFromStored) : [];
 }
 
-/** The free plan's lots for a ledger that has none. */
-function freeLots(free: Product | null, now: Date): EntitlementLot[] {
+/** The free plan's lots for the components `lots` has no free lot of. */
+export function withFreePlan(lots: EntitlementLot[], free: Product | null, now: Date): EntitlementLot[] {
   if (!free) {
     console.error('[entitlements] no active free product: new families get no free allowance. Create one in Admin > Products (kind: free).');
-    return [];
+    return lots;
   }
-  return lotsFromGrants(free.grants, { idPrefix: `free:${free.id}`, source: 'free', sourceRef: free.id, childId: null, now });
+  const missing = free.grants.filter((grant) => !lots.some((lot) => lot.source === 'free' && lot.component === grant.component));
+  if (missing.length === 0) return lots;
+  return [...lots, ...lotsFromGrants(missing, { idPrefix: `free:${free.id}`, source: 'free', sourceRef: free.id, childId: null, now })];
 }
-
-const needsFree = (lots: EntitlementLot[]) => !lots.some((lot) => lot.source === 'free');
 
 function freeProductQuery(db: Firestore) {
   return db.collection(PRODUCTS_COLLECTION).where('kind', '==', 'free').where('active', '==', true).limit(1);
@@ -84,38 +79,34 @@ function productOf(snap: QuerySnapshot): Product | null {
 export async function readLedgerIn(tx: Transaction, db: Firestore, ownerUid: string, now: Date): Promise<LedgerHandle> {
   const ref = db.collection(LEDGERS_COLLECTION).doc(ownerUid);
   const snap = await tx.get(ref);
-  const { lots, legacy } = lotsFromDocument(snap.data(), now);
-  const withFree = needsFree(lots) ? [...lots, ...freeLots(productOf(await tx.get(freeProductQuery(db))), now)] : lots;
-  return { ref, ownerUid, lots: withFree, exists: snap.exists, legacy };
+  const free = productOf(await tx.get(freeProductQuery(db)));
+  return { ref, ownerUid, lots: withFreePlan(lotsFromDocument(snap.data()), free, now), exists: snap.exists };
 }
 
 /** Read the family's lots outside a transaction (for checks and views; never writes). */
 export async function readLots(db: Firestore, ownerUid: string, now: Date): Promise<EntitlementLot[]> {
-  const snap = await db.collection(LEDGERS_COLLECTION).doc(ownerUid).get();
-  const { lots } = lotsFromDocument(snap.data(), now);
-  return needsFree(lots) ? [...lots, ...freeLots(productOf(await freeProductQuery(db).get()), now)] : lots;
+  const [snap, free] = await Promise.all([db.collection(LEDGERS_COLLECTION).doc(ownerUid).get(), readFreePlan(db)]);
+  return withFreePlan(lotsFromDocument(snap.data()), free, now);
 }
 
-/** The lots of a family without a ledger: the free plan. */
-export async function startingLots(db: Firestore, now: Date): Promise<EntitlementLot[]> {
-  return freeLots(productOf(await freeProductQuery(db).get()), now);
+/** The active free plan product, or null. */
+export async function readFreePlan(db: Firestore): Promise<Product | null> {
+  return productOf(await freeProductQuery(db).get());
 }
 
-/** Store `ledger.lots` (pruned) in the caller's transaction, dropping the old balance fields. */
+/** Store `ledger.lots` (pruned) in the caller's transaction. */
 export function writeLedgerIn(tx: Transaction, ledger: LedgerHandle, now: Date): void {
   ledger.lots = prune(ledger.lots, now);
   tx.set(
     ledger.ref,
     {
       lots: ledger.lots, // Dates are stored as Timestamps
-      ...(ledger.legacy ? Object.fromEntries(LEGACY_LEDGER_FIELDS.map((field) => [field, FieldValue.delete()])) : {}),
       ...(ledger.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
       updatedAt: FieldValue.serverTimestamp(),
     },
     { merge: true }
   );
   ledger.exists = true;
-  ledger.legacy = false;
 }
 
 export type Charge =

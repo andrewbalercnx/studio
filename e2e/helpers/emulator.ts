@@ -90,10 +90,11 @@ export async function seedCatalog(): Promise<void> {
   await Promise.all([
     // The free plan: without an active product of kind `free`, a new family can make nothing.
     db.collection('products').doc(SEED.freePlanProductId).set({
-      name: 'E2E Free', kind: 'free', scope: 'family', active: true, sortOrder: 0,
+      name: 'E2E Free', kind: 'free', set: 'plans', scope: 'family', active: true, sortOrder: 0,
       grants: [
         { component: 'story_allowance', quantity: 1, reset: 'lifetime' },
         { component: 'storybook_allowance', quantity: 2, reset: 'lifetime' },
+        { component: 'personal_style_slots', quantity: 3, reset: 'lifetime' },
       ],
       [REGRESSION_FIELD]: true, createdAt: now, updatedAt: now,
     }),
@@ -321,7 +322,7 @@ export async function seedPrintCatalog(): Promise<void> {
       [REGRESSION_FIELD]: true, createdAt: now, updatedAt: now,
     }),
     db.collection('products').doc(SEED.printCatalogProductId).set({
-      name: 'E2E Printed book', kind: 'one_time', scope: 'family', grants: [], printProductId: SEED.printProductId, active: true,
+      name: 'E2E Printed book', kind: 'one_time', set: 'prints', scope: 'family', grants: [], printProductId: SEED.printProductId, active: true,
       [REGRESSION_FIELD]: true, createdAt: now, updatedAt: now,
     }),
     db.collection('prices').doc(SEED.printPriceId).set({
