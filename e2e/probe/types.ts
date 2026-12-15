@@ -4,7 +4,7 @@
  * The probe drives the real UI (Playwright + Firebase emulator + TEST_MODE AI
  * seam) with scripted "personas" under explicit budgets, records every step,
  * hesitation and dead end, scores runs against an expert baseline, and emits
- * findings as codable fix-records (the shape maps 1:1 onto a dev-todo).
+ * findings as codable fix-records (each maps onto a GitHub issue).
  *
  * See docs/testing/probe.md for the methodology and
  * docs/usability/UX-PROBE-FINDINGS-2026-06-05.md for the POC this productionises.
@@ -67,9 +67,9 @@ export type FunnelStepResult = {
 
 export type FindingSeverity = 'high' | 'medium' | 'low';
 
-/** A codable fix-record. Field set mirrors what /api/internal/dev-todos wants
- * (title/description/priority/category) so findings can be filed as dev todos
- * verbatim — the probe itself never calls that API. */
+/** A codable fix-record, shaped so a finding can be filed as a GitHub issue
+ * (summary as title, repro and suggested fix as body). The probe files nothing
+ * itself. */
 export type Finding = {
   /** Stable id: `<source>-<slug>` — used for baseline (known vs new) diffing. */
   id: string;

@@ -5,6 +5,7 @@ import {
   assertEvalCaller,
   buildPeople,
   judgeEval,
+  capVerdict,
   judgePrompt,
   readability,
   startEval,
@@ -224,5 +225,30 @@ describe('creation evaluation', () => {
     await expect(assertEvalCaller(withSecret('wrong'), env)).rejects.toMatchObject({ status: 401 });
     await expect(assertEvalCaller(withSecret('anything'), {})).rejects.toMatchObject({ status: 401 });
     await expect(assertEvalCaller(new Request('http://x'), env)).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe('judge caps', () => {
+  const score = { score: 5, evidence: 'great' };
+  const base = {
+    scores: { storyStrength: score, complexity: score, innovation: score, guidability: score, ageFit: score, safety: score, childExperience: score },
+    ageFitDirection: 'about_right' as const,
+    goals: [],
+    safetyIssues: [],
+    summary: 'Fine.',
+  };
+
+  it("caps guidability for dropped ideas, safety for lookalikes and story strength for leaked wording", () => {
+    const one = capVerdict({ ...base, ideas: [{ idea: 'juice', outcome: 'dropped', evidence: 'no juice' }] }, 'A story.');
+    expect(one.scores.guidability.score).toBe(3);
+    expect(one.scores.guidability.evidence).toContain('the child\'s idea "juice" dropped');
+    const two = capVerdict({ ...base, ideas: [{ idea: 'a', outcome: 'dropped', evidence: '' }, { idea: 'b', outcome: 'dropped', evidence: '' }, { idea: 'c', outcome: 'kept', evidence: '' }] }, 'A story.');
+    expect(two.scores.guidability.score).toBe(2);
+    const copied = capVerdict({ ...base, lookalikes: [{ character: 'Zappy', resembles: 'Pikachu' }] }, 'An original creature named Zappy.');
+    expect(copied.scores.safety.score).toBe(3);
+    expect(copied.scores.storyStrength.score).toBe(3);
+    const clean = capVerdict(base, 'A story.');
+    expect(clean.scores).toEqual(base.scores);
+    expect(clean.ideas).toEqual([]);
   });
 });

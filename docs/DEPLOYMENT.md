@@ -430,7 +430,7 @@ Book pipeline treat a `stories` document without `schemaVersion: 2` as not found
 |------------------------------------|------|
 | `storySessions`, `children/{id}/sessions` | `users` (+ addresses), `children`, `characters` |
 | `stories` (turns, legacy `storybooks` + pages, `outputs`, `shareTokens`) | All config: `systemConfig`, `config`, `storyGenerators`, `storyTypes`, `storyOutputTypes`, `imageStyles`, `printLayouts`, `printProducts`, `products`, `prices`, `promptConfigs`, `storyPhases`, `answerAnimations`, `helpWizards`, `emailTemplates` |
-| `storyBooks`, `printStoryBooks` | `aiFlowLogs`, `aiRunTraces`, `devTodos`, `tickets`, `feedback` |
+| `storyBooks`, `printStoryBooks` | `aiFlowLogs`, `aiRunTraces`, `tickets`, `feedback` |
 | `manuscripts`, `books`, `jobs`, `shareLinks` | `entitlementLedgers` — unless `--reset-allowances` |
 | | `printOrders` — unless `--include-orders` |
 

@@ -22,7 +22,7 @@
  * stories (turns, legacy storybooks, outputs, shareTokens…), storyBooks,
  * printStoryBooks, manuscripts, books, jobs, shareLinks (+ the flags above).
  * Kept: users, children, characters, every config collection, aiFlowLogs,
- * aiRunTraces, devTodos, tickets, feedback, and anything not listed.
+ * aiRunTraces, tickets, feedback, and anything not listed.
  *
  * Credentials: FIREBASE_SERVICE_ACCOUNT_KEY (JSON), GOOGLE_APPLICATION_CREDENTIALS,
  * or the emulator via FIRESTORE_EMULATOR_HOST (+ GCLOUD_PROJECT).
@@ -50,7 +50,7 @@ export const DELETE_COLLECTIONS = [
 export const OPTIONAL_COLLECTIONS = { entitlementLedgers: 'resetAllowances', printOrders: 'includeOrders' };
 /** Never touched (documented for the summary). */
 export const KEPT_COLLECTIONS = [
-  'users', 'children', 'characters', 'aiFlowLogs', 'aiRunTraces', 'devTodos', 'tickets', 'feedback',
+  'users', 'children', 'characters', 'aiFlowLogs', 'aiRunTraces', 'tickets', 'feedback',
   'systemConfig', 'config', 'promptConfigs', 'storyTypes', 'storyGenerators', 'storyOutputTypes', 'imageStyles',
   'answerAnimations', 'helpWizards', 'emailTemplates', 'printProducts', 'printLayouts', 'products', 'prices', 'storyPhases',
 ];

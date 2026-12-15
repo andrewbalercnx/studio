@@ -24,6 +24,7 @@ import type { CreationModeEngine, Done, EngineDeps } from '../engine';
 import { isDone } from '../engine';
 import { readability, storyLength, storyWordRange, targetGradeFor } from '../reading';
 import { castToken, extractCastIds } from '../tokens';
+import { reviewDone } from './review';
 import { ageWords, generate } from './shared';
 
 /** Grades above the band's top before a finished story is rewritten. */
@@ -128,14 +129,21 @@ Respond with a single JSON object: {"storyText": "the rewritten story"}`;
   }
 }
 
-/** The engine with its finished stories passed through `lengthenDone`, then `simplifyDone`. */
+/**
+ * The engine with its finished stories passed through `reviewDone` (the child's
+ * ideas kept, stand-ins distinct, no instruction wording), then `lengthenDone`,
+ * then `simplifyDone`: content first, then length, then the reading level last,
+ * so the level is checked on the words the child will read.
+ */
 export function withSimplify(engine: CreationModeEngine, deps: EngineDeps): CreationModeEngine {
   return {
     modeId: engine.modeId,
     start: (ctx) => engine.start(ctx),
     respond: async (ctx, input) => {
       const result = await engine.respond(ctx, input);
-      return isDone(result) ? simplifyDone(deps, ctx, await lengthenDone(deps, ctx, result)) : result;
+      if (!isDone(result)) return result;
+      const reviewed = await reviewDone(deps, ctx, result, input);
+      return simplifyDone(deps, ctx, await lengthenDone(deps, ctx, reviewed));
     },
   };
 }

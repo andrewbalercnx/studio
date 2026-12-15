@@ -42,7 +42,7 @@ const DELETED = [
 const KEPT = [
   'users/p1', 'users/p1/addresses/a1', 'children/c1', 'characters/ch1', 'characters/chr_story',
   'systemConfig/diagnostics', 'storyGenerators/wizard', 'storyTypes/quest', 'imageStyles/w',
-  'aiFlowLogs/l1', 'aiRunTraces/r1', 'devTodos/t1', 'tickets/t1', 'feedback/f1',
+  'aiFlowLogs/l1', 'aiRunTraces/r1', 'tickets/t1', 'feedback/f1',
 ];
 const OPTIONAL = ['entitlementLedgers/p1', 'printOrders/o1'];
 

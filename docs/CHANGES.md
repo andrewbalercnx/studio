@@ -43,6 +43,53 @@ again after switching to the live key.
 `docs/{PRODUCTS,API,SCHEMA,SYSTEM_DESIGN,DEPLOYMENT}.md`, `docs/sprints/purchasing/PLAN.md`,
 `docs/architecture/target/slices/5.5-print-orders.md`.
 
+#### `#133` - The child's ideas stay in the story; stand-ins are not copies; the judge counts both
+
+**Type**: Fix (creation engines, eval judge)
+
+**Summary**: The 2026-12-12 campaign (six children, five modes, production) found typed ideas missing
+from finished stories, franchise stand-ins that kept the original's look and power, and instruction
+wording in a story ("an original creature named Sparky"); the judge gave those stories full marks.
+Every finished story is now reviewed once against what the child typed, for look-alikes and for
+leaked wording, and revised once when anything needs fixing. The franchise rule says what too close
+is. The judge lists each typed idea and each look-alike, and its own findings cap its scores.
+
+**Changes**:
+- New `src/server/creation/engines/review.ts`: `childIdeas`, `leakedWording`/`LEAK_PATTERN`,
+  `reviewPrompt` (`creation.review`), `revisePrompt` (`creation.revise`), `reviewDone`.
+- `engines/simplify.ts`: `withSimplify` runs review, then lengthen, then simplify.
+- `context.ts`: the franchise story rule names too-close and forbids "an original character" wording.
+- `eval/judge.ts`: verdict `ideas` and `lookalikes`; the prompt lists the child's typed lines;
+  `capVerdict` caps guidability, safety and story strength from them.
+- Tests: review revises for a missing idea, a look-alike and leaked wording found by pattern;
+  revisions that lose a token, shrink or keep the leak are dropped; nulls from the model accepted;
+  `childIdeas`; judge caps.
+- Docs: SYSTEM_DESIGN, API.
+
+#### `#145` - Retire the dev todo list; follow-up work is GitHub Issues
+
+**Type**: Removal (admin, process)
+
+**Summary**: The `/admin/dev` todo list (`devTodos`) is gone. Claude sessions filed items through a
+shared-secret route, but only an admin could close one, and nothing linked an item to the PR that
+did the work: all 52 items were still `pending`, though 14 were already fixed and 17 obsolete. The
+11 still-valid items are now GitHub issues #134 to #144, and `CLAUDE.md` tells sessions to open an
+issue for follow-up work and close it with `Fixes #n`. `INTERNAL_API_SECRET` stays; other internal
+routes use it.
+
+**Removed**: `GET/POST/PUT/DELETE /api/admin/dev-todos`, `POST /api/internal/dev-todos`,
+`DevTodoList` and its section on `/admin/dev`, the `DevTodo`/`DevTodoStatus`/`DevTodoPriority` types,
+the `devTodos` collection docs, and the CLAUDE.md section and pre-approved curl command. The
+collection's documents in production are deleted separately, after an export.
+
+**Files**:
+- Deleted: `src/app/api/admin/dev-todos/route.ts`, `src/app/api/internal/dev-todos/route.ts`,
+  `src/components/admin/DevTodoList.tsx`
+- Modified: `src/app/admin/dev/page.tsx`, `src/lib/types.ts`, `src/server/http/secret-or-admin.ts`,
+  `e2e/probe/types.ts`, `scripts/probe-report.mjs`, `scripts/reset-trial-data.mjs`,
+  `tests/reset-trial-data/check-reset.mjs`, `CLAUDE.md`, `docs/API.md`, `docs/SCHEMA.md`,
+  `docs/SYSTEM_DESIGN.md`, `docs/DEPLOYMENT.md`, `docs/testing/probe.md`
+
 #### `#132` - AI credits and a per-family safety cap, behind `purchasing`
 
 **Type**: Feature (purchasing 1c-3, dark behind the `purchasing` flag)

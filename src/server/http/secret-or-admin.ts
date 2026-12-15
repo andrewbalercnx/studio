@@ -1,7 +1,7 @@
 /**
  * Routes for automated callers that an admin may also use: the caller holds
- * `INTERNAL_API_SECRET` in `X-Internal-Secret` (as for /api/internal/dev-todos),
- * or sends a Firebase ID token with the admin claim. There is no other path.
+ * `INTERNAL_API_SECRET` in `X-Internal-Secret`, or sends a Firebase ID token
+ * with the admin claim. There is no other path.
  */
 import { isInternalSecretValid } from '@/lib/internal-secret';
 import { ForbiddenError, UnauthenticatedError } from '../errors';
