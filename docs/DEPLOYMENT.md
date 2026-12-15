@@ -247,6 +247,10 @@ make a private Style (`docs/sprints/personal-styles/PLAN.md`). The owner switche
 it on for every family on 2026-12-14 (Remote Config default `true`, no
 conditions). Once it has run without trouble, delete the flag and its checks.
 
+**`purchasing`** (default `false`): plans, top-ups and their limits
+(`docs/sprints/purchasing/PLAN.md`). While off, child slots are not enforced and the parent children
+page shows no Pause button. Before turning it on, do §14's child slots step.
+
 ### Rules of thumb
 
 - Ship risky features **dark** (flag default `false`), enable for
@@ -546,6 +550,10 @@ live** (`/api/health` shows the new version; the fields do not exist before):
    gone); existing Styles keep working. Every family, old and new, gets the slots on its next read.
 2. Edit every other product shown under "No set yet" and choose its set (a print-linked product goes
    in Printed books).
+3. **Before turning on `purchasing`** (any family, even just your own): add a grant of 1 **Child
+   slots** (`lifetime`) to the Free product, and 2 to the first paid plan when it exists. With the
+   flag on and no `child_slots` grant, a family can add no child and start no story. A family that
+   already has more children than its slots is asked to pause the extra ones on its Children page.
 
 ## 15. MCP server for writers and admins
 

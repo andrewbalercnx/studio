@@ -42,6 +42,12 @@ export const FLAG_DEFAULTS = {
    * pages are approved (texts in docs/legal/personal-styles/DRAFT-TEXTS.md).
    */
   personal_styles: false,
+  /**
+   * Purchasing (docs/sprints/purchasing/PLAN.md): limits a family by what its plan grants beyond
+   * stories and books, starting with `child_slots`. Off by default; the owner turns it on once the
+   * Free plan and the paid plans carry the right grants.
+   */
+  purchasing: false,
 } as const satisfies Record<string, boolean>;
 
 export type FeatureFlagKey = keyof typeof FLAG_DEFAULTS;

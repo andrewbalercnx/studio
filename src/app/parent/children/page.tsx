@@ -7,7 +7,7 @@
  */
 import { useAdminStatus } from '@/hooks/use-admin-status';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { LoaderCircle, Plus, Pencil, Sparkles, Image as ImageIcon, Volume2 } from 'lucide-react';
+import { LoaderCircle, Plus, Pencil, Sparkles, Image as ImageIcon, Volume2, Pause, Play } from 'lucide-react';
 import { DiagnosticsPanel } from '@/components/diagnostics-panel';
 import { useState, useCallback } from 'react';
 import { DeleteButton, UndoBanner, useDeleteWithUndo } from '@/components/shared/DeleteWithUndo';
@@ -24,6 +24,7 @@ import { LikenessPanel } from '@/components/shared/LikenessPanel';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { VoiceSelector } from '@/components/parent/VoiceSelector';
 import { useChildren } from '@/lib/people/use-people';
+import { plural, useLibrarySummary } from '@/hooks/use-library-summary';
 import { api, type ChildView, type PersonView } from '@/lib/api';
 
 export default function ManageChildrenPage() {
@@ -33,6 +34,10 @@ export default function ManageChildrenPage() {
     const router = useRouter();
     const { setActiveChildId } = useAppContext();
     const { items: children, loading, error, reload, replace } = useChildren();
+    // Child slots (plan capacity and active children), counted on the server; null while
+    // purchasing is off, and then nothing about pausing is shown.
+    const { summary, reload: reloadSummary } = useLibrarySummary();
+    const childSlots = summary?.childSlots ?? null;
 
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [isPhotosOpen, setIsPhotosOpen] = useState(false);
@@ -76,6 +81,17 @@ export default function ManageChildrenPage() {
         replacePerson(await api.people.update('child', childId, { autoReadAloud: enabled }));
     }
 
+    // Pause or resume a child (D18): a paused child keeps everything made but cannot start a
+    // new story, which frees the slot for another child.
+    const handlePausedChange = async (child: ChildView, paused: boolean) => {
+        try {
+            replacePerson(await api.people.update('child', child.id, { paused }));
+            reloadSummary();
+        } catch (err) {
+            toast({ title: paused ? 'Could not pause' : 'Could not resume', description: err instanceof Error ? err.message : String(err), variant: 'destructive' });
+        }
+    }
+
     // Delete with undo functionality
     const { deletedItem, markAsDeleted, clearDeletedItem } = useDeleteWithUndo();
 
@@ -85,22 +101,24 @@ export default function ManageChildrenPage() {
         try {
             await api.people.remove('child', childId);
             await reload();
+            reloadSummary();
             markAsDeleted({ id: childId, name: child.displayName, type: 'child' });
             toast({ title: 'Child profile deleted', description: `${child.displayName} has been removed.` });
         } catch (err) {
             toast({ title: 'Could not delete', description: err instanceof Error ? err.message : String(err), variant: 'destructive' });
         }
-    }, [children, markAsDeleted, reload, toast]);
+    }, [children, markAsDeleted, reload, reloadSummary, toast]);
 
     const handleUndoDelete = useCallback(async (childId: string) => {
         try {
             await api.people.restore('child', childId);
             await reload();
+            reloadSummary();
             toast({ title: 'Undo successful', description: 'The child profile has been restored.' });
         } catch (err) {
             toast({ title: 'Could not restore', description: err instanceof Error ? err.message : String(err), variant: 'destructive' });
         }
-    }, [reload, toast]);
+    }, [reload, reloadSummary, toast]);
 
     const visibleChildren = children;
 
@@ -142,6 +160,13 @@ export default function ManageChildrenPage() {
         }
 
         return (
+            <>
+            {childSlots && (
+                <p className="mb-4 text-sm text-muted-foreground" data-testid="child-slots">
+                    {childSlots.active} of {plural(childSlots.limit, 'child', 'children')} on your plan active.
+                    {childSlots.active > childSlots.limit && ' Pause a child so the others can keep making stories.'}
+                </p>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {visibleChildren.map((child) => {
                     return (
@@ -152,7 +177,10 @@ export default function ManageChildrenPage() {
                                     <AvatarFallback>{child.displayName.charAt(0)}</AvatarFallback>
                                 </Avatar>
                                 <div>
-                                    <CardTitle>{child.displayName}</CardTitle>
+                                    <CardTitle className="flex items-center gap-2">
+                                        {child.displayName}
+                                        {child.paused && <Badge variant="outline">Paused</Badge>}
+                                    </CardTitle>
                                     {child.dateOfBirth && <CardDescription>Born: {getDisplayDate(child.dateOfBirth)}</CardDescription>}
                                 </div>
                             </CardHeader>
@@ -202,6 +230,12 @@ export default function ManageChildrenPage() {
                                     <Volume2 className="mr-2 h-4 w-4" />
                                     Voice
                                 </Button>
+                                {childSlots && (
+                                    <Button variant="outline" size="sm" onClick={() => handlePausedChange(child, !child.paused)} data-testid={`child-pause-${child.id}`}>
+                                        {child.paused ? <Play className="mr-2 h-4 w-4" /> : <Pause className="mr-2 h-4 w-4" />}
+                                        {child.paused ? 'Resume' : 'Pause'}
+                                    </Button>
+                                )}
                                 <DeleteButton
                                     item={{ id: child.id, name: child.displayName }}
                                     itemType="child"
@@ -212,6 +246,7 @@ export default function ManageChildrenPage() {
                     );
                 })}
             </div>
+            </>
         );
     };
 

@@ -22,7 +22,10 @@
 | D13 | One AI credit meter priced per action, plus a per-family safety cap |
 | D14 | At a limit: hard stop, with an offer to the parent ("Ask a grown-up" for a child) |
 | D15 | A story counts against the allowance when it finishes; story turns count toward the safety cap |
-| – | Free includes 1 child, the first paid plan 2; further children are an add-on (D16–D18 open) |
+| – | Free includes 1 child, the first paid plan 2; further children are an add-on |
+| D16 | An extra child is a monthly add-on to the plan |
+| D17 | An extra child brings a slot and its own allowance |
+| D18 | Over the limit, the parent picks which children stay active; the others keep their Books but cannot start stories |
 
 ## Phases
 
@@ -42,13 +45,15 @@ Everything customer-facing is behind the flag `purchasing` (off by default).
   Built: lots in `src/server/entitlements/{lots,ledger}.ts`; Books and print orders record the lots
   they took; `POST /api/entitlements/check` (no callers) removed. PR #122, merged 2026-12-15; the
   owner ran the ledger conversion the same day (2 of 2 ledgers).
-- **1c. Catalogue**, in three PRs:
+- **1c. Catalogue**, in four PRs:
   1. Old-ledger conversion and its script removed; the free plan is given per component; capacity
      component `personal_style_slots` replaces `MAX_PERSONAL_STYLES_PER_FAMILY`; product sets
-     (`products.set`). `child_slots` waits for D16–D18.
-  2. Consumable `ai_credit` and feature components; the per-family safety cap on AI calls;
+     (`products.set`). PR #123.
+  2. Capacity component `child_slots` (Free 1, first plan 2, Extra child add-on 1) and
+     `children.paused`, enforced behind `purchasing` (D16–D18). PR #126.
+  3. Consumable `ai_credit` and feature components; the per-family safety cap on AI calls;
      `/api/tts` and voice clone onto the harness.
-  3. Stripe ids per mode and Publish to Stripe; `externalPriceId` removed; `docs/PRODUCTS.md` rewritten.
+  4. Stripe ids per mode and Publish to Stripe; `externalPriceId` removed; `docs/PRODUCTS.md` rewritten.
 
 ### Phase 2 – one-time purchases
 ### Phase 3 – plans (Stripe Billing, Customer Portal)

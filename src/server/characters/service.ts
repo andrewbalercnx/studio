@@ -18,13 +18,22 @@ import { assertOwner, isPrivileged, type VerifiedUser } from '../http';
 import type { JobRunner, JobSpec } from '../jobs';
 import { likenessWrite, listOwnedPeople, normalize, ownerOf, personaChildId, photoIdOf, readLikeness, type Person } from './entities';
 import { animateSpec, avatarSpec, likenessSpecs } from './likeness-jobs';
+import { assertFreeChildSlot, childSlotsIn } from '../entitlements/child-slots';
 
 export type PeopleDeps = {
   db: Firestore;
   runner: Pick<JobRunner, 'enqueueInTransaction'>;
   blobs: BlobStore;
   now: () => Date;
+  /** The `purchasing` flag for a family: child slots are enforced only while it is on. Absent: off. */
+  purchasingOn?: (ownerUid: string) => Promise<boolean>;
 };
+
+/** While `purchasing` is on, refuse making `childId` (null: a new child) active when the family's child slots are all taken. */
+async function assertChildSlotIn(deps: PeopleDeps, tx: Transaction, ownerUid: string, childId: string | null): Promise<void> {
+  if (!(await deps.purchasingOn?.(ownerUid))) return;
+  assertFreeChildSlot(await childSlotsIn(tx, deps.db, ownerUid, deps.now()), childId);
+}
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_PHOTOS = 10;
@@ -207,6 +216,7 @@ export async function createPerson(
   }
   await commitWithJobs(deps, async (tx) => {
     if ((await tx.get(ref)).exists) return { specs: [] };
+    if (kind === 'child' && !(parsed as ChildInput).paused) await assertChildSlotIn(deps, tx, user.uid, null);
     const now = FieldValue.serverTimestamp();
     const apply = () => tx.create(ref, {
       id,
@@ -234,6 +244,8 @@ export async function updatePerson(deps: PeopleDeps, user: VerifiedUser, kind: P
   if (kind === 'character' && (parsed as CharacterInput).childId) await loadOwnedRaw(deps.db, user, 'child', (parsed as CharacterInput).childId!);
   const ref = deps.db.collection(COLLECTION_FOR[kind]).doc(id);
   await commitWithJobs(deps, async (tx) => {
+    // Unpausing a child takes a slot.
+    if (person.kind === 'child' && person.paused && (parsed as ChildInput).paused === false) await assertChildSlotIn(deps, tx, person.ownerUid, id);
     const newDescription = (parsed as ChildInput).description;
     const redraw = newDescription !== undefined && newDescription !== person.description && person.likeness.avatarSource !== 'photo' && person.likeness.avatarSource !== 'portrait';
     return {
@@ -252,8 +264,13 @@ export async function deletePerson(deps: PeopleDeps, user: VerifiedUser, kind: P
 }
 
 export async function restorePerson(deps: PeopleDeps, user: VerifiedUser, kind: PersonKind, id: string): Promise<PersonView> {
-  await loadOwnedRaw(deps.db, user, kind, id, { includeDeleted: true });
-  await deps.db.collection(COLLECTION_FOR[kind]).doc(id).update({ deletedAt: null, deletedBy: null, updatedAt: FieldValue.serverTimestamp() });
+  const { person } = await loadOwnedRaw(deps.db, user, kind, id, { includeDeleted: true });
+  const ref = deps.db.collection(COLLECTION_FOR[kind]).doc(id);
+  await deps.db.runTransaction(async (tx) => {
+    // A restored, unpaused child takes a slot.
+    if (person.kind === 'child' && person.deleted && !person.paused) await assertChildSlotIn(deps, tx, person.ownerUid, id);
+    tx.update(ref, { deletedAt: null, deletedBy: null, updatedAt: FieldValue.serverTimestamp() });
+  });
   return getPerson(deps.db, user, kind, id);
 }
 

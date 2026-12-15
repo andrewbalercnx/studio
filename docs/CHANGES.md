@@ -18,6 +18,26 @@
 
 ### 2026-12-15
 
+#### `#126` - Child slots: how many children are active, behind `purchasing`
+
+**Type**: Feature (purchasing 1c-2, dark behind the `purchasing` flag)
+
+**Summary**: New capacity component `child_slots` (Free 1, the first plan 2, an Extra child add-on 1
+more; D16–D18) and `children.paused`. While `purchasing` is on for a family, adding, restoring or
+resuming a child needs a free slot (409 `CHILD_LIMIT`); a paused child cannot start a story (409
+`CHILD_PAUSED`), and while more children are active than the plan allows no story starts until the
+parent pauses one. The Children page shows "N of M children active" and Pause / Resume per child,
+from `GET /api/library/summary` `childSlots`. With the flag off nothing changes.
+
+**Created**: `src/server/entitlements/child-slots.ts`, `src/server/entitlements/__tests__/child-slots.test.ts`.
+
+**Modified**: `src/lib/feature-flags.ts` (`purchasing`), `src/lib/types.ts`,
+`src/lib/catalog/entitlement-components.ts`, `src/server/data/schemas/people.ts`,
+`src/server/characters/{entities,service,index}.ts`, `src/server/creation/{service,index}.ts`,
+`src/server/library/summary.ts`, `src/lib/library/types.ts`, `src/app/api/library/summary/route.ts`,
+`src/hooks/use-library-summary.ts`, `src/app/parent/children/page.tsx`,
+`packages/shared-types/src/people.ts`, docs (API, SCHEMA, SYSTEM_DESIGN, DEPLOYMENT §6 and §14, PLAN).
+
 #### `#127` - MCP server for writers and admins: OAuth sign-in and the foundation
 
 **Type**: Feature (MCP, PR 2 of 3 towards story type authoring from Claude)

@@ -20,6 +20,7 @@ describe('librarySummary', () => {
       totals: { stories: 3, books: 2 },
       byChild: { c1: { stories: 2, books: 2 }, c2: { stories: 1, books: 0 } },
       personalStyles: null,
+      childSlots: null,
     });
   });
 

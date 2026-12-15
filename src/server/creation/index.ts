@@ -3,6 +3,7 @@
  * modes, behind one interface and three routes.
  * See docs/architecture/target/slices/5.3-creation-server.md.
  */
+import { getFeatureFlag } from '@/lib/feature-flags.server';
 import { getDb } from '../data/db';
 import { getJobRunner } from '../jobs';
 import { defaultEngineDeps } from './deps';
@@ -19,7 +20,7 @@ export type { ChildInput, CreationModeEngine, Done, Turn } from './engine';
 /** Production service dependencies: Admin SDK Firestore, the process-wide job runner, the AI harness. */
 export async function getCreationServiceDeps(): Promise<CreationServiceDeps> {
   const db = await getDb();
-  return { db, runner: getJobRunner(), engines: await defaultEngineDeps(db) };
+  return { db, runner: getJobRunner(), engines: await defaultEngineDeps(db), purchasingOn: (ownerUid) => getFeatureFlag('purchasing', { uid: ownerUid }) };
 }
 
 /** Firestore for the read routes (no engines or job runner needed). */
