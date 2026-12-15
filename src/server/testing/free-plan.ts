@@ -10,11 +10,12 @@ export const TEST_FREE_PLAN_ID = 'free-plan';
 export const TEST_FREE_GRANTS: ProductGrant[] = [
   { component: 'story_allowance', quantity: 1, reset: 'lifetime' },
   { component: 'storybook_allowance', quantity: 2, reset: 'lifetime' },
+  { component: 'personal_style_slots', quantity: 3, reset: 'lifetime' },
 ];
 
-/** The active free product: 1 story and 2 books, once. */
+/** The active free product: 1 story and 2 books, once, and 3 picture Style slots. */
 export async function seedFreePlan(db: Firestore, grants: ProductGrant[] = TEST_FREE_GRANTS): Promise<void> {
-  await db.collection('products').doc(TEST_FREE_PLAN_ID).set({ name: 'Free', kind: 'free', scope: 'family', active: true, sortOrder: 0, grants });
+  await db.collection('products').doc(TEST_FREE_PLAN_ID).set({ name: 'Free', kind: 'free', set: 'plans', scope: 'family', active: true, sortOrder: 0, grants });
 }
 
 /** Units of `component` spent across a family's stored lots (0 without a ledger). */

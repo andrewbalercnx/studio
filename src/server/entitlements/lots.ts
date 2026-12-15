@@ -8,6 +8,7 @@
  * that runs out soonest. A plan renewal therefore adds a lot beside a bought top-up instead of
  * overwriting it.
  */
+import { ENTITLEMENT_COMPONENTS } from '@/lib/catalog/entitlement-components';
 import type { EntitlementComponentKey, EntitlementLot, LotSource, ProductGrant } from '@/lib/types';
 
 export type { EntitlementLot, LotSource };
@@ -39,6 +40,15 @@ export function remaining(lots: EntitlementLot[], component: EntitlementComponen
   return spendableLots(lots, component, childId, now).reduce((n, lot) => n + lotRemaining(lot), 0);
 }
 
+/**
+ * A capacity component (e.g. `personal_style_slots`): how many may exist at once, the quantities of
+ * every live lot of it summed (family and children alike). Capacity is never spent; what is in use
+ * is counted from the things themselves.
+ */
+export function capacity(lots: EntitlementLot[], component: EntitlementComponentKey, now: Date): number {
+  return lots.filter((lot) => lot.component === component && isLive(lot, now)).reduce((n, lot) => n + lot.quantity, 0);
+}
+
 /** Units taken from each lot by one spend, so they can be given back to the same lots. */
 export type LotTake = { lotId: string; units: number };
 
@@ -49,6 +59,7 @@ export type SpendResult =
 /** Spend `amount` of `component` (child lots first, soonest expiry first). Pure. */
 export function spend(lots: EntitlementLot[], component: EntitlementComponentKey, childId: string | null, now: Date, amount = 1): SpendResult {
   if (!Number.isInteger(amount) || amount <= 0) return { allowed: false, remaining: 0, reason: 'amount must be a positive whole number' };
+  if (ENTITLEMENT_COMPONENTS[component].meter === 'capacity') return { allowed: false, remaining: 0, reason: `${component} is a capacity: it is never spent` };
   const order = spendableLots(lots, component, childId, now);
   const available = order.reduce((n, lot) => n + lotRemaining(lot), 0);
   if (available < amount) {

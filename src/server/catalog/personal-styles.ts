@@ -22,8 +22,6 @@ import { imageSourceInputSchema, readImageSource, type ImageLicence, type ImageS
 
 export const PERSONAL_STYLES_COLLECTION = 'personalStyles';
 export const PERSONAL_STYLE_ID_PREFIX = 'ps_';
-/** Decision 3 (PLAN.md): three personal Styles per family during the beta. */
-export const MAX_PERSONAL_STYLES_PER_FAMILY = 3;
 /** Same cap as curated Styles: every reference is sent with every picture. */
 export const MAX_PERSONAL_STYLE_IMAGES = 5;
 

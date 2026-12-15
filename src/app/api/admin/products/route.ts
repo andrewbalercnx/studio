@@ -19,6 +19,7 @@ function productFromBody(body: any): Partial<Product> {
     name: typeof body.name === 'string' ? body.name.trim() : undefined,
     description: typeof body.description === 'string' ? body.description.trim() : undefined,
     kind: body.kind,
+    set: body.set,
     scope: body.scope,
     interval: body.interval ?? null,
     grants: Array.isArray(body.grants)

@@ -24,8 +24,9 @@ import { LoaderCircle, ArrowLeft, Plus, Trash2, Pencil } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { ENTITLEMENT_COMPONENT_LIST } from '@/lib/catalog/entitlement-components';
 import { formatPrice } from '@/lib/catalog/validate';
+import { PRODUCT_SET_LIST, PRODUCT_SETS } from '@/lib/catalog/product-sets';
 import type {
-  Product, Price, ProductGrant, ProductKind, ProductScope, BillingInterval, Currency,
+  Product, Price, ProductGrant, ProductKind, ProductScope, ProductSetKey, BillingInterval, Currency,
   EntitlementComponentKey, GrantReset, PrintProduct,
 } from '@/lib/types';
 
@@ -40,7 +41,7 @@ const NO_PRINT_PRODUCT = '__none__';
 type ProductWithPrices = Product & { prices: Price[] };
 
 const emptyForm = (): Partial<Product> => ({
-  name: '', description: '', kind: 'subscription', scope: 'family', interval: 'month',
+  name: '', description: '', kind: 'subscription', set: 'plans', scope: 'family', interval: 'month',
   grants: [{ component: 'story_allowance', quantity: 1, reset: 'per_period' }],
   printProductId: '', active: false, sortOrder: 0,
 });
@@ -179,42 +180,53 @@ export default function ProductsAdminPage() {
       ) : products.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">No products yet. Create your first one.</CardContent></Card>
       ) : (
-        <div className="space-y-4">
-          {products.map((p) => (
-            <Card key={p.id}>
-              <CardHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <CardTitle className="flex flex-wrap items-center gap-2">
-                      {p.name}
-                      <Badge variant={p.active ? 'default' : 'outline'}>{p.active ? 'active' : 'inactive'}</Badge>
-                      <Badge variant="secondary">{p.kind}</Badge>
-                      <Badge variant="secondary">{p.scope}{p.interval ? ` · ${p.interval}` : ''}</Badge>
-                    </CardTitle>
-                    {p.description && <CardDescription>{p.description}</CardDescription>}
-                    {p.printProductId && (
-                      <CardDescription data-testid="linked-print-product">Prints: {printProductName(p.printProductId)}</CardDescription>
-                    )}
-                  </div>
-                  <div className="flex gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => openEdit(p)}><Pencil className="h-4 w-4" /></Button>
-                    <Button variant="ghost" size="icon" onClick={() => deleteProduct(p.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
+        <div className="space-y-8">
+          {[...PRODUCT_SET_LIST.map((set) => ({ key: set.key as string, label: set.label, description: set.description, items: products.filter((p) => p.set === set.key) })),
+            { key: 'none', label: 'No set yet', description: 'Made before product sets: edit each to choose its set.', items: products.filter((p) => !p.set || !(p.set in PRODUCT_SETS)) }]
+            .filter((group) => group.key !== 'none' || group.items.length > 0)
+            .map((group) => (
+              <section key={group.key} className="space-y-3" data-testid={`product-set-${group.key}`}>
                 <div>
-                  <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Grants</p>
-                  <div className="flex flex-wrap gap-2">
-                    {p.grants.map((g, i) => (
-                      <Badge key={i} variant="outline">{g.quantity} × {g.component} ({g.reset})</Badge>
-                    ))}
-                  </div>
+                  <h2 className="text-lg font-semibold">{group.label} ({group.items.length})</h2>
+                  <p className="text-sm text-muted-foreground">{group.description}</p>
                 </div>
-                <PriceManager product={p} onAdd={addPrice} onDelete={deletePrice} />
-              </CardContent>
-            </Card>
-          ))}
+                {group.items.map((p) => (
+                <Card key={p.id}>
+                  <CardHeader>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <CardTitle className="flex flex-wrap items-center gap-2">
+                          {p.name}
+                          <Badge variant={p.active ? 'default' : 'outline'}>{p.active ? 'active' : 'inactive'}</Badge>
+                          <Badge variant="secondary">{p.kind}</Badge>
+                          <Badge variant="secondary">{p.scope}{p.interval ? ` · ${p.interval}` : ''}</Badge>
+                        </CardTitle>
+                        {p.description && <CardDescription>{p.description}</CardDescription>}
+                        {p.printProductId && (
+                          <CardDescription data-testid="linked-print-product">Prints: {printProductName(p.printProductId)}</CardDescription>
+                        )}
+                      </div>
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="icon" onClick={() => openEdit(p)}><Pencil className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" onClick={() => deleteProduct(p.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Grants</p>
+                      <div className="flex flex-wrap gap-2">
+                        {p.grants.map((g, i) => (
+                          <Badge key={i} variant="outline">{g.quantity} × {g.component} ({g.reset})</Badge>
+                        ))}
+                      </div>
+                    </div>
+                    <PriceManager product={p} onAdd={addPrice} onDelete={deletePrice} />
+                  </CardContent>
+                </Card>
+                ))}
+              </section>
+            ))}
         </div>
       )}
 
@@ -231,6 +243,13 @@ export default function ProductsAdminPage() {
                 <Select value={form.kind} onValueChange={(v: ProductKind) => setForm({ ...form, kind: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{KINDS.map((k) => <SelectItem key={k} value={k}>{k}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Set</Label>
+                <Select value={form.set} onValueChange={(v: ProductSetKey) => setForm({ ...form, set: v })}>
+                  <SelectTrigger><SelectValue placeholder="Choose a set" /></SelectTrigger>
+                  <SelectContent>{PRODUCT_SET_LIST.map((set) => <SelectItem key={set.key} value={set.key}>{set.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div>

@@ -2250,8 +2250,9 @@ export type DevTodo = {
 // ============================================================
 
 /** Code-defined entitlement components (the grantable building blocks). */
-export type EntitlementComponentKey = 'print_credit' | 'story_allowance' | 'storybook_allowance';
-export type EntitlementMeter = 'consumable' | 'quota' | 'boolean';
+export type EntitlementComponentKey = 'print_credit' | 'story_allowance' | 'storybook_allowance' | 'personal_style_slots';
+/** quota and consumable: units spent from lots. capacity: how many may exist at once (live lots' quantities summed; never spent). */
+export type EntitlementMeter = 'consumable' | 'quota' | 'capacity';
 export type EntitlementScope = 'family' | 'child';
 
 export type EntitlementComponentDef = {
@@ -2274,6 +2275,8 @@ export type ProductGrant = {
 };
 
 export type ProductKind = 'one_time' | 'subscription' | 'free';
+/** Catalogue groups (src/lib/catalog/product-sets.ts). */
+export type ProductSetKey = 'plans' | 'top_ups' | 'prints' | 'gifts';
 export type ProductScope = 'family' | 'child' | 'gift';
 export type BillingInterval = 'month' | 'year';
 
@@ -2283,6 +2286,8 @@ export type Product = {
   name: string;
   description?: string;
   kind: ProductKind;
+  /** Which catalogue group it belongs to; see PRODUCT_SETS. */
+  set: ProductSetKey;
   scope: ProductScope;
   interval?: BillingInterval | null; // subscriptions only
   grants: ProductGrant[];

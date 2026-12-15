@@ -30,6 +30,14 @@ export const ENTITLEMENT_COMPONENTS: Record<EntitlementComponentKey, Entitlement
     unit: 'storybooks',
     defaultScope: 'family',
   },
+  personal_style_slots: {
+    key: 'personal_style_slots',
+    label: 'Picture Style slots',
+    description: 'How many of its own picture Styles a family may keep at once (a capacity: never spent).',
+    meter: 'capacity',
+    unit: 'styles',
+    defaultScope: 'family',
+  },
 };
 
 export const ENTITLEMENT_COMPONENT_LIST: EntitlementComponentDef[] = Object.values(ENTITLEMENT_COMPONENTS);

@@ -60,6 +60,29 @@ fixtures: `tags`, `warmupInstructions`, `model.name`, `defaultPhaseId`, `endingP
 
 **Deleted**: `scripts/load-story-types.mjs`, `src/lib/migrations/migrate-story-types.ts`
 
+#### `#123` - Picture Style slots as a plan component; product sets
+
+**Type**: Feature (entitlements and catalogue, purchasing phase 1c-1)
+
+**Summary**: The fixed limit of three personal Styles per family is now the capacity component
+`personal_style_slots`: the sum of a family's live lots, never spent, so plans and top-ups can grant
+more. The free plan is given per component, so a component added to it reaches existing families
+once. Products belong to a set (`plans` exclusive, `top_ups`, `prints`, `gifts`) with rules checked on
+save; the admin products page is grouped by set. The old-ledger conversion is removed (it ran
+2026-12-15).
+
+**Removed**: `MAX_PERSONAL_STYLES_PER_FAMILY`, `src/server/entitlements/{legacy,migrate-lots}.ts`,
+`scripts/migrate-ledger-lots.ts`.
+
+**Created**: `src/lib/catalog/product-sets.ts`.
+
+**Modified**: entitlement components and types, `lots.ts` (`capacity`), `ledger.ts` (`withFreePlan`,
+`readFreePlan`), admin allowances, personal Styles service, product validation, admin products route
+and page, e2e seed, tests, docs (SCHEMA, API, SYSTEM_DESIGN, DEPLOYMENT §14, PLAN).
+
+**Owner step**: right after deploy, add 3 Picture Style slots and Set = Plans to the Free product, and
+give other products a set (`docs/DEPLOYMENT.md` §14).
+
 ### 2026-12-14
 
 #### `#122` - Entitlements as dated lots; the free plan is a catalogue product

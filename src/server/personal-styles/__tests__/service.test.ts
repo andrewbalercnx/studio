@@ -13,6 +13,7 @@ import {
   updatePersonalStyle,
   type PersonalStyleDeps,
 } from '../service';
+import { seedFreePlan } from '../../testing/free-plan';
 
 const user = (uid: string): VerifiedUser => ({ uid, email: null, claims: { uid } as unknown as VerifiedUser['claims'] });
 const p1 = user('p1');
@@ -29,8 +30,9 @@ let files: Map<string, { data: Buffer; contentType: string }>;
 let flagOn: boolean;
 let persona: string | null;
 
-beforeEach(() => {
+beforeEach(async () => {
   fake = new FakeFirestore(() => Date.now());
+  await seedFreePlan(fake.asFirestore());
   files = new Map();
   flagOn = true;
   persona = null;

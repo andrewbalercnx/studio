@@ -18,6 +18,7 @@ import {
   submitPersonalStyle,
   type PersonalStyleDeps,
 } from '../service';
+import { seedFreePlan } from '../../testing/free-plan';
 
 const user = (uid: string): VerifiedUser => ({ uid, email: null, claims: { uid } as unknown as VerifiedUser['claims'] });
 const p1 = user('p1');
@@ -49,8 +50,9 @@ function tagOf(prompt: unknown): number {
   return Buffer.from(url.split(',')[1] ?? '', 'base64').at(-1) ?? 0;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   db = new FakeFirestore(() => Date.now()).asFirestore();
+  await seedFreePlan(db);
   dispatcher = new InProcessDispatcher({ sleep: async () => undefined });
   files = new Map();
   sampleVerdict = 'clean';
