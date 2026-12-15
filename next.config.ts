@@ -46,6 +46,20 @@ const nextConfig: NextConfig = {
     // In production, type errors will fail the build unless IGNORE_BUILD_ERRORS is set
     ignoreBuildErrors: shouldIgnoreTypeErrors,
   },
+  // The MCP consent page must never be framed: a framed Allow button could be
+  // clicked by a page the writer cannot see (clickjacking).
+  async headers() {
+    return [
+      {
+        source: '/oauth/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

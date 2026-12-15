@@ -594,6 +594,11 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
           { path: '/api/music/generate', init: { method: 'POST', body: '{"storyTypeId":"regression-anon"}' }, expect: [401] },
           { path: '/api/admin/characters?ownerUid=regression-anon', init: { method: 'GET' }, expect: [401] },
           { path: '/api/admin/stories?ownerUid=regression-anon', init: { method: 'GET' }, expect: [401] },
+          // MCP (src/server/mcp): no token, no connection list, no consent.
+          { path: '/api/mcp', init: { method: 'POST', body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' }, expect: [401] },
+          { path: '/api/admin/mcp/grants', init: { method: 'GET' }, expect: [401] },
+          { path: '/api/admin/mcp/grants/regression-anon', init: { method: 'DELETE' }, expect: [401] },
+          { path: '/api/oauth/authorize', init: { method: 'POST', body: '{"params":{},"approve":true}' }, expect: [401] },
       ];
       const failures: string[] = [];
       for (const { path, init, expect } of anonymous) {
@@ -608,6 +613,33 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_ROUTE_AUTH_ANON', { status: 'PASS', message: `${anonymous.length} protected routes refused anonymous calls.` });
   } catch (e: any) {
       updateTestResult('API_ROUTE_AUTH_ANON', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_MCP_DISCOVERY — what Claude reads before it can sign in to the MCP
+  // server: both metadata documents, and a 401 whose WWW-Authenticate header
+  // points at the resource metadata. Read-only.
+  try {
+      const resource = await (await globalThis.fetch('/.well-known/oauth-protected-resource/api/mcp', { cache: 'no-store' })).json();
+      const issuer = await (await globalThis.fetch('/.well-known/oauth-authorization-server', { cache: 'no-store' })).json();
+      const challenge = await globalThis.fetch('/api/mcp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{"jsonrpc":"2.0","id":1,"method":"initialize"}',
+          cache: 'no-store',
+      });
+      const header = challenge.headers.get('www-authenticate') ?? '';
+      const problems: string[] = [];
+      if (!String(resource.resource ?? '').endsWith('/api/mcp')) problems.push(`resource is ${resource.resource}`);
+      if (resource.authorization_servers?.[0] !== issuer.issuer) problems.push('authorization_servers[0] is not the issuer');
+      if (issuer.client_id_metadata_document_supported !== true) problems.push('CIMD not advertised');
+      if (!issuer.token_endpoint_auth_methods_supported?.includes('none')) problems.push('public clients not advertised');
+      if (!issuer.code_challenge_methods_supported?.includes('S256')) problems.push('S256 not advertised');
+      if (challenge.status !== 401) problems.push(`/api/mcp without a token answered ${challenge.status}`);
+      if (!header.includes('resource_metadata=')) problems.push('401 has no resource_metadata pointer');
+      if (problems.length > 0) throw new Error(problems.join('; '));
+      updateTestResult('API_MCP_DISCOVERY', { status: 'PASS', message: `Issuer ${issuer.issuer}; 401 challenge points at the resource metadata.` });
+  } catch (e: any) {
+      updateTestResult('API_MCP_DISCOVERY', { status: 'FAIL', message: e.message });
   }
 
   // Test: API_FLAGS — server-evaluated feature flags (W3-B). Read-only;

@@ -38,6 +38,66 @@ from `GET /api/library/summary` `childSlots`. With the flag off nothing changes.
 `src/hooks/use-library-summary.ts`, `src/app/parent/children/page.tsx`,
 `packages/shared-types/src/people.ts`, docs (API, SCHEMA, SYSTEM_DESIGN, DEPLOYMENT §6 and §14, PLAN).
 
+#### `#127` - MCP server for writers and admins: OAuth sign-in and the foundation
+
+**Type**: Feature (MCP, PR 2 of 3 towards story type authoring from Claude)
+
+**Summary**: Writers and admins can connect StoryPic to claude.ai (web, Desktop, mobile) or Claude
+Code at `https://storypic.rcnx.io/api/mcp`. StoryPic runs its own small OAuth 2.1 server over Firebase
+sign-in: authorization code with S256 PKCE, rotating refresh tokens, Client ID Metadata Documents
+from an allowlist (claude.ai, Claude Code), no dynamic registration. The role stays on the Firebase
+custom claim and is read on every call and every refresh, so removing it cuts access at once. Every
+tool call passes a guard: 60 calls a minute, server-enforced confirmation for gated tools, at most 2
+AI calls at once and a daily AI cap ($6 writers, $25 admins), and an `adminActions` audit record for
+writes and spending. One tool ships (`whoami`); story type and test tools are the next PR.
+
+**Changes**:
+- `POST /api/mcp`: Streamable HTTP, stateless, JSON responses; 401 with `WWW-Authenticate` pointing
+  at the resource metadata when there is no valid token.
+- OAuth: `/.well-known/oauth-protected-resource[/api/mcp]`, `/.well-known/oauth-authorization-server`,
+  the consent page `/oauth/authorize` (Firebase sign-in, writer or admin only, never framed),
+  `POST /api/oauth/authorize/check`, `POST /api/oauth/authorize`, `POST /api/oauth/token`,
+  `POST /api/oauth/revoke`.
+- Admin → MCP Connections (`/admin/mcp`, `GET /api/admin/mcp/grants`,
+  `DELETE /api/admin/mcp/grants/{id}`): see and end connections.
+- New server-only collections `mcpGrants`, `mcpTokens`, `mcpAuthCodes`, `mcpConfirms`, `mcpUsage`,
+  `adminActions` (rules deny all client access; TTL on `expireAt`, `docs/DEPLOYMENT.md` §15).
+- `TooManyRequestsError` (429) in `src/server/errors.ts`.
+- Dependency: `zod-to-json-schema` (tool input schemas come from the tools' zod schemas).
+- Regression page: anonymous-401 checks for the new routes; `API_MCP_DISCOVERY`.
+- Docs: `API.md` (MCP and OAuth Routes), `SCHEMA.md`, `SYSTEM_DESIGN.md` §15, `DEPLOYMENT.md` §15.
+
+**Created**: `src/server/mcp/{index,oauth,clients,server,guard,tools}.ts`,
+`src/server/mcp/__tests__/mcp.test.ts`, `src/app/api/mcp/route.ts`, `src/app/api/oauth/**`,
+`src/app/.well-known/**`, `src/app/oauth/authorize/page.tsx`, `src/app/admin/mcp/page.tsx`,
+`src/app/api/admin/mcp/grants/**`
+
+**Modified**: `src/server/errors.ts`, `src/app/admin/page.tsx`, `next.config.ts`, `firestore.rules`,
+`tests/firestore-rules/check-rules.mjs`, `src/components/admin/regression/{shared.tsx,scenario-api-tests.ts}`,
+`package.json`, `package-lock.json`, docs
+
+#### `#111` - Stories reach the length for the child's age
+
+**Type**: Fix (creation engines)
+
+**Summary**: A re-run of six children (3 to 11) through all five modes on production found reading
+levels right but stories short: 19 of 20 stories for ages 7-11 were under the length for their age,
+so their 12-page books had 25-50 words a page instead of 45-70. Adventure's compile had no length
+target, freeplay's early "just finish it" ending had none, and guided ignored its. Now a finished
+story under the lower target gets one rewrite that writes its scenes out more fully, kept only if it
+is longer, keeps every character and stays at the child's level; adventure's compile and freeplay's
+early ending carry the length. Measured locally: adventure 360 → 746 words at 10, 553 → 799 at 11,
+319 → 492 at 7; freeplay ended early at 11: 279 → 686; guided ended early at 11: 333 → 866.
+
+**Changes**:
+- `reading.ts`: `storyWordRange`.
+- `engines/simplify.ts`: `lengthenDone` (`creation.lengthen`) before `simplifyDone` in `withSimplify`.
+- `engines/adventure.ts`: compile carries `STORY LENGTH` and "write each scene out more fully".
+- `engines/freeplay.ts`: every turn's instruction carries the length for an early ending.
+- Tests: lengthen kept, rejected (token dropped, not longer), skipped (long enough); compile and
+  freeplay prompts carry the length.
+- Docs: SYSTEM_DESIGN.
+
 #### `#125` - Admin products: grant quantity box can be cleared
 
 **Type**: Fix (admin)

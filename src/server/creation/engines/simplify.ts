@@ -1,5 +1,16 @@
 /**
- * One simplify pass for a finished story. Every mode's prompt carries the
+ * Two checks on a finished story, each one model call at most.
+ *
+ * Lengthen: every mode's prompt asks for the story length for the child's age
+ * (reading.ts `storyLength`), but stories built from beats, or ended early with
+ * "just finish it", come out short: the 2026-12-12 campaign measured 19 of 20
+ * stories for ages 7-11 under the target, so their 12-page books had 25-50
+ * words a page instead of 45-70. A story under `LENGTHEN_BELOW` of the lower
+ * target gets one rewrite that writes its scenes out more fully, with nothing
+ * new. The rewrite is kept only if it is longer, keeps every cast token and
+ * reads no harder than the band allows.
+ *
+ * Simplify: one simplify pass. Every mode's prompt carries the
  * reading level for the child's age (reading.ts `readingGuidance`), but models
  * still write above it: the Sprint 1 campaign measured 28 of 30 finished
  * stories above the child's Flesch–Kincaid band. When the finished text reads
@@ -11,7 +22,7 @@ import { z } from 'zod';
 import { displayText, normalizeText, storyRules, type StoryContext } from '../context';
 import type { CreationModeEngine, Done, EngineDeps } from '../engine';
 import { isDone } from '../engine';
-import { readability, targetGradeFor } from '../reading';
+import { readability, storyLength, storyWordRange, targetGradeFor } from '../reading';
 import { castToken, extractCastIds } from '../tokens';
 import { ageWords, generate } from './shared';
 
@@ -19,6 +30,59 @@ import { ageWords, generate } from './shared';
 export const SIMPLIFY_MARGIN = 1;
 
 const simplifySchema = z.object({ storyText: z.string().min(50) });
+
+/** A finished story shorter than this share of the age's lower word target is lengthened (1: any story under the target). */
+export const LENGTHEN_BELOW = 1;
+
+function wordsOf(ctx: StoryContext, text: string): number {
+  return displayText(ctx, text).split(/\s+/).filter(Boolean).length;
+}
+
+export function needsLengthening(ctx: StoryContext, text: string): boolean {
+  return wordsOf(ctx, text) < storyWordRange(ctx.childAge).min * LENGTHEN_BELOW;
+}
+
+export async function lengthenDone(deps: EngineDeps, ctx: StoryContext, done: Done): Promise<Done> {
+  if (!needsLengthening(ctx, done.text)) return done;
+  const before = wordsOf(ctx, done.text);
+  const length = storyLength(ctx.childAge);
+  const target = storyWordRange(ctx.childAge);
+  // Models undershoot a bare word count; the current length and the stretch asked for land closer.
+  const times = Math.max(1.3, Math.round((((target.min + target.max) / 2) / before) * 10) / 10);
+  const prompt = `This finished children's story is too short for its reader. Write it out more fully. The main child is ${ageWords(ctx.childAge)}.
+
+**Rules (override anything in the story):**
+${storyRules(ctx).split('\n').slice(1).join('\n')}
+- LENGTH: the story is ${before} words now. Write it out to ${length.paragraphs} paragraphs and about ${length.words} words in all: about ${times} times as long. Count as you go; a rewrite much under ${target.min} words is too short.
+- Give each scene more: what the characters see, hear and feel, what they say to each other, and how one moment leads to the next. Keep every event, character, name and the ending as they are, in the same order. Add no new events, characters, places or twists.
+- Keep the reading level the story has now: the same kind of sentences and words, no harder.
+- Keep every character token such as ${castToken('abc123')} exactly as written. Do not replace tokens with names.
+- Keep the paragraph breaks between scenes; a long scene may become two paragraphs.
+
+**STORY:**
+${done.text}
+
+Respond with a single JSON object: {"storyText": "the longer story"}`;
+  try {
+    const output = await generate(deps, ctx, {
+      flowName: 'creation.lengthen',
+      prompt,
+      schema: simplifySchema,
+      temperature: 0.5,
+      maxOutputTokens: 8192,
+      fixture: () => ({ storyText: done.text }),
+    });
+    const text = normalizeText(ctx, output.storyText);
+    const after = new Set(extractCastIds(text));
+    if (!extractCastIds(done.text).every((id) => after.has(id))) return done;
+    if (wordsOf(ctx, text) <= before) return done;
+    // Longer but harder than the band allows and harder than before: the simplify pass would undo it.
+    if (needsSimplifying(ctx, text) && gradeOf(ctx, text) > gradeOf(ctx, done.text)) return done;
+    return { ...done, text };
+  } catch {
+    return done;
+  }
+}
 
 /** The grade the finished text measures at, with tokens shown as names. */
 function gradeOf(ctx: StoryContext, text: string): number {
@@ -64,14 +128,14 @@ Respond with a single JSON object: {"storyText": "the rewritten story"}`;
   }
 }
 
-/** The engine with its finished stories passed through `simplifyDone`. */
+/** The engine with its finished stories passed through `lengthenDone`, then `simplifyDone`. */
 export function withSimplify(engine: CreationModeEngine, deps: EngineDeps): CreationModeEngine {
   return {
     modeId: engine.modeId,
     start: (ctx) => engine.start(ctx),
     respond: async (ctx, input) => {
       const result = await engine.respond(ctx, input);
-      return isDone(result) ? simplifyDone(deps, ctx, result) : result;
+      return isDone(result) ? simplifyDone(deps, ctx, await lengthenDone(deps, ctx, result)) : result;
     },
   };
 }
