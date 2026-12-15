@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp, type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import { enforcePersonaScope } from '@/lib/persona.server';
 import { checkAllowance } from '../entitlements/ledger';
+import { assertChildMayStart, readChildSlots } from '../entitlements/child-slots';
 import { avatarSpec } from '../characters/likeness-jobs';
 import { stories, storyTurns } from '../data/repositories';
 import type { CreateInput, WithId } from '../data/repository';
@@ -52,6 +53,8 @@ export type CreationServiceDeps = {
   now?: () => Date;
   /** How long a claimed turn blocks others if its request dies (default 4 minutes). */
   turnLeaseMs?: number;
+  /** The `purchasing` flag for a family: child slots are enforced only while it is on. Absent: off. */
+  purchasingOn?: (ownerUid: string) => Promise<boolean>;
 };
 
 const DEFAULT_TURN_LEASE_MS = 4 * 60_000;
@@ -309,6 +312,8 @@ export async function createStory(deps: CreationServiceDeps, user: VerifiedUser,
     return existingResult(db, existing, body.idempotencyKey);
   }
 
+  // A paused child, or a family with more active children than slots, cannot start (D18).
+  if (await deps.purchasingOn?.(ownerUid)) assertChildMayStart(await readChildSlots(db, ownerUid, now), body.childId);
   // The story allowance must be available (check only; story.finish consumes it).
   const allowance = await checkAllowance(db, 'story_allowance', ownerUid, body.childId, now);
   if (!allowance.allowed) {

@@ -108,6 +108,7 @@ export function normalizeChild(data: Raw): Child {
     preferredVoiceId: str(data.preferredVoiceId),
     autoReadAloud: data.autoReadAloud !== false,
     musicEnabled: data.musicEnabled !== false,
+    paused: data.paused === true,
   });
 }
 

@@ -36,7 +36,14 @@ type PersonBase = {
   photoIds: Array<{ id: string; url: string }>;
 };
 
-export type ChildView = PersonBase & { kind: 'child'; preferredVoiceId: string | null; autoReadAloud: boolean; musicEnabled: boolean };
+export type ChildView = PersonBase & {
+  kind: 'child';
+  preferredVoiceId: string | null;
+  autoReadAloud: boolean;
+  musicEnabled: boolean;
+  /** The parent paused this child: over the family's child slots, it cannot start new stories. */
+  paused: boolean;
+};
 export type CharacterView = PersonBase & {
   kind: 'character';
   type: string | null;
@@ -71,5 +78,5 @@ export type ProfileInput = {
   dislikes: string[];
   dateOfBirth: string | null;
 };
-export type ChildProfileInput = ProfileInput & { preferredVoiceId?: string | null; autoReadAloud?: boolean; musicEnabled?: boolean };
+export type ChildProfileInput = ProfileInput & { preferredVoiceId?: string | null; autoReadAloud?: boolean; musicEnabled?: boolean; paused?: boolean };
 export type CharacterProfileInput = ProfileInput & { type: string | null; relationship: string | null; childId: string | null };

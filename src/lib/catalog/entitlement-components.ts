@@ -38,6 +38,14 @@ export const ENTITLEMENT_COMPONENTS: Record<EntitlementComponentKey, Entitlement
     unit: 'styles',
     defaultScope: 'family',
   },
+  child_slots: {
+    key: 'child_slots',
+    label: 'Child slots',
+    description: 'How many children can be active at once (a capacity: never spent). Enforced while the purchasing flag is on.',
+    meter: 'capacity',
+    unit: 'children',
+    defaultScope: 'family',
+  },
 };
 
 export const ENTITLEMENT_COMPONENT_LIST: EntitlementComponentDef[] = Object.values(ENTITLEMENT_COMPONENTS);

@@ -27,6 +27,11 @@ export const childSchema = z.object({
   autoReadAloud: z.boolean().default(true),
   /** Background music while making a story (default on). */
   musicEnabled: z.boolean().default(true),
+  /**
+   * Set by the parent when the family has more children than its `child_slots` (D18): a paused
+   * child keeps everything made but cannot start a new story. Only enforced while `purchasing` is on.
+   */
+  paused: z.boolean().default(false),
 });
 export type Child = z.infer<typeof childSchema>;
 
@@ -60,6 +65,7 @@ export const editableChildSchema = editableProfileSchema.extend({
   preferredVoiceId: z.string().trim().min(1).max(80).nullable(),
   autoReadAloud: z.boolean(),
   musicEnabled: z.boolean(),
+  paused: z.boolean(),
 });
 
 export const editableCharacterSchema = editableProfileSchema.extend({

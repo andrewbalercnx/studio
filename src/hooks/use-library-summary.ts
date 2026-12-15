@@ -4,7 +4,7 @@
  * Story and Book counts for the signed-in family, in total and per child
  * (GET /api/library/summary). Counted on the server, the way the lists show them.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useUser } from '@/firebase/auth/use-user';
 import { authFetch } from '@/lib/auth-fetch';
 import type { LibraryCounts, LibrarySummary } from '@/lib/library/types';
@@ -14,6 +14,7 @@ const ZERO: LibraryCounts = { stories: 0, books: 0 };
 export function useLibrarySummary() {
   const { user } = useUser();
   const [summary, setSummary] = useState<LibrarySummary | null>(null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     if (!user) return;
@@ -27,10 +28,12 @@ export function useLibrarySummary() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, version]);
 
   return {
     summary,
+    /** Fetch the counts again (after a change that moves them, such as pausing a child). */
+    reload: useCallback(() => setVersion((v) => v + 1), []),
     /** Counts for one child (zeros until loaded or when the child has nothing yet). */
     forChild: (childId: string): LibraryCounts => summary?.byChild[childId] ?? ZERO,
   };
