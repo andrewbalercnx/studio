@@ -431,6 +431,23 @@ describe('reading level (no TEST_MODE)', () => {
     expect(call.prompt).toContain('**WHO IS WHO:**\n- [[cast:c1]] = ');
   });
 
+  // Grade 3.2 for a six-year-old (band -1 to 2.5): over by 0.7, under the old one-grade margin.
+  const MILD = '[[cast:c1]] looked at the stars in the dark sky above the quiet garden. They were shining over the sleeping houses. Then [[cast:c1]] went home to bed.';
+  const LEVEL = '[[cast:c1]] looked at the stars in the dark sky above the garden. They were shining over the houses. Then [[cast:c1]] went home to bed.';
+
+  it('a story half a grade or more over the band is simplified, told the grade it measured and the band to reach', async () => {
+    bench.ai.respond('creation.simplify', { storyText: LEVEL });
+    expect(await finishGuided(MILD)).toBe(LEVEL);
+    const call = bench.ai.mock.calls.find(([o]) => (o as { flowName: string }).flowName === 'creation.simplify')![0] as { prompt: string };
+    expect(call.prompt).toContain('MEASURED: the story reads at Flesch–Kincaid grade 3.2');
+    expect(call.prompt).toContain('This reader needs grade -1 to 2.5');
+  });
+
+  it('a rewrite that lands further below the band than the story was above it leaves the original', async () => {
+    bench.ai.respond('creation.simplify', { storyText: 'Cats sat. Dogs ran. Sun set. Birds sang. Bugs hid. [[cast:c1]] slept.' });
+    expect(await finishGuided(MILD)).toBe(MILD);
+  });
+
   it('a rewrite that drops a cast token leaves the original', async () => {
     bench.ai.respond('creation.simplify', { storyText: 'Someone looked up at the stars. They were so bright! Then they went home.' });
     expect(await finishGuided(HARD)).toBe(HARD.replace('$$c1$$', '[[cast:c1]]'));

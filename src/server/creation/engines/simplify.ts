@@ -14,21 +14,28 @@
  * reading level for the child's age (reading.ts `readingGuidance`), but models
  * still write above it: the Sprint 1 campaign measured 28 of 30 finished
  * stories above the child's Flesch–Kincaid band. When the finished text reads
- * more than one grade above the band, the story gets one rewrite at the
- * child's level. The rewrite is kept only if it keeps every cast token and
- * measures easier; otherwise, or if the model fails, the original stands.
+ * more than half a grade above the band, the story gets one rewrite at the
+ * child's level, told the grade it measured and the band to reach. The rewrite
+ * is kept only if it keeps every cast token and lands closer to the band;
+ * otherwise, or if the model fails, the original stands.
+ *
+ * The margin was one grade until the 15 December catalogue review, where
+ * finished stories at 0.6 and 0.7 grades over (Silly Story 4.6 for a band of
+ * 1.5–4, Bake-Off 6.2 for 3–5.5) were left as they were. A story below the
+ * band is not rewritten: the measure is ±1 grade on short texts, and a story a
+ * little easy for its reader costs less than a rewrite that adds hard words.
  */
 import { z } from 'zod';
 import { castReference, displayText, normalizeText, storyRules, type StoryContext } from '../context';
 import type { CreationModeEngine, Done, EngineDeps } from '../engine';
 import { isDone } from '../engine';
-import { readability, storyLength, storyWordRange, targetGradeFor } from '../reading';
+import { readability, readingTarget, storyLength, storyWordRange, targetGradeFor } from '../reading';
 import { castToken, extractCastIds } from '../tokens';
 import { reviewDone } from './review';
 import { ageWords, generate } from './shared';
 
 /** Grades above the band's top before a finished story is rewritten. */
-export const SIMPLIFY_MARGIN = 1;
+export const SIMPLIFY_MARGIN = 0.5;
 
 const simplifySchema = z.object({ storyText: z.string().min(50) });
 
@@ -98,13 +105,24 @@ export function needsSimplifying(ctx: StoryContext, text: string): boolean {
   return band !== null && gradeOf(ctx, text) > band.max + SIMPLIFY_MARGIN;
 }
 
+/** How far a grade is from the band (0 inside it). */
+function offBand(grade: number, band: { min: number; max: number }): number {
+  return grade > band.max ? grade - band.max : grade < band.min ? band.min - grade : 0;
+}
+
+const oneDecimal = (n: number) => Math.round(n * 10) / 10;
+
 export async function simplifyDone(deps: EngineDeps, ctx: StoryContext, done: Done): Promise<Done> {
-  if (!needsSimplifying(ctx, done.text)) return done;
+  const band = targetGradeFor(ctx.childAge);
+  if (!band || !needsSimplifying(ctx, done.text)) return done;
   const before = gradeOf(ctx, done.text);
+  const measured = readability(displayText(ctx, done.text), ctx.childAge);
+  const target = readingTarget(ctx.childAge);
   const prompt = `Rewrite this finished children's story so the child can follow it. The main child is ${ageWords(ctx.childAge)}.
 
 **Rules (override anything in the story):**
 ${storyRules(ctx).split('\n').slice(1).join('\n')}
+- MEASURED: the story reads at Flesch–Kincaid grade ${oneDecimal(before)}, with ${oneDecimal(measured.wordsPerSentence)} words per sentence. This reader needs grade ${band.min} to ${band.max}: about ${target.wordsPerSentence} words per sentence and none over ${target.maxSentenceWords}. Bring it into that band; do not go far below it.
 - Split long sentences and swap hard words for everyday ones. Keep every event, character, name and the ending exactly as they are. Do not add anything.
 - Keep every character token such as ${castToken('abc123')} exactly as written. Do not replace tokens with names.
 - Keep the paragraph breaks.
@@ -128,7 +146,7 @@ Respond with a single JSON object: {"storyText": "the rewritten story"}`;
     const text = normalizeText(ctx, output.storyText);
     const after = new Set(extractCastIds(text));
     if (!extractCastIds(done.text).every((id) => after.has(id))) return done;
-    if (gradeOf(ctx, text) >= before) return done;
+    if (offBand(gradeOf(ctx, text), band) >= offBand(before, band)) return done;
     return { ...done, text };
   } catch {
     return done;
