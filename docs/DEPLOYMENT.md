@@ -546,3 +546,25 @@ live** (`/api/health` shows the new version; the fields do not exist before):
    gone); existing Styles keep working. Every family, old and new, gets the slots on its next read.
 2. Edit every other product shown under "No set yet" and choose its set (a print-linked product goes
    in Printed books).
+
+## 15. MCP server for writers and admins
+
+The MCP endpoint is `https://storypic.rcnx.io/api/mcp`, with its OAuth server on the same origin
+(`src/server/mcp/`). It needs no new secret. `APP_BASE_URL` (default `https://storypic.rcnx.io`) is
+the issuer and resource URL, so it must be the public origin clients use.
+
+Turn on TTL for the short-lived MCP records and the audit log, once per project:
+
+```bash
+for c in mcpTokens mcpAuthCodes mcpConfirms adminActions; do
+  gcloud firestore fields ttls update expireAt --collection-group=$c --enable-ttl --project=<project>
+done
+```
+
+Without it nothing breaks (expired records are refused by their `expireAt`), but they pile up.
+
+To connect from claude.ai: Settings → Connectors → Add custom connector, URL
+`https://storypic.rcnx.io/api/mcp`, no client ID. Claude signs in with its published client
+identity (CIMD). The account that allows it must have the writer or admin claim
+(`scripts/set-admin.mjs`). From Claude Code: `claude mcp add --transport http storypic https://storypic.rcnx.io/api/mcp`,
+then `/mcp` to sign in. Connections are listed and ended at Admin → MCP Connections.

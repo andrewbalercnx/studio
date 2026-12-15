@@ -84,6 +84,14 @@ export class ServiceUnavailableError extends AppError {
   }
 }
 
+/** 429: the caller is over a rate or spending limit; `details` may say when to retry. */
+export class TooManyRequestsError extends AppError {
+  readonly status = 429;
+  constructor(message = 'Too many requests', options?: AppErrorOptions) {
+    super('TOO_MANY_REQUESTS', message, options);
+  }
+}
+
 /**
  * 500: a stored document does not match its schema. Thrown by repositories so
  * malformed data fails loudly instead of flowing on as `any`. The response

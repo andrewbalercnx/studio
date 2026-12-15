@@ -177,6 +177,7 @@ export const initialTests: TestResult[] = [
   { id: 'API_HEALTH', name: 'API: /api/health (version + dependency probe)', status: 'PENDING', message: '' },
   { id: 'API_AUTH_PASSWORD_RESET', name: 'API: /api/auth/password-reset (validation only, sends nothing)', status: 'PENDING', message: '' },
   { id: 'API_ROUTE_AUTH_ANON', name: 'API: protected routes reject anonymous calls (401)', status: 'PENDING', message: '' },
+  { id: 'API_MCP_DISCOVERY', name: 'API: MCP OAuth discovery and 401 sign-in challenge', status: 'PENDING', message: '' },
   { id: 'API_FLAGS', name: 'API: /api/flags (server-evaluated feature flags)', status: 'PENDING', message: '' },
   { id: 'API_FEEDBACK_POST_VALIDATION', name: 'API: /api/feedback (POST validation)', status: 'PENDING', message: '' },
   { id: 'API_FEEDBACK_ELIGIBILITY', name: 'API: /api/feedback/eligibility (GET shape)', status: 'PENDING', message: '' },
