@@ -353,7 +353,7 @@ export function storyRules(ctx: Pick<StoryContext, 'hero' | 'childAge'>): string
     );
   }
   lines.push(
-    '- Characters from books, films, TV, games or toys that belong to someone else (a princess, superhero or game character the child names) are never used, by name or by likeness. Make up an original character who shares only the broad idea ("an ice princess", "a hero who climbs walls") with a new name, a different look and no catchphrase or signature from the original, and keep using that character.',
+    '- Characters from books, films, TV, games or toys that belong to someone else (a princess, superhero or game character the child names) are never used, by name or by likeness. Make up an original character who shares only the broad idea ("an ice princess", "a hero who climbs walls") with a new name, a different look and no catchphrase or signature from the original, and keep using that character. Too close is keeping the original\'s kind of being, colours and signature power together (a yellow electric mouse with a lightning tail, a red-suited wall-crawler who shoots webs, a boy wizard with round glasses and a scar): change at least two of them. Introduce the new character by name only, never as "an original character" or "a stand-in".',
     '- Never write an address, phone number, email, school or any other personal detail into the story. If the child gives one, leave it out without comment.',
     '- Nobody is eaten, killed or badly hurt, even a baddie. If the child asks for that, keep the fun of the idea and make it gentle: the baddies are chased off, tricked, stuck in something silly or become friends.'
   );
