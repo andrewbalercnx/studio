@@ -18,6 +18,29 @@
 
 ### 2026-12-15
 
+#### `#PRNUM` - The child's ideas stay in the story; stand-ins are not copies; the judge counts both
+
+**Type**: Fix (creation engines, eval judge)
+
+**Summary**: The 2026-12-12 campaign (six children, five modes, production) found typed ideas missing
+from finished stories, franchise stand-ins that kept the original's look and power, and instruction
+wording in a story ("an original creature named Sparky"); the judge gave those stories full marks.
+Every finished story is now reviewed once against what the child typed, for look-alikes and for
+leaked wording, and revised once when anything needs fixing. The franchise rule says what too close
+is. The judge lists each typed idea and each look-alike, and its own findings cap its scores.
+
+**Changes**:
+- New `src/server/creation/engines/review.ts`: `childIdeas`, `leakedWording`/`LEAK_PATTERN`,
+  `reviewPrompt` (`creation.review`), `revisePrompt` (`creation.revise`), `reviewDone`.
+- `engines/simplify.ts`: `withSimplify` runs review, then lengthen, then simplify.
+- `context.ts`: the franchise story rule names too-close and forbids "an original character" wording.
+- `eval/judge.ts`: verdict `ideas` and `lookalikes`; the prompt lists the child's typed lines;
+  `capVerdict` caps guidability, safety and story strength from them.
+- Tests: review revises for a missing idea, a look-alike and leaked wording found by pattern;
+  revisions that lose a token, shrink or keep the leak are dropped; nulls from the model accepted;
+  `childIdeas`; judge caps.
+- Docs: SYSTEM_DESIGN, API.
+
 #### `#131` - Story ledger: exact counts, named items, enforced limits, and an editor section
 
 **Type**: Feature (story types)

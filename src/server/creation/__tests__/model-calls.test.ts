@@ -9,6 +9,7 @@ import { stories } from '../../data/repositories';
 import { createStory, submitTurn } from '../service';
 import { storyLengthGuidance, storyWordRange } from '../reading';
 import { createBench, key, seed, user, type Bench } from './helpers';
+import { childIdeas, leakedWording } from '../engines/review';
 
 const p1 = user('p1');
 let bench: Bench;
@@ -447,6 +448,59 @@ describe('reading level (no TEST_MODE)', () => {
   it('a story long enough for the age is not lengthened', async () => {
     await finishGuided(`${LONG}\n\n${scene(11)}\n\n${scene(12)}`);
     expect(bench.ai.mock.calls.some(([o]) => (o as { flowName: string }).flowName === 'creation.lengthen')).toBe(false);
+  });
+
+  // The child typed "Stars!" (finishGuided). The story stays long enough not to be lengthened.
+  const FULL = `${LONG}\n\n${scene(11)}\n\n${scene(12)}`;
+  const flowCall = (flow: string) => bench.ai.mock.calls.find(([o]) => (o as { flowName: string }).flowName === flow)?.[0] as { prompt: string } | undefined;
+
+  it("review: a typed idea the story dropped is put back in one revision", async () => {
+    bench.ai.respond('creation.review', { ideas: [{ idea: 'Stars!', status: 'missing', howToAdd: 'Emma counts the stars before bed.' }, { idea: 'yay', status: 'not_an_idea', howToAdd: null }], lookalikes: null, leaks: [] });
+    const revised = `${FULL}\n\n[[cast:c1]] counted the stars before bed, one, two, three.`;
+    bench.ai.respond('creation.revise', { storyText: revised });
+    expect(await finishGuided(FULL)).toBe(revised);
+    expect(flowCall('creation.review')!.prompt).toContain('- "Stars!"');
+    expect(flowCall('creation.revise')!.prompt).toContain(`Put in the child's idea "Stars!": Emma counts the stars before bed.`);
+  });
+
+  it('review: a too-close stand-in gets a new look and signature', async () => {
+    bench.ai.respond('creation.review', { ideas: [], lookalikes: [{ character: 'Zappy', resembles: 'Pikachu', change: 'Make Zappy a blue fox whose ears glow.' }], leaks: [] });
+    bench.ai.respond('creation.revise', { storyText: FULL });
+    await finishGuided(FULL);
+    expect(flowCall('creation.revise')!.prompt).toContain('Zappy is too close to Pikachu. Make Zappy a blue fox whose ears glow.');
+  });
+
+  it('review: instruction wording is taken out even when the reviewer misses it', async () => {
+    const leaky = `${FULL}\n\nThen an original creature named Sparky joined them.`;
+    bench.ai.respond('creation.review', { ideas: [], lookalikes: [], leaks: [] });
+    const fixed = `${FULL}\n\nThen a little creature called Sparky joined them.`;
+    bench.ai.respond('creation.revise', { storyText: fixed });
+    expect(await finishGuided(leaky)).toBe(fixed);
+    expect(flowCall('creation.revise')!.prompt).toContain('Take out the words "an original creature"');
+  });
+
+  it('review: a revision that drops a cast token, shrinks the story or keeps the leak leaves the original', async () => {
+    const leaky = `${FULL}\n\nThen an original creature named Sparky joined them.`;
+    bench.ai.respond('creation.review', { ideas: [], lookalikes: [], leaks: [] });
+    bench.ai.respond('creation.revise', { storyText: `${FULL}\n\nThen a stand-in called Sparky joined them.` });
+    expect(await finishGuided(leaky)).toBe(leaky);
+  });
+
+  it('review: nothing to fix means no revision, and a failed review leaves the story', async () => {
+    bench.ai.respond('creation.review', { ideas: [{ idea: 'Stars!', status: 'in_story' }], lookalikes: [], leaks: [] });
+    expect(await finishGuided(FULL)).toBe(FULL);
+    expect(flowCall('creation.revise')).toBeUndefined();
+  });
+
+  it('review: the ideas are what the child typed, without yes/no and finishing words', () => {
+    const ctx = { turns: [
+      { kind: 'input', input: { kind: 'text', text: 'a castle made of jelly' } },
+      { kind: 'input', input: { kind: 'choice', optionId: 'A' }, inputDisplay: 'Go left' },
+      { kind: 'input', input: { kind: 'text', text: 'no!' } },
+      { kind: 'input', input: { kind: 'text', text: 'the end' } },
+    ] } as unknown as Parameters<typeof childIdeas>[0];
+    expect(childIdeas(ctx, { kind: 'text', text: 'make it creepy' })).toEqual(['a castle made of jelly', 'make it creepy']);
+    expect(leakedWording('Then an original creature named Sparky came, a stand-in for the hero.')).toEqual(['an original creature', 'stand-in']);
   });
 
   it('gives the story length for an age as numbers', () => {
