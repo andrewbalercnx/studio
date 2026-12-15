@@ -18,6 +18,30 @@
 
 ### 2026-12-15
 
+#### `#145` - Retire the dev todo list; follow-up work is GitHub Issues
+
+**Type**: Removal (admin, process)
+
+**Summary**: The `/admin/dev` todo list (`devTodos`) is gone. Claude sessions filed items through a
+shared-secret route, but only an admin could close one, and nothing linked an item to the PR that
+did the work: all 52 items were still `pending`, though 14 were already fixed and 17 obsolete. The
+11 still-valid items are now GitHub issues #134 to #144, and `CLAUDE.md` tells sessions to open an
+issue for follow-up work and close it with `Fixes #n`. `INTERNAL_API_SECRET` stays; other internal
+routes use it.
+
+**Removed**: `GET/POST/PUT/DELETE /api/admin/dev-todos`, `POST /api/internal/dev-todos`,
+`DevTodoList` and its section on `/admin/dev`, the `DevTodo`/`DevTodoStatus`/`DevTodoPriority` types,
+the `devTodos` collection docs, and the CLAUDE.md section and pre-approved curl command. The
+collection's documents in production are deleted separately, after an export.
+
+**Files**:
+- Deleted: `src/app/api/admin/dev-todos/route.ts`, `src/app/api/internal/dev-todos/route.ts`,
+  `src/components/admin/DevTodoList.tsx`
+- Modified: `src/app/admin/dev/page.tsx`, `src/lib/types.ts`, `src/server/http/secret-or-admin.ts`,
+  `e2e/probe/types.ts`, `scripts/probe-report.mjs`, `scripts/reset-trial-data.mjs`,
+  `tests/reset-trial-data/check-reset.mjs`, `CLAUDE.md`, `docs/API.md`, `docs/SCHEMA.md`,
+  `docs/SYSTEM_DESIGN.md`, `docs/DEPLOYMENT.md`, `docs/testing/probe.md`
+
 #### `#132` - AI credits and a per-family safety cap, behind `purchasing`
 
 **Type**: Feature (purchasing 1c-3, dark behind the `purchasing` flag)

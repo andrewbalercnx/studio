@@ -101,9 +101,8 @@ slower than the persona threshold. Dead end = no candidate affordance worked.
 
 Every finding is emitted as
 `{ id, severity, surface, category, summary, reproSteps, suggestedFix, source }`
-— deliberately shaped to map onto a dev-todo (title/description/priority/
-category) for manual or scripted filing. **The probe never calls the dev-todo
-API itself.**
+— shaped so a finding can be filed as a GitHub issue (summary as title,
+repro and suggested fix as body). **The probe files nothing itself.**
 
 `e2e/probe/baseline-findings.json` is the triage state: the report marks any
 finding id not in it as **NEW**. After triaging a run, move accepted/tracked
