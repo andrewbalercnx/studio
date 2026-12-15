@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyLedgerUpdate, EMPTY_LEDGER, ledgerBeatSection, ledgerSummary, openThreads } from '../ledger';
+import { applyLedgerUpdate, EMPTY_LEDGER, kindsOverLimit, ledgerBeatSection, ledgerSummary, openThreads, unplantedSeeds } from '../ledger';
+import { storyTypeAuthoredSchema } from '@/lib/story-type-schema';
 
 describe('story ledger', () => {
   it('merges characters and things by name, threads by id; a resolved thread stays resolved', () => {
@@ -33,5 +34,27 @@ describe('story ledger', () => {
     const section = ledgerBeatSection(ledger, { threadKinds: [{ kind: 'clue', meaning: 'a clue', max: 4 }, { kind: 'suspect', meaning: 'who might have done it', max: 2 }], maxOpen: 2 }, false);
     expect(section).toContain('2 threads are open, the most this story allows. Open no new thread in this beat');
     expect(section).toContain('- clue: a clue. 1 of at most 4 in the whole story: you may add 3 more.');
+  });
+  it('finds named items still to plant, and kinds a beat took past their limit', () => {
+    const kind = { kind: 'missing', meaning: 'm', exactly: 3, seeds: ['the cake', 'the cups'] };
+    const before = applyLedgerUpdate(EMPTY_LEDGER, { threads: [{ id: 'T1', kind: 'missing', text: 'The Cake', status: 'open' }] });
+    expect(unplantedSeeds(before, kind)).toEqual(['the cups']);
+    const after = applyLedgerUpdate(before, { threads: [{ id: 'T2', kind: 'missing', text: 'a', status: 'open' }, { id: 'T3', kind: 'missing', text: 'b', status: 'open' }, { id: 'T4', kind: 'missing', text: 'c', status: 'open' }] });
+    expect(kindsOverLimit(before, after, { threadKinds: [kind] })).toEqual([{ kind: 'missing', limit: 3, count: 4 }]);
+    expect(kindsOverLimit(after, after, { threadKinds: [kind] })).toEqual([]);
+  });
+
+  it('at the last beat, asks for what the story still owes', () => {
+    const section = ledgerBeatSection(EMPTY_LEDGER, { threadKinds: [{ kind: 'riddle', meaning: 'r', exactly: 1, seeds: ['the echo riddle'] }] }, true);
+    expect(section).toContain('Plant what the story still owes now (1 more riddle ("the echo riddle")), and open nothing else');
+  });
+
+  it('refuses max with exactly, more named items than allowed, and a kind given twice', () => {
+    const base = { name: 'N', shortDescription: 'S', arcTemplate: { steps: [{ id: 'a', label: 'A' }] }, promptConfig: { roleDefinition: 'R', storyBeatInstructions: 'B' } };
+    const withLedger = (ledger: unknown) => storyTypeAuthoredSchema.safeParse({ ...base, promptConfig: { ...base.promptConfig, ledger } });
+    expect(withLedger({ threadKinds: [{ kind: 'clue', meaning: 'm', max: 2, exactly: 2 }] }).success).toBe(false);
+    expect(withLedger({ threadKinds: [{ kind: 'clue', meaning: 'm', max: 1, seeds: ['a', 'b'] }] }).success).toBe(false);
+    expect(withLedger({ threadKinds: [{ kind: 'clue', meaning: 'm' }, { kind: 'clue', meaning: 'n' }] }).success).toBe(false);
+    expect(withLedger({ threadKinds: [{ kind: 'clue', meaning: 'm', exactly: 2, seeds: ['a'] }] }).success).toBe(true);
   });
 });

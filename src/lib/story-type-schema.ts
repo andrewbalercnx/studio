@@ -31,6 +31,25 @@ export const MUSIC_GENERATION_STATUSES = ['idle', 'pending', 'generating', 'read
 const text = (max: number) => z.string().trim().min(1).max(max);
 const age = z.number().int().min(0).max(18).nullable();
 
+/**
+ * What each ledger field does, in one place: the schema descriptions (which MCP
+ * clients see) and the admin editor's help text both read these.
+ */
+export const LEDGER_HELP = {
+  ledger:
+    'What the story ledger tracks: the threads (clues, riddles, missing things…) the endings must close. Set it for mysteries, hunts and trails, to cap or fix how many of each there are, or to name them.',
+  threadKinds:
+    'The kinds of thread this story keeps track of. Without a ledger the engine uses question, problem and promise, with at most 3 open.',
+  kind: 'A lowercase word or two, e.g. "clue" or "suspect".',
+  meaning: 'What counts as one, as the storyteller and the ledger keeper read it.',
+  max: 'Most threads of this kind in the whole story. A beat that adds more is written again once.',
+  exactly:
+    'This many threads of this kind, no more and no fewer: the storyteller is told how many are still to plant, all of them by the last step. Use instead of max.',
+  seeds:
+    'Named items of this kind the story must use, e.g. the three missing picnic things. The storyteller plants each by name; any beyond the names it invents. At most the max or exactly count.',
+  maxOpen: 'Most threads open at once; at the limit the next beat may open none.',
+} as const;
+
 type Mode = 'strict' | 'strip';
 const obj = <T extends z.ZodRawShape>(mode: Mode, shape: T) => (mode === 'strict' ? z.object(shape).strict() : z.object(shape));
 
@@ -50,26 +69,40 @@ function build(mode: Mode) {
   });
 
   /** What the story ledger tracks (src/server/creation/ledger.ts): threads the ending must close. */
-  const ledger = obj(mode, {
-    threadKinds: z
-      .array(
-        obj(mode, {
-          kind: z.string().trim().regex(/^[a-z][a-z -]{0,29}$/, 'a lowercase word or two').describe('A lowercase word or two, e.g. "clue" or "suspect".'),
-          meaning: text(200).describe('What counts as one, as the storyteller and the ledger keeper read it.'),
-          max: z
-            .number()
-            .int()
-            .min(1)
-            .max(12)
-            .optional()
-            .describe('Most threads of this kind in the whole story. At the limit the storyteller is told to add no more and reuse the ones it has.'),
-        })
-      )
-      .min(1)
-      .max(6)
-      .describe('The kinds of open thread this story keeps track of. Without a ledger the engine uses question, problem and promise, with at most 3 open.'),
-    maxOpen: z.number().int().min(1).max(12).optional().describe('Most threads open at once; at the limit the next beat may open none.'),
+  const threadKindShape = obj(mode, {
+    kind: z.string().trim().regex(/^[a-z][a-z -]{0,29}$/, 'a lowercase word or two').describe(LEDGER_HELP.kind),
+    meaning: text(200).describe(LEDGER_HELP.meaning),
+    max: z.number().int().min(1).max(12).optional().describe(LEDGER_HELP.max),
+    exactly: z.number().int().min(1).max(12).optional().describe(LEDGER_HELP.exactly),
+    seeds: z.array(text(120)).min(1).max(12).optional().describe(LEDGER_HELP.seeds),
   });
+  // Combinations are checked when a writer sends a document; a stored one is read as it is.
+  const threadKind =
+    mode === 'strict'
+      ? threadKindShape.superRefine((k, ctx) => {
+          if (k.max !== undefined && k.exactly !== undefined) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['exactly'], message: 'Give max or exactly, not both' });
+          }
+          const limit = k.exactly ?? k.max;
+          if (k.seeds && limit !== undefined && k.seeds.length > limit) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['seeds'], message: `${k.seeds.length} named, more than the ${limit} allowed` });
+          }
+          if (k.seeds && new Set(k.seeds.map((n) => n.toLowerCase())).size !== k.seeds.length) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['seeds'], message: 'Each named item once' });
+          }
+        })
+      : threadKindShape;
+  const ledgerShape = obj(mode, {
+    threadKinds: z.array(threadKind).min(1).max(6).describe(LEDGER_HELP.threadKinds),
+    maxOpen: z.number().int().min(1).max(12).optional().describe(LEDGER_HELP.maxOpen),
+  });
+  const ledger =
+    mode === 'strict'
+      ? ledgerShape.refine((l) => new Set(l.threadKinds.map((k) => k.kind)).size === l.threadKinds.length, {
+          message: 'Each thread kind once',
+          path: ['threadKinds'],
+        })
+      : ledgerShape;
 
   const promptConfig = obj(mode, {
     roleDefinition: text(4000).describe(
@@ -100,9 +133,7 @@ function build(mode: Mode) {
       .describe(
         'The task for the endings: replaces the default (three different happy endings, a moment of triumph or warmth for the child). The engine adds that every open ledger thread must be closed and that no one new may appear. The child picks one or types their own; the story is then polished as a whole.'
       ),
-    ledger: ledger
-      .optional()
-      .describe('What the story ledger tracks: the threads the endings must close. Set it for mysteries and trails, to cap clues or suspects.'),
+    ledger: ledger.optional().describe(LEDGER_HELP.ledger),
     model: obj(mode, {
       temperature: z.number().min(0).max(2).optional().describe('Beats default 0.7; endings default 0.4.'),
       maxOutputTokens: z.number().int().min(256).max(20000).optional().describe('Beats default 10000; endings 2000. Rarely needed.'),
@@ -195,3 +226,13 @@ export function authoredPartOf(doc: StoryTypeStored & { id?: string }): StoryTyp
   const { id: _id, lastWrittenBy: _w, createdAt: _c, updatedAt: _u, backgroundMusic, ...rest } = doc;
   return { ...rest, ...(backgroundMusic?.prompt ? { backgroundMusic: { prompt: backgroundMusic.prompt } } : {}) };
 }
+
+/** Thread kinds the engine uses when a story type names none (src/server/creation/ledger.ts). */
+export const DEFAULT_LEDGER_CONFIG: StoryLedgerConfig = {
+  threadKinds: [
+    { kind: 'question', meaning: 'a mystery, riddle or question the story has raised' },
+    { kind: 'problem', meaning: 'something that has gone wrong and still needs putting right' },
+    { kind: 'promise', meaning: 'something a character set out, promised or needs to do' },
+  ],
+  maxOpen: 3,
+};

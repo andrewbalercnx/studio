@@ -18,6 +18,31 @@
 
 ### 2026-12-15
 
+#### `#131` - Story ledger: exact counts, named items, enforced limits, and an editor section
+
+**Type**: Feature (story types)
+
+**Summary**: The ledger is where a story type says how many clues, missing things, riddles and the
+like it has. A thread kind can now say `exactly` how many (the storyteller is told how many are still
+to plant, all by the last beat) and name its items (`seeds`, e.g. the three missing picnic things),
+which the storyteller plants by name and the keeper records by name. Limits are no longer only
+advice: a beat that takes a kind past its limit is written again once, naming the overrun. The admin
+editor's Prompts tab has a Story Ledger section, and MCP clients get the same fields with the same
+help text (`LEDGER_HELP`, one source for both); the prompt preview shows them.
+
+**Changes**:
+- `src/lib/story-type-schema.ts`: `exactly`, `seeds`; checks (not both `max` and `exactly`, no more
+  named items than the limit, each named once, each kind once) on writes only; `LEDGER_HELP`;
+  `DEFAULT_LEDGER_CONFIG` moved here from the engine.
+- `src/server/creation/ledger.ts`: `kindLimit`, `unplantedSeeds`, `kindsOverLimit`,
+  `overLimitRetryRule`; beat section shows exact counts, named items and what is still owed; keeper
+  prompt lists named items.
+- `src/server/creation/engines/adventure.ts`: one rewrite of a beat that breaks a limit.
+- `src/components/admin/story-types/ledger-editor.tsx` (new), wired into the prompt config editor.
+- `src/server/mcp/server.ts`: instructions mention the ledger fields and the rewrite.
+- Tests: ledger helpers, schema checks, the engine rewrite and named items, the preview; e2e `admin-story-ledger.spec.ts` (sets an exact count and a named item in the editor, checks it is stored).
+- Docs: SCHEMA, API, SYSTEM_DESIGN.
+
 #### `#130` - MCP: story type guidance for Claude (field descriptions, prompt preview, workflow)
 
 **Type**: Feature (MCP)
