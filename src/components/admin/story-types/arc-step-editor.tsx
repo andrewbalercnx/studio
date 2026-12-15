@@ -6,9 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import type { StoryType, ArcStep } from '@/lib/types';
+import type { ArcStep, StoryTypeDocument } from '@/lib/story-type-schema';
 import { Checkbox } from '@/components/ui/checkbox';
-import { normalizeArcSteps } from './shared';
 
 // Arc Step Editor Component
 export function ArcStepEditor({
@@ -16,19 +15,19 @@ export function ArcStepEditor({
   onSave,
   onDirtyChange
 }: {
-  storyType: StoryType;
+  storyType: StoryTypeDocument;
   onSave: (steps: ArcStep[]) => Promise<void>;
   onDirtyChange?: (isDirty: boolean) => void;
 }) {
-  const rawSteps = storyType.arcTemplate?.steps ?? [];
-  const [steps, setSteps] = useState<ArcStep[]>(normalizeArcSteps(rawSteps));
+  const savedSteps = storyType.arcTemplate.steps;
+  const [steps, setSteps] = useState<ArcStep[]>(savedSteps);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<ArcStep>({ id: '', label: '', guidance: '', suggestsNewCharacter: false });
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [newStep, setNewStep] = useState<ArcStep>({ id: '', label: '', guidance: '', suggestsNewCharacter: false });
   const [saving, setSaving] = useState(false);
 
-  const hasChanges = JSON.stringify(normalizeArcSteps(rawSteps)) !== JSON.stringify(steps);
+  const hasChanges = JSON.stringify(savedSteps) !== JSON.stringify(steps);
 
   // Notify parent of dirty state changes (only when hasChanges actually changes)
   const prevHasChanges = useRef(hasChanges);

@@ -31,9 +31,8 @@ export const EVAL_STORY_TYPES: StoryTypeConfig[] = [
       emotionalTone: 'adventurous',
       storyBeatInstructions: 'Write one short paragraph for this step of the quest, then offer three choices for what happens next.',
       endingInstructions: 'Offer three different, satisfying endings.',
-      model: { name: '', temperature: 0.8 },
+      model: { temperature: 0.8 },
     },
-    levelBandOverrides: {},
   },
   {
     storyTypeId: 'eval-mystery-mission',
@@ -58,9 +57,8 @@ export const EVAL_STORY_TYPES: StoryTypeConfig[] = [
       emotionalTone: 'adventurous',
       storyBeatInstructions: 'Write one paragraph for this step of the mystery, then offer three choices for what the hero does next.',
       endingInstructions: 'Offer three different solutions to the mystery.',
-      model: { name: '', temperature: 0.8 },
+      model: { temperature: 0.8 },
     },
-    levelBandOverrides: {},
   },
 ];
 

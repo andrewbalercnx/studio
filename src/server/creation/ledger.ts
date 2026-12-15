@@ -17,7 +17,7 @@
  * Used by `adventure`; written mode-agnostic so freeplay and guided can adopt it.
  */
 import { z } from 'zod';
-import type { StoryLedgerConfig } from '@/lib/types';
+import type { StoryLedgerConfig } from '@/lib/story-type-schema';
 
 export type LedgerEntry = { name: string; note: string };
 export type LedgerThread = { id: string; kind: string; text: string; status: 'open' | 'resolved'; resolution?: string };
@@ -64,24 +64,6 @@ export const ledgerUpdateSchema = z
   })
   .describe('The story ledger changes in this beat. Empty arrays if nothing changed.');
 export type LedgerUpdate = z.input<typeof ledgerUpdateSchema>;
-
-/** A stored `promptConfig.ledger`, or null when it is missing or unusable. */
-export function ledgerConfigFrom(raw: unknown): StoryLedgerConfig | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const r = raw as Record<string, unknown>;
-  const kinds = Array.isArray(r.threadKinds)
-    ? r.threadKinds
-        .filter((k): k is Record<string, unknown> => !!k && typeof k === 'object' && typeof (k as { kind?: unknown }).kind === 'string')
-        .map((k) => ({
-          kind: String(k.kind).trim(),
-          meaning: typeof k.meaning === 'string' ? k.meaning : '',
-          ...(typeof k.max === 'number' && k.max > 0 ? { max: Math.floor(k.max) } : {}),
-        }))
-        .filter((k) => k.kind)
-    : [];
-  if (kinds.length === 0) return null;
-  return { threadKinds: kinds, ...(typeof r.maxOpen === 'number' && r.maxOpen > 0 ? { maxOpen: Math.floor(r.maxOpen) } : {}) };
-}
 
 export function ledgerOf(modeState: Record<string, unknown>): StoryLedger {
   const raw = modeState.ledger as Partial<StoryLedger> | undefined;

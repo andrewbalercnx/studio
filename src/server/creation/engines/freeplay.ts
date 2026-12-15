@@ -125,7 +125,7 @@ export function createFreeplayEngine(deps: EngineDeps): CreationModeEngine {
         ? `=== STARTING THE STORY ===\nWelcome the child warmly and ask an exciting opening question!`
         : `=== CONVERSATION SO FAR ===\n${history}${instruction}`;
     const prompt = fillTemplate(modePrompt(ctx, 'systemPrompt', DEFAULT_FREEPLAY_PROMPT), {
-      systemMessage: storySystemMessage(ctx, 'story_beat'),
+      systemMessage: storySystemMessage(ctx),
       temperatureGuidance,
       childPreferenceSummary: ctx.preferenceSummary,
       sessionContext,

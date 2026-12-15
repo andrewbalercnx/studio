@@ -5,24 +5,22 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { LoaderCircle, Plus } from 'lucide-react';
 import { DiagnosticsPanel } from '@/components/diagnostics-panel';
 import { useEffect, useState } from 'react';
-import { useFirestore, useAuth } from '@/firebase';
-import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { collection, onSnapshot, query, orderBy, Timestamp } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import type { StoryType, StoryTypePromptConfig, ArcStep } from '@/lib/types';
+import { authoredPartOf, storyTypeStoredSchema, type ArcStep, type StoryTypeAuthored, type StoryTypeDocument, type StoryTypePromptConfig } from '@/lib/story-type-schema';
 import { api } from '@/lib/api';
 import { BackgroundMusicEditor } from '@/components/admin/story-types/background-music-editor';
 import { CreateStoryTypeDialog } from '@/components/admin/story-types/create-story-type-dialog';
-import { sampleStoryTypes } from '@/components/admin/story-types/shared';
 import { StoryTypeCard } from '@/components/admin/story-types/story-type-card';
 
 export default function AdminStoryTypesPage() {
   const { isAuthenticated, isAdmin, isWriter, email, loading: authLoading } = useAdminStatus();
   const firestore = useFirestore();
-  const auth = useAuth();
   const { toast } = useToast();
 
-  const [types, setTypes] = useState<StoryType[]>([]);
+  const [types, setTypes] = useState<StoryTypeDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -39,10 +37,18 @@ export default function AdminStoryTypesPage() {
 
     const unsubscribe = onSnapshot(q,
       (snapshot) => {
-        const typeList = snapshot.docs.map(d => ({ ...d.data(), id: d.id } as StoryType));
+        // Read through the one schema; a document that does not parse is shown as an error, not edited.
+        const typeList: StoryTypeDocument[] = [];
+        const broken: string[] = [];
+        for (const d of snapshot.docs) {
+          const parsed = storyTypeStoredSchema.safeParse(d.data());
+          if (parsed.success) typeList.push({ ...parsed.data, id: d.id });
+          else broken.push(d.id);
+        }
         setTypes(typeList);
+        if (broken.length > 0) setError(`Not in the story type shape: ${broken.join(', ')}`);
         setLoading(false);
-        setError(null);
+        if (typeList.length === snapshot.size) setError(null);
       },
       (err) => {
         console.error("Error fetching story types:", err);
@@ -55,21 +61,26 @@ export default function AdminStoryTypesPage() {
     return () => unsubscribe();
   }, [firestore, isAdmin, isWriter]);
 
-  const handleCreateSampleTypes = async () => {
-    if (!firestore) return;
+  const byId = (id: string) => types.find((t) => t.id === id);
+
+  /** Every edit sends the whole authored document back, guarded by the `updatedAt` it was read at. */
+  const save = async (storyTypeId: string, change: Partial<StoryTypeAuthored>, message: string | null) => {
+    const current = byId(storyTypeId);
+    if (!current) return;
+    const updatedAt = current.updatedAt instanceof Timestamp ? current.updatedAt.toDate().toISOString() : null;
     try {
-        await api.catalog.admin.batch('storyTypes', sampleStoryTypes.map((t) => ({ id: t.id, data: t as unknown as Record<string, unknown> })));
-        toast({ title: 'Success', description: 'Sample story types created.' });
+      await api.catalog.storyTypes.put(storyTypeId, { ...authoredPartOf(current), ...change }, { replace: true, ifUpdatedAt: updatedAt });
+      if (message) toast({ title: 'Saved', description: message });
     } catch (e: any) {
-        console.error("Error creating sample types:", e);
-        toast({ title: 'Error', description: e.message, variant: 'destructive' });
+      console.error('Error saving story type:', e);
+      toast({ title: 'Error', description: e.message, variant: 'destructive' });
+      throw e;
     }
   };
 
-  const handleCreateStoryType = async (storyType: Omit<StoryType, 'createdAt' | 'updatedAt'>) => {
-    if (!firestore) return;
+  const handleCreateStoryType = async (id: string, storyType: StoryTypeAuthored) => {
     try {
-      await api.catalog.admin.set('storyTypes', storyType.id, storyType as unknown as Record<string, unknown>);
+      await api.catalog.storyTypes.put(id, storyType);
       toast({ title: 'Success', description: `Story type "${storyType.name}" created.` });
     } catch (e: any) {
       console.error("Error creating story type:", e);
@@ -78,49 +89,18 @@ export default function AdminStoryTypesPage() {
     }
   };
 
-  const handleUpdateArcSteps = async (storyTypeId: string, steps: ArcStep[]) => {
-    if (!firestore) return;
-    try {
-      await api.catalog.admin.update('storyTypes', storyTypeId, { 'arcTemplate.steps': steps });
-      toast({ title: 'Success', description: 'Arc steps updated.' });
-    } catch (e: any) {
-      console.error("Error updating arc steps:", e);
-      toast({ title: 'Error', description: e.message, variant: 'destructive' });
-    }
-  };
+  const handleUpdateArcSteps = (storyTypeId: string, steps: ArcStep[]) =>
+    save(storyTypeId, { arcTemplate: { steps } }, 'Arc steps updated.').catch(() => undefined);
 
-  const handleUpdatePromptConfig = async (storyTypeId: string, promptConfig: StoryTypePromptConfig) => {
-    if (!firestore) return;
-    try {
-      await api.catalog.admin.update('storyTypes', storyTypeId, { promptConfig });
-      toast({ title: 'Success', description: 'Prompt configuration updated.' });
-    } catch (e: any) {
-      console.error("Error updating prompt config:", e);
-      toast({ title: 'Error', description: e.message, variant: 'destructive' });
-    }
-  };
+  const handleUpdatePromptConfig = (storyTypeId: string, promptConfig: StoryTypePromptConfig) =>
+    save(storyTypeId, { promptConfig }, 'Prompt configuration updated.').catch(() => undefined);
 
-  const handleUpdateSettings = async (storyTypeId: string, updates: Partial<StoryType>) => {
-    if (!firestore) return;
-    try {
-      await api.catalog.admin.update('storyTypes', storyTypeId, updates as Record<string, unknown>);
-      toast({ title: 'Success', description: 'Story type settings updated.' });
-    } catch (e: any) {
-      console.error("Error updating settings:", e);
-      toast({ title: 'Error', description: e.message, variant: 'destructive' });
-    }
-  };
+  const handleUpdateSettings = (storyTypeId: string, updates: Partial<StoryTypeAuthored>) =>
+    save(storyTypeId, updates, 'Story type settings updated.').catch(() => undefined);
 
-  const handleUpdateMusic = async (storyTypeId: string, musicConfig: { prompt: string }) => {
-    if (!firestore) return;
-    try {
-      await api.catalog.admin.update('storyTypes', storyTypeId, { 'backgroundMusic.prompt': musicConfig.prompt });
-      // Note: toast is shown by the BackgroundMusicEditor component
-    } catch (e: any) {
-      console.error("Error updating music config:", e);
-      throw e; // Re-throw so the editor can handle it
-    }
-  };
+  // The music editor shows its own toast and handles the error.
+  const handleUpdateMusic = (storyTypeId: string, musicConfig: { prompt: string }) =>
+    save(storyTypeId, { backgroundMusic: { prompt: musicConfig.prompt } }, null);
 
   const diagnostics = {
     page: 'admin-storyTypes',
@@ -150,20 +130,17 @@ export default function AdminStoryTypesPage() {
     if (!isAdmin && !isWriter) {
       return <p>You are signed in but do not have admin or writer rights.</p>;
     }
-    if (error) {
-        return <p className="text-destructive">{error}</p>;
-    }
     if (types.length === 0) {
-        return (
+        return error ? <p className="text-destructive">{error}</p> : (
             <div className="text-center py-8 border-2 border-dashed rounded-lg">
-                <p className="text-muted-foreground mb-4">No story types found.</p>
-                <Button onClick={handleCreateSampleTypes}>Create sample story types</Button>
+                <p className="text-muted-foreground">No story types yet. Use Create New to write the first one.</p>
             </div>
         )
     }
 
     return (
       <div className="space-y-4">
+        {error && <p className="text-destructive">{error}</p>}
         {types.map((type) => (
           <StoryTypeCard
             key={type.id}
@@ -193,11 +170,6 @@ export default function AdminStoryTypesPage() {
               <Plus className="h-4 w-4 mr-2" />
               Create New
             </Button>
-            {types.length > 0 && (
-              <Button variant="outline" onClick={handleCreateSampleTypes}>
-                Reset to Sample Types
-              </Button>
-            )}
           </div>
         </CardHeader>
         <CardContent>

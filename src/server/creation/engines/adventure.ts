@@ -26,7 +26,7 @@
  */
 import { z } from 'zod';
 import type { MessageData } from 'genkit';
-import type { ArcStep, StoryTypePromptConfig } from '@/lib/types';
+import type { ArcStep, StoryTypePromptConfig } from '@/lib/story-type-schema';
 import { compilePromptConfig } from '../../config/definitions';
 import { ConflictError } from '../../errors';
 import { displayText, formatStoryContext, normalizeText, storyRules, type StoryContext } from '../context';
@@ -36,7 +36,7 @@ import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, ledgerBeatSection, ledgerComp
 import { beatLengthGuidance } from '../reading';
 import { castToken, extractCastIds, toCastTokenPrompt, tokenizeNames } from '../tokens';
 import { introduceFromOption } from './freeplay';
-import { addExistingToCast, ageWords, chosenOption, generate, inputNotExpected, storySystemMessage, turnWords, withPrefix } from './shared';
+import { addExistingToCast, ageWords, chosenOption, generate, inputNotExpected, turnWords, withPrefix } from './shared';
 
 /** Ported from the former src/lib/schemas/story-beat-output.ts. */
 const beatOptionSchema = z.object({
@@ -69,10 +69,6 @@ const endingSchema = z.object({
 
 const compileSchema = z.object({ storyText: z.string().min(50), synopsis: z.string().min(10) });
 
-/** Today's default when a StoryType has no arc steps. */
-const DEFAULT_ARC_STEP: ArcStep = { id: 'introduce_character', label: 'Introduce Character' };
-/** A StoryType without arc steps ends after this many beats (today it never ended on its own). */
-export const STEPLESS_BEATS = 6;
 const CONTEXT_WINDOW = 8;
 
 type WorldState = { presentCastIds: string[]; location: string | null };
@@ -215,27 +211,8 @@ The child typed their own idea for what happens next (the last message) instead 
 const SCENE_SECTION = `=== SCENE ANNOTATION ===
 scene.presentActors must include ALL characters in this scene — explicit, grammatically collapsed ("they both"), and implied ("everyone"). A missing id means a missing character in the illustration. Always include the main child's id.`;
 
-function resolvedConfig(type: StoryTypeConfig): StoryTypePromptConfig | null {
-  return type.promptConfig;
-}
-
 export function buildBeatPrompt(ctx: StoryContext, type: StoryTypeConfig, step: ArcStep, progress: number, world: WorldState | null): string {
-  const config = resolvedConfig(type);
-  if (!config) {
-    // No StoryType prompt config: the shared storyteller message (today's legacy branch, without promptConfigs).
-    return oneTokenForm(
-      ctx,
-      `${storySystemMessage(ctx, 'story_beat')}
-
-=== CURRENT SESSION ===
-Story Type: ${type.name}
-Arc Step: ${step.id} (${step.label})
-${step.guidance ? `Step Guidance: ${step.guidance}` : ''}
-${progressGuidance(progress)}
-
-Child's inspirations: ${ctx.preferenceSummary}`
-    );
-  }
+  const config = type.promptConfig;
   const sections = [
     `=== OBJECTIVE ===\nGenerate the next story beat for "${type.name}".\n${type.shortDescription}`,
     roleSection(config),
@@ -252,21 +229,7 @@ Child's inspirations: ${ctx.preferenceSummary}`
 }
 
 export function buildEndingPrompt(ctx: StoryContext, type: StoryTypeConfig): string {
-  const config = resolvedConfig(type);
-  if (!config) {
-    return oneTokenForm(
-      ctx,
-      `${storySystemMessage(ctx, 'ending')}
-
-=== CURRENT SESSION ===
-Story Type: ${type.name}
-
-Child's inspirations: ${ctx.preferenceSummary}
-
-=== YOUR TASK ===
-Based on the story conversation above, generate three possible endings for the story.`
-    );
-  }
+  const config = type.promptConfig;
   const instructions =
     config.endingInstructions ||
     'Based on the story so far, generate exactly three possible endings. Each ending should: (1) resolve the story with a happy, satisfying conclusion; (2) be 1–2 paragraphs long; (3) give the main child a moment of triumph or warmth. Make the three options meaningfully different so the child has a real choice.';
@@ -286,7 +249,7 @@ Based on the story conversation above, generate three possible endings for the s
 // ---------------------------------------------------------------------------
 
 function ledgerConfig(type: StoryTypeConfig) {
-  return type.promptConfig?.ledger ?? DEFAULT_LEDGER_CONFIG;
+  return type.promptConfig.ledger ?? DEFAULT_LEDGER_CONFIG;
 }
 
 /** Names in the model's ledger notes become cast tokens, as in the story text. */
@@ -321,7 +284,7 @@ function normalizeLedger(ctx: StoryContext, ledger: StoryLedger): StoryLedger {
 }
 
 function arcOf(type: StoryTypeConfig): { steps: ArcStep[]; total: number } {
-  return type.arcSteps.length > 0 ? { steps: type.arcSteps, total: type.arcSteps.length } : { steps: [], total: STEPLESS_BEATS };
+  return { steps: type.arcSteps, total: type.arcSteps.length };
 }
 
 function stripId(raw: string): string {
@@ -350,7 +313,7 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
   ): Promise<Turn> {
     const { steps, total } = arcOf(type);
     const safeIndex = Math.max(0, Math.min(index, total - 1));
-    const step = steps[safeIndex] ?? DEFAULT_ARC_STEP;
+    const step = steps[safeIndex];
     const arcProgress = total > 1 ? safeIndex / (total - 1) : 0;
 
     // History (today: messages subcollection, beat_options excluded): beats as the model, choices as the child.
@@ -381,8 +344,8 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
       flowName: 'adventure.beat',
       ...(useMessages ? { system, messages } : { prompt: system }),
       schema: beatSchema,
-      temperature: type.promptConfig?.model?.temperature ?? 0.7,
-      maxOutputTokens: type.promptConfig?.model?.maxOutputTokens ?? 10000,
+      temperature: type.promptConfig.model.temperature ?? 0.7,
+      maxOutputTokens: type.promptConfig.model.maxOutputTokens ?? 10000,
       fixture: () => ({
         storyContinuation: adventureFixtureContinuation(ctx.hero.castId, safeIndex),
         scene: { presentActors: [ctx.hero.castId], location: 'the whispering wood' },
@@ -460,8 +423,8 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
         system: `${buildEndingPrompt(ctx, type)}\n\n${toCastTokenPrompt(ledgerEndingSection(ledger))}${extraRule ? `\n${toCastTokenPrompt(extraRule)}` : ''}`,
         messages,
         schema: endingSchema,
-        temperature: type.promptConfig?.model?.temperature ?? 0.4,
-        maxOutputTokens: type.promptConfig?.model?.maxOutputTokens ?? 2000,
+        temperature: type.promptConfig.model.temperature ?? 0.4,
+        maxOutputTokens: type.promptConfig.model.maxOutputTokens ?? 2000,
         fixture: () => ({
           endings: [
             { id: 'A', text: `${castToken(ctx.hero.castId)} found where the sparkly path led: to the treasure, shared with everyone.` },
@@ -497,8 +460,8 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
         system: `${buildEndingPrompt(ctx, type)}\n\n${toCastTokenPrompt(ledgerEndingSection(ledgerOf(ctx.modeState)))}\n${OWN_ENDING_RULE}`,
         messages: endingMessages(ctx, words),
         schema: ownEndingSchema,
-        temperature: type.promptConfig?.model?.temperature ?? 0.4,
-        maxOutputTokens: type.promptConfig?.model?.maxOutputTokens ?? 2000,
+        temperature: type.promptConfig.model.temperature ?? 0.4,
+        maxOutputTokens: type.promptConfig.model.maxOutputTokens ?? 2000,
         fixture: () => ({ text: words }),
       });
       return normalizeText(ctx, output.text);

@@ -11,13 +11,15 @@ import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { useEffect, useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import type { StoryType, PromptConfig, StoryOutputType } from '@/lib/types';
+import type { PromptConfig, StoryOutputType } from '@/lib/types';
+import { storyTypeStoredSchema, type StoryTypeDocument } from '@/lib/story-type-schema';
+import { formatAgeRange } from '@/components/admin/story-types/shared';
 import { Badge } from '@/components/ui/badge';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { useToast } from '@/hooks/use-toast';
 
 type GroupedStoryTypes = {
-    [ageRange: string]: StoryType[];
+    [ageRange: string]: StoryTypeDocument[];
 };
 
 export default function AdminStoryDesignerPage() {
@@ -25,7 +27,7 @@ export default function AdminStoryDesignerPage() {
     const firestore = useFirestore();
     const { toast } = useToast();
 
-    const [storyTypes, setStoryTypes] = useState<StoryType[]>([]);
+    const [storyTypes, setStoryTypes] = useState<StoryTypeDocument[]>([]);
     const [promptConfigs, setPromptConfigs] = useState<PromptConfig[]>([]);
     const [outputTypes, setOutputTypes] = useState<StoryOutputType[]>([]);
     const [loading, setLoading] = useState(true);
@@ -44,7 +46,7 @@ export default function AdminStoryDesignerPage() {
             try {
                 const storyTypesQuery = query(collection(firestore, 'storyTypes'), orderBy('name'));
                 unsubscribes.push(onSnapshot(storyTypesQuery, (snap) => {
-                    if (active) setStoryTypes(snap.docs.map(d => d.data() as StoryType));
+                    if (active) setStoryTypes(snap.docs.flatMap((d) => { const parsed = storyTypeStoredSchema.safeParse(d.data()); return parsed.success ? [{ ...parsed.data, id: d.id }] : []; }));
                 }));
 
                 const promptsQuery = query(collection(firestore, 'promptConfigs'), orderBy('phase'));
@@ -76,14 +78,12 @@ export default function AdminStoryDesignerPage() {
     }, [firestore, isAdmin, isWriter]);
     
     const groupedStoryTypes = useMemo(() => {
-        return storyTypes.reduce((acc, type) => {
-            const ageRange = type.ageRange || 'Uncategorized';
-            if (!acc[ageRange]) {
-                acc[ageRange] = [];
-            }
-            acc[ageRange].push(type);
-            return acc;
-        }, {} as GroupedStoryTypes);
+        const groups: GroupedStoryTypes = {};
+        for (const type of storyTypes) {
+            const ageRange = formatAgeRange(type);
+            (groups[ageRange] ??= []).push(type);
+        }
+        return groups;
     }, [storyTypes]);
 
     const diagnostics = {

@@ -1,208 +1,230 @@
 /**
- * Story type authoring for automated callers (`/api/internal/story-types`):
- * the same `storyTypes` documents the admin page edits, written whole from one
- * JSON document instead of 25 form fields. Used by Claude sessions holding
- * `INTERNAL_API_SECRET`, and open to admins.
+ * The one write path for `storyTypes`: the admin page (`/api/admin/story-types/**`),
+ * automated callers holding `INTERNAL_API_SECRET` (`/api/internal/story-types`)
+ * and the music route all write through here.
  *
  * Guards, because these documents are live content children read:
- * - the body is checked against the shape the adventure engine reads
- *   (`story-types.ts`), stricter than the admin page's free-form catalog writes;
+ * - the caller must be a writer or an admin (or the internal secret); checked
+ *   here, so no route can skip it;
+ * - a document is written whole and checked against the authored schema
+ *   (`src/lib/story-type-schema.ts`), the shape the adventure engine reads;
  * - an existing story type is replaced only when the caller says `replace: true`,
  *   and its previous version is kept in `storyTypes/{id}/history` first;
+ * - `ifUpdatedAt` refuses a replace when the document changed since the caller
+ *   read it, so one editor never silently overwrites another;
+ * - server-owned fields (the music track, `createdAt`) survive a replace;
  * - there is no delete: retiring a type is a status change (`draft`).
  */
-import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
-import { BadRequestError, ConflictError, NotFoundError } from '../errors';
-import { STORY_TYPES_COLLECTION, storyTypeFromDocument } from '../creation/story-types';
+import type { StoryTypeSummary } from '@storypic/shared-types';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../errors';
+import { isAdmin, isPrivileged, type VerifiedUser } from '../http/auth';
+import { STORY_TYPES_COLLECTION } from '../creation/story-types';
+import {
+  STORY_TYPE_ID,
+  storyTypeAuthoredSchema,
+  storyTypeStoredSchema,
+  type StoryTypeAuthored,
+  type StoryTypeStored,
+} from '@/lib/story-type-schema';
 
-export const STORY_TYPE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+export { STORY_TYPE_ID };
 
-const text = (max: number) => z.string().trim().min(1).max(max);
-const age = z.number().int().min(0).max(18).nullable();
+/** Who is writing: a signed-in user (must be a writer or admin), or a holder of the internal secret. */
+export type StoryTypeCaller = { kind: 'user'; user: VerifiedUser } | { kind: 'internal-secret' };
 
-const arcStepSchema = z
-  .object({
-    id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
-    label: text(80),
-    guidance: z.string().max(2000).optional(),
-    suggestsNewCharacter: z.boolean().optional(),
-  })
-  .strict();
+/** Recorded as `lastWrittenBy` and `history.replacedBy`. */
+export function authorOf(caller: StoryTypeCaller): string {
+  if (caller.kind === 'internal-secret') return 'internal-secret';
+  return `${isAdmin(caller.user) ? 'admin' : 'writer'}:${caller.user.uid}`;
+}
 
-const promptConfigSchema = z
-  .object({
-    roleDefinition: text(4000),
-    behaviorRules: z.array(text(600)).max(20).default([]),
-    narrativeStyle: z.string().max(600).default(''),
-    thematicElements: z.array(text(120)).max(12).default([]),
-    pacing: z.enum(['slow', 'moderate', 'fast']).default('moderate'),
-    emotionalTone: z.enum(['gentle', 'playful', 'adventurous', 'calm']).default('gentle'),
-    warmupInstructions: z.string().max(4000).optional(),
-    storyBeatInstructions: text(4000),
-    endingInstructions: z.string().max(4000).optional(),
-    /** Thread kinds the story ledger tracks, with limits (src/server/creation/ledger.ts). */
-    ledger: z
-      .object({
-        threadKinds: z
-          .array(
-            z
-              .object({
-                kind: z.string().trim().regex(/^[a-z][a-z -]{0,29}$/, 'a lowercase word or two'),
-                meaning: text(200),
-                max: z.number().int().min(1).max(12).optional(),
-              })
-              .strict()
-          )
-          .min(1)
-          .max(6),
-        maxOpen: z.number().int().min(1).max(12).optional(),
-      })
-      .strict()
-      .optional(),
-    model: z
-      .object({
-        name: z.string().max(120).default(''),
-        temperature: z.number().min(0).max(2).optional(),
-        maxOutputTokens: z.number().int().min(256).max(20000).optional(),
-      })
-      .strict()
-      .default({ name: '' }),
-  })
-  .strict();
+function assertMayWrite(caller: StoryTypeCaller): void {
+  if (caller.kind === 'user' && !isPrivileged(caller.user)) throw new ForbiddenError('Writer access required');
+}
 
-/** A `storyTypes` document as written by this route (the id is in the path). */
-export const storyTypeDocSchema = z
-  .object({
-    name: text(80),
-    shortDescription: text(300),
-    status: z.enum(['live', 'draft']).default('draft'),
-    ageFrom: age.default(null),
-    ageTo: age.default(null),
-    tags: z.array(text(40)).max(12).default([]),
-    arcTemplate: z.object({ steps: z.array(arcStepSchema).min(1).max(12) }).strict(),
-    promptConfig: promptConfigSchema,
-  })
-  .strict()
-  .refine((d) => d.ageFrom === null || d.ageTo === null || d.ageFrom <= d.ageTo, { message: 'ageFrom must not be above ageTo', path: ['ageFrom'] })
-  .refine((d) => new Set(d.arcTemplate.steps.map((s) => s.id)).size === d.arcTemplate.steps.length, { message: 'arc step ids must be unique', path: ['arcTemplate'] });
-export type StoryTypeDoc = z.output<typeof storyTypeDocSchema>;
+export function assertStoryTypeId(id: string): string {
+  if (!STORY_TYPE_ID.test(id)) throw new BadRequestError('Story type ids are lowercase letters, digits, - and _', { code: 'INVALID_ID' });
+  return id;
+}
 
 export const putStoryTypeBodySchema = z
   .object({
     storyType: z.record(z.unknown()),
     /** Required to overwrite an existing story type; its previous version goes to history. */
     replace: z.boolean().default(false),
+    /** The `updatedAt` the caller read (ISO time); a replace is refused when the document has changed since. */
+    ifUpdatedAt: z.string().datetime().optional(),
   })
   .strict();
 
 export const patchStoryTypeBodySchema = z
   .object({
     status: z.enum(['live', 'draft']).optional(),
-    ageFrom: age.optional(),
-    ageTo: age.optional(),
+    ageFrom: z.number().int().min(0).max(18).nullable().optional(),
+    ageTo: z.number().int().min(0).max(18).nullable().optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to change' });
 
-export type StoryTypeSummary = {
-  id: string;
-  name: string;
-  status: 'live' | 'draft';
-  ageFrom: number | null;
-  ageTo: number | null;
-  steps: number;
-  hasPromptConfig: boolean;
-};
+export type { StoryTypeSummary };
 
-function summary(id: string, raw: Record<string, unknown>): StoryTypeSummary {
-  const parsed = storyTypeFromDocument(id, raw);
-  return {
-    id,
-    name: parsed.name,
-    status: parsed.status,
-    ageFrom: parsed.ageFrom,
-    ageTo: parsed.ageTo,
-    steps: parsed.arcSteps.length,
-    hasPromptConfig: parsed.promptConfig !== null,
-  };
+function isoOf(value: unknown): string | null {
+  return value instanceof Timestamp ? value.toDate().toISOString() : null;
 }
 
-/** Accepts an id-less body or one whose `id` matches the path (as the files in docs/ carry it). */
-export function parseStoryTypeDoc(id: string, raw: Record<string, unknown>): StoryTypeDoc {
-  const { id: bodyId, createdAt: _c, updatedAt: _u, ...rest } = raw;
-  if (bodyId !== undefined && bodyId !== id) throw new ConflictError('The body id does not match the path', { code: 'ID_MISMATCH' });
-  const parsed = storyTypeDocSchema.safeParse(rest);
-  if (!parsed.success) throw BadRequestErrorWithIssues(parsed.error.issues);
-  return parsed.data;
-}
-
-function BadRequestErrorWithIssues(issues: z.ZodIssue[] | Array<{ code: string; message: string; path: string[] }>): BadRequestError {
+function invalid(issues: z.ZodIssue[] | Array<{ code: string; message: string; path: string[] }>): BadRequestError {
   return new BadRequestError('Invalid story type', { code: 'INVALID_STORY_TYPE', details: issues });
 }
 
+/** A stored document through the one schema; a document that does not parse is reported, not guessed at. */
+export function parseStoredStoryType(id: string, raw: Record<string, unknown>): StoryTypeStored {
+  const parsed = storyTypeStoredSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ConflictError(`Story type ${id} is not in the expected shape`, { code: 'STORY_TYPE_MALFORMED', details: parsed.error.issues });
+  }
+  return parsed.data;
+}
+
+function summary(id: string, doc: StoryTypeStored): StoryTypeSummary {
+  return {
+    id,
+    name: doc.name,
+    status: doc.status,
+    ageFrom: doc.ageFrom,
+    ageTo: doc.ageTo,
+    steps: doc.arcTemplate.steps.length,
+    hasMusic: typeof doc.backgroundMusic?.audioUrl === 'string' && doc.backgroundMusic.audioUrl.length > 0,
+    lastWrittenBy: doc.lastWrittenBy ?? null,
+    updatedAt: isoOf(doc.updatedAt),
+  };
+}
+
+/** The authored document a writer sends, checked whole. Accepts an `id` that matches the path (as files in docs/ carry it). */
+export function parseAuthoredStoryType(id: string, raw: Record<string, unknown>): StoryTypeAuthored {
+  const { id: bodyId, ...rest } = raw;
+  if (bodyId !== undefined && bodyId !== id) throw new ConflictError('The body id does not match the path', { code: 'ID_MISMATCH' });
+  const parsed = storyTypeAuthoredSchema.safeParse(rest);
+  if (!parsed.success) throw invalid(parsed.error.issues);
+  return parsed.data;
+}
+
+/** Every story type in the expected shape; one that is not is logged and left out (the engine leaves it out too). */
 export async function listStoryTypeSummaries(db: Firestore): Promise<StoryTypeSummary[]> {
   const snapshot = await db.collection(STORY_TYPES_COLLECTION).get();
   return snapshot.docs
-    .map((doc) => summary(doc.id, doc.data()))
+    .flatMap((doc) => {
+      const parsed = storyTypeStoredSchema.safeParse(doc.data());
+      if (!parsed.success) {
+        console.warn(`[story-type-authoring] ${doc.id} is not in the story type shape`);
+        return [];
+      }
+      return [summary(doc.id, parsed.data)];
+    })
     .sort((a, b) => (a.ageFrom ?? 0) - (b.ageFrom ?? 0) || a.name.localeCompare(b.name));
 }
 
-export async function readStoryType(db: Firestore, id: string): Promise<Record<string, unknown> & { id: string }> {
-  const doc = await db.collection(STORY_TYPES_COLLECTION).doc(id).get();
+export async function readStoryType(db: Firestore, id: string): Promise<StoryTypeStored & { id: string }> {
+  const doc = await db.collection(STORY_TYPES_COLLECTION).doc(assertStoryTypeId(id)).get();
   if (!doc.exists) throw new NotFoundError('Story type not found', { code: 'STORY_TYPE_NOT_FOUND' });
-  return { id, ...doc.data() };
+  return { id, ...parseStoredStoryType(id, doc.data() ?? {}) };
+}
+
+/** The server-owned music track of an existing document (everything under `backgroundMusic` but the prompt). */
+function trackOf(existing: Record<string, unknown> | undefined): Record<string, unknown> {
+  const music = existing?.backgroundMusic;
+  if (!music || typeof music !== 'object') return {};
+  const { prompt: _p, ...track } = music as Record<string, unknown>;
+  return track;
 }
 
 export async function putStoryType(
   db: Firestore,
+  caller: StoryTypeCaller,
   id: string,
-  body: z.output<typeof putStoryTypeBodySchema>,
-  author: string
+  body: z.output<typeof putStoryTypeBodySchema>
 ): Promise<{ id: string; created: boolean; summary: StoryTypeSummary }> {
-  const doc = parseStoryTypeDoc(id, body.storyType);
+  assertMayWrite(caller);
+  assertStoryTypeId(id);
+  const doc = parseAuthoredStoryType(id, body.storyType);
+  const author = authorOf(caller);
   const ref = db.collection(STORY_TYPES_COLLECTION).doc(id);
   const created = await db.runTransaction(async (tx) => {
     const existing = await tx.get(ref);
     if (existing.exists && !body.replace) {
       throw new ConflictError('A story type with this id already exists; send replace: true to overwrite it', { code: 'STORY_TYPE_EXISTS' });
     }
+    if (existing.exists && body.ifUpdatedAt && isoOf(existing.get('updatedAt')) !== new Date(body.ifUpdatedAt).toISOString()) {
+      throw new ConflictError('This story type changed since you opened it; reload and apply your change again', { code: 'STORY_TYPE_CHANGED' });
+    }
     if (existing.exists) {
       tx.set(ref.collection('history').doc(), { ...existing.data(), replacedAt: FieldValue.serverTimestamp(), replacedBy: author });
     }
+    const track = trackOf(existing.data());
+    const music = { ...track, ...(doc.backgroundMusic ?? {}) };
+    const { backgroundMusic: _m, ...authored } = doc;
     tx.set(ref, {
-      ...doc,
+      ...authored,
+      ...(Object.keys(music).length > 0 ? { backgroundMusic: music } : {}),
       createdAt: existing.exists ? (existing.get('createdAt') ?? FieldValue.serverTimestamp()) : FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
       lastWrittenBy: author,
     });
     return !existing.exists;
   });
-  return { id, created, summary: summary(id, doc as unknown as Record<string, unknown>) };
+  return { id, created, summary: summary(id, (await readStoryType(db, id))) };
 }
 
 export async function patchStoryType(
   db: Firestore,
+  caller: StoryTypeCaller,
   id: string,
-  body: z.output<typeof patchStoryTypeBodySchema>,
-  author: string
+  body: z.output<typeof patchStoryTypeBodySchema>
 ): Promise<{ id: string; summary: StoryTypeSummary }> {
-  const ref = db.collection(STORY_TYPES_COLLECTION).doc(id);
-  const next = await db.runTransaction(async (tx) => {
+  assertMayWrite(caller);
+  const ref = db.collection(STORY_TYPES_COLLECTION).doc(assertStoryTypeId(id));
+  await db.runTransaction(async (tx) => {
     const existing = await tx.get(ref);
     if (!existing.exists) throw new NotFoundError('Story type not found', { code: 'STORY_TYPE_NOT_FOUND' });
-    const merged = { ...existing.data(), ...body };
-    const from = (merged.ageFrom as number | null | undefined) ?? null;
-    const to = (merged.ageTo as number | null | undefined) ?? null;
-    if (from !== null && to !== null && from > to) throw BadRequestErrorWithIssues([{ code: 'custom', message: 'ageFrom must not be above ageTo', path: ['ageFrom'] }]);
-    if (body.status === 'live') {
-      const parsed = storyTypeFromDocument(id, merged);
-      if (parsed.arcSteps.length === 0 || !parsed.promptConfig) {
-        throw new ConflictError('A story type needs arc steps and a prompt config before it can go live', { code: 'STORY_TYPE_INCOMPLETE' });
-      }
-    }
-    tx.update(ref, { ...body, updatedAt: FieldValue.serverTimestamp(), lastWrittenBy: author });
-    return merged;
+    const checked = storyTypeStoredSchema.safeParse({ ...existing.data(), ...body });
+    if (!checked.success) throw invalid(checked.error.issues);
+    tx.update(ref, { ...body, updatedAt: FieldValue.serverTimestamp(), lastWrittenBy: authorOf(caller) });
   });
-  return { id, summary: summary(id, next) };
+  return { id, summary: summary(id, await readStoryType(db, id)) };
+}
+
+/**
+ * Server-owned: record the music track's progress (`generating`, then `ready`
+ * with the track, or `error`). Used by the music route only; a writer changes
+ * the prompt through `putStoryType`.
+ */
+export async function recordStoryTypeMusic(
+  db: Firestore,
+  id: string,
+  update:
+    | { status: 'generating' }
+    | { status: 'ready'; audioUrl: string; storagePath: string; durationMs: number }
+    | { status: 'error'; message: string }
+): Promise<void> {
+  const ref = db.collection(STORY_TYPES_COLLECTION).doc(assertStoryTypeId(id));
+  const now = FieldValue.serverTimestamp();
+  const fields: Record<string, unknown> =
+    update.status === 'generating'
+      ? {
+          'backgroundMusic.generation.status': 'generating',
+          'backgroundMusic.generation.lastRunAt': now,
+          'backgroundMusic.generation.lastErrorMessage': null,
+        }
+      : update.status === 'ready'
+        ? {
+            'backgroundMusic.audioUrl': update.audioUrl,
+            'backgroundMusic.storagePath': update.storagePath,
+            'backgroundMusic.durationMs': update.durationMs,
+            'backgroundMusic.generation.status': 'ready',
+            'backgroundMusic.generation.lastCompletedAt': now,
+            'backgroundMusic.generation.lastErrorMessage': null,
+          }
+        : { 'backgroundMusic.generation.status': 'error', 'backgroundMusic.generation.lastErrorMessage': update.message };
+  await ref.update({ ...fields, updatedAt: now });
 }

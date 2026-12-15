@@ -5,10 +5,6 @@
   "ageFrom": 5,
   "ageTo": 9,
   "status": "live",
-  "tags": [
-    "pirates",
-    "sea"
-  ],
   "arcTemplate": {
     "steps": [
       {
@@ -80,7 +76,6 @@
       "maxOpen": 3
     },
     "model": {
-      "name": "",
       "temperature": 0.8
     }
   }

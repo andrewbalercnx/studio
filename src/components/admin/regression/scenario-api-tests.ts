@@ -587,8 +587,11 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
           { path: '/api/children/regression-anon/avatar', init: { method: 'POST', body: '{}' }, expect: [401] },
           { path: '/api/admin/children/regression-anon', init: { method: 'PATCH', body: '{}' }, expect: [401] },
           { path: '/api/admin/children?ownerUid=regression-anon', init: { method: 'GET' }, expect: [401] },
-          { path: '/api/admin/catalog/storyTypes/regression-anon', init: { method: 'PATCH', body: '{"data":{}}' }, expect: [401] },
-          { path: '/api/admin/catalog/storyTypes', init: { method: 'POST', body: '{"data":{}}' }, expect: [401] },
+          { path: '/api/admin/catalog/storyPhases/regression-anon', init: { method: 'PATCH', body: '{"data":{}}' }, expect: [401] },
+          { path: '/api/admin/catalog/storyPhases', init: { method: 'POST', body: '{"data":{}}' }, expect: [401] },
+          { path: '/api/admin/story-types/regression-anon', init: { method: 'PUT', body: '{"storyType":{}}' }, expect: [401] },
+          { path: '/api/admin/story-types/regression-anon', init: { method: 'PATCH', body: '{"status":"draft"}' }, expect: [401] },
+          { path: '/api/music/generate', init: { method: 'POST', body: '{"storyTypeId":"regression-anon"}' }, expect: [401] },
           { path: '/api/admin/characters?ownerUid=regression-anon', init: { method: 'GET' }, expect: [401] },
           { path: '/api/admin/stories?ownerUid=regression-anon', init: { method: 'GET' }, expect: [401] },
       ];

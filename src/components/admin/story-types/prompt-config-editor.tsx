@@ -5,9 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import type { StoryType, StoryTypePromptConfig } from '@/lib/types';
+import type { StoryTypeDocument, StoryTypePromptConfig } from '@/lib/story-type-schema';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { defaultPromptConfig } from './shared';
 
 // Prompt Config Editor Component
 export function PromptConfigEditor({
@@ -15,13 +14,11 @@ export function PromptConfigEditor({
   onSave,
   onDirtyChange
 }: {
-  storyType: StoryType;
+  storyType: StoryTypeDocument;
   onSave: (promptConfig: StoryTypePromptConfig) => Promise<void>;
   onDirtyChange?: (isDirty: boolean) => void;
 }) {
-  const [config, setConfig] = useState<StoryTypePromptConfig>(
-    storyType.promptConfig || defaultPromptConfig
-  );
+  const [config, setConfig] = useState<StoryTypePromptConfig>(storyType.promptConfig);
   const [saving, setSaving] = useState(false);
   const [newRule, setNewRule] = useState('');
   const [newTheme, setNewTheme] = useState('');
@@ -204,16 +201,6 @@ export function PromptConfigEditor({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="warmupInstructions">Warmup Instructions (optional)</Label>
-          <Textarea
-            id="warmupInstructions"
-            value={config.warmupInstructions || ''}
-            onChange={(e) => setConfig({ ...config, warmupInstructions: e.target.value })}
-            placeholder="Instructions for the warmup phase..."
-            rows={2}
-          />
-        </div>
-        <div className="space-y-2">
           <Label htmlFor="endingInstructions">Ending Instructions (optional)</Label>
           <Textarea
             id="endingInstructions"
@@ -227,16 +214,9 @@ export function PromptConfigEditor({
 
       {/* Model Settings */}
       <div className="space-y-2">
-        <Label>Model Settings</Label>
-        <div className="grid grid-cols-3 gap-4">
-          <div>
-            <Label htmlFor="modelName" className="text-xs text-muted-foreground">Model</Label>
-            <Input
-              id="modelName"
-              value={config.model.name}
-              onChange={(e) => setConfig({ ...config, model: { ...config.model, name: e.target.value } })}
-            />
-          </div>
+        <Label>Generation Settings</Label>
+        <p className="text-xs text-muted-foreground">The model is chosen by the AI Models settings; a story type sets only these.</p>
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <Label htmlFor="temperature" className="text-xs text-muted-foreground">Temperature</Label>
             <Input

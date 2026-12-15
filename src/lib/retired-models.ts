@@ -2,7 +2,7 @@
  * Gemini models Google has shut down, mapped to their replacements.
  *
  * Model names also come from Firestore (systemConfig/aiModels, config/aiModels,
- * storyGenerators.defaultModel, storyTypes promptConfig), where an old value
+ * storyGenerators.defaultModel), where an old value
  * would keep pointing at a model that returns 404. Every reader passes the
  * name through `currentModelId`.
  *
