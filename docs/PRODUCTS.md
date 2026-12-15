@@ -1,5 +1,10 @@
 # Commercial Catalog — Products, Prices & Entitlements
 
+> **Out of date since purchasing phase 1b (2026-12-14)**: the ledger is now dated lots and the free
+> tier is the active product of kind `free`; see `docs/SYSTEM_DESIGN.md` §"Entitlements" and
+> `docs/SCHEMA.md` `entitlementLedgers`. This file is rewritten in phase 1c
+> (`docs/sprints/purchasing/PLAN.md`).
+
 > **Last Updated**: 2026-06-06 · **Status**: catalog + admin management built (payment-agnostic);
 > entitlement enforcement wired for story + storybook creation. Print-credit enforcement, purchase
 > grants and gifting are deferred (see end). No money moves yet — Stripe is a later sprint.

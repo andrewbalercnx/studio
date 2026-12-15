@@ -39,10 +39,15 @@ Everything customer-facing is behind the flag `purchasing` (off by default).
   Free plan becomes a catalogue product; `FREE_TIER_GRANTS`, `ensureFreeTier`,
   `buildFreeTierLedger`, `freeTierGranted`, the balance maps and `src/lib/entitlements/ledger.server.ts`
   are removed; one migration script converts existing ledgers.
+  Built: lots in `src/server/entitlements/{lots,ledger}.ts`; Books and print orders record the lots
+  they took; `POST /api/entitlements/check` (no callers) removed; `scripts/migrate-ledger-lots.ts`
+  creates the Free plan product if none is active and converts old ledgers (owner runs it after
+  merge, `docs/DEPLOYMENT.md` §14). Until then old ledgers convert on read (`legacy.ts`).
 - **1c. Catalogue.** Product sets; capacity (`child_slots`, `personal_style_slots`), consumable
   (`ai_credit`) and feature components; `MAX_PERSONAL_STYLES_PER_FAMILY` removed; Stripe ids per
   mode and Publish to Stripe; `externalPriceId` removed; the per-family safety cap on AI calls;
-  `docs/PRODUCTS.md` rewritten.
+  `docs/PRODUCTS.md` rewritten; once the 1b script has run, `src/server/entitlements/legacy.ts`,
+  `migrate-lots.ts`, the script and the read-time conversion are removed.
 
 ### Phase 2 – one-time purchases
 ### Phase 3 – plans (Stripe Billing, Customer Portal)

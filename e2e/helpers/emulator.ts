@@ -69,6 +69,8 @@ export const SEED = {
   printLayoutName: 'E2E Square Paperback',
   printCatalogProductId: 'e2e-printed-book',
   printPriceId: 'e2e-printed-book-gbp',
+  /** The free plan every new family starts with (src/server/entitlements/ledger.ts). */
+  freePlanProductId: 'e2e-free-plan',
 } as const;
 
 /** The TEST_MODE wizard (src/server/creation/engines/wizard.ts): four questions, then a story titled "<hero>'s Big Day". */
@@ -86,6 +88,15 @@ export async function seedCatalog(): Promise<void> {
   const now = FieldValue.serverTimestamp();
 
   await Promise.all([
+    // The free plan: without an active product of kind `free`, a new family can make nothing.
+    db.collection('products').doc(SEED.freePlanProductId).set({
+      name: 'E2E Free', kind: 'free', scope: 'family', active: true, sortOrder: 0,
+      grants: [
+        { component: 'story_allowance', quantity: 1, reset: 'lifetime' },
+        { component: 'storybook_allowance', quantity: 2, reset: 'lifetime' },
+      ],
+      [REGRESSION_FIELD]: true, createdAt: now, updatedAt: now,
+    }),
     // GET /api/creation-modes lists the modes that are live and enabledForKids.
     db.collection('storyGenerators').doc(SEED.generatorId).set({
       id: SEED.generatorId,
@@ -320,12 +331,16 @@ export async function seedPrintCatalog(): Promise<void> {
   ]);
 }
 
-/** Give a family print credits (as an admin grant would). */
+/** Give a family print credits as an admin lot (as an admin grant would). */
 export async function grantPrintCredits(ownerUid: string, quantity: number): Promise<void> {
+  const lot = {
+    id: `admin:e2e-${Date.now()}:print_credit`, component: 'print_credit', scope: 'family', childId: null,
+    quantity, spent: 0, source: 'admin', sourceRef: 'e2e', validFrom: new Date(0), validTo: null, endedAt: null,
+  };
   await emulatorFirestore()
     .collection('entitlementLedgers')
     .doc(ownerUid)
-    .set({ family: { print_credit: { granted: quantity, consumed: 0, balance: quantity } } }, { merge: true });
+    .set({ lots: FieldValue.arrayUnion(lot) }, { merge: true });
 }
 
 /** Find a child doc by owner + display name (used after UI-driven creation). */

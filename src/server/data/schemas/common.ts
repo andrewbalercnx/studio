@@ -31,3 +31,6 @@ export const jobSummarySchema = z.object({
   status: jobStatusSchema,
 });
 export type JobSummary = z.infer<typeof jobSummarySchema>;
+
+/** Units one spend took from one entitlement lot, kept so they can be given back to it. */
+export const lotTakeSchema = z.object({ lotId: z.string().min(1), units: z.number().int().positive() });

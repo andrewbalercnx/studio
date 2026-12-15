@@ -19,6 +19,7 @@ import type { BookServiceDeps } from '../service';
 import type { PaginationOutput } from '../pagination';
 import { CONTINUITY_PROMPT_TITLE, type ContinuityOutput } from '../continuity';
 import type { ConfigDefinition } from '../../config/config-service';
+import { seedFreePlan } from '../../testing/free-plan';
 
 export const PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgo=';
 /** A real 1×1 PNG, for the PDF renderer (pdf-lib parses what it embeds). */
@@ -210,6 +211,7 @@ export function completeStory(input: { text: string; castIds?: string[]; title?:
 
 /** A family (p1) with a child, a pet without photos, another family's character, a Form and a Style. */
 export async function seed(db: Firestore): Promise<void> {
+  await seedFreePlan(db);
   await db.collection('stories').doc('s1').set(
     completeStory({
       text: '[[cast:c1]] found [[cast:ch1]] in the garden. [[cast:stranger1234567890]] waved. They had a lovely day.',

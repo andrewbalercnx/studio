@@ -19,6 +19,7 @@ import type { EngineSetDeps } from '../engines';
 import { registerCreationJobs, type FinishDeps } from '../finish';
 import type { CreationServiceDeps } from '../service';
 import { listStoryTypesForAge, loadStoryType } from '../story-types';
+import { ledgerSpent, seedFreePlan } from '../../testing/free-plan';
 
 export const NOW = new Date('2026-10-29T12:00:00Z');
 
@@ -118,6 +119,7 @@ export function createBench(options: { testMode?: boolean } = {}): Bench {
  * Five live modes (adventure not for kids, as seeded today) and two story types.
  */
 export async function seed(db: Firestore): Promise<void> {
+  await seedFreePlan(db);
   await db.collection('children').doc('c1').set({
     ownerUid: 'p1',
     displayName: 'Emma',
@@ -164,11 +166,7 @@ export async function seed(db: Firestore): Promise<void> {
 }
 
 export async function ledgerUsed(db: Firestore, uid = 'p1'): Promise<number> {
-  const snapshot = await db.collection('entitlementLedgers').doc(uid).get();
-  const data = snapshot.data() as { family?: { story_allowance?: { used?: number } }; children?: Record<string, { story_allowance?: { used?: number } }> } | undefined;
-  const family = data?.family?.story_allowance?.used ?? 0;
-  const children = Object.values(data?.children ?? {}).reduce((sum, c) => sum + (c.story_allowance?.used ?? 0), 0);
-  return family + children;
+  return ledgerSpent(db, uid, 'story_allowance');
 }
 
 let keyCounter = 0;

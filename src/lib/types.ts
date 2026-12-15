@@ -2412,90 +2412,47 @@ export type Price = {
 export type CatalogEntry = Product & { prices: Price[] };
 
 // ============================================================
-// Entitlement Ledger (runtime balances) — Stream D
-// Per-family / per-child balances that product grants top up and that
-// story/storybook/print creation consume. Server-authoritative: clients
-// may read their own ledger but only the server (admin SDK) may write it.
-// Pure granting/checking logic lives in src/lib/entitlements/**. See docs/PRODUCTS.md.
+// Entitlement Ledger (runtime) — dated lots (docs/sprints/purchasing/PLAN.md, phase 1b)
+// One document per family, keyed by the parent's uid, written only by the server.
+// Pure lot logic: src/server/entitlements/lots.ts; reads and writes: src/server/entitlements/ledger.ts.
 // ============================================================
 
-/** Where a grant came from, for auditing and (later) refund/expiry handling. */
-export type GrantSource = 'free_tier' | 'purchase' | 'gift' | 'manual';
+/** Where a lot came from. */
+export type LotSource = 'free' | 'admin' | 'plan' | 'purchase' | 'gift';
 
 /**
- * A consumable balance (e.g. print_credit). Decrements on use; topped up by grants.
- * `granted` and `consumed` are cumulative lifetime counters; `balance = granted - consumed`
- * is the redeemable amount and is stored explicitly for cheap reads and rule checks.
+ * A quantity of one component, from one source, for the family or one child, valid from
+ * `validFrom` until `validTo` (null: for good) unless ended early (`endedAt`, e.g. a refund).
+ * Remaining = quantity - spent.
  */
-export type ConsumableBalance = {
-  granted: number; // cumulative units ever granted
-  consumed: number; // cumulative units ever consumed
-  balance: number; // granted - consumed; never negative
+export type EntitlementLot = {
+  id: string;
+  component: EntitlementComponentKey;
+  scope: EntitlementScope;
+  childId: string | null;
+  quantity: number;
+  spent: number;
+  source: LotSource;
+  /** The product, admin grant, purchase or subscription the lot came from. */
+  sourceRef: string | null;
+  validFrom: Date;
+  validTo: Date | null;
+  endedAt: Date | null;
 };
 
-/**
- * A quota balance (e.g. story_allowance, storybook_allowance). `allowance` is the cap for
- * the current window; `used` is consumption within that window. `reset` records how the
- * allowance behaves over time and (for per_period) when the current window began so the
- * server can roll it over. `remaining = max(0, allowance - used)`.
- */
-export type QuotaBalance = {
-  allowance: number; // cap for the current window
-  used: number; // consumed within the current window
-  reset: GrantReset; // one_time | per_period | lifetime
-  periodStart?: any; // window start (Firestore Timestamp); set for per_period quotas
-};
-
-/**
- * The set of balances held for a single scope (a family pool, or one child's own allowance).
- * Component keys map to either a consumable or quota balance depending on the component's meter.
- */
-export type EntitlementBalances = {
-  print_credit?: ConsumableBalance;
-  story_allowance?: QuotaBalance;
-  storybook_allowance?: QuotaBalance;
-};
-
-/**
- * A family's entitlement ledger document. Keyed by parentUid. Holds the family-pool balances
- * plus an optional per-child map for child-scoped allowances. Scope resolution at consume time
- * draws from a child's own balances first, then the family pool. See docs/PRODUCTS.md.
- */
+/** A family's entitlement ledger (`entitlementLedgers/{parentUid}`). */
 export type EntitlementLedger = {
-  parentUid: string; // document id = parentUid
-  family: EntitlementBalances; // family-pool balances (scope: 'family')
-  children?: Record<string, EntitlementBalances>; // childId -> that child's own balances (scope: 'child')
-  freeTierGranted?: boolean; // guards one-time free-tier seeding (idempotency)
-  createdAt?: any;
-  updatedAt?: any;
-};
-
-/** Identifies which balances to consult/charge. childId optional (omit => family pool only). */
-export type LedgerScope = {
   parentUid: string;
-  childId?: string;
+  lots: EntitlementLot[];
 };
 
 /**
  * A read-only, client-facing roll-up of how much a family (optionally for one child) has left to
- * create. `remaining` is the total spendable across the child pool + family pool (see
- * remainingForScope). Surfaced by GET /api/entitlements/summary for "X stories left" UI.
+ * create: the child's own live lots plus the family's. Surfaced by GET /api/entitlements/summary.
  */
 export type EntitlementSummary = {
   story: { remaining: number };
   storybook: { remaining: number };
-};
-
-/** Result of a canConsume/consume check: whether it is allowed and the remaining amount after. */
-export type EntitlementCheck = {
-  allowed: boolean;
-  /** Remaining units in the relevant scope. For a passed canConsume this is current remaining;
-   *  after a successful consume it is the post-decrement remaining. */
-  remaining: number;
-  /** Which scope satisfied the request ('child' or 'family'), when allowed. */
-  source?: EntitlementScope;
-  /** Human-readable reason when denied. */
-  reason?: string;
 };
 
 // ============================================================================

@@ -14,7 +14,7 @@ import type { Manuscript } from '../data/schemas/manuscript';
 import { BadRequestError, ConflictError, NotFoundError, PaymentRequiredError } from '../errors';
 import { assertOwner, isPrivileged, loadOwned, type VerifiedUser } from '../http';
 import type { JobRunner, JobSpec } from '../jobs';
-import { chargeBookAllowance, readLedgerIn } from './allowance';
+import { chargeIn, readLedgerIn } from '../entitlements/ledger';
 import { ART_PAGE_KINDS, illustrateSpec, paginateSpec, preparePrintSpec, prepareCastSpec, rollupArt, statusFromArt } from './jobs';
 import { isFinished, loadStorySource, type StorySource } from './story-source';
 import { DEFAULT_TTS_VOICE } from '@/lib/tts-config';
@@ -302,8 +302,9 @@ export async function createBook(deps: BookServiceDeps, user: VerifiedUser, body
       }
       plan = { manuscriptId, status: manuscript.status, created: false, specs: [], write: async () => undefined };
     }
-    const ledger = await readLedgerIn(tx, db, story.ownerUid);
-    const charge = chargeBookAllowance(tx, ledger, story.ownerUid, story.childId, now());
+    const chargedAt = now();
+    const ledger = await readLedgerIn(tx, db, story.ownerUid, chargedAt);
+    const charge = chargeIn(tx, ledger, 'storybook_allowance', story.childId, chargedAt);
     if (!charge.allowed) {
       throw new PaymentRequiredError("You've used all your books. Ask a grown-up to add more to keep creating!", {
         code: 'ENTITLEMENT_LIMIT',
@@ -330,7 +331,7 @@ export async function createBook(deps: BookServiceDeps, user: VerifiedUser, body
         // Art: the front cover, every story page and the back cover (the title and end pages are typeset).
         art: { total: shape.length + 2, done: 0, failed: 0 },
         // Where the unit came from, so it can be given back if the words cannot be written.
-        allowance: { source: charge.source, refunded: false },
+        allowance: { lots: charge.taken, refunded: false },
       },
       { id: bookId }
     );

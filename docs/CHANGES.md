@@ -18,6 +18,30 @@
 
 ### 2026-12-14
 
+#### `#122` - Entitlements as dated lots; the free plan is a catalogue product
+
+**Type**: Refactor (entitlements, purchasing phase 1b)
+
+**Summary**: `entitlementLedgers` holds dated lots (component, source, scope, quantity, spent, valid
+from/to) instead of one balance per pool, so plan renewals, top-ups and admin grants can be live
+together with their own expiry. Spends record the lots they took (`books.allowance.lots`,
+`printOrders.payment.credits.lots`) and give-backs return units to them. The free tier is the active
+product of kind `free` (Admin → Products), not a code constant; the admin route refuses a second one.
+
+**Removed**: `src/lib/entitlements/{check,grant,ledger.server}.ts` and tests, `src/server/books/allowance.ts`,
+`POST /api/entitlements/check`, `FREE_TIER_GRANTS`, `freeTierGranted` and the `family`/`children`
+balance maps (converted on read by `src/server/entitlements/legacy.ts` and by
+`scripts/migrate-ledger-lots.ts`; both go in phase 1c).
+
+**Created**: `src/server/entitlements/{lots,ledger,legacy,migrate-lots}.ts`, `scripts/migrate-ledger-lots.ts`,
+`src/server/testing/free-plan.ts`, tests `lots.test.ts`, `ledger.test.ts`.
+
+**Modified**: story finish, Book creation and Manuscript failure, order pay-with-credits and cancel,
+book/order schemas, admin allowances (rows list live lots), `/api/entitlements/summary`, admin products
+route and page, e2e seed, docs (SCHEMA, API, SYSTEM_DESIGN, DEPLOYMENT §14, PLAN; PRODUCTS marked out of date).
+
+**Owner step**: create the Free product, then run the migration script (`docs/DEPLOYMENT.md` §14).
+
 #### `#121` - AI Costs: starting prices for every default model
 
 **Type**: Improvement (admin tools, purchasing phase 1a)
