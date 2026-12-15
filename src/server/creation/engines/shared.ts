@@ -178,15 +178,15 @@ Avoid introducing new characters near the end of a story or when existing charac
 
 When introducing a NEW character (one NOT already in the lists above), you MUST provide:
 1. **introducesCharacter**: Set to true
-2. **newCharacterName**: A proper name for the character (e.g., "Nutsy", "Captain Sparkle", "Grandma Rose")
+2. **newCharacterName**: One of the names in the story rules above (or the name the child gave)
 3. **newCharacterLabel**: A descriptive phrase with personality traits (e.g., "a friendly squirrel who loves acorns", "a brave pirate captain", "a kind elderly neighbor")
 4. **newCharacterType**: One of: Family, Friend, Pet, Toy, or Other
 
 IMPORTANT: The name and label are DIFFERENT:
-- Name = What to call them (e.g., "Nutsy")
+- Name = What to call them
 - Label = Who they are (e.g., "a friendly squirrel who loves acorns")
 - WRONG: Using the same text for both, resulting in "the gnome, Gnome"
-- RIGHT: Name="Bramble", Label="a wise old gnome who lives in the garden"
+- RIGHT: a name from the story rules, Label="a wise old gnome who lives in the garden"
 
 Character ideas that work well in children's stories:
 • Talking animals with distinct personalities

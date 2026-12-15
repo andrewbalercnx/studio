@@ -53,7 +53,7 @@ const optionSchema = z.object({
   id: z.string().describe("A single uppercase letter, e.g., 'A', 'B', 'C', 'D'."),
   text: z.string().describe('A short, child-friendly choice.'),
   introducesCharacter: z.boolean().optional().describe('Set to true if this option introduces a new character.'),
-  newCharacterName: z.string().optional().describe("If introducesCharacter is true, the character's proper name."),
+  newCharacterName: z.string().optional().describe('If introducesCharacter is true, one of the names in the story rules (or the name the child gave).'),
   newCharacterLabel: z.string().optional().describe('If introducesCharacter is true, a descriptive phrase.'),
   newCharacterType: z.string().optional().describe('If introducesCharacter is true, one of: Family, Friend, Pet, Toy, Other.'),
 });

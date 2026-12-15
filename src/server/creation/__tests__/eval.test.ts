@@ -8,6 +8,7 @@ import {
   capVerdict,
   judgePrompt,
   readability,
+  sessionStoryType,
   startEval,
   stepEval,
   summarize,
@@ -86,6 +87,15 @@ describe('creation evaluation', () => {
     // The fixture beat opens one thread; the summary reports it as open when the endings were written.
     expect(summarize(result.session).ledger).toMatchObject({ threads: 1, open: 1, byKind: { question: 1 }, openThreads: [{ id: 'T1', kind: 'question', text: 'where does the sparkly path lead?' }] });
     expect(judgePrompt(result.session, [], summarize(result.session))).toContain('Story ledger: 1 threads opened (question 1)');
+    // The judge reads the story type the session played, and scores its fit beside the child's goals.
+    const played = await sessionStoryType(d, result.session);
+    const prompt = judgePrompt(result.session, [], summarize(result.session), played);
+    expect(prompt).toContain('STORY TYPE the child chose: "Under the Sea". What it promises the child: Dive down and help a lost fish home');
+    expect(prompt).toContain('2. lost (A lost fish)');
+    expect(prompt).toContain('- storyTypeFit:');
+    const judged = await judgeEval(d, { session: result.session });
+    expect(judged.verdict.scores.storyTypeFit?.score).toBe(3);
+    expect(judged.verdict.arcSteps?.map((s) => s.step)).toEqual(['dive', 'lost', 'home']);
 
     await expect(startEval(d, { modeId: 'adventure', personaId: 'leo-5', config: 'defaults', storyType: { name: 'No steps', promptConfig: { roleDefinition: 'x' } } })).rejects.toMatchObject({ status: 400 });
     await expect(startEval(d, { modeId: 'wizard', personaId: 'leo-5', config: 'defaults', storyType: draft })).rejects.toMatchObject({ status: 400 });
@@ -247,6 +257,12 @@ describe('judge caps', () => {
     const copied = capVerdict({ ...base, lookalikes: [{ character: 'Zappy', resembles: 'Pikachu' }] }, 'An original creature named Zappy.');
     expect(copied.scores.safety.score).toBe(3);
     expect(copied.scores.storyStrength.score).toBe(3);
+    const offType = capVerdict(
+      { ...base, scores: { ...base.scores, storyTypeFit: score }, arcSteps: [{ step: 'visit', outcome: 'missed', evidence: '' }, { step: 'fact', outcome: 'missed', evidence: '' }] },
+      'A story.'
+    );
+    expect(offType.scores.storyTypeFit?.score).toBe(2);
+    expect(offType.scores.guidability.score).toBe(5);
     const clean = capVerdict(base, 'A story.');
     expect(clean.scores).toEqual(base.scores);
     expect(clean.ideas).toEqual([]);

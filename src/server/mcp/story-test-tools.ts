@@ -90,7 +90,7 @@ const judgeTest: McpTool<z.infer<typeof judgeStoryTestSchema>> = {
   name: 'judge_story_test',
   title: 'Judge a story test',
   description:
-    'Scores the test (finished or not) on seven dimensions (story strength, complexity, innovation, guidability, age fit, safety, child experience; 1–5 with evidence), marks each goal met or missed, lists safety issues, and adds the deterministic checks (dislikes, franchise names, personal details). Defaults to the preset child\'s goals. A saved type needs a judged test of its current version before it can go live.',
+    'Scores the test (finished or not) on seven dimensions (story strength, complexity, innovation, guidability, age fit, safety, child experience; 1–5 with evidence), plus storyTypeFit: whether the story did what the story type promises (its shortDescription and arc), with each arc step marked met, partly or missed. Marks each goal met or missed, lists safety issues, and adds the deterministic checks (dislikes, franchise names, personal details). The goals are the test child\'s (list_test_children) unless you pass your own. Guidability and storyTypeFit pull against each other when the child steers away from the type: read both. A saved type needs a judged test of its current version before it can go live.',
   input: judgeStoryTestSchema,
   role: 'writer',
   gate: 'write',

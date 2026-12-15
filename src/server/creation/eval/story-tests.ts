@@ -66,7 +66,11 @@ export const answerStoryTestSchema = z.object({ testId: z.string().min(1).max(64
 export const judgeStoryTestSchema = z
   .object({
     testId: z.string().min(1).max(64),
-    goals: z.array(z.string().min(1).max(300)).max(12).optional(),
+    goals: z
+      .array(z.string().min(1).max(300))
+      .max(12)
+      .optional()
+      .describe("What a good story does for this child; replaces the test child's own goals. The story type's purpose is judged separately (storyTypeFit)."),
     /** Judge model; one other than the story's gives a less lenient reading. */
     model: modelName.optional(),
   })
