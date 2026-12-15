@@ -76,7 +76,7 @@ const optionSchema = z.object({
   text: z.string().describe('A short, child-friendly choice.'),
   isMoreOption: z.boolean().describe("True only for the 'Tell me more' option."),
   introducesCharacter: z.boolean().describe('True if this option introduces a new character.'),
-  newCharacterName: z.string().describe("If introducesCharacter, a proper name like 'Nutsy'. Otherwise empty string."),
+  newCharacterName: z.string().describe('If introducesCharacter, one of the names in the story rules (or the name the child gave). Otherwise empty string.'),
   newCharacterLabel: z.string().describe('If introducesCharacter, a descriptive phrase. Otherwise empty string. Must be DIFFERENT from newCharacterName.'),
   newCharacterType: z.string().describe('If introducesCharacter: Family, Friend, Pet, Toy, or Other. Otherwise empty string.'),
   existingCharacterId: z.string().describe('If referencing an existing character, their id. Otherwise empty string.'),

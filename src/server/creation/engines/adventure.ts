@@ -43,7 +43,7 @@ const beatOptionSchema = z.object({
   id: z.string().describe("A single uppercase letter: 'A', 'B', or 'C'"),
   text: z.string().describe('A short, child-friendly choice for what happens next'),
   introducesCharacter: z.boolean().optional().describe('Set to true if this option introduces a new character'),
-  newCharacterName: z.string().optional().describe("The character's proper name (e.g., 'Nutsy', 'Captain Sparkle')"),
+  newCharacterName: z.string().optional().describe("The character's name: one of the names in the story rules, or the name the child gave."),
   newCharacterLabel: z.string().optional().describe("A descriptive phrase (e.g., 'a friendly squirrel who loves acorns')"),
   newCharacterType: z.enum(['Family', 'Friend', 'Pet', 'Toy', 'Other']).optional().describe('The type of character being introduced'),
   existingCharacterId: z.string().optional().describe('If referencing an existing character, their id'),
@@ -156,7 +156,7 @@ This story beat is an excellent opportunity to introduce a NEW character!
   - A magical creature or talking animal
   - A wise mentor figure
 • When introducing a character, provide:
-  - newCharacterName: A proper name (e.g., "Bramble", "Captain Whiskers", "Luna")
+  - newCharacterName: one of the names in the story rules (or the name the child gave)
   - newCharacterLabel: A descriptive phrase about who they are (e.g., "a wise old owl who knows all the forest secrets")
   - newCharacterType: Family, Friend, Pet, Toy, or Other (schema-validated — use exactly one of these)
 • The name and label must be DIFFERENT - the name is what to call them, the label describes who they are`;

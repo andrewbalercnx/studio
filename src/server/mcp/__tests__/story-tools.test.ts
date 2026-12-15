@@ -145,7 +145,7 @@ describe('story type tools', () => {
 
     const tests = await call('list_story_tests', { id: 'under-sea' });
     expect(tests.tests[0]).toMatchObject({ testId, judged: true, child: 'Leo (5)', draft: false });
-    expect(Object.keys(tests.tests[0].scores)).toHaveLength(7);
+    expect(Object.keys(tests.tests[0].scores)).toHaveLength(8); // seven dimensions and storyTypeFit
 
     const live = await confirmed('set_story_type_status', { id: 'under-sea', status: 'live' });
     expect(live).toMatchObject({ isError: false, summary: { status: 'live' } });
