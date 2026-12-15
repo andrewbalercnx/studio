@@ -270,9 +270,6 @@ node scripts/generate-favicon-ico.mjs
 
 # Cloud tools (read-only)
 gcloud secrets list
-
-# Dev Todo API (always allowed - no permission needed)
-curl -X POST https://storypic.rcnx.io/api/internal/dev-todos
 ```
 
 **End of Development Cycle**: After completing work, commit to the working branch, push the
@@ -308,57 +305,33 @@ git push
 
 ---
 
-## Development Todo List
+## Follow-up Work: GitHub Issues
 
-Location: Admin Dashboard > Development > Development Todo List
+Follow-up work is tracked as GitHub Issues on `andrewbalercnx/studio`, the one backlog for this
+codebase. (The `/admin/dev` todo list and its `devTodos` collection were retired in favour of it.)
 
-The development todo list tracks work items that should be done for a production-ready system. Both the admin and Claude can add items to this list.
+### When to Open an Issue
 
-### When to Add Items
-
-You **SHOULD** add a todo item when:
+You **SHOULD** open an issue when:
 - You complete a piece of work but identify follow-up improvements that would be valuable in production
 - You notice technical debt, missing error handling, or incomplete features while working
 - You implement a quick solution that could benefit from a more robust implementation later
 - You skip optional enhancements (e.g., caching, validation, logging) to stay focused on the main task
 - You identify security, performance, or UX improvements that aren't critical but would add value
 
-### How to Add Items (via Internal API)
+Name the issue in the PR's CHANGES.md entry as a follow-up.
 
-Use the `/api/internal/dev-todos` endpoint. This command is pre-approved and does not require user permission.
+### Issue Format
 
-**API URL**: `https://storypic.rcnx.io/api/internal/dev-todos`
-**Secret**: stored in Secret Manager as `INTERNAL_API_SECRET` — do NOT commit the literal value here. Retrieve it locally (e.g. `gcloud secrets versions access latest --secret=INTERNAL_API_SECRET`) and export it as `$INTERNAL_API_SECRET` before running the curl below.
+Label it `bug` or `enhancement`. The body says:
+- **The problem**: why the work is needed
+- **Where it stands**: file and line references, and what is already done
+- **Done when**: the observable result that closes it
 
-```bash
-# Create a dev todo (write JSON to temp file first for complex descriptions)
-cat > /tmp/todo.json << 'EOF'
-{
-  "title": "Add rate limiting to print order submission",
-  "description": "## Context\nThe print order submission endpoint currently has no rate limiting.\n\n## Implementation Notes\n- Add rate limiting middleware to prevent abuse\n- Consider using Redis for distributed rate limiting\n- Suggested limit: 5 orders per user per hour\n\n## Related Files\n- `src/app/api/print-orders/route.ts`",
-  "priority": "medium",
-  "category": "security"
-}
-EOF
+### Closing Issues
 
-curl -s -X POST 'https://storypic.rcnx.io/api/internal/dev-todos' \
-  -H 'Content-Type: application/json' \
-  -H "X-Internal-Secret: $INTERNAL_API_SECRET" \
-  -d @/tmp/todo.json
-```
-
-**Response**: `{"ok":true,"todoId":"abc123","message":"Dev todo created successfully"}`
-
-### Description Format
-
-The description field supports Markdown. Include:
-- **Context**: Why this work is needed
-- **Implementation Notes**: Guidance for future implementation
-- **Related Files**: File paths that will need to be modified
-
-### Marking Items Complete
-
-When you complete a todo item, inform the admin so they can mark it as completed in the admin UI.
+A PR that finishes an issue says `Fixes #<n>` in its description, so the issue closes when the PR
+merges. Close an issue that turns out to be obsolete with a comment saying why.
 
 ---
 
@@ -366,6 +339,7 @@ When you complete a todo item, inform the admin so they can mark it as completed
 
 | Date | Changes |
 |------|---------|
+| 2026-12-15 | Retired the Development Todo List; follow-up work is tracked as GitHub Issues |
 | 2026-11-02 | Added "Counts Link to Their Lists" UI principle |
 | 2026-10-28 | Replaced push-to-main with branch + PR workflow; CHANGES.md entries keyed by PR number; added rebuild plan reference |
 | 2026-01-19 | Added dev todo API secret and URL to CLAUDE.md, added curl command to allowed commands |

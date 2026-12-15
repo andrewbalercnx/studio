@@ -4,7 +4,7 @@
  *
  *   probe-results/findings.json — machine-readable run record; every finding
  *     is a codable fix-record (title/severity/surface/repro/suggested fix)
- *     whose shape maps onto a dev-todo. Findings are diffed against the
+ *     that can be filed as a GitHub issue. Findings are diffed against the
  *     committed e2e/probe/baseline-findings.json: `new` findings are the
  *     regressions; `known` ones are accepted/already-tracked friction.
  *
