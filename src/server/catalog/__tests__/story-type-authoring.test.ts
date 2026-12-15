@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { FakeFirestore } from '../../testing/fake-firestore';
 import { listStoryTypesForAge, loadStoryType } from '../../creation/story-types';
 import { listStoryTypeSummaries, patchStoryType, putStoryType, readStoryType, recordStoryTypeMusic, type StoryTypeCaller } from '../story-type-authoring';
-import { assertSecretOrAdmin } from '../../http/secret-or-admin';
 import type { VerifiedUser } from '../../http/auth';
 
 const DIR = join(process.cwd(), 'docs/testing/creation-eval/2026-12-10-sprint5/story-types');
@@ -15,7 +14,7 @@ const user = (uid: string, claims: Record<string, unknown> = {}): StoryTypeCalle
   kind: 'user',
   user: { uid, email: `${uid}@test.local`, claims: { uid, ...claims } } as unknown as VerifiedUser,
 });
-const secret: StoryTypeCaller = { kind: 'internal-secret' };
+const mcpWriter: StoryTypeCaller = { kind: 'mcp', uid: 'w2', isAdmin: false, isWriter: true };
 const admin = user('u1', { isAdmin: true });
 const writer = user('w1', { isWriter: true });
 const parent = user('p1');
@@ -28,7 +27,7 @@ describe('story type authoring (one write path for storyTypes)', () => {
   it.each(files)('%s passes the check and is read back by the adventure engine', async (file) => {
     const d = db();
     const doc = load(file);
-    const result = await putStoryType(d, secret, doc.id, { storyType: doc, replace: false });
+    const result = await putStoryType(d, mcpWriter, doc.id, { storyType: doc, replace: false });
     expect(result.created).toBe(true);
     const engine = await loadStoryType(d, doc.id);
     expect(engine?.arcSteps.length).toBeGreaterThan(0);
@@ -43,8 +42,8 @@ describe('story type authoring (one write path for storyTypes)', () => {
   it('refuses to overwrite without replace, and keeps the previous version when replacing', async () => {
     const d = db();
     const doc = load('draft-pirate-map.json');
-    await putStoryType(d, secret, doc.id, { storyType: { ...doc, status: 'draft' }, replace: false });
-    await expect(putStoryType(d, secret, doc.id, { storyType: doc, replace: false })).rejects.toMatchObject({ status: 409, code: 'STORY_TYPE_EXISTS' });
+    await putStoryType(d, mcpWriter, doc.id, { storyType: { ...doc, status: 'draft' }, replace: false });
+    await expect(putStoryType(d, mcpWriter, doc.id, { storyType: doc, replace: false })).rejects.toMatchObject({ status: 409, code: 'STORY_TYPE_EXISTS' });
     const replaced = await putStoryType(d, admin, doc.id, { storyType: { ...doc, name: 'The Pirate Map II' }, replace: true });
     expect(replaced.created).toBe(false);
     expect((await readStoryType(d, doc.id)).name).toBe('The Pirate Map II');
@@ -119,13 +118,5 @@ describe('story type authoring (one write path for storyTypes)', () => {
     const engine = await loadStoryType(d, doc.id);
     expect(engine?.promptConfig.model).toEqual({ temperature: 0.8 });
     expect(Object.keys((await readStoryType(d, doc.id)) as object)).not.toContain('tags');
-  });
-
-  it('lets in the internal secret or an admin, and nobody else', async () => {
-    const env = { INTERNAL_API_SECRET: 's3cret-value-for-tests' };
-    const req = (headers: Record<string, string>) => new Request('https://x.test/api/internal/story-types', { headers });
-    await expect(assertSecretOrAdmin(req({ 'X-Internal-Secret': 's3cret-value-for-tests' }), env)).resolves.toEqual({ kind: 'secret' });
-    await expect(assertSecretOrAdmin(req({ 'X-Internal-Secret': 'wrong' }), env)).rejects.toMatchObject({ status: 401 });
-    await expect(assertSecretOrAdmin(req({}), env)).rejects.toMatchObject({ status: 401 });
   });
 });

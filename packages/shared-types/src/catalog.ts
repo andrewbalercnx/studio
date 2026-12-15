@@ -224,7 +224,7 @@ export type StoryTypeSummary = {
   steps: number;
   /** A background track has been generated. */
   hasMusic: boolean;
-  /** `admin:{uid}`, `writer:{uid}` or `internal-secret`. */
+  /** `admin:{uid}` or `writer:{uid}` (`internal-secret` on documents last written by the removed secret route). */
   lastWrittenBy: string | null;
   /** ISO time. */
   updatedAt: string | null;

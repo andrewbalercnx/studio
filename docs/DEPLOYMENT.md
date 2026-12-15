@@ -564,7 +564,7 @@ the issuer and resource URL, so it must be the public origin clients use.
 Turn on TTL for the short-lived MCP records and the audit log, once per project:
 
 ```bash
-for c in mcpTokens mcpAuthCodes mcpConfirms adminActions; do
+for c in mcpTokens mcpAuthCodes mcpConfirms adminActions storyTests; do
   gcloud firestore fields ttls update expireAt --collection-group=$c --enable-ttl --project=<project>
 done
 ```

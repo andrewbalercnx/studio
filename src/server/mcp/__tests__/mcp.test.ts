@@ -349,7 +349,7 @@ describe('the per-call guard', () => {
     description: 'test',
     input: z.object({ id: z.string() }).strict(),
     role: 'writer',
-    gate: 'ai',
+    gate: 'confirm',
     estimateUsd: async () => 2.5,
     preview: async (_ctx, args: { id: string }) => ({ for: args.id }),
     run: async (_ctx, args: { id: string }) => {
