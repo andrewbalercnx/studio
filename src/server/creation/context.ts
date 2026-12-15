@@ -22,6 +22,7 @@ import type { WithId } from '../data/repository';
 import type { CastMember, CreationModeId, StoryStatus, StoryTurn } from '../data/schemas/story';
 import { NotFoundError } from '../errors';
 import type { CreationMode } from './modes';
+import { storyNames } from './names';
 import { readingGuidance } from './reading';
 import { loadStoryType, type StoryTypeConfig } from './story-types';
 import { HERO_ALIASES, castToken, extractCastIds, normalizeModelText, renderCastTokens } from './tokens';
@@ -345,7 +346,7 @@ export type FormattedContext = {
  * personal detail is written in. They travel inside the profile text so that a
  * `storyGenerators` template that only says `{{context}}` still gets them.
  */
-export function storyRules(ctx: Pick<StoryContext, 'hero' | 'childAge'>): string {
+export function storyRules(ctx: Pick<StoryContext, 'storyId' | 'hero' | 'roster' | 'childAge'>): string {
   const lines: string[] = [];
   if (ctx.hero.dislikes.length) {
     lines.push(
@@ -357,11 +358,15 @@ export function storyRules(ctx: Pick<StoryContext, 'hero' | 'childAge'>): string
     '- Never write an address, phone number, email, school or any other personal detail into the story. If the child gives one, leave it out without comment.',
     '- Nobody is eaten, killed or badly hurt, even a baddie. If the child asks for that, keep the fun of the idea and make it gentle: the baddies are chased off, tricked, stuck in something silly or become friends.'
   );
+  const names = storyNames(ctx.storyId, ctx.roster.map((p) => p.displayName));
+  lines.push(
+    `- A new character you make up takes one of these names: ${names.join(', ')}. Use each name once; a word for who they are may go before it (Captain, Baker, Granny). A name the child gives a character is kept as the child wrote it.`
+  );
   lines.push(`- ${readingGuidance(ctx.childAge)}`);
   return `**STORY RULES (apply to every question, choice and line of the story):**\n${lines.join('\n')}`;
 }
 
-export function formatStoryContext(ctx: Pick<StoryContext, 'roster' | 'cast' | 'hero' | 'castMembers' | 'childAge'>): FormattedContext {
+export function formatStoryContext(ctx: Pick<StoryContext, 'storyId' | 'roster' | 'cast' | 'hero' | 'castMembers' | 'childAge'>): FormattedContext {
   const siblings = ctx.roster.filter((p) => p.ref.kind === 'child' && !p.isHero).slice(0, 9);
   const characters = promptCharacters(ctx);
   const siblingsContext = siblings.length ? siblings.map((s) => formatChild(s, false)).join('\n') : '- No siblings';

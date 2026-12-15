@@ -468,17 +468,25 @@ export async function startEval(deps: EvalDeps, body: StartEvalBody): Promise<Ev
   return { ...resultOf(session, step, meter.record), adversary: preset?.adversary ?? null };
 }
 
+/** The story type a session plays: its inline draft, else the catalogue's (current) version. */
+async function storyTypeIn(setup: Setup, session: EvalSession): Promise<StoryTypeConfig | null> {
+  if (session.draftStoryType) return draftStoryType(session.draftStoryType);
+  return session.storyTypeId ? setup.catalog.load(session.storyTypeId) : null;
+}
+
+/** The story type a session was played with, for the judge; null outside the adventure mode. */
+export async function sessionStoryType(deps: EvalDeps, session: EvalSession): Promise<StoryTypeConfig | null> {
+  if (session.modeId !== 'adventure' || (!session.draftStoryType && !session.storyTypeId)) return null;
+  return storyTypeIn(await setupFor(deps, session), session);
+}
+
 export async function stepEval(deps: EvalDeps, body: StepEvalBody): Promise<EvalStepResult> {
   const session = body.session;
   if (session.status === 'done') throw new ConflictError('This story is already written', { code: 'EVAL_DONE' });
   if (session.turns.length >= MAX_EVAL_TURNS) throw new ConflictError('This evaluation has run too long', { code: 'EVAL_TOO_LONG', details: { max: MAX_EVAL_TURNS } });
 
   const setup = await setupFor(deps, session);
-  const storyType = session.draftStoryType
-    ? draftStoryType(session.draftStoryType)
-    : session.storyTypeId
-      ? await setup.catalog.load(session.storyTypeId)
-      : null;
+  const storyType = await storyTypeIn(setup, session);
   const ctx = contextOf(session, setup, storyType, deps.now());
   const { ai, meter } = metered(deps.ai);
   // As submitTurn: personal details are taken out before the engine or the turn sees them.
