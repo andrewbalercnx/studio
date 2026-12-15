@@ -20,7 +20,6 @@ import type { JobRunner } from '../jobs/runner';
 import {
   CURRENT_ATTESTATION_VERSION,
   MAX_PERSONAL_STYLE_IMAGES,
-  MAX_PERSONAL_STYLES_PER_FAMILY,
   PERSONAL_IMAGE_ORIGINS,
   PERSONAL_STYLE_STATUSES,
   PERSONAL_STYLES_COLLECTION,
@@ -39,6 +38,8 @@ import {
 import { checkSpec } from './jobs';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../errors';
 import type { VerifiedUser } from '../http/auth';
+import { readLedgerIn, readLots } from '../entitlements/ledger';
+import { capacity } from '../entitlements/lots';
 
 export const MAX_PERSONAL_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -251,10 +252,13 @@ async function booksByStyle(deps: PersonalStyleDeps, ownerUid: string): Promise<
 
 export async function listPersonalStyles(deps: PersonalStyleDeps, user: VerifiedUser): Promise<PersonalStyleListView> {
   await assertParent(deps, user);
-  const [snapshot, books] = await Promise.all([
+  const now = deps.now();
+  const [snapshot, books, lots] = await Promise.all([
     deps.db.collection(PERSONAL_STYLES_COLLECTION).where('ownerUid', '==', user.uid).get(),
     booksByStyle(deps, user.uid),
+    readLots(deps.db, user.uid, now),
   ]);
+  const maxStyles = capacity(lots, 'personal_style_slots', now);
   const styles = snapshot.docs
     .map((doc) => ({ id: doc.id, raw: (doc.data() ?? {}) as Raw }))
     .filter(({ raw }) => statusOf(raw) !== 'deleted')
@@ -264,8 +268,8 @@ export async function listPersonalStyles(deps: PersonalStyleDeps, user: Verified
   return {
     styles,
     used,
-    maxStyles: MAX_PERSONAL_STYLES_PER_FAMILY,
-    canCreate: used < MAX_PERSONAL_STYLES_PER_FAMILY,
+    maxStyles,
+    canCreate: used < maxStyles,
     statement: { version: CURRENT_ATTESTATION_VERSION },
     origins: PERSONAL_IMAGE_ORIGINS.map((value) => ({ value, label: ORIGIN_LABEL[value] })),
   };
@@ -325,14 +329,17 @@ export async function createPersonalStyle(deps: PersonalStyleDeps, user: Verifie
     createdAt: now,
     updatedAt: now,
   };
-  // The limit is counted and the Style created in one transaction, so two quick taps cannot pass it.
+  // The limit (the family's `personal_style_slots`) is counted and the Style created in one
+  // transaction, so two quick taps cannot pass it.
   await deps.db.runTransaction(async (tx) => {
     const existing = await tx.get(deps.db.collection(PERSONAL_STYLES_COLLECTION).where('ownerUid', '==', user.uid));
+    const ledger = await readLedgerIn(tx, deps.db, user.uid, now);
+    const max = capacity(ledger.lots, 'personal_style_slots', now);
     const used = existing.docs.filter((d) => countsAgainstLimit(statusOf((d.data() ?? {}) as Raw))).length;
-    if (used >= MAX_PERSONAL_STYLES_PER_FAMILY) {
-      throw new ConflictError(`You can have ${MAX_PERSONAL_STYLES_PER_FAMILY} picture styles. Delete one to make another.`, {
+    if (used >= max) {
+      throw new ConflictError(max === 0 ? 'Your plan has no picture style slots.' : `You can have ${max} picture styles. Delete one to make another.`, {
         code: 'STYLE_LIMIT',
-        details: { max: MAX_PERSONAL_STYLES_PER_FAMILY },
+        details: { max },
       });
     }
     tx.create(ref, doc);

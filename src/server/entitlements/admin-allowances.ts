@@ -11,7 +11,7 @@ import { ENTITLEMENT_COMPONENT_LIST, ENTITLEMENT_COMPONENTS } from '@/lib/catalo
 import type { EntitlementComponentKey, EntitlementLot } from '@/lib/types';
 import type { AllowanceAdjustment, AllowanceRow, AllowanceTotals, AllowanceTotalsResponse, FamilyAllowances, GrantRecordView, LotView } from '@/lib/entitlements/admin-types';
 import { BadRequestError, NotFoundError } from '../errors';
-import { LEDGERS_COLLECTION, lotsFromDocument, readLedgerIn, readLots, startingLots, writeLedgerIn } from './ledger';
+import { LEDGERS_COLLECTION, lotsFromDocument, readFreePlan, readLedgerIn, readLots, withFreePlan, writeLedgerIn } from './ledger';
 import { adjust, isLive, lotRemaining } from './lots';
 
 export type { AllowanceAdjustment, AllowanceRow, AllowanceTotals, AllowanceTotalsResponse, FamilyAllowances, GrantRecordView };
@@ -60,7 +60,7 @@ async function loadView(deps: AdminAllowanceDeps, uid: string, email: string | n
   ]);
   // A family that never made anything has no ledger yet: show the free plan it would start with.
   const now = deps.now();
-  const lots = ledgerSnap.exists ? await readLots(deps.db, uid, now) : await startingLots(deps.db, now);
+  const lots = await readLots(deps.db, uid, now);
   const children = childSnap.docs
     .filter((d) => !d.data().deletedAt)
     .map((d) => ({
@@ -153,15 +153,12 @@ export function leftIn(lots: EntitlementLot[], now: Date): AllowanceTotals {
 
 /**
  * Stories and books left for every family with a ledger, for the admin Users list; a family
- * without one has the free plan (`freeTier`). A stored ledger without a free lot is counted as it
- * would be read, with the free plan added.
+ * without one has the free plan (`freeTier`). Each ledger is counted as it would be read, with the
+ * free plan's missing components added.
  */
 export async function allowanceTotals(db: Firestore, now: Date): Promise<AllowanceTotalsResponse> {
-  const [snap, free] = await Promise.all([db.collection(LEDGERS).get(), startingLots(db, now)]);
+  const [snap, free] = await Promise.all([db.collection(LEDGERS).get(), readFreePlan(db)]);
   const byUid: Record<string, AllowanceTotals> = {};
-  for (const doc of snap.docs) {
-    const { lots } = lotsFromDocument(doc.data(), now);
-    byUid[doc.id] = leftIn(lots.some((lot) => lot.source === 'free') ? lots : [...lots, ...free], now);
-  }
-  return { byUid, freeTier: leftIn(free, now) };
+  for (const doc of snap.docs) byUid[doc.id] = leftIn(withFreePlan(lotsFromDocument(doc.data()), free, now), now);
+  return { byUid, freeTier: leftIn(withFreePlan([], free, now), now) };
 }

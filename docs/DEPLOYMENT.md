@@ -531,25 +531,17 @@ Logs written before #117 have no `expireAt` and TTL never touches them. Remove t
 admin cleanup (Admin → Cleanup, AI logs older than 90 days), repeated until it finds none (it takes
 500 a pass).
 
-## 14. Entitlement lots and the Free plan (purchasing phase 1b)
+## 14. Entitlement lots and the Free plan (purchasing 1b and 1c)
 
-From this release a family's allowances are dated lots, and the free plan every new family starts
-with is the active product of kind `free` in Admin → Products, no longer a code constant. Without one,
-**new families can make nothing** (the server logs `no active free product`).
+A family's allowances are dated lots, and the free plan every new family starts with is the active
+product of kind `free` in Admin → Products, not a code constant. Without one, **new families can make
+nothing** (the server logs `no active free product`). The 1b conversion of old ledgers ran on
+2026-12-15; old-shape ledgers are no longer read.
 
-1. **Before merging** (or straight after), make sure the Free plan exists: in Admin → Products create
-   a product named Free, kind `free`, scope family, grants 1 story allowance and 2 storybook
-   allowances (both `lifetime`), active. The old code ignores it, so it is safe to add early. Step 2
-   creates it if you skip this.
-2. **After the deploy**, convert every stored ledger (it also creates the Free plan if none is
-   active). Dry run first, then write:
+With the 1c release (picture Style slots and product sets), in Admin → Products **before merging**:
 
-   ```bash
-   npx tsx scripts/migrate-ledger-lots.ts
-   npx tsx scripts/migrate-ledger-lots.ts --confirm --project <projectId>
-   ```
-
-   Credentials as for the other scripts (`FIREBASE_SERVICE_ACCOUNT_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`,
-   or ADC with `GCLOUD_PROJECT`). Safe to run twice. Until it runs, each old ledger is converted the
-   first time the family makes something, so nothing breaks in between.
-3. Tell the purchasing thread it ran: phase 1c removes the read-time conversion.
+1. Edit the Free product: set **Set** to Plans, and add a grant of 3 **Picture Style slots**
+   (`lifetime`). Without it no family can start a picture Style (the old fixed limit of 3 is gone).
+   Every family, old and new, gets the slots the first time it is read.
+2. Edit every other product shown under "No set yet" and choose its set (a print-linked product goes
+   in Printed books).

@@ -40,14 +40,15 @@ Everything customer-facing is behind the flag `purchasing` (off by default).
   `buildFreeTierLedger`, `freeTierGranted`, the balance maps and `src/lib/entitlements/ledger.server.ts`
   are removed; one migration script converts existing ledgers.
   Built: lots in `src/server/entitlements/{lots,ledger}.ts`; Books and print orders record the lots
-  they took; `POST /api/entitlements/check` (no callers) removed; `scripts/migrate-ledger-lots.ts`
-  creates the Free plan product if none is active and converts old ledgers (owner runs it after
-  merge, `docs/DEPLOYMENT.md` §14). Until then old ledgers convert on read (`legacy.ts`).
-- **1c. Catalogue.** Product sets; capacity (`child_slots`, `personal_style_slots`), consumable
-  (`ai_credit`) and feature components; `MAX_PERSONAL_STYLES_PER_FAMILY` removed; Stripe ids per
-  mode and Publish to Stripe; `externalPriceId` removed; the per-family safety cap on AI calls;
-  `docs/PRODUCTS.md` rewritten; once the 1b script has run, `src/server/entitlements/legacy.ts`,
-  `migrate-lots.ts`, the script and the read-time conversion are removed.
+  they took; `POST /api/entitlements/check` (no callers) removed. PR #122, merged 2026-12-15; the
+  owner ran the ledger conversion the same day (2 of 2 ledgers).
+- **1c. Catalogue**, in three PRs:
+  1. Old-ledger conversion and its script removed; the free plan is given per component; capacity
+     component `personal_style_slots` replaces `MAX_PERSONAL_STYLES_PER_FAMILY`; product sets
+     (`products.set`). `child_slots` waits for D16–D18.
+  2. Consumable `ai_credit` and feature components; the per-family safety cap on AI calls;
+     `/api/tts` and voice clone onto the harness.
+  3. Stripe ids per mode and Publish to Stripe; `externalPriceId` removed; `docs/PRODUCTS.md` rewritten.
 
 ### Phase 2 – one-time purchases
 ### Phase 3 – plans (Stripe Billing, Customer Portal)
