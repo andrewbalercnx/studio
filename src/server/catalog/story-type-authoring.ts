@@ -1,11 +1,11 @@
 /**
  * The one write path for `storyTypes`: the admin page (`/api/admin/story-types/**`),
- * automated callers holding `INTERNAL_API_SECRET` (`/api/internal/story-types`)
- * and the music route all write through here.
+ * the MCP tools (`src/server/mcp/story-type-tools.ts`) and the music route all
+ * write through here.
  *
  * Guards, because these documents are live content children read:
- * - the caller must be a writer or an admin (or the internal secret); checked
- *   here, so no route can skip it;
+ * - the caller must be a writer or an admin; checked here, so no route can
+ *   skip it;
  * - a document is written whole and checked against the authored schema
  *   (`src/lib/story-type-schema.ts`), the shape the adventure engine reads;
  * - an existing story type is replaced only when the caller says `replace: true`,
@@ -31,17 +31,34 @@ import {
 
 export { STORY_TYPE_ID };
 
-/** Who is writing: a signed-in user (must be a writer or admin), or a holder of the internal secret. */
-export type StoryTypeCaller = { kind: 'user'; user: VerifiedUser } | { kind: 'internal-secret' };
+/**
+ * Who is writing: a signed-in user (must be a writer or admin) or an MCP
+ * connection (roles read from the claim on this call).
+ */
+export type StoryTypeCaller =
+  | { kind: 'user'; user: VerifiedUser }
+  | { kind: 'mcp'; uid: string; isAdmin: boolean; isWriter: boolean };
 
 /** Recorded as `lastWrittenBy` and `history.replacedBy`. */
 export function authorOf(caller: StoryTypeCaller): string {
-  if (caller.kind === 'internal-secret') return 'internal-secret';
-  return `${isAdmin(caller.user) ? 'admin' : 'writer'}:${caller.user.uid}`;
+  switch (caller.kind) {
+    case 'mcp':
+      return `${caller.isAdmin ? 'admin' : 'writer'}:${caller.uid}`;
+    case 'user':
+      return `${isAdmin(caller.user) ? 'admin' : 'writer'}:${caller.user.uid}`;
+  }
 }
 
 function assertMayWrite(caller: StoryTypeCaller): void {
-  if (caller.kind === 'user' && !isPrivileged(caller.user)) throw new ForbiddenError('Writer access required');
+  const allowed =
+    (caller.kind === 'user' && isPrivileged(caller.user)) ||
+    (caller.kind === 'mcp' && (caller.isAdmin || caller.isWriter));
+  if (!allowed) throw new ForbiddenError('Writer access required');
+}
+
+/** A story type's version: its `updatedAt` as an ISO time, what `ifUpdatedAt` and story tests refer to. */
+export function storyTypeVersion(doc: { updatedAt?: unknown }): string | null {
+  return isoOf(doc.updatedAt);
 }
 
 export function assertStoryTypeId(id: string): string {
@@ -192,6 +209,46 @@ export async function patchStoryType(
     tx.update(ref, { ...body, updatedAt: FieldValue.serverTimestamp(), lastWrittenBy: authorOf(caller) });
   });
   return { id, summary: summary(id, await readStoryType(db, id)) };
+}
+
+export type StoryTypeHistoryEntry = {
+  versionId: string;
+  /** When this version was replaced, and by whom. */
+  replacedAt: string | null;
+  replacedBy: string | null;
+  /** The version's own `updatedAt` (its version when it was current). */
+  version: string | null;
+  name: string | null;
+  status: string | null;
+};
+
+/** Earlier versions of a story type, newest first (the 50 most recent). */
+export async function listStoryTypeHistory(db: Firestore, id: string): Promise<StoryTypeHistoryEntry[]> {
+  const ref = db.collection(STORY_TYPES_COLLECTION).doc(assertStoryTypeId(id));
+  if (!(await ref.get()).exists) throw new NotFoundError('Story type not found', { code: 'STORY_TYPE_NOT_FOUND' });
+  const snapshot = await ref.collection('history').get();
+  return snapshot.docs
+    .map((doc) => {
+      const data = doc.data();
+      return {
+        versionId: doc.id,
+        replacedAt: isoOf(data.replacedAt),
+        replacedBy: typeof data.replacedBy === 'string' ? data.replacedBy : null,
+        version: isoOf(data.updatedAt),
+        name: typeof data.name === 'string' ? data.name : null,
+        status: typeof data.status === 'string' ? data.status : null,
+      };
+    })
+    .sort((a, b) => (b.replacedAt ?? '').localeCompare(a.replacedAt ?? ''))
+    .slice(0, 50);
+}
+
+/** One earlier version through the stored schema (fields since removed are dropped). */
+export async function readStoryTypeVersion(db: Firestore, id: string, versionId: string): Promise<StoryTypeStored> {
+  const ref = db.collection(STORY_TYPES_COLLECTION).doc(assertStoryTypeId(id)).collection('history').doc(versionId);
+  const doc = await ref.get();
+  if (!doc.exists) throw new NotFoundError('No such earlier version', { code: 'VERSION_NOT_FOUND' });
+  return parseStoredStoryType(`${id} (version ${versionId})`, doc.data() ?? {});
 }
 
 /**

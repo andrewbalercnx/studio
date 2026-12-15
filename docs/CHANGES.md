@@ -18,6 +18,46 @@
 
 ### 2026-12-15
 
+#### `#128` - MCP tools for story type authoring and story tests
+
+**Type**: Feature (MCP, PR 3 of 3 towards story type authoring from Claude)
+
+**Summary**: A writer can now author a story type entirely from Claude: read and edit it in the
+authored shape, see and restore earlier versions, make its music, play a test child through it and
+have the story judged, then put it live. Going live over MCP needs a judged test of the current
+version. Tests run on the same evaluation engine as the creation campaigns, on the live adventure
+configuration, and are kept on the server (`storyTests`), so Claude sends only the test id and the
+child's answer each turn. Gates are now `read`, `write` and `confirm`; any tool may be metered
+(cost estimate, AI concurrency, daily cap, audit) and a `confirm` tool may confirm only in some cases
+(an edit to a live type, a status change).
+
+**Changes**:
+- Story type tools (`src/server/mcp/story-type-tools.ts`): `list_story_types`, `get_story_type`,
+  `create_story_type`, `update_story_type` (stale-write check with `ifVersion`), `story_type_history`,
+  `restore_story_type_version`, `set_story_type_status` (`NOT_TESTED`), `generate_story_type_music`,
+  `list_story_tests`.
+- Story test tools (`src/server/mcp/story-test-tools.ts`): `list_test_children`, `start_story_test`,
+  `answer_story_test`, `judge_story_test`, `get_story_test`. AI calls are logged against the tester.
+- `src/server/creation/eval/story-tests.ts`: tests stored in `storyTests/{testId}` with model calls
+  per step in `steps`; only the tester may answer or judge; parallel answers refused (`TEST_CHANGED`).
+- `src/server/catalog/story-type-authoring.ts`: MCP caller (`admin:uid` / `writer:uid` as
+  `lastWrittenBy`), `storyTypeVersion`, `listStoryTypeHistory`, `readStoryTypeVersion`.
+- `src/server/mcp/`: gate redesign in `tools.ts` and `server.ts` (`estimateUsd`, `confirmIf`; the
+  `ai` gate is gone), `registry.ts` (the tool list), `services.ts` (evaluation, music and pricing
+  dependencies, faked in tests).
+- Retired the secret-based story type path, after every production story type was rewritten in the
+  schema's shape (2026-12-15, on the owner's word): removed `/api/internal/story-types` (GET, PUT,
+  PATCH), `scripts/story-types.py` and the `internal-secret` caller. Story types are written from the
+  admin page or over MCP. Regression check `API_STORY_TYPES_INTERNAL` became `API_STORY_TYPES_ADMIN`
+  (invalid document 400 on the admin route); the `assertSecretOrAdmin` test moved to
+  `src/server/http/__tests__/secret-or-admin.test.ts`.
+- `authoredPartOf` drops a document id, so a story type read with its id goes back as authored.
+- Rules: `storyTests` and its `steps` are server only (rules check added). DEPLOYMENT §15: TTL on
+  `storyTests.expireAt`.
+- Tests: `src/server/mcp/__tests__/story-tools.test.ts` (12).
+- Docs: API (tools table, gates, "Story type document" replaces the internal route section), SCHEMA
+  (`storyTests`, `lastWrittenBy`), SYSTEM_DESIGN §15 and the story type table.
+
 #### `#126` - Child slots: how many children are active, behind `purchasing`
 
 **Type**: Feature (purchasing 1c-2, dark behind the `purchasing` flag)

@@ -14,7 +14,9 @@ import { AppError } from '../errors';
 import { readBearerToken } from '../http/auth';
 import { consumeConfirmToken, countCall, issueConfirmToken, recordAudit, releaseAiSlot, takeAiSlot } from './guard';
 import { mcpResourceUrl, MCP_SCOPES, verifyAccessToken, type McpPrincipal, type OAuthDeps } from './oauth';
-import { annotationsOf, CONFIRM_TOKEN_ARG, inputSchemaOf, mayCall, MCP_TOOLS, type AnyMcpTool, type ToolContext } from './tools';
+import { annotationsOf, CONFIRM_TOKEN_ARG, inputSchemaOf, mayCall, type AnyMcpTool, type ToolContext } from './tools';
+import { MCP_TOOLS } from './registry';
+import { productionToolServices, type ToolServices } from './services';
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'] as const;
 const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
@@ -30,6 +32,7 @@ function allowedOrigins(baseUrl: string): Set<string> {
 
 export type McpServerDeps = OAuthDeps & {
   tools?: readonly AnyMcpTool[];
+  services?: ToolServices;
 };
 
 type JsonRpcId = string | number;
@@ -164,10 +167,10 @@ export async function callTool(
   rawArgs: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
   const now = deps.now ?? Date.now;
-  const ctx: ToolContext = { db: deps.db, principal, now };
-  const audited = tool.gate !== 'read';
+  const ctx: ToolContext = { db: deps.db, principal, now, services: deps.services ?? productionToolServices };
+  const audited = tool.gate !== 'read' || tool.estimateUsd !== undefined;
   let estimateUsd: number | undefined;
-  let confirmed = false;
+  let reachedRun = false;
   try {
     await countCall(deps.db, principal.uid, now());
 
@@ -188,11 +191,8 @@ export async function callTool(
     }
     const args = parsed.data;
 
-    if (tool.gate === 'confirm' || tool.gate === 'ai') {
-      if (tool.gate === 'ai') {
-        if (!tool.estimateUsd) throw new Error(`Tool ${tool.name} is AI-billed but has no estimate`);
-        estimateUsd = await tool.estimateUsd(ctx, args);
-      }
+    if (tool.estimateUsd) estimateUsd = await tool.estimateUsd(ctx, args);
+    if (tool.gate === 'confirm' && (!tool.confirmIf || (await tool.confirmIf(ctx, args)))) {
       if (typeof confirmToken !== 'string' || confirmToken.length === 0) {
         if (!tool.preview) throw new Error(`Tool ${tool.name} is gated but has no preview`);
         const preview = await tool.preview(ctx, args);
@@ -206,12 +206,12 @@ export async function callTool(
         });
       }
       await consumeConfirmToken(deps.db, principal, tool.name, toolArgs, confirmToken, now());
-      confirmed = true;
     }
 
     let result: unknown;
-    if (tool.gate === 'ai') {
-      const slot = await takeAiSlot(deps.db, principal, estimateUsd ?? 0, now());
+    reachedRun = true;
+    if (estimateUsd !== undefined) {
+      const slot = await takeAiSlot(deps.db, principal, estimateUsd, now());
       try {
         result = await tool.run(ctx, args);
       } finally {
@@ -224,7 +224,7 @@ export async function callTool(
     return toolResult(result);
   } catch (error) {
     const known = error instanceof AppError;
-    if (audited && (confirmed || tool.gate === 'write')) {
+    if (audited && reachedRun) {
       await recordAudit(deps.db, {
         principal,
         tool,
