@@ -169,6 +169,28 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_STORIES_READ', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_ADMIN_AI_COSTS — anonymous 401; the admin reads the 7-day cost report and the
+  // price table (read-only: no prices are saved).
+  try {
+      const anonymous = await globalThis.fetch('/api/admin/ai-costs?days=7', { cache: 'no-store' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const [reportRes, pricingRes] = await Promise.all([
+        authFetch('/api/admin/ai-costs?days=7', { cache: 'no-store' }),
+        authFetch('/api/admin/ai-costs/pricing', { cache: 'no-store' }),
+      ]);
+      const report = await reportRes.json();
+      const pricing = await pricingRes.json();
+      if (!reportRes.ok || typeof report?.data?.total?.calls !== 'number' || !Array.isArray(report?.data?.byPurpose)) {
+          throw new Error(`report: unexpected response ${reportRes.status}: ${JSON.stringify(report).slice(0, 200)}`);
+      }
+      if (!pricingRes.ok || typeof pricing?.data?.pricing?.models !== 'object' || !Array.isArray(pricing?.data?.models)) {
+          throw new Error(`pricing: unexpected response ${pricingRes.status}: ${JSON.stringify(pricing).slice(0, 200)}`);
+      }
+      updateTestResult('API_ADMIN_AI_COSTS', { status: 'PASS', message: `${report.data.total.calls} calls in 7 days (${report.data.total.unpricedCalls} unpriced); ${pricing.data.models.length} models in the price table.` });
+  } catch (e: any) {
+      updateTestResult('API_ADMIN_AI_COSTS', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_ADMIN_ALLOWANCES — anonymous 401; the admin reads their own family's
   // allowances (read-only: nothing is adjusted).
   try {
@@ -565,8 +587,11 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
           { path: '/api/children/regression-anon/avatar', init: { method: 'POST', body: '{}' }, expect: [401] },
           { path: '/api/admin/children/regression-anon', init: { method: 'PATCH', body: '{}' }, expect: [401] },
           { path: '/api/admin/children?ownerUid=regression-anon', init: { method: 'GET' }, expect: [401] },
-          { path: '/api/admin/catalog/storyTypes/regression-anon', init: { method: 'PATCH', body: '{"data":{}}' }, expect: [401] },
-          { path: '/api/admin/catalog/storyTypes', init: { method: 'POST', body: '{"data":{}}' }, expect: [401] },
+          { path: '/api/admin/catalog/storyPhases/regression-anon', init: { method: 'PATCH', body: '{"data":{}}' }, expect: [401] },
+          { path: '/api/admin/catalog/storyPhases', init: { method: 'POST', body: '{"data":{}}' }, expect: [401] },
+          { path: '/api/admin/story-types/regression-anon', init: { method: 'PUT', body: '{"storyType":{}}' }, expect: [401] },
+          { path: '/api/admin/story-types/regression-anon', init: { method: 'PATCH', body: '{"status":"draft"}' }, expect: [401] },
+          { path: '/api/music/generate', init: { method: 'POST', body: '{"storyTypeId":"regression-anon"}' }, expect: [401] },
           { path: '/api/admin/characters?ownerUid=regression-anon', init: { method: 'GET' }, expect: [401] },
           { path: '/api/admin/stories?ownerUid=regression-anon', init: { method: 'GET' }, expect: [401] },
       ];
@@ -713,6 +738,24 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_IMAGE_STYLES_IMPORT', { status: 'FAIL', message: e.message });
   }
 
+  // Test: API_IMAGE_STYLES_GENERATE_SAMPLE — anonymous 401; a body without imageStyleId 400
+  // after auth (no image is drawn).
+  try {
+      const sampleToken = await auth?.currentUser?.getIdToken?.();
+      if (!sampleToken) throw new Error('Admin authentication required.');
+      const anonymous = await globalThis.fetch('/api/imageStyles/generateSample', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const bad = await authFetch('/api/imageStyles/generateSample', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${sampleToken}`, 'Content-Type': 'application/json' },
+          body: '{}',
+      });
+      if (bad.status !== 400) throw new Error(`missing imageStyleId: expected 400, got ${bad.status}`);
+      updateTestResult('API_IMAGE_STYLES_GENERATE_SAMPLE', { status: 'PASS', message: 'anonymous 401; missing imageStyleId 400.' });
+  } catch (e: any) {
+      updateTestResult('API_IMAGE_STYLES_GENERATE_SAMPLE', { status: 'FAIL', message: e.message });
+  }
+
   // Test: API_IMAGE_STYLES_PROVENANCE — every Style example image comes back with a provenance
   // status, and the per-style counts add up to the summary.
   try {
@@ -774,6 +817,25 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_PERSONAL_STYLES', { status: 'FAIL', message: e.message });
   }
 
+  // Test: API_BOOK_STYLES — sign-in required; the chooser list is well formed, family Styles first,
+  // and another family's sample is not found.
+  try {
+      const anonymous = await globalThis.fetch('/api/book-styles');
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const response = await authFetch('/api/book-styles');
+      const result = await response.json();
+      if (response.status !== 200 || result.ok !== true) throw new Error(`Expected 200, got ${response.status}`);
+      const { styles, familyCount } = result.data ?? {};
+      if (!Array.isArray(styles) || typeof familyCount !== 'number') throw new Error('Response missing styles / familyCount.');
+      const kindsInOrder = styles.every((s: any, i: number) => s.kind === (i < familyCount ? 'personal' : 'curated'));
+      if (!kindsInOrder) throw new Error('Family Styles are not all first.');
+      const sample = await authFetch('/api/book-styles/ps_regression_none/sample');
+      if (sample.status !== 404) throw new Error(`unknown sample: expected 404, got ${sample.status}`);
+      updateTestResult('API_BOOK_STYLES', { status: 'PASS', message: `anonymous 401; ${familyCount} family + ${styles.length - familyCount} curated Styles; unknown sample 404.` });
+  } catch (e: any) {
+      updateTestResult('API_BOOK_STYLES', { status: 'FAIL', message: e.message });
+  }
+
   // Test: API_PERSONAL_STYLE_RIGHTS — a picture without the ticked statement is refused with 400
   // before anything is stored.
   try {
@@ -813,6 +875,42 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_ADMIN_PERSONAL_STYLES', { status: 'PASS', message: `anonymous 401; ${result.data.count} held.` });
   } catch (e: any) {
       updateTestResult('API_ADMIN_PERSONAL_STYLES', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_ADMIN_PERSONAL_STYLE_FIND — moderation finder and report queue are admin only and
+  // well formed; an unknown Style cannot be suspended.
+  try {
+      const anonymous = await globalThis.fetch('/api/admin/personal-styles/find');
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const found = await authFetch('/api/admin/personal-styles/find');
+      const foundResult = await found.json();
+      if (found.status !== 200 || !Array.isArray(foundResult?.data?.styles)) throw new Error(`find: expected 200 with styles, got ${found.status}.`);
+      const reports = await authFetch('/api/admin/content-reports');
+      const reportsResult = await reports.json();
+      if (reports.status !== 200 || typeof reportsResult?.data?.openCount !== 'number') throw new Error(`reports: expected 200 with openCount, got ${reports.status}.`);
+      const suspend = await authFetch('/api/admin/personal-styles/ps_regression_none/suspend', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason: 'check' }),
+      });
+      if (suspend.status !== 404) throw new Error(`suspend unknown: expected 404, got ${suspend.status}`);
+      updateTestResult('API_ADMIN_PERSONAL_STYLE_FIND', { status: 'PASS', message: `anonymous 401; ${foundResult.data.styles.length} paused, ${reportsResult.data.openCount} open reports; unknown suspend 404.` });
+  } catch (e: any) {
+      updateTestResult('API_ADMIN_PERSONAL_STYLE_FIND', { status: 'FAIL', message: e.message });
+  }
+
+  // Test: API_CONTENT_REPORTS — the public report route refuses a report without the ticked
+  // statement (400) before storing anything. A valid report is not sent: it would land in the queue.
+  try {
+      const response = await globalThis.fetch('/api/content-reports', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'Regression', email: 'regression@example.com', work: 'Regression test work', whereSeen: 'Regression', statement: false, textVersion: 'ps-takedown-v1' }),
+      });
+      if (response.status !== 400) throw new Error(`Expected 400, got ${response.status}`);
+      updateTestResult('API_CONTENT_REPORTS', { status: 'PASS', message: 'Unticked statement refused with 400, signed out.' });
+  } catch (e: any) {
+      updateTestResult('API_CONTENT_REPORTS', { status: 'FAIL', message: e.message });
   }
 
   setDiagnostics((prev: any) => ({...prev, apiSummary: {...prev.apiSummary, ...apiSummary } }));

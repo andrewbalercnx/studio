@@ -20,7 +20,6 @@ import type { JobRunner } from '../jobs/runner';
 import {
   CURRENT_ATTESTATION_VERSION,
   MAX_PERSONAL_STYLE_IMAGES,
-  MAX_PERSONAL_STYLES_PER_FAMILY,
   PERSONAL_IMAGE_ORIGINS,
   PERSONAL_STYLE_STATUSES,
   PERSONAL_STYLES_COLLECTION,
@@ -32,12 +31,15 @@ import {
   type PersonalImageRightsInput,
   type PersonalImageCheck,
   type PersonalStyleHoldStage,
+  type PersonalStyleAuditEntry,
   type PersonalStyleImage,
   type PersonalStyleStatus,
 } from '../catalog/personal-styles';
 import { checkSpec } from './jobs';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../errors';
 import type { VerifiedUser } from '../http/auth';
+import { readLedgerIn, readLots } from '../entitlements/ledger';
+import { capacity } from '../entitlements/lots';
 
 export const MAX_PERSONAL_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -111,6 +113,8 @@ export type PersonalStyleView = {
   canSubmit: boolean;
   /** Owner-only route to the sample picture, once one is drawn. */
   samplePath: string | null;
+  /** Books the family made in this Style, newest first, each linking to its parent Book page. */
+  books: Array<{ bookId: string; title: string; href: string }>;
   createdAt: string | null;
 };
 
@@ -133,11 +137,11 @@ function iso(value: unknown): string | null {
   return typeof withToDate?.toDate === 'function' ? withToDate.toDate().toISOString() : null;
 }
 
-function statusOf(raw: Raw): PersonalStyleStatus {
+export function statusOf(raw: Raw): PersonalStyleStatus {
   return (PERSONAL_STYLE_STATUSES as readonly string[]).includes(raw.status as string) ? (raw.status as PersonalStyleStatus) : 'draft';
 }
 
-function imagesOf(raw: Raw): PersonalStyleImage[] {
+export function imagesOf(raw: Raw): PersonalStyleImage[] {
   return Array.isArray(raw.images) ? (raw.images as PersonalStyleImage[]) : [];
 }
 
@@ -159,7 +163,7 @@ function countsAgainstLimit(status: PersonalStyleStatus): boolean {
   return status !== 'deleted' && status !== 'rejected';
 }
 
-export function personalStyleView(styleId: string, raw: Raw): PersonalStyleView {
+export function personalStyleView(styleId: string, raw: Raw, books: PersonalStyleView['books'] = []): PersonalStyleView {
   const status = statusOf(raw);
   const images = imagesOf(raw);
   const editable = status === 'draft';
@@ -190,6 +194,7 @@ export function personalStyleView(styleId: string, raw: Raw): PersonalStyleView 
     canEdit: status !== 'deleted',
     canSubmit: editable && submitRefusal(images) === null,
     samplePath: typeof raw.sampleStoragePath === 'string' && raw.sampleStoragePath ? `/api/personal-styles/${styleId}/sample` : null,
+    books,
     createdAt: iso(raw.createdAt),
   };
 }
@@ -222,20 +227,49 @@ function ownedOrNotFound(user: VerifiedUser, raw: Raw | undefined): Raw {
 // Reads
 // ---------------------------------------------------------------------------
 
+/**
+ * The family's Books per personal Style, titled from their Story. Only drafts
+ * are ever changed through the other functions here, and a draft has never
+ * made a Book, so only the reads need this.
+ */
+async function booksByStyle(deps: PersonalStyleDeps, ownerUid: string): Promise<Map<string, PersonalStyleView['books']>> {
+  const bookSnap = await deps.db.collection('books').where('ownerUid', '==', ownerUid).get();
+  const books = bookSnap.docs
+    .map((doc) => ({ id: doc.id, data: doc.data() ?? {} }))
+    .filter(({ data }) => typeof data.styleId === 'string' && isPersonalStyleId(data.styleId))
+    .sort((a, b) => (b.data.createdAt?.toMillis?.() ?? 0) - (a.data.createdAt?.toMillis?.() ?? 0));
+  const storyIds = [...new Set(books.map(({ data }) => data.storyId).filter((id): id is string => typeof id === 'string' && id.length > 0))];
+  const stories = storyIds.length ? await deps.db.getAll(...storyIds.map((id) => deps.db.collection('stories').doc(id))) : [];
+  const titles = new Map(stories.map((doc) => [doc.id, typeof doc.data()?.title === 'string' ? (doc.data()!.title as string) : null]));
+  const byStyle = new Map<string, PersonalStyleView['books']>();
+  for (const { id, data } of books) {
+    const list = byStyle.get(data.styleId) ?? [];
+    list.push({ bookId: id, title: titles.get(data.storyId) || 'Untitled book', href: `/parent/books/${id}` });
+    byStyle.set(data.styleId, list);
+  }
+  return byStyle;
+}
+
 export async function listPersonalStyles(deps: PersonalStyleDeps, user: VerifiedUser): Promise<PersonalStyleListView> {
   await assertParent(deps, user);
-  const snapshot = await deps.db.collection(PERSONAL_STYLES_COLLECTION).where('ownerUid', '==', user.uid).get();
+  const now = deps.now();
+  const [snapshot, books, lots] = await Promise.all([
+    deps.db.collection(PERSONAL_STYLES_COLLECTION).where('ownerUid', '==', user.uid).get(),
+    booksByStyle(deps, user.uid),
+    readLots(deps.db, user.uid, now),
+  ]);
+  const maxStyles = capacity(lots, 'personal_style_slots', now);
   const styles = snapshot.docs
     .map((doc) => ({ id: doc.id, raw: (doc.data() ?? {}) as Raw }))
     .filter(({ raw }) => statusOf(raw) !== 'deleted')
-    .map(({ id, raw }) => personalStyleView(id, raw))
+    .map(({ id, raw }) => personalStyleView(id, raw, books.get(id) ?? []))
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
   const used = styles.filter((style) => countsAgainstLimit(style.status)).length;
   return {
     styles,
     used,
-    maxStyles: MAX_PERSONAL_STYLES_PER_FAMILY,
-    canCreate: used < MAX_PERSONAL_STYLES_PER_FAMILY,
+    maxStyles,
+    canCreate: used < maxStyles,
     statement: { version: CURRENT_ATTESTATION_VERSION },
     origins: PERSONAL_IMAGE_ORIGINS.map((value) => ({ value, label: ORIGIN_LABEL[value] })),
   };
@@ -243,8 +277,8 @@ export async function listPersonalStyles(deps: PersonalStyleDeps, user: Verified
 
 export async function getPersonalStyle(deps: PersonalStyleDeps, user: VerifiedUser, styleId: string): Promise<PersonalStyleView> {
   await assertParent(deps, user);
-  const snapshot = await styleRef(deps, styleId).get();
-  return personalStyleView(styleId, ownedOrNotFound(user, snapshot.data()));
+  const [snapshot, books] = await Promise.all([styleRef(deps, styleId).get(), booksByStyle(deps, user.uid)]);
+  return personalStyleView(styleId, ownedOrNotFound(user, snapshot.data()), books.get(styleId) ?? []);
 }
 
 /** One picture's file, for its owner only. */
@@ -295,14 +329,17 @@ export async function createPersonalStyle(deps: PersonalStyleDeps, user: Verifie
     createdAt: now,
     updatedAt: now,
   };
-  // The limit is counted and the Style created in one transaction, so two quick taps cannot pass it.
+  // The limit (the family's `personal_style_slots`) is counted and the Style created in one
+  // transaction, so two quick taps cannot pass it.
   await deps.db.runTransaction(async (tx) => {
     const existing = await tx.get(deps.db.collection(PERSONAL_STYLES_COLLECTION).where('ownerUid', '==', user.uid));
+    const ledger = await readLedgerIn(tx, deps.db, user.uid, now);
+    const max = capacity(ledger.lots, 'personal_style_slots', now);
     const used = existing.docs.filter((d) => countsAgainstLimit(statusOf((d.data() ?? {}) as Raw))).length;
-    if (used >= MAX_PERSONAL_STYLES_PER_FAMILY) {
-      throw new ConflictError(`You can have ${MAX_PERSONAL_STYLES_PER_FAMILY} picture styles. Delete one to make another.`, {
+    if (used >= max) {
+      throw new ConflictError(max === 0 ? 'Your plan has no picture style slots.' : `You can have ${max} picture styles. Delete one to make another.`, {
         code: 'STYLE_LIMIT',
-        details: { max: MAX_PERSONAL_STYLES_PER_FAMILY },
+        details: { max },
       });
     }
     tx.create(ref, doc);
@@ -421,31 +458,53 @@ export async function removePersonalStyleImage(deps: PersonalStyleDeps, user: Ve
 }
 
 /**
- * Delete a Style at the parent's request: the files go at once and the
- * document is kept as `deleted`, holding who ticked which statement for which
- * picture (no files), as evidence if a claim comes later. Books already made
- * keep their pictures; redrawing them is refused (catalog `checkStyle`).
+ * The write that deletes a Style, shared by the parent's delete, an admin's
+ * removal and a family purge: the file references go and the rights record
+ * (who ticked which statement for which picture, no files) stays as evidence
+ * if a claim comes later. Returns the files the caller must delete once the
+ * write has committed. Books already made keep their pictures; redrawing them
+ * is refused (catalog `checkStyle`).
  */
+export function deletedStyleUpdate(raw: Raw, now: Date, reason: string, audit: PersonalStyleAuditEntry): { update: Raw; paths: string[] } {
+  const images = imagesOf(raw);
+  const previous = Array.isArray(raw.audit) ? (raw.audit as PersonalStyleAuditEntry[]) : [];
+  const update: Raw = {
+    status: 'deleted',
+    statusReason: reason,
+    deletedAt: now,
+    updatedAt: now,
+    images: images.map(({ id, source, attestation, uploadedAt }) => ({ id, source, attestation, uploadedAt, url: null, storagePath: null })),
+    sampleImageUrl: null,
+    sampleStoragePath: null,
+    suspendedFrom: null,
+    // Any check or make job still running for the old submission stops.
+    submission: (typeof raw.submission === 'number' ? raw.submission : 0) + 1,
+    audit: [...previous, audit],
+  };
+  const paths = [...images.map((image) => image.storagePath), raw.sampleStoragePath].filter(
+    (path): path is string => typeof path === 'string' && path.length > 0
+  );
+  return { update, paths };
+}
+
+/** Delete files after the write that dropped them; a failure is logged, not thrown. */
+export async function deleteFiles(files: PrivateFileStore, paths: string[]): Promise<void> {
+  await Promise.all(paths.map((path) => files.delete(path).catch((error) => console.warn('[personal-styles] Could not delete a picture file', (error as Error)?.message))));
+}
+
+/** Delete a Style at the parent's request (see `deletedStyleUpdate`). */
 export async function deletePersonalStyle(deps: PersonalStyleDeps, user: VerifiedUser, styleId: string): Promise<{ styleId: string; status: 'deleted'; filesDeleted: number }> {
   await assertParent(deps, user);
   const ref = styleRef(deps, styleId);
   const paths = await deps.db.runTransaction(async (tx) => {
     const raw = ownedOrNotFound(user, (await tx.get(ref)).data());
-    const images = imagesOf(raw);
     const now = deps.now();
-    tx.update(ref, {
-      status: 'deleted',
-      statusReason: 'Deleted by the family',
-      deletedAt: now,
-      updatedAt: now,
-      // The rights record stays; the file references go.
-      images: images.map(({ id, source, attestation, uploadedAt }) => ({ id, source, attestation, uploadedAt, url: null, storagePath: null })),
-      sampleImageUrl: null,
-      sampleStoragePath: null,
-    });
-    return [...images.map((image) => image.storagePath), raw.sampleStoragePath].filter((path): path is string => typeof path === 'string' && path.length > 0);
+    const audit: PersonalStyleAuditEntry = { action: 'delete', by: user.uid, role: 'parent', at: now, reason: null, reportId: null };
+    const { update, paths } = deletedStyleUpdate(raw, now, 'Deleted by the family', audit);
+    tx.update(ref, update as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>);
+    return paths;
   });
-  await Promise.all(paths.map((path) => deps.files.delete(path).catch((error) => console.warn('[personal-styles] Could not delete a picture file', (error as Error)?.message))));
+  await deleteFiles(deps.files, paths);
   return { styleId, status: 'deleted', filesDeleted: paths.length };
 }
 

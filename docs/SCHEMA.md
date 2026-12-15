@@ -1,6 +1,6 @@
 # Database Schema Documentation
 
-> **Last Updated**: 2026-12-13 (`personalStyles` gains `submission`, `submittedAt`, `holdStage`, `sampleStoragePath`, `sampleCheck`, `readyAt`, `reviews[]`; `images[].check` gains `summary`, `reviewedBy`, `reviewedAt`; `jobs.kind` adds `personalStyle.check`, `personalStyle.make`; AI purposes `personalStyle.check`, `personalStyle.describe`, `personalStyle.sample`). 2026-12-13 (`personalStyles` written by `/api/personal-styles/**`; a deleted Style keeps `images[]` rights records with `url`/`storagePath` null, and gains `deletedAt`). 2026-12-13 (new `personalStyles` collection: a family's own picture Style, owner-read, server-written; Storage `users/{uid}/styles/**`). 2026-12-13 (`scene.continuity.viewpoint`: where each picture looks from). 2026-12-13 (`scene.castActions[].outfit` and `manuscripts.outfits` are written by the continuity pass, not pagination; no field added or removed). 2026-12-13 (`manuscripts.setting`; `scene.continuity`: the scene continuity pass). 2026-12-12 (`imageStyles.exampleImages[].source`: where a reference image came from and its licence). 2026-12-12 (`manuscripts.outfits`; `scene.castActions[].outfit`). 2026-12-11 (`jobs.kind` adds `likeness.animate.check`; `likeness.avatarAnimation` may be a still dance-pose image when no video could be made). 2026-12-11 (`stories/*/turns.introducedCast`: characters a turn created, introduced to the child). 2026-12-11 (`storyTypes.backgroundMusic` and `storyGenerators.backgroundMusic` are read again, by `GET /api/stories/{id}/music`; `children.musicEnabled` written through `PATCH /api/children/{id}`). 2026-12-10 (`systemConfig/opsHealth.lastAlertedAt.ai_provider_*`: AI provider alert dedup). 2026-12-10 (`storyTypes.promptConfig.ledger` and the adventure `stories.modeState.ledger { characters, things, threads }`: the story ledger). 2026-12-10 (`storyTypes.lastWrittenBy` and `storyTypes/*/history`: story types written through `/api/internal/story-types`). 2026-12-10 (`storyGenerators.listSecond`). 2026-12-10 (`stories/*/turns.acceptsText`: whether a prompt also takes the child's typed answer). 2026-12-10 (`storyGenerators.ageFrom`, `ageTo`, `recommendFrom`, `recommendTo`: the ages a mode is offered to and recommended for, with per-mode defaults). 2026-12-10 (`storyGenerators.childGuide { about, howTo }`: advice for the child in the mode chooser, the only fields writers may change). 2026-12-10 (`stories/*/turns.input.text`: personal details redacted before storage; no field added). 2026-12-10 (`aiFlowLogs`: harness calls also store `messages` and `generationConfig`, so the whole prompt a flow sent can be read back). 2026-11-11 (`books.allowance`: the pool a Book's allowance came from, and whether it was given back). 2026-11-11 (print copies: `books.print` and `books/*/pages/*.printArt`, server-written; `jobs.kind` adds `book.preparePrint`, `book.printArt`; AI purpose `book.printArt`). 2026-11-11 (`books.layoutId` is now set by the parent through `PUT /api/books/{id}/layout`; no field added). 2026-11-06 (slice 6.3: the old `children`/`characters` fields are gone — `ownerParentUid`, `imageDescription`, `canonicalImageUrl`, `avatarUrl`, `avatarAnimationUrl` and their `*Generation` companions migrated into `ownerUid` + `likeness.*` and dropped (`scripts/drop-legacy-likeness.mjs`); the rules and `listOwnedPeople` match `ownerUid` only). 2026-11-05 (slice 6.4a: authored configuration written through `/api/admin/catalog/**`; writers lose direct browser writes). 2026-11-05 (slice 5.7b: `children`/`characters` server-written in the rules; photo uploads through the routes only in the Storage rules). 2026-11-05 (slice 5.7a: `children`/`characters` gain `ownerUid` and `likeness.*` (server-written; old fields mirrored until the 5.7b migration); `jobs.kind` adds `likeness.avatar`, `likeness.animate`). 2026-11-05 (slice 5.6b: `printStoryBooks` removed; rules deny client access). 2026-11-05 (print orders, slice 5.5b: `printOrders` v2 shape (`schemaVersion: 2`) read by owners via `ownerUid`; new `stripeEvents`; `systemConfig/orders`; `jobs.kind` adds `order.submit`). 2026-11-04 (print render, slice 5.5a: `manuscripts.backCover`; Books get `title`, `end` and `back` pages; `books/*/renders` written by `book.render` with checksums, page count, trim, bleed and spine width; `jobs.kind` adds `book.render`). 2026-11-04 (`users`: roles are custom claims only — owner writes to `roles`, the flat `isAdmin`/`isWriter`/`canShowWizardTargets` fields, and PIN fields are refused; `scripts/set-admin.mjs` sets the claim). 2026-11-02 (`entitlementLedgers/*/grants` history; new `authEmailThrottle`). 2026-11-01 (`aiFlowLogs`: `purpose`, `storyId`, `manuscriptId`, `bookId`, `jobId`, `jobKind`; harness calls always logged). 2026-10-30 (AI model names: Gemini 2.5 and older retired, mapped to 3.x on read). 2026-10-29 (Phase 5.4: `stories` holds Stories (`schemaVersion: 2`) only and is server-written only — the owner reads a Story and its `turns`; `storySessions` (with `messages`, `events`), `children/{id}/sessions`, the legacy story fields and the `stories/{id}/storybooks` subcollection are removed (trial-data reset at deploy, `docs/DEPLOYMENT.md` §10; rules deny every client access to them); `systemConfig/kids-flows` removed; `storyGenerators` is read through `GET /api/creation-modes`. Phase 5.3: target-shaped Stories (`schemaVersion: 2`, `ownerUid`, `modeId`, `cast`, `modeState`…) and the `stories/{id}/turns` subcollection, written by the new creation routes — present, the UI switches in 5.4; AI-introduced characters get `origin: 'story'` / `originStoryId`; rules: owner-read, no client writes on target Stories and turns, legacy owner updates unchanged; `jobs.kind` adds `story.finish`. Phase 5.2: the web app and kids PWA read `books`, `manuscripts` and their pages directly (owner-filtered queries) and create Books through `POST /api/books`; `stories/*/storybooks` is legacy and read-only (no route writes it any more except the old print/share path), kept until the trial data reset. Phase 5.1: new `manuscripts`, `books`, `jobs` collections for the server-side Book pipeline — present, not yet used by the UI; rules owner-read / admin-write. Phase 3 rules: field-level protection for users, sessions, stories and storybooks; owner fields immutable; help docs admin-only; `systemConfig` admin-only except `diagnostics`. Earlier: security rules: `printOrders` writes admin/server-only; `printStoryBooks` owner create limited to drafts without PDF fields, owner update removed). Earlier: 2026-06-11 (W4-A: `users.pinFailedAttempts` + `users.pinLockedUntil` — verify-pin brute-force lockout state; W3-A: printOrders `adminNextAction`/`needsAdminAttention`/`failureSummary`, `systemConfig/opsHealth`; W3-B: `systemConfig/featureFlags`; W3-C: new `feedback` + `tickets` collections, `systemConfig/orderTransparency`; W2-C: page `lastEditedAt`/`lastEditedBy` + audio-reset on parent page edits, printOrders `artStatusSnapshot`/`degradedArtAcknowledged`, `saveAddress` → `users/{uid}/addresses`; W2-B: `users.onboardingState`)
+> **Last Updated**: 2026-12-15 (`storyTypes`: one schema, `src/lib/story-type-schema.ts`; removed `tags`, `defaultPhaseId`, `endingPhaseId`, `levelBands`, `ageRange`, `version`, `levelBandOverrides`, `promptConfig.warmupInstructions`, `promptConfig.model.name`; rules refuse all client writes). 2026-12-15 (`products.set`: product sets; new component `personal_style_slots` (capacity) replaces the fixed three-Style limit; the free plan is given per component; old-shape ledgers are no longer read). 2026-12-14 (`entitlementLedgers` holds dated `lots` instead of `family`/`children` balances and `freeTierGranted`; the free plan is the active `products` doc of kind `free`; `books.allowance` and `printOrders.payment.credits` record `lots` taken instead of `source`). 2026-12-14 (`aiFlowLogs.kind` and `aiFlowLogs.units`: what a call made and its billable units; new `config/aiPricing`, the admin AI price table). 2026-12-14 (`aiFlowLogs.expireAt`: Firestore TTL deletes AI request logs after 90 days). 2026-12-13 (`imageStyles.sampleDescription` removed: every sample image uses one fixed scene; regenerating a sample deletes the old field). 2026-12-13 (`personalStyles` gains `suspendedFrom` and `audit[]` (who suspended, unsuspended, removed, deleted or purged it, when and why); new `contentReports` collection (takedown reports, server only)). 2026-12-13 (`personalStyles` gains `submission`, `submittedAt`, `holdStage`, `sampleStoragePath`, `sampleCheck`, `readyAt`, `reviews[]`; `images[].check` gains `summary`, `reviewedBy`, `reviewedAt`; `jobs.kind` adds `personalStyle.check`, `personalStyle.make`; AI purposes `personalStyle.check`, `personalStyle.describe`, `personalStyle.sample`). 2026-12-13 (`personalStyles` written by `/api/personal-styles/**`; a deleted Style keeps `images[]` rights records with `url`/`storagePath` null, and gains `deletedAt`). 2026-12-13 (new `personalStyles` collection: a family's own picture Style, owner-read, server-written; Storage `users/{uid}/styles/**`). 2026-12-13 (`scene.continuity.viewpoint`: where each picture looks from). 2026-12-13 (`scene.castActions[].outfit` and `manuscripts.outfits` are written by the continuity pass, not pagination; no field added or removed). 2026-12-13 (`manuscripts.setting`; `scene.continuity`: the scene continuity pass). 2026-12-12 (`imageStyles.exampleImages[].source`: where a reference image came from and its licence). 2026-12-12 (`manuscripts.outfits`; `scene.castActions[].outfit`). 2026-12-11 (`jobs.kind` adds `likeness.animate.check`; `likeness.avatarAnimation` may be a still dance-pose image when no video could be made). 2026-12-11 (`stories/*/turns.introducedCast`: characters a turn created, introduced to the child). 2026-12-11 (`storyTypes.backgroundMusic` and `storyGenerators.backgroundMusic` are read again, by `GET /api/stories/{id}/music`; `children.musicEnabled` written through `PATCH /api/children/{id}`). 2026-12-10 (`systemConfig/opsHealth.lastAlertedAt.ai_provider_*`: AI provider alert dedup). 2026-12-10 (`storyTypes.promptConfig.ledger` and the adventure `stories.modeState.ledger { characters, things, threads }`: the story ledger). 2026-12-10 (`storyTypes.lastWrittenBy` and `storyTypes/*/history`: story types written through `/api/internal/story-types`). 2026-12-10 (`storyGenerators.listSecond`). 2026-12-10 (`stories/*/turns.acceptsText`: whether a prompt also takes the child's typed answer). 2026-12-10 (`storyGenerators.ageFrom`, `ageTo`, `recommendFrom`, `recommendTo`: the ages a mode is offered to and recommended for, with per-mode defaults). 2026-12-10 (`storyGenerators.childGuide { about, howTo }`: advice for the child in the mode chooser, the only fields writers may change). 2026-12-10 (`stories/*/turns.input.text`: personal details redacted before storage; no field added). 2026-12-10 (`aiFlowLogs`: harness calls also store `messages` and `generationConfig`, so the whole prompt a flow sent can be read back). 2026-11-11 (`books.allowance`: the pool a Book's allowance came from, and whether it was given back). 2026-11-11 (print copies: `books.print` and `books/*/pages/*.printArt`, server-written; `jobs.kind` adds `book.preparePrint`, `book.printArt`; AI purpose `book.printArt`). 2026-11-11 (`books.layoutId` is now set by the parent through `PUT /api/books/{id}/layout`; no field added). 2026-11-06 (slice 6.3: the old `children`/`characters` fields are gone — `ownerParentUid`, `imageDescription`, `canonicalImageUrl`, `avatarUrl`, `avatarAnimationUrl` and their `*Generation` companions migrated into `ownerUid` + `likeness.*` and dropped (`scripts/drop-legacy-likeness.mjs`); the rules and `listOwnedPeople` match `ownerUid` only). 2026-11-05 (slice 6.4a: authored configuration written through `/api/admin/catalog/**`; writers lose direct browser writes). 2026-11-05 (slice 5.7b: `children`/`characters` server-written in the rules; photo uploads through the routes only in the Storage rules). 2026-11-05 (slice 5.7a: `children`/`characters` gain `ownerUid` and `likeness.*` (server-written; old fields mirrored until the 5.7b migration); `jobs.kind` adds `likeness.avatar`, `likeness.animate`). 2026-11-05 (slice 5.6b: `printStoryBooks` removed; rules deny client access). 2026-11-05 (print orders, slice 5.5b: `printOrders` v2 shape (`schemaVersion: 2`) read by owners via `ownerUid`; new `stripeEvents`; `systemConfig/orders`; `jobs.kind` adds `order.submit`). 2026-11-04 (print render, slice 5.5a: `manuscripts.backCover`; Books get `title`, `end` and `back` pages; `books/*/renders` written by `book.render` with checksums, page count, trim, bleed and spine width; `jobs.kind` adds `book.render`). 2026-11-04 (`users`: roles are custom claims only — owner writes to `roles`, the flat `isAdmin`/`isWriter`/`canShowWizardTargets` fields, and PIN fields are refused; `scripts/set-admin.mjs` sets the claim). 2026-11-02 (`entitlementLedgers/*/grants` history; new `authEmailThrottle`). 2026-11-01 (`aiFlowLogs`: `purpose`, `storyId`, `manuscriptId`, `bookId`, `jobId`, `jobKind`; harness calls always logged). 2026-10-30 (AI model names: Gemini 2.5 and older retired, mapped to 3.x on read). 2026-10-29 (Phase 5.4: `stories` holds Stories (`schemaVersion: 2`) only and is server-written only — the owner reads a Story and its `turns`; `storySessions` (with `messages`, `events`), `children/{id}/sessions`, the legacy story fields and the `stories/{id}/storybooks` subcollection are removed (trial-data reset at deploy, `docs/DEPLOYMENT.md` §10; rules deny every client access to them); `systemConfig/kids-flows` removed; `storyGenerators` is read through `GET /api/creation-modes`. Phase 5.3: target-shaped Stories (`schemaVersion: 2`, `ownerUid`, `modeId`, `cast`, `modeState`…) and the `stories/{id}/turns` subcollection, written by the new creation routes — present, the UI switches in 5.4; AI-introduced characters get `origin: 'story'` / `originStoryId`; rules: owner-read, no client writes on target Stories and turns, legacy owner updates unchanged; `jobs.kind` adds `story.finish`. Phase 5.2: the web app and kids PWA read `books`, `manuscripts` and their pages directly (owner-filtered queries) and create Books through `POST /api/books`; `stories/*/storybooks` is legacy and read-only (no route writes it any more except the old print/share path), kept until the trial data reset. Phase 5.1: new `manuscripts`, `books`, `jobs` collections for the server-side Book pipeline — present, not yet used by the UI; rules owner-read / admin-write. Phase 3 rules: field-level protection for users, sessions, stories and storybooks; owner fields immutable; help docs admin-only; `systemConfig` admin-only except `diagnostics`. Earlier: security rules: `printOrders` writes admin/server-only; `printStoryBooks` owner create limited to drafts without PDF fields, owner update removed). Earlier: 2026-06-11 (W4-A: `users.pinFailedAttempts` + `users.pinLockedUntil` — verify-pin brute-force lockout state; W3-A: printOrders `adminNextAction`/`needsAdminAttention`/`failureSummary`, `systemConfig/opsHealth`; W3-B: `systemConfig/featureFlags`; W3-C: new `feedback` + `tickets` collections, `systemConfig/orderTransparency`; W2-C: page `lastEditedAt`/`lastEditedBy` + audio-reset on parent page edits, printOrders `artStatusSnapshot`/`degradedArtAcknowledged`, `saveAddress` → `users/{uid}/addresses`; W2-B: `users.onboardingState`)
 >
 > **IMPORTANT**: This document must be updated whenever the Firestore schema changes.
 > See [CLAUDE.md](../CLAUDE.md) for standing rules on documentation maintenance.
@@ -334,7 +334,7 @@ A Manuscript drawn in a Style (and, later, laid out with a print Layout).
 | `printProductId` | string \| null | Print slice |
 | `status` | `draft` \| `illustrating` \| `ready` \| `partial` \| `failed` \| `locked` | `partial`: some pages failed after retries |
 | `art` | `{ total, done, failed }` | Rollup over pages with art (front cover, story pages, back cover) |
-| `allowance` | map \| null | The `storybook_allowance` unit this Book used: `{ source (child \| family), refunded }`. Given back (`refunded: true`) when the Book's Manuscript fails, since the child got nothing. Null for Books made before it was recorded (no refund) |
+| `allowance` | map \| null | The `storybook_allowance` unit this Book used: `{ lots: [{ lotId, units }], refunded }`. Given back to those lots (`refunded: true`) when the Book's Manuscript fails, since the child got nothing. Null for Books made before it was recorded; `lots` is empty for Books made before the ledger had lots (old docs carry `source` instead, ignored) and they give nothing back |
 
 Subcollections:
 
@@ -395,7 +395,7 @@ cleanup scan still purge leftover documents.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `ownerUid`, `childId` | string | Family and child (credits are spent child pool first) |
+| `ownerUid`, `childId` | string | Family and child (credits are spent from the child's own lots first) |
 | `schemaVersion` | 2 | |
 | `bookId`, `renderId`, `layoutId` | string | The Book, the pinned immutable render (ADR-0010), the template |
 | `printProductId`, `productId`, `priceId` | string | Manufacturing spec; catalogue Product and Price |
@@ -405,7 +405,7 @@ cleanup scan still purge leftover documents.
 | `contactEmail` | string | Order emails |
 | `status` | `rendering` \| `awaiting_payment` \| `paid` \| `awaiting_approval` \| `submitting` \| `submitted` \| `in_production` \| `shipped` \| `delivered` \| `cancelled` \| `refunded` | Lifecycle in `src/server/orders/lifecycle.ts` |
 | `statusHistory` | `[{ status, at, by, note }]` | Every change; `by` = uid, `system`, `stripe` or `mixam` (approvals and retries are noted too) |
-| `payment` | map | `method` (`stripe` \| `credit` \| `admin`), `checkoutSessionId`, `paymentIntentId`, `paidAt`, `credits { quantity, source: child\|family, returned }`, `refundId`, `refundedAt`, `markedPaidBy`, `note` |
+| `payment` | map | `method` (`stripe` \| `credit` \| `admin`), `checkoutSessionId`, `paymentIntentId`, `paidAt`, `credits { quantity, lots: [{ lotId, units }], returned }` (`lots` empty for orders paid before the ledger had lots, which give nothing back), `refundId`, `refundedAt`, `markedPaidBy`, `note` |
 | `approval` | `{ required, approvedBy, approvedAt }` \| null | Set when paid |
 | `mixam` | map | `orderId`, `jobNumber`, `status` (last reported), `trackingUrl`, `requestStartedAt` (set before the submit request), `submittedAt`, `lastError` |
 | `idempotencyKey` | string | Id `po_<hash(ownerUid, idempotencyKey)>` |
@@ -493,9 +493,10 @@ Customer-facing commercial offers assembled from entitlement components. Distinc
 | `name` | string | Yes | Product name |
 | `description` | string | No | Description |
 | `kind` | 'one_time' \| 'subscription' \| 'free' | Yes | Billing model |
+| `set` | 'plans' \| 'top_ups' \| 'prints' \| 'gifts' | Yes (on save) | Catalogue group (`src/lib/catalog/product-sets.ts`). `plans` is exclusive (one per family) and holds the free plan and subscriptions; `prints` = has `printProductId`; `gifts` = scope `gift`. Products saved before sets have none and show under "No set yet" in the admin until edited |
 | `scope` | 'family' \| 'child' \| 'gift' | Yes | Who it applies to / gifting |
 | `interval` | 'month' \| 'year' \| null | No | Billing cadence (subscriptions only) |
-| `grants` | `ProductGrant[]` | Yes | `{ component, quantity, reset }` — entitlement components granted. `component`: `print_credit` \| `story_allowance` \| `storybook_allowance`; `reset`: `one_time` \| `per_period` \| `lifetime` |
+| `grants` | `ProductGrant[]` | Yes | `{ component, quantity, reset }` — entitlement components granted. `component`: `print_credit` \| `story_allowance` \| `storybook_allowance` \| `personal_style_slots` (a capacity: how many may exist at once, never spent); `reset`: `one_time` \| `per_period` \| `lifetime` |
 | `printProductId` | string \| null | No | Link to a `printProducts` doc for printed-book products |
 | `active` | boolean | Yes | Visible in the catalog |
 | `sortOrder` | number | No | Display order |
@@ -521,36 +522,44 @@ Money points attached to a `products` doc. A purchasable SKU = active product + 
 
 ### `entitlementLedgers`
 
-Per-family entitlement balances (one doc per family, id = `parentUid`). Server-authoritative — granted
-by purchase/free-tier/gift, consumed at story/storybook/print creation (enforcement wiring is a
-follow-up; the model + helpers exist in `src/lib/entitlements/`). See `docs/PRODUCTS.md`.
+A family's entitlements as dated lots (one doc per family, id = `parentUid`). Server-authoritative:
+written only by `src/server/entitlements/ledger.ts` (charges in the transaction that completes a
+Story, creates a Book or pays an order with credits) and by admin adjustments. Pure lot logic:
+`src/server/entitlements/lots.ts`.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `family` | `EntitlementBalances` | Family-pool balances |
-| `children` | `Record<childId, EntitlementBalances>` | Per-child balances (consumed before the family pool) |
-| `freeTierGranted` | boolean | Idempotency guard for one-time free-tier seeding |
+| `lots` | `EntitlementLot[]` | Every live lot, and finished ones for 60 days (so a late give-back finds its lot) |
 | `createdAt` / `updatedAt` | timestamp | Metadata |
 
-`EntitlementBalances` keys by `EntitlementComponentKey`: consumables (`print_credit`) hold
-`{ granted, consumed, balance }`; quotas (`story_allowance`, `storybook_allowance`) hold
-`{ allowance, used, reset, periodStart? }`.
+`EntitlementLot`: `id` (e.g. `free:<productId>:<component>`, `admin:<grantId>:<component>`),
+`component` (`story_allowance` \| `storybook_allowance` \| `print_credit` \| `personal_style_slots`), `scope` (`family` \| `child`),
+`childId` (null for the family), `quantity`, `spent`, `source` (`free` \| `admin` \| `plan` \| `purchase` \| `gift`),
+`sourceRef` (the product, admin grant or purchase it came from), `validFrom`, `validTo` (null: for good),
+`endedAt` (ended early, e.g. a refund; null otherwise). Remaining = `quantity - spent`. A spend takes the
+child's own live lots first, then the family's, and within them the lot that expires soonest. A capacity
+component (`personal_style_slots`) is never spent: what a family may have is the sum of its live lots'
+quantities, and what is in use is counted from the things themselves.
+
+**Free plan**: for each component the active `products` doc of kind `free` grants, a ledger with no
+`free` lot of that component is given one when it is read (stored by the first write). So a component
+added to the free plan later reaches every family once, and a changed quantity never tops a family up.
 
 **Security**: `read: owner(parentUid) or admin`; **`write: admin-only`** (clients cannot self-grant).
 
 #### `entitlementLedgers/{parentUid}/grants/{grantId}`
 
-History of every change to a family's balances, newest first in `/admin/allowances`. Written with
-the balance change in one transaction. Today only admin adjustments write here; purchases will
+History of every change to a family's lots, newest first in `/admin/allowances`. Written with
+the lot change in one transaction. Today only admin adjustments write here; purchases will
 (`source: 'purchase'`, with product and price ids) when payment lands.
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `source` | `'admin'` (later `'purchase'`, `'gift'`) | What made the change |
 | `byUid` / `byEmail` | string | The admin who made it |
-| `childId` / `childName` | string \| null | The child whose own balance changed; null for the family pool |
-| `component` | `EntitlementComponentKey` | Which balance |
-| `mode` | `'add'` \| `'setRemaining'` | Add (or take away) N, or make exactly N available |
+| `childId` / `childName` | string \| null | The child whose own lots changed; null for the family's |
+| `component` | `EntitlementComponentKey` | Which component |
+| `mode` | `'add'` \| `'setRemaining'` | Add N (a new `admin` lot) or take N away (latest-expiring lots first), or make exactly N left |
 | `quantity` | number | N |
 | `remainingBefore` / `remainingAfter` | number | What was left before and after |
 | `reason` | string | Required free text |
@@ -630,39 +639,42 @@ Story workflow phases.
 
 ### `storyTypes`
 
-Story format types (Adventure, Mystery, etc.).
+Adventure story types. **One definition**: `src/lib/story-type-schema.ts` (zod). The creation engine reads
+documents through it (a document that does not parse is left out), the admin page's types are inferred from it,
+and every write goes through `src/server/catalog/story-type-authoring.ts`, which checks it. Fields fall in two
+parts: **authored** (what a writer sends, whole) and **server-owned** (stamped or generated; a writer cannot set
+them and a replace keeps them).
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `id` | string | Yes | Document ID |
-| `name` | string | Yes | Story type name |
-| `shortDescription` | string | Yes | Brief description |
-| `ageFrom` | number | No | Minimum age |
-| `ageTo` | number | No | Maximum age |
-| `status` | 'live' \| 'draft' | Yes | Type status |
-| `tags` | string[] | Yes | Category tags |
-| `arcTemplate` | object | Yes | Arc steps configuration |
-| `promptConfig` | StoryTypePromptConfig | No | Prompt configuration |
-| `promptConfig.ledger` | object | No | What the adventure story ledger tracks: `threadKinds` (1–6 of `{ kind, meaning, max? }`, `max` = most threads of that kind in the whole story) and `maxOpen` (most open at once). Without it the engine uses `question`, `problem`, `promise`, 3 open |
-| `levelBandOverrides` | object | No | Age-appropriate adjustments |
-| `lastWrittenBy` | string | No | Who last wrote it through `/api/internal/story-types`: `internal-secret` or `admin:{uid}` |
-| `backgroundMusic` | object | No | Background music for story generation |
-| `backgroundMusic.prompt` | string | No | AI prompt for music generation |
-| `backgroundMusic.audioUrl` | string | No | Firebase Storage URL for music |
-| `backgroundMusic.storagePath` | string | No | Storage path for management |
-| `backgroundMusic.durationMs` | number | No | Duration in milliseconds |
-| `backgroundMusic.generation` | object | No | Generation status tracking |
-| `backgroundMusic.generation.status` | 'idle' \| 'pending' \| 'generating' \| 'ready' \| 'error' | No | Generation status |
-| `backgroundMusic.generation.lastRunAt` | timestamp | No | Last generation attempt |
-| `backgroundMusic.generation.lastCompletedAt` | timestamp | No | Last successful generation |
-| `backgroundMusic.generation.lastErrorMessage` | string | No | Error message if failed |
-| `version` | number | No | Config version |
-| `createdAt` | timestamp | No | Creation time |
-| `updatedAt` | timestamp | No | Last update time |
+| Field | Type | Part | Description |
+|-------|------|------|-------------|
+| `name` | string (1–80) | authored | Story type name |
+| `shortDescription` | string (1–300) | authored | One line; shown to the child and in prompts |
+| `status` | 'live' \| 'draft' | authored | Only `live` types are offered to children |
+| `ageFrom`, `ageTo` | number (0–18) \| null | authored | Age band, inclusive; null = no bound; `ageFrom ≤ ageTo` |
+| `arcTemplate.steps[]` | `{ id, label, guidance?, suggestsNewCharacter? }` (1–12, unique ids) | authored | The arc the beats follow |
+| `promptConfig.roleDefinition` | string | authored | Who the storyteller is |
+| `promptConfig.behaviorRules`, `thematicElements` | string[] | authored | Rules and themes |
+| `promptConfig.narrativeStyle` | string | authored | Tone and voice |
+| `promptConfig.pacing` | 'slow' \| 'moderate' \| 'fast' | authored | |
+| `promptConfig.emotionalTone` | 'gentle' \| 'playful' \| 'adventurous' \| 'calm' | authored | |
+| `promptConfig.storyBeatInstructions` | string | authored | Each beat |
+| `promptConfig.endingInstructions` | string | authored, optional | The three endings |
+| `promptConfig.ledger` | object | authored, optional | What the adventure story ledger tracks: `threadKinds` (1–6 of `{ kind, meaning, max? }`, `max` = most threads of that kind in the whole story) and `maxOpen` (most open at once). Without it the engine uses `question`, `problem`, `promise`, 3 open |
+| `promptConfig.model` | `{ temperature?, maxOutputTokens? }` | authored | Generation settings; the model is chosen by purpose (ADR-0008) |
+| `backgroundMusic.prompt` | string | authored, optional | What the music service composes the track from |
+| `backgroundMusic.audioUrl`, `storagePath`, `durationMs` | string, string, number | server-owned | The generated track (`POST /api/music/generate`); read by `GET /api/stories/{id}/music` |
+| `backgroundMusic.generation` | `{ status: 'idle'\|'pending'\|'generating'\|'ready'\|'error', lastRunAt?, lastCompletedAt?, lastErrorMessage? }` | server-owned | Track generation progress |
+| `lastWrittenBy` | string | server-owned | `admin:{uid}`, `writer:{uid}` or `internal-secret` |
+| `createdAt`, `updatedAt` | timestamp | server-owned | `updatedAt` is the optimistic-concurrency guard for `ifUpdatedAt` |
 
-**Subcollection `history`**: the previous version of the document, copied by `PUT /api/internal/story-types/{id}` with `replace: true` before it overwrites, plus `replacedAt` and `replacedBy`. Server-written; the rules give clients no access beyond `storyTypes` reads.
+Removed 2026-12-15 (nothing read them): `tags`, `defaultPhaseId`, `endingPhaseId`, `levelBands`, `ageRange`,
+`version`, `levelBandOverrides`, `promptConfig.warmupInstructions`, `promptConfig.model.name`. The reader leaves
+them out; `scripts/story-types.py resave --all` rewrites each document without them.
 
-**Security**: Read/write by writers and admins.
+**Subcollection `history`**: the previous version of the document, copied before every replace (admin page,
+`/api/internal/story-types`), plus `replacedAt` and `replacedBy`.
+
+**Security**: read by any signed-in user; no client writes (the server writes through the schema).
 
 ---
 
@@ -827,8 +839,7 @@ Art style configurations for image generation.
 | `ageFrom` | number | No | Minimum age |
 | `ageTo` | number | No | Maximum age |
 | `stylePrompt` | string | Yes | Image generation prompt |
-| `sampleDescription` | string | Yes | Sample image description |
-| `sampleImageUrl` | string | No | Sample image URL |
+| `sampleImageUrl` | string | No | Sample (selection) image URL. Every sample shows the same scene, `STYLE_SAMPLE_SCENE` in `image-style-sample-flow.ts` |
 | `exampleImages` | array | No | Example images for AI style reference |
 | `sceneExemplars` | object | No | Scene-contextual style reference images, keyed by tag (indoor-day, outdoor-day, indoor-night, outdoor-night) |
 | `preferred` | boolean | No | If true, shown first in child-facing selection (sorted alphabetically within preferred/non-preferred groups) |
@@ -898,7 +909,9 @@ flag; written by `/api/personal-styles/**` (`src/server/personal-styles/service.
 | `ageFrom` / `ageTo` | number \| null | No | Ages the parent chose |
 | `images` | array | Yes | Up to 5 reference pictures, see below |
 | `createdAt` / `updatedAt` | timestamp | Yes | |
-| `deletedAt` | timestamp | No | Set when the family deletes it |
+| `deletedAt` | timestamp | No | Set when it is deleted (by the family, an admin's removal or a family purge) |
+| `suspendedFrom` | string \| null | No | The status it had when an admin suspended it; unsuspending restores `ready`, anything else becomes `draft` |
+| `audit` | array | No | Append-only: `{ action: suspend \| unsuspend \| remove \| delete \| purge, by, role: admin \| parent, at, reason, reportId }`. Kept after the files are gone |
 
 **images array item structure:**
 | Field | Type | Description |
@@ -916,7 +929,35 @@ check is `hold` or `reject`. When the family deletes the Style, its files are de
 keeps only `id`, `source`, `attestation` and `uploadedAt`, with `url` and `storagePath` null: the record
 of what the parent said, kept as evidence. A family may have 3 Styles that are not deleted or rejected.
 
+Suspending (admin, `src/server/personal-styles/moderation.ts`) sets `status: suspended`, a
+parent-facing `statusReason`, and bumps `submission` so any running job stops; the files stay while
+it is looked into. Removal by an admin and a family purge delete the files like the family's own
+delete. Every one of these appends to `audit`.
+
 **Storage**: `users/{uid}/styles/{styleId}/{imageId}.{ext}`, owner and admin read, no client write.
+
+---
+
+### `contentReports`
+
+Takedown reports from the public page `/report-content` (`POST /api/content-reports`,
+`src/server/personal-styles/reports.ts`). Anyone may file one, signed in or not.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `status` | string | Yes | `open` or `closed` |
+| `name` / `email` | string | Yes | The reporter, for the reply |
+| `emailKey` | string | Yes | Hash of the lower-cased email: at most 5 reports per address in 24 hours are stored |
+| `work` / `whereSeen` | string | Yes | The work they own; where they saw it on Storypic |
+| `link` | string \| null | No | A link to their work |
+| `statement` | boolean | Yes | The ticked good-faith statement (always true) |
+| `textVersion` | string | Yes | The page text they saw (`ps-takedown-v1`) |
+| `styleIds` | array | Yes | Styles an admin suspended, unsuspended or removed citing this report |
+| `outcome` / `closedBy` / `closedAt` | string / string / timestamp | No | Set when an admin closes it |
+| `createdAt` | timestamp | Yes | |
+
+**Security**: no client access at all, admins included: the reporter's details are read only through
+the admin routes.
 
 **Security**: The owner and admins read; no client writes, admins included (all changes go through
 the routes).
@@ -1047,6 +1088,19 @@ Template types: `orderSubmitted`, `orderStatusChanged`, `orderApproved`, `orderR
 | `updatedBy` | string | No | Email of last updater |
 
 **Security**: Read by authenticated users; write by admin only.
+
+#### `config/aiPricing`
+
+The AI price table (purchasing phase 1a): what each model costs, in US dollars, used by
+`/admin/ai-costs` to price `aiFlowLogs` when the report is read. Written by `PUT /api/admin/ai-costs/pricing`.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `models` | `Record<modelId, { inputPerMTokUsd?, outputPerMTokUsd?, perImageUsd?, perThousandCharsUsd?, perClipUsd? }>` | Price per model id as the harness logs it (e.g. `googleai/gemini-3.8-flash`); a missing price means unpriced |
+| `usdToGbp` | number \| null | Pounds per dollar for display |
+| `updatedBy`, `updatedAt` | string, timestamp | Last admin save |
+
+**Security**: server only (no client rule for `config/*`). Missing document: the code defaults in `src/server/ai/pricing.ts`.
 
 #### `systemConfig/aiModels`
 Centralized configuration for AI model selections across the application.
@@ -1212,7 +1266,10 @@ AI generation audit logs.
 | `bookId` | string | No | Book the call worked for |
 | `jobId` | string | No | Job the call ran in |
 | `jobKind` | string | No | That job's kind |
+| `kind` | 'text' \| 'image' \| 'tts' \| 'video' | No | What a harness call made (since phase 1a of purchasing) |
+| `units` | `{ images?, characters?, clips? }` | No | Billable units the token usage does not show: 1 image or clip when the call succeeded, characters read for speech. Priced by `/admin/ai-costs` |
 | `createdAt` | timestamp | Yes | Creation time |
+| `expireAt` | timestamp | Yes (since #117) | When Firestore TTL deletes the log: `createdAt` + `LEGAL.aiLogRetentionDays` (90, `src/lib/legal.ts`), as the privacy notice says. TTL policy on this field set once per project (docs/DEPLOYMENT.md) |
 
 Calls through the AI harness (`src/server/ai`) are always logged and tagged with the
 Story / Manuscript / Book / job they worked for (`src/server/ai/trace-context.ts`);
@@ -1553,12 +1610,13 @@ Extends `PrintOrderAddress` with metadata for address book management.
 | `printProducts` | Authenticated | Admin | Changed through `/api/admin/catalog/printProducts/**` (admin) |
 | `promptConfigs` | Authenticated | Admin | Writers and admins change it through `/api/admin/catalog/**` (slice 6.4a); browser writes admin only, for the database and rules-test tools |
 | `storyPhases` | Authenticated | Admin | As `promptConfigs` |
-| `storyTypes` | Authenticated | Admin | As `promptConfigs` |
+| `storyTypes` | Authenticated | None (server only) | Written through `src/server/catalog/story-type-authoring.ts` |
 | `storyOutputTypes` | Authenticated | Admin | As `promptConfigs` |
 | `printLayouts` | Authenticated | Admin | As `promptConfigs` |
 | `storyGenerators` | Authenticated | Admin | Changed through `/api/admin/catalog/storyGenerators/**` (admin; writers may patch `childGuide` only) |
 | `imageStyles` | Authenticated | Admin | |
 | `personalStyles` | Owner, Admin | None (server only) | A family's own Style; never in `imageStyles` |
+| `contentReports` | None (server only) | None (server only) | Takedown reports; hold a stranger's contact details |
 | `systemConfig` | Admin (all signed-in users: `diagnostics` only) | Admin | |
 | `aiFlowLogs` | Admin | Admin | |
 | `aiRunTraces` | Admin | Admin | |
@@ -1577,6 +1635,8 @@ Extends `PrintOrderAddress` with metadata for address book management.
 
 | Date | Changes |
 |------|---------|
+| 2026-12-15 | `storyTypes`: no client writes (server only, through the story type schema); was admin-writable |
+| 2026-12-13 | `personalStyles.suspendedFrom`, `personalStyles.audit[]`; new `contentReports` collection, no client access (rules) |
 | 2026-12-13 | `personalStyles` checked and made: `submission`, `holdStage`, `sample*`, `readyAt`, `reviews`; job kinds `personalStyle.check`, `personalStyle.make`; no rules change |
 | 2026-12-13 | `personalStyles` written by the personal-style routes; `deletedAt`; deleted Styles keep rights records without files; no rules change |
 | 2026-12-13 | New `personalStyles` collection (owner-read, server-written) and Storage path `users/{uid}/styles/**` (owner-read, no client write) |

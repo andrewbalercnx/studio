@@ -1,6 +1,6 @@
 # System Design Document
 
-> **Last Updated**: 2026-12-13 (a finished story under the length for the child's age gets one `creation.lengthen` rewrite; adventure's compile and an early freeplay ending carry the story length). 2026-12-13 (personal Styles are checked and made: submit queues `personalStyle.check` (a vision check per picture, verdict drawn in code: clear finding refuses, uncertain holds for an admin) then `personalStyle.make` (describe the look without names, draw a sample, check it); held Styles reviewed at `/admin/personal-styles`; §6 "Personal Styles"). 2026-12-13 (personal Styles, parent flow: `/api/personal-styles/**` and `/parent/styles`; each picture is stored with the parent's answer and the statement version they ticked; parent only, files shown through an owner-only route; §6 "Personal Styles"). 2026-12-13 (personal Styles, server model: a family's own Style lives in `personalStyles`, never `imageStyles`; `checkStyle` lets only the Book's family use it, only while `ready`, at every drawing step; references read by `gs://` URL without download tokens; §6 "Personal Styles"). 2026-12-13 (a typed adventure ending is written as one ending by `adventure.ownEnding` under the ending and ledger rules, then polished like a chosen one). 2026-12-13 (the continuity pass picks a viewpoint per page and describes places from a stated reference view; night pictures carry a darkness rule). 2026-12-13 (clothes are chosen by the continuity pass from the whole story, not by pagination; pagination's outfit prompt rules and code removed). 2026-12-13 (scene continuity: after pagination, one call reads the whole book and fixes each place's look and each page's time of day, season, weather and light, carried into every page prompt; `src/server/books/continuity.ts`). 2026-12-12 (public-domain Styles are loaded through `POST /api/internal/image-styles`, which creates a Style with up to five sourced references and its sample in one call; §6 "Reference image provenance"). 2026-12-12 (Style example images record where they came from: `exampleImages[].source` with licence, a server-computed provenance status and an admin audit, `GET /api/imageStyles/provenance`; §6 "Reference image provenance"). 2026-12-12 (background music falls back to a default track, a live StoryType's picked by Story id, when the Story's type and mode have none; §2). 2026-12-12 (a character's clothes are chosen once, on their first page, and kept until the story text changes them; the parent previews the printed PDFs, words and all, before ordering: `GET /api/books/{id}/preview`). 2026-12-12 (words per page and story length follow the child's age: older readers get text-led Books with fewer pages, and longer stories). 2026-12-11 (the dancing avatar renders across short jobs: `likeness.animate` starts the render and `likeness.animate.check` looks every 30 s for up to ~15 minutes, so no request waits on a render; a failed or overlong render falls back to a still dance pose; §5). 2026-12-11 (the play view's choice animation is back: a pick animates the other options and the prompt away and celebrates the pick while the turn is sent, from `GET /api/answer-animations`; §2). 2026-12-11 (new characters introduced before the prompt that names them: `introducedCast` on turns; §13). 2026-12-11 (background music while a Story is made: `GET /api/stories/{id}/music` picks the StoryType's or mode's ElevenLabs track and the child's preference; `StoryPlay` loops it while `creating`; §2). 2026-12-11 (startup tour starts on the first parent page after signup, never in child mode; help wizard steps on a missing page no longer reload the tab: root 404 page reports its path, steps navigate once). 2026-12-11 (the newcomer check ignores setting animals). 2026-12-10 (adventure endings checked for newcomers (`adventure.newcomers`) and written once more if any; the ledger keeper counts only clues the characters treat as leads). 2026-12-10 (AI provider alert from the harness on billing, key or repeated provider failures; adventure ledger keeper call). 2026-12-10 (the story ledger in adventure: characters, things and open threads carried between beats, with story-type thread kinds and limits; endings and compile must close every thread). 2026-12-10 (story type authoring for automated callers: `/api/internal/story-types`, the internal secret's one content write, guarded by shape check, explicit replace with history, no delete; §13). 2026-12-10 (adventure offered at every age and listed second after the recommended mode (`storyGenerators.listSecond`); §13). 2026-12-10 (the child's own words in every mode: each prompt turn says whether it takes typed text (`acceptsText`), set by the mode, and every client shows a "something else" box from it; §13). 2026-12-10 (the mode chooser is per child: `GET /api/creation-modes?childId=` offers and recommends modes by the child's age from per-mode age bands, defaults set from the Sprint 2 campaign; §13). 2026-12-10 (each creation mode carries a child guide (what it is for, how to get the best story) in `GET /api/creation-modes`, shown under the mode in every chooser; writers may edit it and no other generator field; §13). 2026-12-10 (reading level by age: every creation prompt carries a sentence-length and word target for the child's age, adventure's polish step is pitched at the child instead of a fixed 3–5, and a finished story still more than a grade above its band gets one `creation.simplify` rewrite; §13). 2026-12-10 (story rules in every creation prompt: dislikes, characters that belong to others, personal details; typed personal details redacted before the model and the stored turn; §13). 2026-12-10 (AI harness logs the conversation and generation settings of every text call, not only the system message and prompt; creation evaluation returns each step's full prompts; §13 "Creation evaluation"). 2026-12-09 (creation evaluation: synthetic children play the five modes through the real engines with nothing stored, and a judge scores them; §13 "Creation evaluation"). 2026-11-11 (the interior's padding pages are picture pages from the Book's own pictures, not blank; §3 "Picture pages"). 2026-11-11 (a Book whose Manuscript fails gives its book allowance back (`books.allowance`); a Book cannot be unlocked while an order's print files are being made; the create and order screens replace their history entry so Back cannot make a second Book or order). 2026-11-11 (print copies: choosing a template no longer redraws the Book; each picture gets a copy at the template's shape, cropped or extended by the image model from the picture itself (`book.preparePrint` → `book.printArt`), with a print preview for the parent; §3 "Picture format", "Print copies", "Print template and ordering"). 2026-11-11 (parent Book page `/parent/books/{bookId}` in the parent console; the parent controls no longer depend on the global role mode; §3 "Parent controls"). 2026-11-11 (the parent picks a Book's print template on the Book page; `PUT /api/books/{id}/layout` redraws its pictures to fit, free; the order form offers only that template; §3 "Print template and ordering". Admin view-as-parent reads the family's Stories through `GET /api/admin/stories`). 2026-11-09 (page art is drawn at the template's picture-region (`imageBox`) aspect per page type, not the whole leaf: `Layout.imageAspects` + `artAspectRatio(layout, pageKind)` resolve the same box the print renderer places art in, so generation and print agree; screen Books keep the 4:5 default; §3 "Picture format"). 2026-11-08 (screen Books draw and show their pictures at a portrait 4:5 instead of square: one `src/lib/books/format.ts` constant drives both `artAspectRatio` and the reader's picture frame; §3 "Picture format"). 2026-11-08 (landing SEO: the root layout now carries full Open Graph + Twitter share metadata and a generated 1200×630 share image for the public homepage; §1 "Public entry"). 2026-11-07 (public welcome / landing page: the root route `/` now shows a marketing landing to signed-out visitors instead of redirecting to `/login`; §1 "Public entry"). 2026-11-07 (mobile app rebranded to the website's identity: shared open-book-plus-spark logo, lavender palette in `mobile/src/theme.ts`, a Feather icon set, PT Sans, and regenerated web + app icons; §14). 2026-11-06 (slice 6.3: the old `children`/`characters` fields removed — the server, rules and clients read `ownerUid` + `likeness.*` only, the legacy mirror is gone, and `scripts/drop-legacy-likeness.mjs` clears the old fields after the migration). 2026-11-05 (config writes, slice 6.4a: authored configuration changed through `/api/admin/catalog/**`; §6). 2026-11-05 (people reads, slice 6.2: web and kids PWA read children and characters through the API; server helpers through `entities.ts`; §5). 2026-11-05 (one API client, slice 6.1: web, kids PWA and mobile use `@storypic/api-client` from source; mobile CI job). 2026-11-05 (children and characters clients, slice 5.7b: pages on the routes, rules server-written, old likeness flows and routes deleted; §5). 2026-11-05 (children and characters on the server, slice 5.7a: likeness jobs on the harness, routes, migration script; §5). 2026-11-05 (legacy storybook print and order code deleted, slice 5.6b). 2026-11-05 (print clients, slice 5.6: order pages for parents, admin order pages and the approval switch on the v2 order routes). 2026-11-05 (print orders and payment, slice 5.5b: `src/server/orders/` with Stripe Checkout behind a gateway, print credits, the approval switch, `order.submit` on the mixam queue that never submits twice, the Mixam webhook forward only). 2026-11-04 (print render, slice 5.5a: Books gain title, end and AI back-cover pages; `src/server/print/` renders a locked Book to interior and cover PDFs per template, with bleed and spine width, as immutable renders via `book.render`). 2026-11-04 (mobile makes and reads Books). 2026-11-04 (story-introduced characters get a drawn avatar: a `character.avatar` ai-image job (`src/server/characters/avatar.ts`, new AI purpose) enqueued with the turn that creates them, drawing a head-and-shoulders avatar from the character's words into `avatarUrl` — UI only, never the likeness portrait (ADR-0006)). 2026-11-04 (admin/writer roles come from the custom claim only — the client no longer trusts a `users/{uid}` doc role field; `scripts/set-admin.mjs` sets the claim; rules also refuse owner writes to flat `isAdmin`/`isWriter`/`canShowWizardTargets`). 2026-11-02 (admin allowance management with grant history; `/auth/action` handles auth email links on our domain; reset emails sent by us via `POST /api/auth/password-reset`). 2026-11-01 (Book & Story trace: AI calls tagged by trace context and always logged; `/admin/trace`). 2026-10-30 (Gemini 2.5 retired: defaults moved to Gemini 3.x, retired names mapped on read). 2026-10-29 (Phase 5.4: every client creates Stories through the creation routes (§2) — one mode chooser and play view for the web child shell and the kids PWA, mobile on the same routes, `GET /api/stories[/{id}]` and `GET /api/creation-modes`; the session engine, chat mode, warmup, arc engine, every old mode route and flow, `storySessions` and the old storybook read paths are deleted; Stories are server-written only; the trial data is reset at deploy (`docs/DEPLOYMENT.md` §10). Phase 5.3: server-side Story creation (§13) — five modes behind one engine interface, `POST /api/stories` + turns + abandon + finish, `story.finish` job, target Stories and turns in `stories`, trial-data reset script; not yet used by the clients (5.4). Phase 5.2: the web app and kids PWA make and read Books on the server pipeline (§3, §12); `storybookV2` and its flows deleted; old storybooks read-only for parents with their print path; printing not yet available for new Books; mobile book creation switched off. Phase 5.1: server-side Book pipeline — `manuscripts` / `books` / `jobs`, job kinds on Cloud Tasks, five new routes; Phase 4 server foundations in `src/server`, present but not yet used by product flows; Phase 3: rules protect server-trusted fields, rules tests in CI, threat model; server actions must self-authenticate; kids wizard action). 2026-10-28 (Phase 0 route auth: Admin-SDK routes enforce ownership via `route-auth.server.ts`; web clients use `authFetch`). Earlier: 2026-06-11 (W4-A: child persona model — signed httpOnly persona cookie + chokepoint enforcement, verify-pin lockout, PIN-guard reload grace)
+> **Last Updated**: 2026-12-15 (a finished story under the length for the child's age gets one `creation.lengthen` rewrite; adventure's compile and an early freeplay ending carry the story length). 2026-12-15 (Story types: one schema and one write path; §13 "Story types: one schema, one write path", §6). 2026-12-15 (Entitlements: capacity components (`personal_style_slots`), product sets, free plan given per component; §"Entitlements"). 2026-12-14 (Entitlements as dated lots; the free plan is the active catalogue product of kind `free`; §"Entitlements"). 2026-12-14 (AI cost estimates: harness logs record `kind` and `units`; `/admin/ai-costs` prices the logs with `config/aiPricing`; §"AI Flow Logging"). 2026-12-14 (Style sample images carry the Book pages' no-words rule, `NO_WORDS_RULE`; §6 "Reference image provenance"). 2026-12-14 (Terms and Privacy approved with company details; AI request logs expire after 90 days through Firestore TTL on `aiFlowLogs.expireAt`, set from `src/lib/legal.ts`; §1 "Public entry"). 2026-12-13 (public Terms and Privacy pages, `/terms` and `/privacy`, with proposed text built from one facts module, `src/lib/legal.ts`; linked from signup, the landing page, the upload statement, the consent banner and the report page; §1 "Public entry"). 2026-12-13 (every Style's sample (selection) image draws the same scene, `STYLE_SAMPLE_SCENE`, so Styles are compared like for like; the per-Style sample description is gone; §6 "Reference image provenance"). 2026-12-13 (takedown and moderation of personal Styles: a public report page and `POST /api/content-reports` feed an admin queue; admins find a Style by Book, Style or family, and suspend, unsuspend or remove it, each logged in the Style's `audit`; a suspended Style also stops print preparation and orders; a family purge for erasure requests; §6 "Personal Styles"). 2026-12-13 (choosing a Style when making a Book: `GET /api/book-styles?childId=` lists the family's ready personal Styles first and the curated ones after, filtered by the child's age on the server (the clients' own age filter is gone); the parent console clears the child persona cookie and kids mode sets it again; §6 "Personal Styles"). 2026-12-13 (personal Styles are checked and made: submit queues `personalStyle.check` (a vision check per picture, verdict drawn in code: clear finding refuses, uncertain holds for an admin) then `personalStyle.make` (describe the look without names, draw a sample, check it); held Styles reviewed at `/admin/personal-styles`; §6 "Personal Styles"). 2026-12-13 (personal Styles, parent flow: `/api/personal-styles/**` and `/parent/styles`; each picture is stored with the parent's answer and the statement version they ticked; parent only, files shown through an owner-only route; §6 "Personal Styles"). 2026-12-13 (personal Styles, server model: a family's own Style lives in `personalStyles`, never `imageStyles`; `checkStyle` lets only the Book's family use it, only while `ready`, at every drawing step; references read by `gs://` URL without download tokens; §6 "Personal Styles"). 2026-12-13 (a typed adventure ending is written as one ending by `adventure.ownEnding` under the ending and ledger rules, then polished like a chosen one). 2026-12-13 (the continuity pass picks a viewpoint per page and describes places from a stated reference view; night pictures carry a darkness rule). 2026-12-13 (clothes are chosen by the continuity pass from the whole story, not by pagination; pagination's outfit prompt rules and code removed). 2026-12-13 (scene continuity: after pagination, one call reads the whole book and fixes each place's look and each page's time of day, season, weather and light, carried into every page prompt; `src/server/books/continuity.ts`). 2026-12-12 (public-domain Styles are loaded through `POST /api/internal/image-styles`, which creates a Style with up to five sourced references and its sample in one call; §6 "Reference image provenance"). 2026-12-12 (Style example images record where they came from: `exampleImages[].source` with licence, a server-computed provenance status and an admin audit, `GET /api/imageStyles/provenance`; §6 "Reference image provenance"). 2026-12-12 (background music falls back to a default track, a live StoryType's picked by Story id, when the Story's type and mode have none; §2). 2026-12-12 (a character's clothes are chosen once, on their first page, and kept until the story text changes them; the parent previews the printed PDFs, words and all, before ordering: `GET /api/books/{id}/preview`). 2026-12-12 (words per page and story length follow the child's age: older readers get text-led Books with fewer pages, and longer stories). 2026-12-11 (the dancing avatar renders across short jobs: `likeness.animate` starts the render and `likeness.animate.check` looks every 30 s for up to ~15 minutes, so no request waits on a render; a failed or overlong render falls back to a still dance pose; §5). 2026-12-11 (the play view's choice animation is back: a pick animates the other options and the prompt away and celebrates the pick while the turn is sent, from `GET /api/answer-animations`; §2). 2026-12-11 (new characters introduced before the prompt that names them: `introducedCast` on turns; §13). 2026-12-11 (background music while a Story is made: `GET /api/stories/{id}/music` picks the StoryType's or mode's ElevenLabs track and the child's preference; `StoryPlay` loops it while `creating`; §2). 2026-12-11 (startup tour starts on the first parent page after signup, never in child mode; help wizard steps on a missing page no longer reload the tab: root 404 page reports its path, steps navigate once). 2026-12-11 (the newcomer check ignores setting animals). 2026-12-10 (adventure endings checked for newcomers (`adventure.newcomers`) and written once more if any; the ledger keeper counts only clues the characters treat as leads). 2026-12-10 (AI provider alert from the harness on billing, key or repeated provider failures; adventure ledger keeper call). 2026-12-10 (the story ledger in adventure: characters, things and open threads carried between beats, with story-type thread kinds and limits; endings and compile must close every thread). 2026-12-10 (story type authoring for automated callers: `/api/internal/story-types`, the internal secret's one content write, guarded by shape check, explicit replace with history, no delete; §13). 2026-12-10 (adventure offered at every age and listed second after the recommended mode (`storyGenerators.listSecond`); §13). 2026-12-10 (the child's own words in every mode: each prompt turn says whether it takes typed text (`acceptsText`), set by the mode, and every client shows a "something else" box from it; §13). 2026-12-10 (the mode chooser is per child: `GET /api/creation-modes?childId=` offers and recommends modes by the child's age from per-mode age bands, defaults set from the Sprint 2 campaign; §13). 2026-12-10 (each creation mode carries a child guide (what it is for, how to get the best story) in `GET /api/creation-modes`, shown under the mode in every chooser; writers may edit it and no other generator field; §13). 2026-12-10 (reading level by age: every creation prompt carries a sentence-length and word target for the child's age, adventure's polish step is pitched at the child instead of a fixed 3–5, and a finished story still more than a grade above its band gets one `creation.simplify` rewrite; §13). 2026-12-10 (story rules in every creation prompt: dislikes, characters that belong to others, personal details; typed personal details redacted before the model and the stored turn; §13). 2026-12-10 (AI harness logs the conversation and generation settings of every text call, not only the system message and prompt; creation evaluation returns each step's full prompts; §13 "Creation evaluation"). 2026-12-09 (creation evaluation: synthetic children play the five modes through the real engines with nothing stored, and a judge scores them; §13 "Creation evaluation"). 2026-11-11 (the interior's padding pages are picture pages from the Book's own pictures, not blank; §3 "Picture pages"). 2026-11-11 (a Book whose Manuscript fails gives its book allowance back (`books.allowance`); a Book cannot be unlocked while an order's print files are being made; the create and order screens replace their history entry so Back cannot make a second Book or order). 2026-11-11 (print copies: choosing a template no longer redraws the Book; each picture gets a copy at the template's shape, cropped or extended by the image model from the picture itself (`book.preparePrint` → `book.printArt`), with a print preview for the parent; §3 "Picture format", "Print copies", "Print template and ordering"). 2026-11-11 (parent Book page `/parent/books/{bookId}` in the parent console; the parent controls no longer depend on the global role mode; §3 "Parent controls"). 2026-11-11 (the parent picks a Book's print template on the Book page; `PUT /api/books/{id}/layout` redraws its pictures to fit, free; the order form offers only that template; §3 "Print template and ordering". Admin view-as-parent reads the family's Stories through `GET /api/admin/stories`). 2026-11-09 (page art is drawn at the template's picture-region (`imageBox`) aspect per page type, not the whole leaf: `Layout.imageAspects` + `artAspectRatio(layout, pageKind)` resolve the same box the print renderer places art in, so generation and print agree; screen Books keep the 4:5 default; §3 "Picture format"). 2026-11-08 (screen Books draw and show their pictures at a portrait 4:5 instead of square: one `src/lib/books/format.ts` constant drives both `artAspectRatio` and the reader's picture frame; §3 "Picture format"). 2026-11-08 (landing SEO: the root layout now carries full Open Graph + Twitter share metadata and a generated 1200×630 share image for the public homepage; §1 "Public entry"). 2026-11-07 (public welcome / landing page: the root route `/` now shows a marketing landing to signed-out visitors instead of redirecting to `/login`; §1 "Public entry"). 2026-11-07 (mobile app rebranded to the website's identity: shared open-book-plus-spark logo, lavender palette in `mobile/src/theme.ts`, a Feather icon set, PT Sans, and regenerated web + app icons; §14). 2026-11-06 (slice 6.3: the old `children`/`characters` fields removed — the server, rules and clients read `ownerUid` + `likeness.*` only, the legacy mirror is gone, and `scripts/drop-legacy-likeness.mjs` clears the old fields after the migration). 2026-11-05 (config writes, slice 6.4a: authored configuration changed through `/api/admin/catalog/**`; §6). 2026-11-05 (people reads, slice 6.2: web and kids PWA read children and characters through the API; server helpers through `entities.ts`; §5). 2026-11-05 (one API client, slice 6.1: web, kids PWA and mobile use `@storypic/api-client` from source; mobile CI job). 2026-11-05 (children and characters clients, slice 5.7b: pages on the routes, rules server-written, old likeness flows and routes deleted; §5). 2026-11-05 (children and characters on the server, slice 5.7a: likeness jobs on the harness, routes, migration script; §5). 2026-11-05 (legacy storybook print and order code deleted, slice 5.6b). 2026-11-05 (print clients, slice 5.6: order pages for parents, admin order pages and the approval switch on the v2 order routes). 2026-11-05 (print orders and payment, slice 5.5b: `src/server/orders/` with Stripe Checkout behind a gateway, print credits, the approval switch, `order.submit` on the mixam queue that never submits twice, the Mixam webhook forward only). 2026-11-04 (print render, slice 5.5a: Books gain title, end and AI back-cover pages; `src/server/print/` renders a locked Book to interior and cover PDFs per template, with bleed and spine width, as immutable renders via `book.render`). 2026-11-04 (mobile makes and reads Books). 2026-11-04 (story-introduced characters get a drawn avatar: a `character.avatar` ai-image job (`src/server/characters/avatar.ts`, new AI purpose) enqueued with the turn that creates them, drawing a head-and-shoulders avatar from the character's words into `avatarUrl` — UI only, never the likeness portrait (ADR-0006)). 2026-11-04 (admin/writer roles come from the custom claim only — the client no longer trusts a `users/{uid}` doc role field; `scripts/set-admin.mjs` sets the claim; rules also refuse owner writes to flat `isAdmin`/`isWriter`/`canShowWizardTargets`). 2026-11-02 (admin allowance management with grant history; `/auth/action` handles auth email links on our domain; reset emails sent by us via `POST /api/auth/password-reset`). 2026-11-01 (Book & Story trace: AI calls tagged by trace context and always logged; `/admin/trace`). 2026-10-30 (Gemini 2.5 retired: defaults moved to Gemini 3.x, retired names mapped on read). 2026-10-29 (Phase 5.4: every client creates Stories through the creation routes (§2) — one mode chooser and play view for the web child shell and the kids PWA, mobile on the same routes, `GET /api/stories[/{id}]` and `GET /api/creation-modes`; the session engine, chat mode, warmup, arc engine, every old mode route and flow, `storySessions` and the old storybook read paths are deleted; Stories are server-written only; the trial data is reset at deploy (`docs/DEPLOYMENT.md` §10). Phase 5.3: server-side Story creation (§13) — five modes behind one engine interface, `POST /api/stories` + turns + abandon + finish, `story.finish` job, target Stories and turns in `stories`, trial-data reset script; not yet used by the clients (5.4). Phase 5.2: the web app and kids PWA make and read Books on the server pipeline (§3, §12); `storybookV2` and its flows deleted; old storybooks read-only for parents with their print path; printing not yet available for new Books; mobile book creation switched off. Phase 5.1: server-side Book pipeline — `manuscripts` / `books` / `jobs`, job kinds on Cloud Tasks, five new routes; Phase 4 server foundations in `src/server`, present but not yet used by product flows; Phase 3: rules protect server-trusted fields, rules tests in CI, threat model; server actions must self-authenticate; kids wizard action). 2026-10-28 (Phase 0 route auth: Admin-SDK routes enforce ownership via `route-auth.server.ts`; web clients use `authFetch`). Earlier: 2026-06-11 (W4-A: child persona model — signed httpOnly persona cookie + chokepoint enforcement, verify-pin lockout, PIN-guard reload grace)
 >
 > This document describes the current architecture of StoryPic Kids. It should be read at the beginning of any major piece of work to understand the system before making changes.
 
@@ -97,9 +97,9 @@ Firebase Auth → Custom Claims → Role-Based Access
 
 **Implementation**: Custom claims set via Firebase Admin SDK. Firestore security rules enforce access based on claims.
 
-**Allowances**: balances live in `entitlementLedgers` (family pool + per-child, child first);
-admins adjust them on `/admin/allowances`, and every change is recorded in the ledger's `grants`
-history with who and why, which purchases will also write to (docs/PRODUCTS.md).
+**Allowances**: dated lots live in `entitlementLedgers` (the family's and each child's own, child
+first); admins add or cut lots on `/admin/allowances`, and every change is recorded in the ledger's
+`grants` history with who and why, which purchases will also write to.
 
 **Auth email links**: password reset, email verification and email-change recovery links
 land on our own page, `/auth/action` (`src/app/auth/action/page.tsx`), which handles each
@@ -123,6 +123,16 @@ standard header, whose signed-out state already shows the logo and a "Sign In" b
 roles are routed onward exactly as before (admins → `/admin`; parents/writers stay on the child
 selector). Rationale: the domain root is where potential customers land, so it should sell the
 product rather than present a bare login form.
+
+**Terms and Privacy**: `/terms` and `/privacy` are public pages (no sign-in) built on
+`src/components/legal/legal-page.tsx`. The company details, versions, last-updated date and the
+draft notice come from one module, `src/lib/legal.ts`, so the two pages cannot disagree; `draft: true`
+would show a "proposed text" notice (off since #117). The retention periods the Privacy page states
+live there too: `aiLogRetentionDays` is also what the AI logger writes as `aiFlowLogs.expireAt`, and a
+Firestore TTL policy on that field deletes each log when it falls due, so the notice and the deletion
+come from one number. Each page's section 4 holds the personal picture styles text (`#uploaded-pictures`,
+which the upload statement links to). The Privacy page names the service providers the code calls;
+adding a provider means adding it there. Signup states that signing up accepts both.
 
 Because the homepage is now public, the root layout (`src/app/layout.tsx`) carries full SEO and
 social-share metadata: a `metadataBase` of `https://storypic.rcnx.io`, a canonical URL, keywords,
@@ -444,17 +454,20 @@ likeness.animate (starts the render) ─▶ likeness.animate.check, after 60 s t
 
 ### 6. Configuration System
 
-**Admin-Managed Collections** (authored configuration). The admin and writer pages change `storyTypes`,
+**Admin-Managed Collections** (authored configuration). The admin and writer pages change
 `storyPhases`, `promptConfigs`, `storyOutputTypes`, `printLayouts` (writers and admins), `printProducts` and
 `storyGenerators` (admins) only through `/api/admin/catalog/**` (`src/server/catalog/writes.ts`, slice 6.4a):
 the route checks the role per collection, accepts plain JSON objects only and stamps `createdAt` /
 `updatedAt`. The rules let every signed-in user read them and only admins write them from the browser
-(the database and rules-test tools).
+(the database and rules-test tools). Story types are the exception: they have their own schema and write
+path (§13, "Story types: one schema, one write path") and no browser writes at all.
 - `promptConfigs`: AI prompt templates per phase/level
-- `storyTypes`: Story arc templates (adventure, mystery, etc.)
+- `storyTypes`: adventure story types (arc, prompts, music prompt)
 - `storyPhases`: Phase definitions (warmup, beat, ending)
 - `storyOutputTypes`: Output formats (picture book, poem)
 - `imageStyles`: Art style prompts (watercolor, cartoon)
+
+**Style sample images.** Every Style's sample (selection) image is drawn by `imageStyleSampleFlow` from the Style's `stylePrompt` and one fixed scene, `STYLE_SAMPLE_SCENE` (two small children, one afro-caribbean and one white, talking to a bright red dragon). One scene for all Styles lets parents compare looks like for like and shows children of different skin tones in every Style; the owner set it as a standing rule, so it is a code constant, not a per-Style field. The sample also carries `NO_WORDS_RULE` from `art-prompts.ts`, the same rule every Book page carries, because period styles otherwise letter captions and shop signs that no Book page would show. Regenerating a sample (`POST /api/imageStyles/generateSample`, admin or internal secret) deletes any old `sampleDescription` field.
 
 **Reference image provenance.** A Style's example images (`imageStyles.exampleImages`) are curated by
 hand, often from the internet, and are sent to the image model as references for every picture in
@@ -517,6 +530,30 @@ family and stoppable in one step.
   lists held Styles with each picture, the parent's source answer and the check's summary, through
   admin-only file routes. At the pictures stage the admin decides each held picture; at the sample
   stage, the sample. Decisions are appended to the Style's `reviews` (`src/server/personal-styles/review.ts`).
+- *Choosing it.* Every Book chooser (web child shell, kids PWA, story page, mobile) reads
+  `GET /api/book-styles?childId=` (`src/server/catalog/book-styles.ts`): the family's `ready` Styles
+  under "Made by your family", then the curated Styles. The server drops Styles outside the child's age,
+  so no client filters. Personal samples have no public URL, so the chooser fetches them with the bearer
+  token from `GET /api/book-styles/{id}/sample`, which is open in child mode because a child chooses the
+  Style; the same `checkStyle` gate guards it. `/parent/styles` lists the Books made in each Style, and
+  the parent home shows the count as a link (`GET /api/library/summary`, `personalStyles`).
+- *Takedown, in one action.* A rights holder reports through the public `/report-content` page
+  (`POST /api/content-reports`, no sign-in; stored in `contentReports`, which no client can read).
+  Reports land on `/admin/personal-styles`, where the admin finds the Style by the Book id the reporter
+  saw, the Style id or the family, and suspends it (`src/server/personal-styles/moderation.ts`).
+  Suspension stops every use at once: `checkStyle` refuses it for Books and redraws, and
+  `stylePrintRefusal` refuses print preparation, new orders and payment for Books already made
+  (objective 4). The family sees the notice on its page and by email. After review the admin unpauses
+  it or removes it; removal deletes the files as the family's own delete does. A deleted Style does not
+  stop printing, because print uses only the Book's own pictures, and keeping the originals after the
+  family asked us to delete them would be worse. Every suspend, unsuspend, removal, delete and purge
+  is appended to the Style's `audit` with who, when and why, and kept after the files are gone.
+- *Erasure.* The app has no self-service account deletion. An admin purges a family's Styles
+  (`POST /api/admin/personal-styles/purge`) for an account closure or an erasure request; each keeps
+  its rights record, without files, for the evidence period the solicitor sets.
+- *Parent console is parent use.* Kids mode sets the child persona cookie on the device; `ParentGuard`
+  clears it once the PIN is passed, before any parent page sends a request, and kids mode sets it again
+  when it restores the lock. Without this a parent returning from kids mode was refused as the child.
 
 Styles built from public-domain references are created through `POST /api/internal/image-styles`
 (`src/server/catalog/style-import.ts`), the internal secret's second content write after story types.
@@ -547,7 +584,7 @@ Central configuration for which AI models to use across the application. Managed
 - Retired models: `src/lib/retired-models.ts` maps every Gemini model Google has shut down
   (1.5, 2.0, 2.5) to its replacement (`gemini-3.8-flash` for text, `gemini-3.1-flash-image` for
   images). Every place that reads a model name from Firestore (this config, `config/aiModels`,
-  `storyGenerators`, story types) passes it through `currentModelId`, so a stale stored value
+  `storyGenerators`) passes it through `currentModelId`, so a stale stored value
   cannot route calls to a model that returns 404. Defaults use stable models only; there is no
   stable Gemini 3 Pro, so Flash serves the former Pro purposes.
 
@@ -981,19 +1018,38 @@ and a longer prompt; the ledger is capped at 24 entries per list. The module is 
 freeplay and guided can adopt it. The eval summary reports threads by kind and those open when the
 endings were written, and the judge checks the final story closes them.
 
-#### Story type authoring for automated callers
+#### Story types: one schema, one write path
 
-`/api/internal/story-types` (`src/server/catalog/story-type-authoring.ts`, client `scripts/story-types.py`)
-writes adventure story types whole from one JSON document: list, read, create or replace, and change
-status or ages. Callers: an admin, or a holder of `INTERNAL_API_SECRET` (`assertSecretOrAdmin`,
-`src/server/http/secret-or-admin.ts`, shared with the creation evaluation). This is the one route where
-that secret writes content children see. Rationale: story types are authored content that grows with
-use, and drafting them with Claude and testing them with child agents (Sprint 5) ends in a document;
-entering it through ~25 admin form fields was the slow, error-prone step. Guards that keep the wider
-secret narrow: only `storyTypes`; the body is checked against the shape the adventure engine reads
-(stricter than the admin page's free-form catalog writes); an existing type is overwritten only on
-`replace: true`, after its previous version is copied to `storyTypes/{id}/history`; every write
-records `lastWrittenBy`; there is no delete, and going live needs arc steps and a prompt config.
+A `storyTypes` document has one definition, `src/lib/story-type-schema.ts` (zod), in two parts:
+**authored** (name, description, status, ages, arc steps, `promptConfig`, the music prompt) and
+**server-owned** (the generated music track and its status, `lastWrittenBy`, timestamps). Everything that
+touches story types goes through it:
+
+| Who | Reads or writes | Through |
+|-----|-----------------|---------|
+| Adventure engine, creation evaluation | reads | `storyTypeFromDocument` (`src/server/creation/story-types.ts`): the stored schema; a document that does not parse is left out with a log line |
+| Admin Story Types page | reads (live snapshot), writes | parses each document with the stored schema; every edit sends the whole authored part to `PUT /api/admin/story-types/{id}` with the `updatedAt` it read |
+| Automated callers (`scripts/story-types.py`) | reads, writes | `/api/internal/story-types` (admin or `INTERNAL_API_SECRET`) |
+| Music route | writes the track | `recordStoryTypeMusic` (server-owned fields only); composes from the saved prompt |
+| Creation evaluation drafts | checks | the authored schema, so a draft that plays can be saved as it is |
+
+All writes run in `src/server/catalog/story-type-authoring.ts`, which checks the caller's role itself
+(writer or admin, or the internal secret), refuses unknown fields, copies the previous version to
+`storyTypes/{id}/history` before a replace, keeps the server-owned fields, refuses a replace whose
+`ifUpdatedAt` is stale (409 `STORY_TYPE_CHANGED`) and records `lastWrittenBy`. There is no delete:
+retiring a type is `status: draft`. The Firestore rules refuse every client write.
+
+The stored schema strips unknown fields where the authored one refuses them: a stray field in Firestore
+never takes a story type away from children, and `scripts/story-types.py resave --all` writes each document
+back in exactly the schema's shape.
+
+Rationale: story types are the area where new creation ideas land, and they are increasingly written by
+Claude (drafted, tested against child agents, then saved). Before 2026-12-15 the page wrote free-form
+documents through the generic catalog route while the internal route checked a stricter schema, so the two
+disagreed: a replace through the internal route would have dropped the music the page had set, and nine
+fields were written that nothing read. One schema makes the shape the engine reads the only shape anyone can
+write. The internal secret remains the one route where that secret writes content children see; its guards
+are the same functions every other caller uses.
 
 #### Creation evaluation (adversarial testing of the modes)
 
@@ -1236,30 +1292,43 @@ old amber.
 - The creation engines and `story.finish` return fixtures under `TEST_MODE` too (§13).
 
 ### Entitlements
-- `src/lib/entitlements/` + `entitlementLedgers` collection model per-family balances granted by the
-  catalog (purchase/free-tier/gift) and consumed at creation. Server-authoritative — only the admin
-  SDK ever writes a ledger.
-- **Enforcement (wired for story + storybook).** Pure `canConsume`/`consume` (scope-resolved: child
-  pool first, then family) are wrapped by two server helpers in `ledger.server.ts`:
-  `checkEntitlement` (read-only pre-flight, treats a missing ledger as free-tier-seeded in memory)
-  and `consumeEntitlement` (the authoritative decrement — a Firestore **transaction** read-modify-
-  writes the ledger so concurrent creates cannot double-spend, seeding the free tier on first use).
-  - **Story creation (`story_allowance`)**: `POST /api/stories` checks the allowance before
-    anything is created (`402 ENTITLEMENT_LIMIT`, shown to the child as the server's message), and
-    `story.finish` consumes one unit in the transaction that sets the Story `complete` (§13). This is
-    *consume-on-completion*: abandoned Stories never burn quota, and every mode is charged the same
-    way.
-  - **Book creation (`storybook_allowance`)**: `POST /api/books` consumes one unit in the same
-    transaction that creates the Book (`src/server/books/allowance.ts`, same ledger semantics), so a
-    Book exists if and only if a unit was charged; `402 ENTITLEMENT_LIMIT` at the limit. A repeated
-    idempotency key returns the same Book without charging.
-  - **`print_credit` is intentionally NOT enforced yet**: the free tier grants none and there is no
-    purchase flow to grant it (Stripe is a later sprint), so enforcing it would block *every* print
-    order. It lands with the purchase/grant work. See `docs/PRODUCTS.md`.
-  - **Visibility (UI)**: `GET /api/entitlements/summary` is a read-only roll-up (server-resolved
-    child + family remaining) consumed by `src/components/entitlements/entitlement-summary.tsx` —
-    a "Your plan" card on the parent overview and a "N stories left" badge on the kids create
-    screen, so the limits are visible before a user hits a `402`.
+- `entitlementLedgers/{parentUid}` holds a family's **dated lots**: a quantity of one component
+  (`story_allowance`, `storybook_allowance`, `print_credit`), from one source (`free`, `admin`, later
+  `plan`, `purchase`, `gift`), for the family or one child, valid from one time until another or for
+  good. Pure logic in `src/server/entitlements/lots.ts`; reads and writes in
+  `src/server/entitlements/ledger.ts`. Server-authoritative: only the admin SDK writes a ledger.
+- **Why lots, not one balance per pool**: a plan renewal, a bought top-up and an admin grant can be
+  live at once with different expiry, so a renewal adds a lot beside a top-up instead of overwriting
+  it (D4: unused monthly units expire at period end, bought ones do not). A spend takes the child's
+  own lots first, then the family's, and within them the lot that expires soonest; it records the
+  lots it took (`LotTake[]`), so a give-back returns units to exactly those lots, unless they have
+  expired since.
+- **Free plan**: the one active `products` doc of kind `free` (the admin products route refuses a
+  second). For each component it grants, a ledger with no `free` lot of that component gets one on
+  read (in memory; stored by the first write), so a component added later reaches every family once
+  and a changed quantity never tops a family up. Without an active free
+  product a new family gets nothing and the server logs an error. One source of truth: the free tier
+  is catalogue data, not a code constant.
+- **Enforcement**, all in the caller's Firestore transaction (`readLedgerIn` → `chargeIn` →
+  `write()`), so concurrent requests cannot double-spend:
+  - **Story (`story_allowance`)**: `POST /api/stories` checks before anything is created
+    (`402 ENTITLEMENT_LIMIT`), and `story.finish` spends one unit in the transaction that sets the
+    Story `complete` (§13): consume-on-completion, so abandoned Stories never burn quota.
+  - **Book (`storybook_allowance`)**: `POST /api/books` spends one unit in the transaction that
+    creates the Book and records the lots on `books.allowance`; a failed Manuscript gives them back.
+  - **Print credits (`print_credit`)**: paying an order with credits spends one per copy in the
+    transaction that marks it paid (`printOrders.payment.credits.lots`); a cancel gives them back.
+  - **Visibility (UI)**: `GET /api/entitlements/summary` (child's own plus family lots) feeds
+    `src/components/entitlements/entitlement-summary.tsx`, so limits show before a `402`.
+- **Capacity components** (`personal_style_slots`): how many may exist at once, the sum of the live
+  lots' quantities; never spent. The things themselves are counted against it (personal Styles not
+  deleted or rejected, in the creating transaction). A plan's slots end with the plan, so after a
+  lapse capacity above Free cannot be used for new work while what was made stays (D7).
+- **Product sets** (`src/lib/catalog/product-sets.ts`): `plans` (exclusive: the free plan or one
+  subscription), `top_ups`, `prints`, `gifts`. Code-defined because each has rules
+  (`validateProduct`); the products in them are admin data.
+- Lots that ended or expired more than 60 days ago are pruned on write; the `grants` subcollection
+  keeps the history.
 
 ### Order Errors
 - Status history tracks all state changes
@@ -1361,6 +1430,14 @@ auto-cancel. The admin print-orders list shows the action chips/failure summarie
 - Enhanced fields for debugging: `storyId`, `storybookId`, `imageUrl` (for image generation)
 - `failure` status with `failureReason` for calls that complete but produce no usable output
 - Accessible via Admin > AI Logs with export/selection functionality
+- **Cost estimates** (purchasing phase 1a, `docs/sprints/purchasing/PLAN.md`): harness calls also log
+  `kind` (text, image, tts, video) and `units` (images, characters, clips). `/admin/ai-costs` prices the
+  last 1–90 days of logs with the admin price table `config/aiPricing` (`src/server/ai/pricing.ts`,
+  `costs.ts`) by purpose, per Book, per Manuscript, per story and by family. Costs are worked out when
+  the report is read, never stored, so one price table is the only source and a corrected price applies
+  to every log still kept; a model without a price is reported as unpriced, never as free. Not yet
+  counted: speech in story creation (`POST /api/tts`) and voice cloning, which call ElevenLabs outside
+  the harness.
 
 ### Health Endpoints
 - `GET /api/health` — canary/rollback probe: build identity (`version` = git SHA baked at build

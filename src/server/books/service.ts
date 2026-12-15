@@ -5,7 +5,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
-import { checkStyle, layoutSupports, loadForm, loadLayout, readerShape, resolveManuscriptShape, type Form, type Layout, type ManuscriptShape } from '../catalog';
+import { STYLE_SUSPENDED_MESSAGE, checkStyle, layoutSupports, stylePrintRefusal, loadForm, loadLayout, readerShape, resolveManuscriptShape, type Form, type Layout, type ManuscriptShape } from '../catalog';
 import { ageInYears } from '../creation/context';
 import { bookPages, books, castSheets, manuscripts } from '../data/repositories';
 import type { WithId } from '../data/repository';
@@ -14,7 +14,7 @@ import type { Manuscript } from '../data/schemas/manuscript';
 import { BadRequestError, ConflictError, NotFoundError, PaymentRequiredError } from '../errors';
 import { assertOwner, isPrivileged, loadOwned, type VerifiedUser } from '../http';
 import type { JobRunner, JobSpec } from '../jobs';
-import { chargeBookAllowance, readLedgerIn } from './allowance';
+import { chargeIn, readLedgerIn } from '../entitlements/ledger';
 import { ART_PAGE_KINDS, illustrateSpec, paginateSpec, preparePrintSpec, prepareCastSpec, rollupArt, statusFromArt } from './jobs';
 import { isFinished, loadStorySource, type StorySource } from './story-source';
 import { DEFAULT_TTS_VOICE } from '@/lib/tts-config';
@@ -302,8 +302,9 @@ export async function createBook(deps: BookServiceDeps, user: VerifiedUser, body
       }
       plan = { manuscriptId, status: manuscript.status, created: false, specs: [], write: async () => undefined };
     }
-    const ledger = await readLedgerIn(tx, db, story.ownerUid);
-    const charge = chargeBookAllowance(tx, ledger, story.ownerUid, story.childId, now());
+    const chargedAt = now();
+    const ledger = await readLedgerIn(tx, db, story.ownerUid, chargedAt);
+    const charge = chargeIn(tx, ledger, 'storybook_allowance', story.childId, chargedAt);
     if (!charge.allowed) {
       throw new PaymentRequiredError("You've used all your books. Ask a grown-up to add more to keep creating!", {
         code: 'ENTITLEMENT_LIMIT',
@@ -330,7 +331,7 @@ export async function createBook(deps: BookServiceDeps, user: VerifiedUser, body
         // Art: the front cover, every story page and the back cover (the title and end pages are typeset).
         art: { total: shape.length + 2, done: 0, failed: 0 },
         // Where the unit came from, so it can be given back if the words cannot be written.
-        allowance: { source: charge.source, refunded: false },
+        allowance: { lots: charge.taken, refunded: false },
       },
       { id: bookId }
     );
@@ -475,6 +476,7 @@ export async function setBookLayout(deps: BookServiceDeps, user: VerifiedUser, b
     const manuscript = await manuscripts.using(db).require(owned.manuscriptId);
     const supported = layoutSupports(layout, manuscript.length, manuscript.density);
     if (!supported.ok) throw new ConflictError(supported.reason, { code: 'LAYOUT_UNSUPPORTED' });
+    if (await stylePrintRefusal(db, owned.styleId)) throw new ConflictError(STYLE_SUSPENDED_MESSAGE, { code: 'STYLE_SUSPENDED' });
   }
   const pageRepo = bookPages.using(db).of(bookId);
 

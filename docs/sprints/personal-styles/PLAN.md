@@ -51,8 +51,9 @@ filter from refusing everything.
 - **Exit**: Andrew has the drafts to send to a solicitor; decisions recorded.
 - **Status**: drafts in [`docs/legal/personal-styles/DRAFT-TEXTS.md`](../../legal/personal-styles/DRAFT-TEXTS.md),
   with the questions for the solicitor at the end; flag `personal_styles` registered, default off.
-  Finding: the app has no Terms or Privacy page yet, so the terms clause has nowhere to live until
-  one exists. Launch needs both.
+  Finding: the app had no Terms or Privacy page, so the terms clause had nowhere to live. Both pages
+  were added in #116 (`/terms`, `/privacy`, proposed text), with the clause and the privacy addition
+  as their section 4.
 
 ## Sprint 1 – schema, storage and the server model (objectives 1, 2, 5)
 
@@ -129,7 +130,9 @@ filter from refusing everything.
   Objective 3, run 1 on 56 test pictures: 17 of 17 people, logos and watermarks caught; 4 of 39 own-work
   pictures refused (10.3%), all public-domain illustrations. With pre-1955 artists exempted, run 2:
   17 of 17 caught, 0 of 39 refused (`docs/testing/personal-styles/CHECK-MEASUREMENT.md`). The
-  character set and objective 6 are still open. Test pictures were not drawn as well-known
+  character set is still open. Objective 6: one story judged blind in three personal and two curated
+  Styles, personal 6.33 against curated 6.38 (target within 0.5); the judge's own run-to-run noise is
+  up to 0.75. Test pictures were not drawn as well-known
   characters; that set needs real photos and scans kept outside the repo.
 
 ## Sprint 4 – curated and personal Styles together (objectives 1, 6)
@@ -143,6 +146,13 @@ filter from refusing everything.
    each Style shows its status and the Books made with it.
 4. e2e: parent uploads, Style becomes ready (test mode), child picks it, Book is made.
 - **Exit**: Playwright run green; a second family cannot see the first family's Style.
+- **Status**: built in #113. The list is a new `GET /api/book-styles?childId=` rather than a change to
+  `GET /api/imageStyles`, which returns whole Style documents (reference URLs included) that the admin
+  pages depend on; api-client `catalog.bookStyles` replaces `catalog.imageStyles`. Personal samples are
+  served through `GET /api/book-styles/{id}/sample` (no public URL). The e2e found that a parent coming
+  back from kids mode was refused on `/parent/styles` as the child, because the persona cookie stayed
+  set; the parent console now clears it and kids mode sets it again. Playwright: the personal-styles and
+  pin-guard specs pass; another family never sees a Style (unit tests on the list and the sample route).
 
 ## Sprint 5 – takedown, deletion and audit (objectives 4, 5)
 
@@ -160,6 +170,14 @@ filter from refusing everything.
    record (who said what, when, no image) is kept for the evidence period the solicitor sets.
 5. SYSTEM_DESIGN.md section on personal Styles; CHANGES.md per PR.
 - **Exit**: objectives 4 and 5 shown by tests; Andrew turns the flag on for his own account.
+- **Status**: built in #114. Suspend, unsuspend, remove and a family purge on `/admin/personal-styles`,
+  each logged in the Style's `audit`; suspension also refuses print preparation, new orders and
+  payment (`stylePrintRefusal`); a deleted Style still prints. Public `/report-content` page and
+  `POST /api/content-reports` (`contentReports`, no client access) into the admin queue. The parent
+  sees the notice on `/parent/styles` and by email. Objectives 4 and 5: unit tests (suspend stops
+  Books, redraws and prints; removal leaves no files) and the e2e report → pause → family sees it →
+  removal. Not done: the app has no account deletion, so item 4 is an admin purge for now; the
+  takedown page has no named email address yet (DRAFT-TEXTS.md §3 leaves it to be set up).
 
 ## Decisions (approved 2026-12-13)
 

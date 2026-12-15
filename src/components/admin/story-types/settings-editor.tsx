@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import type { StoryType } from '@/lib/types';
+import type { StoryTypeAuthored, StoryTypeDocument } from '@/lib/story-type-schema';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 // Settings Editor Component
@@ -14,8 +14,8 @@ export function SettingsEditor({
   onSave,
   onDirtyChange
 }: {
-  storyType: StoryType;
-  onSave: (updates: Partial<StoryType>) => Promise<void>;
+  storyType: StoryTypeDocument;
+  onSave: (updates: Pick<StoryTypeAuthored, 'name' | 'shortDescription' | 'ageFrom' | 'ageTo' | 'status'>) => Promise<void>;
   onDirtyChange?: (isDirty: boolean) => void;
 }) {
   const [settings, setSettings] = useState({
@@ -24,10 +24,6 @@ export function SettingsEditor({
     ageFrom: storyType.ageFrom ?? null,
     ageTo: storyType.ageTo ?? null,
     status: storyType.status,
-    tags: storyType.tags.join(', '),
-    defaultPhaseId: storyType.defaultPhaseId || 'story_beat_phase_v1',
-    endingPhaseId: storyType.endingPhaseId || 'ending_phase_v1',
-    levelBands: (storyType.levelBands || ['low', 'medium', 'high']).join(', '),
   });
   const [saving, setSaving] = useState(false);
 
@@ -36,11 +32,7 @@ export function SettingsEditor({
     settings.shortDescription !== storyType.shortDescription ||
     settings.ageFrom !== (storyType.ageFrom ?? null) ||
     settings.ageTo !== (storyType.ageTo ?? null) ||
-    settings.status !== storyType.status ||
-    settings.tags !== storyType.tags.join(', ') ||
-    settings.defaultPhaseId !== (storyType.defaultPhaseId || 'story_beat_phase_v1') ||
-    settings.endingPhaseId !== (storyType.endingPhaseId || 'ending_phase_v1') ||
-    settings.levelBands !== (storyType.levelBands || ['low', 'medium', 'high']).join(', ');
+    settings.status !== storyType.status;
 
   // Notify parent of dirty state changes (only when hasChanges actually changes)
   const prevHasChanges = useRef(hasChanges);
@@ -60,10 +52,6 @@ export function SettingsEditor({
         ageFrom: settings.ageFrom,
         ageTo: settings.ageTo,
         status: settings.status,
-        tags: settings.tags.split(',').map(t => t.trim()).filter(Boolean),
-        defaultPhaseId: settings.defaultPhaseId,
-        endingPhaseId: settings.endingPhaseId,
-        levelBands: settings.levelBands.split(',').map(t => t.trim()).filter(Boolean),
       });
     } finally {
       setSaving(false);
@@ -164,60 +152,6 @@ export function SettingsEditor({
         </Select>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="settings-tags">Tags</Label>
-        <Input
-          id="settings-tags"
-          value={settings.tags}
-          onChange={(e) => setSettings({ ...settings, tags: e.target.value })}
-          placeholder="e.g., adventure, animals, gentle"
-        />
-        <p className="text-xs text-muted-foreground">Comma-separated list of tags</p>
-      </div>
-
-      {/* Phase Configuration */}
-      <div className="border-t pt-4">
-        <h5 className="font-medium mb-4">Phase Configuration</h5>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="settings-defaultPhase">Default Phase ID</Label>
-            <Select value={settings.defaultPhaseId} onValueChange={(v) => setSettings({ ...settings, defaultPhaseId: v })}>
-              <SelectTrigger id="settings-defaultPhase">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="warmup_phase_v1">warmup_phase_v1</SelectItem>
-                <SelectItem value="story_beat_phase_v1">story_beat_phase_v1</SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">Phase to start the story in</p>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="settings-endingPhase">Ending Phase ID</Label>
-            <Select value={settings.endingPhaseId} onValueChange={(v) => setSettings({ ...settings, endingPhaseId: v })}>
-              <SelectTrigger id="settings-endingPhase">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ending_phase_v1">ending_phase_v1</SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">Phase used for story endings</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Level Bands */}
-      <div className="space-y-2">
-        <Label htmlFor="settings-levelBands">Level Bands</Label>
-        <Input
-          id="settings-levelBands"
-          value={settings.levelBands}
-          onChange={(e) => setSettings({ ...settings, levelBands: e.target.value })}
-          placeholder="e.g., low, medium, high"
-        />
-        <p className="text-xs text-muted-foreground">Comma-separated list of level bands for age-appropriate adjustments</p>
-      </div>
     </div>
   );
 }

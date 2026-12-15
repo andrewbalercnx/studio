@@ -4,6 +4,7 @@
  */
 import type { Product, Price, ProductKind, ProductScope, BillingInterval, GrantReset, Currency } from '@/lib/types';
 import { isEntitlementComponentKey } from './entitlement-components';
+import { isProductSetKey, PRODUCT_SET_LIST } from './product-sets';
 
 const KINDS: ProductKind[] = ['one_time', 'subscription', 'free'];
 const SCOPES: ProductScope[] = ['family', 'child', 'gift'];
@@ -20,6 +21,15 @@ export function validateProduct(p: ProductInput): string[] {
   if (!p.name || !p.name.trim()) errors.push('name is required');
   if (!p.kind || !KINDS.includes(p.kind)) errors.push(`kind must be one of: ${KINDS.join(', ')}`);
   if (!p.scope || !SCOPES.includes(p.scope)) errors.push(`scope must be one of: ${SCOPES.join(', ')}`);
+  if (!isProductSetKey(p.set)) {
+    errors.push(`set must be one of: ${PRODUCT_SET_LIST.map((s) => s.key).join(', ')}`);
+  } else {
+    // Each set's own rules.
+    if (p.kind === 'free' && p.set !== 'plans') errors.push('the free plan belongs to the plans set');
+    if (p.set === 'plans' && p.kind === 'one_time') errors.push('a plan is free or a subscription');
+    if ((p.set === 'prints') !== !!p.printProductId) errors.push('a printed-book product is in the prints set and links a print product');
+    if ((p.set === 'gifts') !== (p.scope === 'gift')) errors.push("a gift has scope 'gift' and is in the gifts set");
+  }
 
   // Subscriptions need a billing interval; non-subscriptions must not have one.
   if (p.kind === 'subscription') {

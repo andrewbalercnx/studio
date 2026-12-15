@@ -5,9 +5,6 @@
   "ageFrom": 8,
   "ageTo": 11,
   "status": "live",
-  "tags": [
-    "mystery"
-  ],
   "arcTemplate": {
     "steps": [
       {
@@ -80,7 +77,6 @@
       "maxOpen": 5
     },
     "model": {
-      "name": "",
       "temperature": 0.8
     }
   }

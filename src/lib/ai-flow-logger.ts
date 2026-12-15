@@ -1,7 +1,8 @@
 
 'use server';
 
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { LEGAL } from '@/lib/legal';
 import { getServerFirestore } from '@/lib/server-firestore';
 
 type LogAIFlowParams = {
@@ -17,6 +18,9 @@ type LogAIFlowParams = {
   error?: any;
   startTime?: number;
   modelName?: string;
+  /** What the call made (text, image, tts, video) and its billable units; priced by src/server/ai/pricing.ts. */
+  kind?: string | null;
+  units?: { images?: number; characters?: number; clips?: number } | null;
   /** Retry attempt number (1-based). If > 1, indicates this is a retry. */
   attemptNumber?: number;
   /** Total number of attempts that will be made */
@@ -54,6 +58,8 @@ export async function logAIFlow({
   error,
   startTime,
   modelName,
+  kind,
+  units,
   attemptNumber,
   maxAttempts,
   retryReason,
@@ -76,13 +82,15 @@ export async function logAIFlow({
       parentId: parentId || null,
       prompt,
       createdAt: FieldValue.serverTimestamp(),
+      // Firestore TTL deletes the log after this time (policy on aiFlowLogs.expireAt).
+      expireAt: Timestamp.fromMillis(Date.now() + LEGAL.aiLogRetentionDays * 24 * 60 * 60 * 1000),
     };
 
     // Add storybook context if provided (for storybook-related flows)
     if (storyId) {
       logData.storyId = storyId;
     }
-    for (const [field, value] of Object.entries({ purpose, bookId, manuscriptId, jobId, jobKind })) {
+    for (const [field, value] of Object.entries({ purpose, bookId, manuscriptId, jobId, jobKind, kind })) {
       if (value) logData[field] = value;
     }
     if (storybookId) {
@@ -95,6 +103,10 @@ export async function logAIFlow({
     }
     if (generationConfig && Object.keys(generationConfig).length > 0) {
       logData.generationConfig = generationConfig;
+    }
+
+    if (units && Object.keys(units).length > 0) {
+      logData.units = units;
     }
 
     // Add retry information if this is a retry attempt

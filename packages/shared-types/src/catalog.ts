@@ -27,28 +27,32 @@ export type StoryOutputType = {
   tags: string[];
 };
 
-/**
- * Image style for storybook illustrations.
- * Stored at: imageStyles/{styleId}
- */
-export type ImageStyle = {
-  id: string;
-  title: string;
-  description: string;
-  ageRange: string;
-  ageFrom?: number | null;
-  ageTo?: number | null;
-  stylePrompt: string;
-  sampleDescription: string;
-  sampleImageUrl?: string | null;
-  preferred?: boolean;
-};
 
 /** A Form as the chooser shows it (`GET /api/storyOutputTypes`). */
 export type FormOption = Pick<StoryOutputType, 'id'> & Partial<Pick<StoryOutputType, 'name' | 'childFacingLabel' | 'shortDescription'>>;
 
-/** An art Style as the chooser shows it (`GET /api/imageStyles`). */
-export type StyleOption = Pick<ImageStyle, 'id'> & Partial<Pick<ImageStyle, 'title' | 'sampleImageUrl' | 'ageFrom' | 'ageTo'>>;
+/**
+ * An art Style a child can choose for a Book (`GET /api/book-styles`): the
+ * family's own ready Styles first, then curated ones, already filtered to the
+ * child's age by the server.
+ */
+export type BookStyleChoice = {
+  id: string;
+  kind: 'curated' | 'personal';
+  title: string;
+  /** Curated: a public URL. Personal: an API path (`/api/book-styles/{id}/sample`) fetched with the caller's token. */
+  sampleImageUrl: string | null;
+  /** True when `sampleImageUrl` needs the caller's token. */
+  samplePrivate: boolean;
+  ageFrom: number | null;
+  ageTo: number | null;
+};
+
+export type BookStyleList = {
+  styles: BookStyleChoice[];
+  /** How many of `styles` (the first ones) are the family's own. */
+  familyCount: number;
+};
 
 // ============================================================================
 // Personal Styles (a family's own picture Style; docs/sprints/personal-styles/PLAN.md)
@@ -89,6 +93,8 @@ export type PersonalStyleView = {
   canSubmit: boolean;
   /** Owner-only route to the sample picture, once one is drawn. */
   samplePath: string | null;
+  /** Books made in this Style, newest first; `href` is the parent Book page. */
+  books: Array<{ bookId: string; title: string; href: string }>;
   createdAt: string | null;
 };
 
@@ -136,10 +142,90 @@ export type PersonalStyleListView = {
   origins: Array<{ value: PersonalImageOrigin; label: string }>;
 };
 
+/** Admin moderation: any family's Style with its rights record and audit trail. */
+export type ModerationStyleView = {
+  styleId: string;
+  ownerUid: string;
+  name: string;
+  status: PersonalStyleStatus;
+  statusLabel: string;
+  statusReason: string | null;
+  createdAt: string | null;
+  /** `previewPath` is null once the file is deleted; the parent's answer stays. */
+  pictures: Array<{
+    imageId: string;
+    previewPath: string | null;
+    originLabel: string;
+    sourceUrl: string | null;
+    rightsHolder: string | null;
+    notes: string | null;
+    statementVersion: string | null;
+    attestedAt: string | null;
+  }>;
+  samplePath: string | null;
+  bookCount: number;
+  audit: Array<{
+    action: 'suspend' | 'unsuspend' | 'remove' | 'delete' | 'purge';
+    by: string;
+    role: 'admin' | 'parent';
+    at: string | null;
+    reason: string | null;
+    reportId: string | null;
+  }>;
+  canSuspend: boolean;
+  canUnsuspend: boolean;
+  canRemove: boolean;
+};
+
+/** A takedown report (POST /api/content-reports), as admins see it. */
+export type ContentReportView = {
+  reportId: string;
+  status: 'open' | 'closed';
+  name: string;
+  email: string;
+  work: string;
+  whereSeen: string;
+  link: string | null;
+  textVersion: string;
+  createdAt: string | null;
+  styleIds: string[];
+  outcome: string | null;
+  closedBy: string | null;
+  closedAt: string | null;
+};
+
+export type ContentReportInput = {
+  name: string;
+  email: string;
+  work: string;
+  whereSeen: string;
+  link?: string;
+  statement: true;
+  textVersion: string;
+  /** Honeypot: leave empty. */
+  website?: string;
+};
+
 /** What the parent says about one picture, sent with the upload. */
 export type PersonalImageRights = {
   origin: PersonalImageOrigin;
   attestationVersion: string;
   attested: true;
   source?: { sourceUrl?: string | null; rightsHolder?: string | null; notes?: string | null };
+};
+
+/** A story type in a list (`/api/admin/story-types/**` answers it after a write). */
+export type StoryTypeSummary = {
+  id: string;
+  name: string;
+  status: 'live' | 'draft';
+  ageFrom: number | null;
+  ageTo: number | null;
+  steps: number;
+  /** A background track has been generated. */
+  hasMusic: boolean;
+  /** `admin:{uid}`, `writer:{uid}` or `internal-secret`. */
+  lastWrittenBy: string | null;
+  /** ISO time. */
+  updatedAt: string | null;
 };

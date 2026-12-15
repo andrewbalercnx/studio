@@ -1,6 +1,6 @@
 /**
- * Writes to the authored configuration collections (slice 6.4a): story types,
- * story phases, prompt configs, story output types, print layouts, print
+ * Writes to the authored configuration collections (slice 6.4a): story phases,
+ * prompt configs, story output types, print layouts, print
  * products and story generators. The admin and writer pages change them only
  * through `/api/admin/catalog/**`; the Firestore rules refuse browser writes.
  *
@@ -15,7 +15,6 @@ import { isAdmin, isPrivileged, type VerifiedUser } from '../http/auth';
 
 /** Each collection and who may write it (as the rules allowed before 6.4a). */
 export const CATALOG_COLLECTIONS = {
-  storyTypes: 'writer',
   storyPhases: 'writer',
   promptConfigs: 'writer',
   storyOutputTypes: 'writer',

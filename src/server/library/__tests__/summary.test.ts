@@ -19,6 +19,17 @@ describe('librarySummary', () => {
     expect(await librarySummary(fake.asFirestore(), 'p1')).toEqual({
       totals: { stories: 3, books: 2 },
       byChild: { c1: { stories: 2, books: 2 }, c2: { stories: 1, books: 0 } },
+      personalStyles: null,
     });
+  });
+
+  it('counts the family picture Styles that are not deleted, only when asked (the flag is on)', async () => {
+    const fake = new FakeFirestore();
+    fake.store.set('personalStyles/ps_a', { ownerUid: 'p1', status: 'ready' });
+    fake.store.set('personalStyles/ps_b', { ownerUid: 'p1', status: 'draft' });
+    fake.store.set('personalStyles/ps_c', { ownerUid: 'p1', status: 'deleted' });
+    fake.store.set('personalStyles/ps_d', { ownerUid: 'p2', status: 'ready' });
+    expect((await librarySummary(fake.asFirestore(), 'p1', { personalStyles: true })).personalStyles).toBe(2);
+    expect((await librarySummary(fake.asFirestore(), 'p1', { personalStyles: false })).personalStyles).toBeNull();
   });
 });

@@ -94,7 +94,7 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
       }
       // Sign-out also clears the server-side persona cookie (fire-and-forget;
       // DELETE needs no token, which is why it works after signOut()).
-      syncPersonaCookie(null, null);
+      void syncPersonaCookie(null, null);
     }
   }, [user, userLoading]);
 
@@ -107,7 +107,7 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
     setActiveChildIdState(childId);
     // Mirror the persona to the signed httpOnly cookie (fire-and-forget; no
     // UX friction — chokepoints fail open when the cookie is missing).
-    syncPersonaCookie(user, childId);
+    void syncPersonaCookie(user, childId);
     if (typeof window === 'undefined') return;
     if (childId) {
       localStorage.setItem('activeChildId', childId);

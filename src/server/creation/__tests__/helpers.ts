@@ -19,6 +19,7 @@ import type { EngineSetDeps } from '../engines';
 import { registerCreationJobs, type FinishDeps } from '../finish';
 import type { CreationServiceDeps } from '../service';
 import { listStoryTypesForAge, loadStoryType } from '../story-types';
+import { ledgerSpent, seedFreePlan } from '../../testing/free-plan';
 
 export const NOW = new Date('2026-10-29T12:00:00Z');
 
@@ -118,6 +119,7 @@ export function createBench(options: { testMode?: boolean } = {}): Bench {
  * Five live modes (adventure not for kids, as seeded today) and two story types.
  */
 export async function seed(db: Firestore): Promise<void> {
+  await seedFreePlan(db);
   await db.collection('children').doc('c1').set({
     ownerUid: 'p1',
     displayName: 'Emma',
@@ -147,7 +149,7 @@ export async function seed(db: Firestore): Promise<void> {
     status: 'live',
     ageFrom: 3,
     ageTo: 8,
-    arcTemplate: { steps: ['setup', { id: 'meet', label: 'Meet a friend', suggestsNewCharacter: true }, 'resolve'] },
+    arcTemplate: { steps: [{ id: 'setup', label: 'Setup' }, { id: 'meet', label: 'Meet a friend', suggestsNewCharacter: true }, { id: 'resolve', label: 'Resolve' }] },
     promptConfig: {
       roleDefinition: 'You are a quest guide.',
       behaviorRules: ['Be kind'],
@@ -156,19 +158,21 @@ export async function seed(db: Firestore): Promise<void> {
       pacing: 'moderate',
       emotionalTone: 'adventurous',
       storyBeatInstructions: 'Write one paragraph.',
-      model: { name: 'googleai/gemini-2.5-flash', temperature: 0.6 },
+      model: { temperature: 0.6 },
     },
   });
-  await db.collection('storyTypes').doc('teen').set({ name: 'Teen Saga', status: 'live', ageFrom: 13, arcTemplate: { steps: ['a'] } });
-  await db.collection('storyTypes').doc('draft').set({ name: 'Draft', status: 'draft', arcTemplate: { steps: ['a'] } });
+  const minimal = (name: string) => ({
+    name,
+    shortDescription: name,
+    arcTemplate: { steps: [{ id: 'a', label: 'A' }] },
+    promptConfig: { roleDefinition: `You tell ${name}.`, storyBeatInstructions: 'One paragraph.' },
+  });
+  await db.collection('storyTypes').doc('teen').set({ ...minimal('Teen Saga'), status: 'live', ageFrom: 13 });
+  await db.collection('storyTypes').doc('draft').set({ ...minimal('Draft'), status: 'draft' });
 }
 
 export async function ledgerUsed(db: Firestore, uid = 'p1'): Promise<number> {
-  const snapshot = await db.collection('entitlementLedgers').doc(uid).get();
-  const data = snapshot.data() as { family?: { story_allowance?: { used?: number } }; children?: Record<string, { story_allowance?: { used?: number } }> } | undefined;
-  const family = data?.family?.story_allowance?.used ?? 0;
-  const children = Object.values(data?.children ?? {}).reduce((sum, c) => sum + (c.story_allowance?.used ?? 0), 0);
-  return family + children;
+  return ledgerSpent(db, uid, 'story_allowance');
 }
 
 let keyCounter = 0;

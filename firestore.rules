@@ -192,9 +192,10 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Written only by the server (src/server/catalog/story-type-authoring.ts), which checks the schema.
     match /storyTypes/{document=**} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow write: if false;
     }
 
     match /storyOutputTypes/{document=**} {
@@ -322,6 +323,12 @@ service cloud.firestore {
     match /personalStyles/{styleId} {
       allow read: if isAdmin() || ownsDoc();
       allow write: if false;
+    }
+
+    // Takedown reports (POST /api/content-reports): written and read only by the
+    // server, since they hold a stranger's contact details.
+    match /contentReports/{reportId} {
+      allow read, write: if false;
     }
 
     // ========== DENY ALL OTHER COLLECTIONS ==========

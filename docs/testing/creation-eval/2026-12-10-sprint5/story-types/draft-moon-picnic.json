@@ -5,9 +5,6 @@
   "ageFrom": 3,
   "ageTo": 7,
   "status": "live",
-  "tags": [
-    "space"
-  ],
   "arcTemplate": {
     "steps": [
       {
@@ -58,7 +55,6 @@
     "storyBeatInstructions": "Write one short paragraph (three to five sentences) for this step, then offer three choices that change what happens.",
     "endingInstructions": "Offer three different endings, each one short paragraph: a happy landing back home, a goodbye to the moon friend, and one more surprise in space. Only end at bedtime if the child asks for it.",
     "model": {
-      "name": "",
       "temperature": 0.8
     }
   }

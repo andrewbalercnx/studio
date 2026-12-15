@@ -43,7 +43,7 @@ import { toJobError } from '../jobs/runner';
 import { artLevelForAttempt, buildCastSheetPrompt, buildPagePrompt, type CastSheetSource, type PresentMember } from './art-prompts';
 import { loadCast, stripAudioTags, type Cast, type CastEntry } from './cast';
 import type { BookJobDeps } from './deps';
-import { readLedgerIn, returnAllowance } from './allowance';
+import { giveBackIn, readLedgerIn } from '../entitlements/ledger';
 import { decodeMedia, extensionFor } from './media';
 import { cropToAspect, extendPrompt, extendRatio, imageSize, printArtMethod, printAspectFor } from './print-art';
 import {
@@ -327,7 +327,7 @@ async function afterPagination(ctx: JobContext, manuscript: WithId<Manuscript>):
 
 /**
  * The Manuscript failed for good: so do the Books waiting for it. Each gives its book allowance
- * back to the pool it came from, since the child got nothing for it.
+ * back to the lots it came from, since the child got nothing for it.
  */
 async function failManuscript(db: Firestore, manuscriptId: string): Promise<void> {
   const manuscriptRepo = manuscripts.using(db);
@@ -341,18 +341,11 @@ async function failManuscript(db: Firestore, manuscriptId: string): Promise<void
       bookRepo.parse(doc)
     );
     const refunds = waiting.filter((book) => book.allowance && !book.allowance.refunded);
-    const ledger = refunds.length > 0 ? await readLedgerIn(tx, db, manuscript.ownerUid) : null;
+    const now = new Date();
+    const ledger = refunds.length > 0 ? await readLedgerIn(tx, db, manuscript.ownerUid, now) : null;
     // Writes.
     await manuscriptRepo.updateIn(tx, manuscriptId, { status: 'failed' });
-    // One return per pool: each call writes from the same ledger read.
-    const perPool = new Map<string, { source: 'child' | 'family'; childId: string; units: number }>();
-    for (const book of refunds) {
-      const key = `${book.allowance!.source}:${book.childId}`;
-      const entry = perPool.get(key) ?? { source: book.allowance!.source, childId: book.childId, units: 0 };
-      entry.units += 1;
-      perPool.set(key, entry);
-    }
-    for (const pool of perPool.values()) returnAllowance(tx, ledger!, 'storybook_allowance', pool.source, pool.childId, pool.units);
+    if (ledger) giveBackIn(tx, ledger, refunds.flatMap((book) => book.allowance!.lots), now);
     for (const book of waiting) {
       const refund = refunds.includes(book);
       await bookRepo.updateIn(tx, book.id, { status: 'failed', ...(refund ? { allowance: { ...book.allowance!, refunded: true } } : {}) });

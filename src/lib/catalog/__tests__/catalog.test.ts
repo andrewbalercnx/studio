@@ -6,6 +6,7 @@ import type { Product, Price } from '@/lib/types';
 const validSubscription: Partial<Product> = {
   name: 'Family Plan',
   kind: 'subscription',
+  set: 'plans',
   scope: 'family',
   interval: 'month',
   grants: [
@@ -17,6 +18,7 @@ const validSubscription: Partial<Product> = {
 const validBook: Partial<Product> = {
   name: 'Hardcover Book',
   kind: 'one_time',
+  set: 'prints',
   scope: 'family',
   printProductId: 'pp_1',
   grants: [{ component: 'print_credit', quantity: 1, reset: 'one_time' }],
@@ -36,6 +38,7 @@ describe('validateProduct', () => {
       validateProduct({
         name: 'Free',
         kind: 'free',
+        set: 'plans',
         scope: 'family',
         grants: [
           { component: 'story_allowance', quantity: 1, reset: 'lifetime' },
@@ -43,6 +46,19 @@ describe('validateProduct', () => {
         ],
       })
     ).toEqual([]);
+  });
+
+  it('keeps each product in a set whose rules it meets', () => {
+    expect(validateProduct({ ...validSubscription, set: undefined })).toEqual(expect.arrayContaining([expect.stringMatching(/set must be one of/)]));
+    expect(validateProduct({ ...validSubscription, set: 'top_ups' })).toEqual([]);
+    expect(validateProduct({ ...validBook, set: 'top_ups' })).toEqual(expect.arrayContaining([expect.stringMatching(/prints set/)]));
+    expect(validateProduct({ name: 'Free', kind: 'free', set: 'top_ups', scope: 'family', grants: [{ component: 'story_allowance', quantity: 1, reset: 'lifetime' }] })).toEqual(
+      expect.arrayContaining([expect.stringMatching(/free plan belongs to the plans set/)])
+    );
+    expect(validateProduct({ name: 'Extra books', kind: 'one_time', set: 'plans', scope: 'family', grants: [{ component: 'storybook_allowance', quantity: 5, reset: 'one_time' }] })).toEqual(
+      expect.arrayContaining([expect.stringMatching(/a plan is free or a subscription/)])
+    );
+    expect(validateProduct({ name: 'Slots', kind: 'one_time', set: 'top_ups', scope: 'family', grants: [{ component: 'personal_style_slots', quantity: 2, reset: 'one_time' }] })).toEqual([]);
   });
 
   it('requires a name, kind, scope and at least one grant', () => {
@@ -114,7 +130,7 @@ describe('formatPrice', () => {
 
 describe('entitlement components registry', () => {
   it('exposes the expected components', () => {
-    expect(Object.keys(ENTITLEMENT_COMPONENTS).sort()).toEqual(['print_credit', 'story_allowance', 'storybook_allowance']);
+    expect(Object.keys(ENTITLEMENT_COMPONENTS).sort()).toEqual(['personal_style_slots', 'print_credit', 'story_allowance', 'storybook_allowance']);
   });
   it('isEntitlementComponentKey guards correctly', () => {
     expect(isEntitlementComponentKey('print_credit')).toBe(true);

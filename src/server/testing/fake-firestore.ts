@@ -28,6 +28,8 @@ const DELETE = FieldValue.delete();
 
 function clone<T>(value: T): T {
   if (Array.isArray(value)) return value.map(clone) as T;
+  // Firestore stores a Date as a Timestamp and reads it back as one.
+  if (value instanceof Date) return Timestamp.fromDate(value) as T;
   if (value && typeof value === 'object' && !(value instanceof Timestamp) && !(value instanceof FieldValue)) {
     return Object.fromEntries(Object.entries(value as Data).map(([k, v]) => [k, clone(v)])) as T;
   }
@@ -81,6 +83,7 @@ export class FakeFirestore {
       throw new Error('FakeFirestore: unsupported FieldValue');
     }
     if (Array.isArray(value)) return value.map((v) => this.resolve(v));
+    if (value instanceof Date) return Timestamp.fromDate(value);
     if (value && typeof value === 'object' && !(value instanceof Timestamp)) {
       const out: Data = {};
       for (const [k, v] of Object.entries(value as Data)) {

@@ -21,12 +21,15 @@ import type {
   CreateOrderRequest,
   CreateStoryRequest,
   CreationModeView,
-  ImageStyle,
   LibrarySummary,
   OrderSettings,
   OrderStatus,
   OrderView,
+  BookStyleList,
+  ContentReportInput,
+  ContentReportView,
   HeldPersonalStyleView,
+  ModerationStyleView,
   PersonalImageRights,
   PersonalStyleReviewInput,
   PersonalStyleListView,
@@ -37,6 +40,7 @@ import type {
   RenderView,
   StoryOutputType,
   StoryStatus,
+  StoryTypeSummary,
   StoryMusicView,
   StoryTurnResult,
   StoryTurnView,
@@ -50,7 +54,7 @@ type ViewOf<K extends PersonKind> = K extends 'child' ? ChildView : CharacterVie
 type InputOf<K extends PersonKind> = K extends 'child' ? ChildProfileInput : CharacterProfileInput;
 
 /** The authored configuration collections written through `/api/admin/catalog/**`. */
-export type CatalogCollectionName = 'storyTypes' | 'storyPhases' | 'promptConfigs' | 'storyOutputTypes' | 'printLayouts' | 'printProducts' | 'storyGenerators';
+export type CatalogCollectionName = 'storyPhases' | 'promptConfigs' | 'storyOutputTypes' | 'printLayouts' | 'printProducts' | 'storyGenerators';
 
 const PEOPLE: Record<PersonKind, string> = { child: '/children', character: '/characters' };
 
@@ -174,10 +178,10 @@ function catalogApi(t: Transport) {
     /** The Forms a finished Story can become (live output types). */
     outputTypes: async (): Promise<StoryOutputType[]> =>
       (await t.raw<{ ok: boolean; outputTypes?: StoryOutputType[] }>('GET', '/storyOutputTypes')).outputTypes ?? [],
-    /** The art Styles a Book can be drawn in (preferred first). */
-    imageStyles: async (): Promise<ImageStyle[]> => (await t.raw<{ ok: boolean; imageStyles?: ImageStyle[] }>('GET', '/imageStyles')).imageStyles ?? [],
+    /** The Styles a child can choose for a Book: the family's own first, then curated, filtered to the child's age. */
+    bookStyles: (childId?: string | null) => t.call<BookStyleList>('GET', `/book-styles${query({ childId: childId ?? null })}`),
     /**
-     * Writers and admins: change the authored configuration (story types and phases, prompt configs,
+     * Writers and admins: change the authored configuration (story phases, prompt configs,
      * output types, print layouts; print products and story generators are admin only). The server
      * stamps `createdAt` / `updatedAt`.
      */
@@ -192,6 +196,25 @@ function catalogApi(t: Transport) {
       remove: (collection: CatalogCollectionName, id: string) => t.call<{ id: string; deleted: true }>('DELETE', `/admin/catalog/${seg(collection)}/${seg(id)}`),
       batch: (collection: CatalogCollectionName, items: Array<{ id: string; data: Record<string, unknown> }>, options: { merge?: boolean } = {}) =>
         t.call<{ written: number }>('POST', `/admin/catalog/${seg(collection)}/batch`, { items, merge: options.merge === true }),
+    },
+    /**
+     * Writers and admins: story types, written whole in the authored shape (src/lib/story-type-schema.ts).
+     * `replace` is needed to overwrite; `ifUpdatedAt` (the `updatedAt` read) refuses with 409
+     * STORY_TYPE_CHANGED when someone else saved in between.
+     */
+    storyTypes: {
+      put: (id: string, storyType: Record<string, unknown>, options: { replace?: boolean; ifUpdatedAt?: string | null } = {}) =>
+        t.call<{ id: string; created: boolean; summary: StoryTypeSummary }>('PUT', `/admin/story-types/${seg(id)}`, {
+          storyType,
+          replace: options.replace === true,
+          ...(options.ifUpdatedAt ? { ifUpdatedAt: options.ifUpdatedAt } : {}),
+        }),
+      /** Status (going live needs a complete story type) and ages. */
+      patch: (id: string, patch: { status?: 'live' | 'draft'; ageFrom?: number | null; ageTo?: number | null }) =>
+        t.call<{ id: string; summary: StoryTypeSummary }>('PATCH', `/admin/story-types/${seg(id)}`, patch),
+      /** Compose the background track from the saved music prompt (30–60 s). */
+      generateMusic: (id: string, durationMs?: number) =>
+        t.call<{ audioUrl: string; durationMs: number }>('POST', '/music/generate', { storyTypeId: id, ...(durationMs ? { durationMs } : {}) }),
     },
   };
 }
@@ -218,7 +241,27 @@ function personalStylesApi(t: Transport) {
       /** 409 STYLE_NOT_HELD when it has moved on; 400 DECISIONS_MISSING / DECISION_MISSING. */
       review: (styleId: string, input: PersonalStyleReviewInput) =>
         t.call<{ style: PersonalStyleView; outcome: 'ready' | 'draft' | 'making' }>('POST', `/admin/personal-styles/${seg(styleId)}/review`, input),
+      /** By Style id, Book id or family uid; with no query, the suspended Styles. */
+      find: (q?: string) => t.call<{ styles: ModerationStyleView[] }>('GET', `/admin/personal-styles/find${query({ q: q ?? null })}`),
+      /** Pause at once and email the family. 409 STYLE_NOT_SUSPENDABLE. */
+      suspend: (styleId: string, input: { reason: 'report' | 'check'; note?: string; reportId?: string }) =>
+        t.call<{ style: ModerationStyleView; notified: boolean }>('POST', `/admin/personal-styles/${seg(styleId)}/suspend`, input),
+      /** Back to ready if it was ready, else draft. 409 STYLE_NOT_SUSPENDED. */
+      unsuspend: (styleId: string, input: { note?: string; reportId?: string } = {}) =>
+        t.call<{ style: ModerationStyleView }>('POST', `/admin/personal-styles/${seg(styleId)}/unsuspend`, input),
+      /** Delete after review: files gone, rights record kept. 409 STYLE_DELETED. */
+      remove: (styleId: string, input: { note?: string; reportId?: string } = {}) =>
+        t.call<{ style: ModerationStyleView; filesDeleted: number }>('POST', `/admin/personal-styles/${seg(styleId)}/remove`, input),
+      /** Delete every Style of one family (account closure or erasure request). */
+      purgeFamily: (ownerUid: string, note?: string) =>
+        t.call<{ ownerUid: string; deleted: number; filesDeleted: number }>('POST', '/admin/personal-styles/purge', { ownerUid, note }),
+      /** Takedown reports: open first, then the latest closed. */
+      reports: () => t.call<{ reports: ContentReportView[]; openCount: number }>('GET', '/admin/content-reports'),
+      /** 409 REPORT_CLOSED. */
+      closeReport: (reportId: string, outcome: string) => t.call<ContentReportView>('POST', `/admin/content-reports/${seg(reportId)}/close`, { outcome }),
     },
+    /** Public takedown report; always `{ received: true }` for a valid body. */
+    report: (input: ContentReportInput) => t.call<{ received: true }>('POST', '/content-reports', input),
   };
 }
 

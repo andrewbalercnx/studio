@@ -4,17 +4,19 @@ import { createLogger, generateRequestId } from '@/lib/server-logger';
 import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { getServerFirestore } from '@/lib/server-firestore';
-import { summarizeEntitlements } from '@/lib/entitlements/ledger.server';
+import { readLots } from '@/server/entitlements/ledger';
+import { remaining } from '@/server/entitlements/lots';
+import type { EntitlementSummary } from '@/lib/types';
 
 /**
  * GET /api/entitlements/summary[?childId=...]
  *
  * Read-only roll-up of how much the caller's family has left to create, for "X stories left" UI.
- * Server-first: the remaining counts are resolved server-side (child pool + family pool) so every
- * client renders the same numbers without re-implementing scope resolution. Never writes the ledger.
+ * Server-first: the remaining counts are resolved server-side (live lots of the child plus the
+ * family's) so every client renders the same numbers. Never writes the ledger.
  *
  * When `childId` is supplied it is verified to belong to the caller and the counts include that
- * child's own pool plus the family pool; otherwise only the family pool is reported.
+ * child's own lots plus the family's; otherwise only the family's lots are counted.
  *
  * Response: `{ ok, story: { remaining }, storybook: { remaining } }`.
  */
@@ -29,8 +31,8 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const childId = url.searchParams.get('childId') || undefined;
 
+    const firestore = await getServerFirestore();
     if (childId) {
-      const firestore = await getServerFirestore();
       const childSnap = await firestore.collection('children').doc(childId).get();
       if (!childSnap.exists || ownerOf(childSnap.data() ?? {}) !== uid) {
         logger.warn('Child ownership verification failed', { uid, childId });
@@ -41,7 +43,12 @@ export async function GET(request: Request) {
       }
     }
 
-    const summary = await summarizeEntitlements(uid, childId);
+    const now = new Date();
+    const lots = await readLots(firestore, uid, now);
+    const summary: EntitlementSummary = {
+      story: { remaining: remaining(lots, 'story_allowance', childId ?? null, now) },
+      storybook: { remaining: remaining(lots, 'storybook_allowance', childId ?? null, now) },
+    };
 
     return NextResponse.json({ ok: true, ...summary, requestId });
   } catch (error: any) {

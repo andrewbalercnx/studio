@@ -1,6 +1,6 @@
 # API Documentation
 
-> **Last Updated**: 2026-12-13 (personal Styles are checked and made: new `POST /api/personal-styles/{id}/submit` and `GET …/{id}/sample`; `PersonalStyleView` gains `canSubmit`, `samplePath` and each picture's `check`; new admin review routes `GET /api/admin/personal-styles`, `POST …/{id}/review`, `GET …/{id}/images/{imageId}`, `GET …/{id}/sample`; api-client `personalStyles.submit`, `personalStyles.admin`). 2026-12-13 (new `/api/personal-styles/**`: a parent makes a private picture Style from up to five of their own pictures, each with where it came from and the ticked upload statement; parent only, dark behind `personal_styles`; api-client `personalStyles`). 2026-12-13 (`POST /api/books` and `POST /api/books/[bookId]/pages/[n]/retry` accept personal Style ids (`ps_…`) for the Book's own family: 404 `STYLE_NOT_FOUND` for another family's, 409 `STYLE_NOT_READY` / `STYLE_SUSPENDED` / `STYLE_DELETED`). 2026-12-12 (`POST /api/internal/image-styles` images take `imageData` as an alternative to `imageUrl`). 2026-12-12 (new internal `POST /api/internal/image-styles`: create a Style from up to five sourced reference images and generate its sample; admin or `X-Internal-Secret`). 2026-12-12 (`POST /api/imageStyles/uploadExampleImage` takes and returns `source`; new `GET /api/imageStyles/provenance` and `POST /api/imageStyles/updateExampleImageSource`: where each Style reference image came from). 2026-12-12 (`GET /api/stories/[storyId]/music` falls back to a default track, `source: "default"`, when the StoryType and mode have none). 2026-12-12 (new `GET /api/books/{bookId}/preview`: the print PDFs for the chosen template, without locking the Book). 2026-12-12 (`POST /api/manuscripts` and `POST /api/books`: length and density not given follow the child's age, else the Form's default). 2026-12-11 (new `POST /api/children/{id}/likeness/animate`: make the dance from the current avatar again; api-client `people.animateAvatar`). 2026-12-11 (new `GET /api/answer-animations`: the choice animations for the play view). 2026-12-11 (Story turns gain `introducedCast`, the characters a turn created; `GET /api/stories[/{id}]` cast entries gain `description`). 2026-12-11 (new `GET /api/stories/[storyId]/music`: the background track to loop while a Story is made and the child's `musicEnabled`; `PATCH /api/children/{id}` takes `musicEnabled`; api-client `stories.music`). 2026-12-10 (creation-eval judge `summary.ledger`; story types accept `promptConfig.ledger`). 2026-12-10 (new `GET /api/internal/story-types`, `GET/PUT/PATCH …/{id}`: story types written whole by an automated caller or an admin). 2026-12-10 (creation-eval `start` takes `storyType`, a draft story type played inline). 2026-12-10 (turns gain `acceptsText`: the child may type their own answer besides the options; wizard questions, friends' adventure and story steps, and adventure's beats and endings now accept `text` input, as freeplay and guided did; creation-eval `turn.acceptsText`). 2026-12-10 (`GET /api/creation-modes?childId=`: the list for that child's age – modes outside their offered ages left out, the mode recommended for the age first; api-client `stories.listModes(childId)`). 2026-12-10 (`GET /api/creation-modes`: each mode gains `guide { about, howTo }`, advice for the child; `PATCH /api/admin/catalog/storyGenerators/{id}` is open to writers for `childGuide` fields only). 2026-12-10 (`POST /api/stories/[storyId]/turns`: personal details in typed text are redacted before the mode and the stored turn; creation-eval judge summary gains `checks`; presets `noah-7`, `ruby-10`). 2026-12-10 (creation evaluation: `start` and `turn` return `calls`, every model call of the step with its full prompt). 2026-12-09 (new internal `GET /api/internal/creation-eval`, `POST …/start`, `…/turn`, `…/judge`: synthetic children play the creation modes through the real engines with nothing stored, and a judge scores them; admin or `X-Internal-Secret`). 2026-11-11 (`POST /api/books/[bookId]/unlock` adds 409 `ORDER_RENDERING`). 2026-11-11 (print copies: `PUT /api/books/[bookId]/layout` no longer redraws the Book; it makes print copies of the pictures at the template's shape and answers `{ print, started }`; `print-options` gains `orderable`; `POST /api/orders` adds 409 `PRINT_NOT_READY`). 2026-11-11 (new `PUT /api/books/[bookId]/layout`: the parent ties a print template to a finished Book, which redraws its pictures at the template's shape, free; api-client `books.setLayout`. `POST /api/orders` orders only in the Book's own template: 409 `LAYOUT_NOT_SET` / `LAYOUT_MISMATCH`. New `GET /api/admin/stories?ownerUid=`: one family's Stories for view-as-parent; api-client `stories.adminList`). 2026-11-09 (new internal `POST /api/internal/books/reillustrate`: secret-protected, clears a Book's page art + cast sheets and re-runs the illustration pipeline with a fresh run nonce so pictures redraw from the current likeness and aspect ratio; acts as the system, no user auth; refuses a locked Book). 2026-11-08 (new internal `POST /api/internal/likeness/backfill`: secret-protected, enqueues `likeness.describe`+`likeness.portrait` for profiles with photos but no generated appearance/portrait; acts as the system, no user auth). 2026-11-06 (old people fields removed, slice 6.3: `GET /api/children[/{id}]` and the people routes read `ownerUid` only and return the bare shape without the old field names (`avatarUrl`/`imageDescription`/`canonicalImageUrl`/…, now under `likeness.*`); no route added or removed; mobile reads `likeness.avatar`/`likeness.avatarAnimation`). 2026-11-05 (config writes, slice 6.4a: new `POST/PUT/PATCH/DELETE /api/admin/catalog/{collection}[/{id}]` and `POST …/batch`; api-client `catalog.admin`). 2026-11-05 (people reads, slice 6.2: new `GET /api/admin/{children,characters}?ownerUid=`; `help-*` samples readable through the GET routes; api-client `people.listOf`). 2026-11-05 (one API client, slice 6.1: `@storypic/api-client` rewritten as the client of every route family, used by web, kids PWA and mobile; no route changes). 2026-11-05 (children and characters clients, slice 5.7b: `GET /api/children[/{id}]?view=person` answers `PersonView`; `GET /api/characters?includeHelp=1`; removed `POST /api/children/photos`, `POST /api/characters/photos`, `POST /api/regenerate-image-description`, `POST /api/generateAvatar`, `POST /api/generateAvatar/animation`, `POST /api/generateCharacterAvatar`, `GET/DELETE /api/admin/cleanup-exemplars`). 2026-11-05 (children and characters, slice 5.7a: `GET /api/children[/{id}]` on `withRoute` (shape kept); new `POST /api/children`, `GET/POST /api/characters`, `GET/PATCH/DELETE …/{id}`, `…/restore`, `…/photos`, `…/photos/{photoId}`, `…/likeness/refresh`, `…/avatar`, `PATCH /api/admin/{children,characters}/{id}`). 2026-11-05 (legacy print removed, slice 5.6b: `GET /api/storyBook/[bookId]`, `POST /api/storyBook/printable`, `/api/printOrders/**`, `/api/printStoryBooks/**` and `/api/admin/print-orders/**` deleted; the order routes replace them). 2026-11-05 (print clients, slice 5.6: new `GET/PUT /api/admin/orders/settings`; `OrderView` gains `actions.canPayWithCredits` and `creditsAvailable`). 2026-11-05 (print orders, slice 5.5b: new `POST/GET /api/orders`, `GET /api/orders/[orderId]`, `POST /api/orders/[orderId]/{checkout,pay-with-credits,cancel}`, `POST /api/webhooks/stripe`, `GET /api/admin/orders[/[orderId]]`, `POST /api/admin/orders/[orderId]/{approve,cancel,mark-paid,retry,refresh}`; `POST /api/webhooks/mixam` rewritten for v2 orders, forward only). 2026-11-04 (print render, slice 5.5a: new `GET /api/books/[bookId]/print-options`, `POST`/`GET /api/books/[bookId]/renders`, `GET /api/books/[bookId]/renders/[renderId]`; `GET /api/books/[bookId]` pages gain `inReader`). 2026-11-04 (new `GET /api/books` (list) and `GET /api/books/[bookId]` (read, with pages, words and server-computed progress) so the mobile app can list and read Books without Firestore; api-client `getBooks`/`getBook`; shared-types `BookListItem`/`BookReadView`). 2026-11-03 (new `GET /api/admin/allowances/summary`). 2026-11-02 (new `GET/POST /api/admin/allowances`; new `GET /api/library/summary`; new `POST /api/auth/password-reset`). 2026-11-01 (new `GET /api/admin/trace`). 2026-10-30 (`POST /api/stories/[storyId]/finish` re-dispatches a lost finish job). 2026-10-29 (Phase 5.4: every client creates Stories with the creation routes; new `GET /api/creation-modes`; `GET /api/stories?childId` and `GET /api/stories/[storyId]` rewritten for Stories (names resolved on the server; the latter also returns the turns); removed `POST /api/storyWizard`, `/api/gemini3`, `/api/gemini4`, `/api/storyFriends`, `/api/storyBeat`, `/api/storyEnding`, `/api/storyCompile`, `/api/storySession`, `/api/warmupReply`, `/api/ai-warmup`, `/api/storyArc`, `/api/characterTraits`, `/api/characters/create`, `/api/storyBook/audio`, `/api/storyBook/actorAvatar`, `GET /api/kids-flows`, `GET /api/kids-generators`, `GET/PUT /api/admin/system-config/kids-flows`, `GET /api/admin/sessions`, `GET /api/parent/storybooks`, `POST /api/parent/storybooks/thumbnails`, `GET /api/stories/[storyId]/storybooks` and its `pages` route; api-client: `listCreationModes`, `createStory`, `sendTurn`, `abandonStory`, `retryFinish`. Phase 5.3: new `POST /api/stories`, `POST /api/stories/[storyId]/turns`, `POST /api/stories/[storyId]/abandon`, `POST /api/stories/[storyId]/finish` — Story creation in five modes on the server, not yet used by the UI; `POST /api/manuscripts` and `POST /api/books` also accept Stories made by these routes once `complete`. Phase 5.2: the web app and kids PWA create Books with `POST /api/books` and read them from Firestore; removed `POST /api/storybookV2/{create,pages,images,finalize,pageEdit}`, `POST /api/storyPagination` and `POST /api/storyBook/pageAudio`; api-client `createBook` replaces `createStorybook`/`generatePages`/`generateImages`; `POST /api/internal/system-test` runs the Book pipeline. Phase 5.1: new `POST /api/manuscripts`, `POST /api/books`, `POST /api/books/[bookId]/pages/[pageNumber]/retry`, `POST /api/books/[bookId]/lock`, `POST /api/books/[bookId]/unlock` — the server-side Book pipeline, not yet used by the UI; the job route now runs the pipeline's job kinds. Phase 4: new internal `POST /api/internal/jobs/run`, Cloud Tasks OIDC only, no job kinds registered yet; Phase 3: header-only tokens; Mixam webhook order-id match, final-state guard and 500 on internal errors; `my-orders` returns an allowlist; `GET /api/children*` documented and exclude soft-deleted children; persona scope on `storyFriends`). 2026-10-28 (Phase 0 route auth: session/story/print ownership required on the story-flow, avatar, audio, pagination, print-layout and `storyBook/[bookId]` routes; `characters/create` and gemini4 `createCharacter` take owner and child from the session; `postcode/lookup` and `ai-warmup` require sign-in; Mixam webhook requires a signature; `healthz` logs admin-only; removed orphaned `POST /api/storybookV2/exemplars` and the undocumented-but-nonexistent `PATCH /api/storyBook/[bookId]`. Earlier: 2026-06-11 W4-A: new `POST/DELETE /api/persona` signed child-persona cookie; persona-scope enforcement (403 `PERSONA_SCOPE_MISMATCH`) on `storySession`, `storyWizard`, `storyCompile`, and `storybookV2` create/pages/images/finalize/pageEdit/exemplars; `POST /api/parent/verify-pin` brute-force lockout (429 `PIN_LOCKED`) + `dryRun`; Security: `POST /api/storybookV2/pages` and `POST /api/storybookV2/images` now require authentication + `story.parentUid` ownership; W3-A: new `GET /api/admin/ops/metrics`, `POST /api/admin/ops/health-check`, `GET /api/admin/sessions`; `adminNextAction`/`failureSummary` on `GET /api/admin/print-orders` and the Mixam webhook; W3-B: new `GET /api/health` canary/rollback probe, `GET /api/flags` server-evaluated feature flags; W3-C: new `POST /api/feedback`, `GET /api/feedback/eligibility`, `POST /api/feedback/testimonial`, `GET /api/tickets`; `POST /api/report-issue` creates a tracked ticket; `GET /api/printOrders/my-orders` returns server-derived `timeline` + `estimatedTurnaround`; W2-C: new `POST /api/storybookV2/pageEdit`; degraded-order gate + `saveAddress` on `POST /api/printOrders/mixam`; `artStatus` rollup on `GET /api/parent/storybooks` and `GET /api/storyBook/[bookId]`; W2-B: `/api/user/onboarding` — server-derived first-run checklist + time-to-first-book instrumentation)
+> **Last Updated**: 2026-12-15 (story types: one schema and one write path — new `PUT`/`PATCH /api/admin/story-types/{id}`, `storyTypes` leaves `/api/admin/catalog/**`, `POST /api/music/generate` composes from the saved prompt only, internal story type list returns `hasMusic`/`lastWrittenBy`/`updatedAt`, `ifUpdatedAt` guard). 2026-12-15 (`/api/admin/products` takes and validates `set`; `GET /api/personal-styles` `maxStyles` and the `STYLE_LIMIT` on `POST` come from the family's `personal_style_slots`). 2026-12-14 (`POST /api/entitlements/check` removed (no callers); `/api/admin/allowances` rows show live lots (`lots[]`) instead of `meter`/`reset`, and adjustments add or cut lots; `/api/admin/products` refuses a second active free product; `/api/entitlements/summary` counts lots). 2026-12-14 (new `GET /api/admin/ai-costs?days=` and `GET/PUT /api/admin/ai-costs/pricing`: what AI calls cost us, from the logs and an admin price table). 2026-12-14 (`GET/DELETE /api/admin/cleanup`: old AI logs means older than 90 days, from `src/lib/legal.ts`, not 30). 2026-12-13 (`POST /api/imageStyles/generateSample` also takes `X-Internal-Secret`, answers the `withRoute` envelope and draws the fixed sample scene; `POST /api/internal/image-styles` no longer takes `sampleDescription`). 2026-12-13 (takedown and moderation of personal Styles: new public `POST /api/content-reports`; admin `GET /api/admin/content-reports`, `POST …/{reportId}/close`, `GET /api/admin/personal-styles/find?q=`, `POST /api/admin/personal-styles/{id}/suspend`, `…/unsuspend`, `…/remove`, `POST /api/admin/personal-styles/purge`; `PUT /api/books/{id}/layout`, `POST /api/orders`, `…/checkout` and `…/pay-with-credits` add 409 `STYLE_SUSPENDED`; api-client `personalStyles.report` and `personalStyles.admin.{find,suspend,unsuspend,remove,purgeFamily,reports,closeReport}`). 2026-12-13 (new `GET /api/book-styles?childId=` and `GET /api/book-styles/{styleId}/sample`: the Styles a child can choose when making a Book, the family's ready personal Styles first, filtered by age on the server; api-client `catalog.bookStyles` replaces `catalog.imageStyles`; `PersonalStyleView` gains `books`; `GET /api/library/summary` gains `personalStyles`). 2026-12-13 (personal Styles are checked and made: new `POST /api/personal-styles/{id}/submit` and `GET …/{id}/sample`; `PersonalStyleView` gains `canSubmit`, `samplePath` and each picture's `check`; new admin review routes `GET /api/admin/personal-styles`, `POST …/{id}/review`, `GET …/{id}/images/{imageId}`, `GET …/{id}/sample`; api-client `personalStyles.submit`, `personalStyles.admin`). 2026-12-13 (new `/api/personal-styles/**`: a parent makes a private picture Style from up to five of their own pictures, each with where it came from and the ticked upload statement; parent only, dark behind `personal_styles`; api-client `personalStyles`). 2026-12-13 (`POST /api/books` and `POST /api/books/[bookId]/pages/[n]/retry` accept personal Style ids (`ps_…`) for the Book's own family: 404 `STYLE_NOT_FOUND` for another family's, 409 `STYLE_NOT_READY` / `STYLE_SUSPENDED` / `STYLE_DELETED`). 2026-12-12 (`POST /api/internal/image-styles` images take `imageData` as an alternative to `imageUrl`). 2026-12-12 (new internal `POST /api/internal/image-styles`: create a Style from up to five sourced reference images and generate its sample; admin or `X-Internal-Secret`). 2026-12-12 (`POST /api/imageStyles/uploadExampleImage` takes and returns `source`; new `GET /api/imageStyles/provenance` and `POST /api/imageStyles/updateExampleImageSource`: where each Style reference image came from). 2026-12-12 (`GET /api/stories/[storyId]/music` falls back to a default track, `source: "default"`, when the StoryType and mode have none). 2026-12-12 (new `GET /api/books/{bookId}/preview`: the print PDFs for the chosen template, without locking the Book). 2026-12-12 (`POST /api/manuscripts` and `POST /api/books`: length and density not given follow the child's age, else the Form's default). 2026-12-11 (new `POST /api/children/{id}/likeness/animate`: make the dance from the current avatar again; api-client `people.animateAvatar`). 2026-12-11 (new `GET /api/answer-animations`: the choice animations for the play view). 2026-12-11 (Story turns gain `introducedCast`, the characters a turn created; `GET /api/stories[/{id}]` cast entries gain `description`). 2026-12-11 (new `GET /api/stories/[storyId]/music`: the background track to loop while a Story is made and the child's `musicEnabled`; `PATCH /api/children/{id}` takes `musicEnabled`; api-client `stories.music`). 2026-12-10 (creation-eval judge `summary.ledger`; story types accept `promptConfig.ledger`). 2026-12-10 (new `GET /api/internal/story-types`, `GET/PUT/PATCH …/{id}`: story types written whole by an automated caller or an admin). 2026-12-10 (creation-eval `start` takes `storyType`, a draft story type played inline). 2026-12-10 (turns gain `acceptsText`: the child may type their own answer besides the options; wizard questions, friends' adventure and story steps, and adventure's beats and endings now accept `text` input, as freeplay and guided did; creation-eval `turn.acceptsText`). 2026-12-10 (`GET /api/creation-modes?childId=`: the list for that child's age – modes outside their offered ages left out, the mode recommended for the age first; api-client `stories.listModes(childId)`). 2026-12-10 (`GET /api/creation-modes`: each mode gains `guide { about, howTo }`, advice for the child; `PATCH /api/admin/catalog/storyGenerators/{id}` is open to writers for `childGuide` fields only). 2026-12-10 (`POST /api/stories/[storyId]/turns`: personal details in typed text are redacted before the mode and the stored turn; creation-eval judge summary gains `checks`; presets `noah-7`, `ruby-10`). 2026-12-10 (creation evaluation: `start` and `turn` return `calls`, every model call of the step with its full prompt). 2026-12-09 (new internal `GET /api/internal/creation-eval`, `POST …/start`, `…/turn`, `…/judge`: synthetic children play the creation modes through the real engines with nothing stored, and a judge scores them; admin or `X-Internal-Secret`). 2026-11-11 (`POST /api/books/[bookId]/unlock` adds 409 `ORDER_RENDERING`). 2026-11-11 (print copies: `PUT /api/books/[bookId]/layout` no longer redraws the Book; it makes print copies of the pictures at the template's shape and answers `{ print, started }`; `print-options` gains `orderable`; `POST /api/orders` adds 409 `PRINT_NOT_READY`). 2026-11-11 (new `PUT /api/books/[bookId]/layout`: the parent ties a print template to a finished Book, which redraws its pictures at the template's shape, free; api-client `books.setLayout`. `POST /api/orders` orders only in the Book's own template: 409 `LAYOUT_NOT_SET` / `LAYOUT_MISMATCH`. New `GET /api/admin/stories?ownerUid=`: one family's Stories for view-as-parent; api-client `stories.adminList`). 2026-11-09 (new internal `POST /api/internal/books/reillustrate`: secret-protected, clears a Book's page art + cast sheets and re-runs the illustration pipeline with a fresh run nonce so pictures redraw from the current likeness and aspect ratio; acts as the system, no user auth; refuses a locked Book). 2026-11-08 (new internal `POST /api/internal/likeness/backfill`: secret-protected, enqueues `likeness.describe`+`likeness.portrait` for profiles with photos but no generated appearance/portrait; acts as the system, no user auth). 2026-11-06 (old people fields removed, slice 6.3: `GET /api/children[/{id}]` and the people routes read `ownerUid` only and return the bare shape without the old field names (`avatarUrl`/`imageDescription`/`canonicalImageUrl`/…, now under `likeness.*`); no route added or removed; mobile reads `likeness.avatar`/`likeness.avatarAnimation`). 2026-11-05 (config writes, slice 6.4a: new `POST/PUT/PATCH/DELETE /api/admin/catalog/{collection}[/{id}]` and `POST …/batch`; api-client `catalog.admin`). 2026-11-05 (people reads, slice 6.2: new `GET /api/admin/{children,characters}?ownerUid=`; `help-*` samples readable through the GET routes; api-client `people.listOf`). 2026-11-05 (one API client, slice 6.1: `@storypic/api-client` rewritten as the client of every route family, used by web, kids PWA and mobile; no route changes). 2026-11-05 (children and characters clients, slice 5.7b: `GET /api/children[/{id}]?view=person` answers `PersonView`; `GET /api/characters?includeHelp=1`; removed `POST /api/children/photos`, `POST /api/characters/photos`, `POST /api/regenerate-image-description`, `POST /api/generateAvatar`, `POST /api/generateAvatar/animation`, `POST /api/generateCharacterAvatar`, `GET/DELETE /api/admin/cleanup-exemplars`). 2026-11-05 (children and characters, slice 5.7a: `GET /api/children[/{id}]` on `withRoute` (shape kept); new `POST /api/children`, `GET/POST /api/characters`, `GET/PATCH/DELETE …/{id}`, `…/restore`, `…/photos`, `…/photos/{photoId}`, `…/likeness/refresh`, `…/avatar`, `PATCH /api/admin/{children,characters}/{id}`). 2026-11-05 (legacy print removed, slice 5.6b: `GET /api/storyBook/[bookId]`, `POST /api/storyBook/printable`, `/api/printOrders/**`, `/api/printStoryBooks/**` and `/api/admin/print-orders/**` deleted; the order routes replace them). 2026-11-05 (print clients, slice 5.6: new `GET/PUT /api/admin/orders/settings`; `OrderView` gains `actions.canPayWithCredits` and `creditsAvailable`). 2026-11-05 (print orders, slice 5.5b: new `POST/GET /api/orders`, `GET /api/orders/[orderId]`, `POST /api/orders/[orderId]/{checkout,pay-with-credits,cancel}`, `POST /api/webhooks/stripe`, `GET /api/admin/orders[/[orderId]]`, `POST /api/admin/orders/[orderId]/{approve,cancel,mark-paid,retry,refresh}`; `POST /api/webhooks/mixam` rewritten for v2 orders, forward only). 2026-11-04 (print render, slice 5.5a: new `GET /api/books/[bookId]/print-options`, `POST`/`GET /api/books/[bookId]/renders`, `GET /api/books/[bookId]/renders/[renderId]`; `GET /api/books/[bookId]` pages gain `inReader`). 2026-11-04 (new `GET /api/books` (list) and `GET /api/books/[bookId]` (read, with pages, words and server-computed progress) so the mobile app can list and read Books without Firestore; api-client `getBooks`/`getBook`; shared-types `BookListItem`/`BookReadView`). 2026-11-03 (new `GET /api/admin/allowances/summary`). 2026-11-02 (new `GET/POST /api/admin/allowances`; new `GET /api/library/summary`; new `POST /api/auth/password-reset`). 2026-11-01 (new `GET /api/admin/trace`). 2026-10-30 (`POST /api/stories/[storyId]/finish` re-dispatches a lost finish job). 2026-10-29 (Phase 5.4: every client creates Stories with the creation routes; new `GET /api/creation-modes`; `GET /api/stories?childId` and `GET /api/stories/[storyId]` rewritten for Stories (names resolved on the server; the latter also returns the turns); removed `POST /api/storyWizard`, `/api/gemini3`, `/api/gemini4`, `/api/storyFriends`, `/api/storyBeat`, `/api/storyEnding`, `/api/storyCompile`, `/api/storySession`, `/api/warmupReply`, `/api/ai-warmup`, `/api/storyArc`, `/api/characterTraits`, `/api/characters/create`, `/api/storyBook/audio`, `/api/storyBook/actorAvatar`, `GET /api/kids-flows`, `GET /api/kids-generators`, `GET/PUT /api/admin/system-config/kids-flows`, `GET /api/admin/sessions`, `GET /api/parent/storybooks`, `POST /api/parent/storybooks/thumbnails`, `GET /api/stories/[storyId]/storybooks` and its `pages` route; api-client: `listCreationModes`, `createStory`, `sendTurn`, `abandonStory`, `retryFinish`. Phase 5.3: new `POST /api/stories`, `POST /api/stories/[storyId]/turns`, `POST /api/stories/[storyId]/abandon`, `POST /api/stories/[storyId]/finish` — Story creation in five modes on the server, not yet used by the UI; `POST /api/manuscripts` and `POST /api/books` also accept Stories made by these routes once `complete`. Phase 5.2: the web app and kids PWA create Books with `POST /api/books` and read them from Firestore; removed `POST /api/storybookV2/{create,pages,images,finalize,pageEdit}`, `POST /api/storyPagination` and `POST /api/storyBook/pageAudio`; api-client `createBook` replaces `createStorybook`/`generatePages`/`generateImages`; `POST /api/internal/system-test` runs the Book pipeline. Phase 5.1: new `POST /api/manuscripts`, `POST /api/books`, `POST /api/books/[bookId]/pages/[pageNumber]/retry`, `POST /api/books/[bookId]/lock`, `POST /api/books/[bookId]/unlock` — the server-side Book pipeline, not yet used by the UI; the job route now runs the pipeline's job kinds. Phase 4: new internal `POST /api/internal/jobs/run`, Cloud Tasks OIDC only, no job kinds registered yet; Phase 3: header-only tokens; Mixam webhook order-id match, final-state guard and 500 on internal errors; `my-orders` returns an allowlist; `GET /api/children*` documented and exclude soft-deleted children; persona scope on `storyFriends`). 2026-10-28 (Phase 0 route auth: session/story/print ownership required on the story-flow, avatar, audio, pagination, print-layout and `storyBook/[bookId]` routes; `characters/create` and gemini4 `createCharacter` take owner and child from the session; `postcode/lookup` and `ai-warmup` require sign-in; Mixam webhook requires a signature; `healthz` logs admin-only; removed orphaned `POST /api/storybookV2/exemplars` and the undocumented-but-nonexistent `PATCH /api/storyBook/[bookId]`. Earlier: 2026-06-11 W4-A: new `POST/DELETE /api/persona` signed child-persona cookie; persona-scope enforcement (403 `PERSONA_SCOPE_MISMATCH`) on `storySession`, `storyWizard`, `storyCompile`, and `storybookV2` create/pages/images/finalize/pageEdit/exemplars; `POST /api/parent/verify-pin` brute-force lockout (429 `PIN_LOCKED`) + `dryRun`; Security: `POST /api/storybookV2/pages` and `POST /api/storybookV2/images` now require authentication + `story.parentUid` ownership; W3-A: new `GET /api/admin/ops/metrics`, `POST /api/admin/ops/health-check`, `GET /api/admin/sessions`; `adminNextAction`/`failureSummary` on `GET /api/admin/print-orders` and the Mixam webhook; W3-B: new `GET /api/health` canary/rollback probe, `GET /api/flags` server-evaluated feature flags; W3-C: new `POST /api/feedback`, `GET /api/feedback/eligibility`, `POST /api/feedback/testimonial`, `GET /api/tickets`; `POST /api/report-issue` creates a tracked ticket; `GET /api/printOrders/my-orders` returns server-derived `timeline` + `estimatedTurnaround`; W2-C: new `POST /api/storybookV2/pageEdit`; degraded-order gate + `saveAddress` on `POST /api/printOrders/mixam`; `artStatus` rollup on `GET /api/parent/storybooks` and `GET /api/storyBook/[bookId]`; W2-B: `/api/user/onboarding` — server-derived first-run checklist + time-to-first-book instrumentation)
 >
 > **IMPORTANT**: This document must be updated whenever API routes change.
 > See [CLAUDE.md](../CLAUDE.md) for standing rules on documentation maintenance.
@@ -40,7 +40,7 @@ Every failed call throws `StoryPicApiError` with the server's `code`, user-safe 
 | `api.books` | `create`, `list({ childId?, storyId? })`, `get`, `retryPage`, `lock`, `unlock`, `printOptions`, `startRender`, `getRender`, `listRenders` |
 | `api.orders` | `create`, `list`, `get`, `checkout`, `payWithCredits`, `cancel`; `api.orders.admin`: `list`, `get`, `approve`, `cancel`, `markPaid`, `retrySubmit`, `refresh`, `getSettings`, `updateSettings` |
 | `api.people` | `listChildren`, `listCharacters({ childId?, includeHelp? })`, `get`, `create`, `update`, `remove`, `restore`, `addPhoto`, `removePhoto`, `refreshLikeness`, `setAvatar`, `listOf` and `reassignOwner` (admin); `childRecords`, `childRecord` (the bare mobile shape) |
-| `api.catalog` | `outputTypes`, `imageStyles`; `admin.create`, `admin.set`, `admin.update`, `admin.remove`, `admin.batch` (writers and admins) |
+| `api.catalog` | `outputTypes`, `bookStyles(childId?)`; `admin.create`, `admin.set`, `admin.update`, `admin.remove`, `admin.batch` (writers and admins) |
 | top level | `librarySummary`, `speak(text, voiceId?, childId?)`, `verifyPin(pin)` (true, false for a wrong PIN, throws when locked) |
 
 On the web, Book and Story progress is also read live from Firestore (ADR-0005); the mobile app has no
@@ -647,7 +647,7 @@ the web app and the kids PWA call `POST /api/books`; the mobile app does not mak
 
 **Client usage** (web, kids PWA):
 
-1. The child picks a Form (`GET /api/storyOutputTypes`) and a Style (`GET /api/imageStyles`) once the
+1. The child picks a Form (`GET /api/storyOutputTypes`) and a Style (`GET /api/book-styles?childId=`) once the
    story is finished. The client calls `POST /api/books` with `{ storyId, formId, styleId,
    idempotencyKey }`, making the key once per choice (`crypto.randomUUID()`, kept for that choice so a
    double tap or a retry repeats it). Length and density, when not given, follow the child's age (from 7: text-led, fewer pages), else the Form's default.
@@ -824,6 +824,8 @@ itself and then cropped to the exact shape (`book.preparePrint` → `book.printA
 again does nothing while its copies are `preparing` or `ready` (`started: false`) and starts again
 after `partial` or `failed`; another template replaces the copies (a stale run's work is ignored).
 `null` clears them. Auth: owner (persona scope applies); the web asks for the parent PIN first.
+409 `STYLE_SUSPENDED` while the Book's personal Style is paused after a report (a deleted one does
+not stop printing: the Book's own pictures are all print uses).
 
 **Request Body**: `{ "layoutId": "mixam-8x10-hardcover" }` or `{ "layoutId": null }`
 
@@ -922,7 +924,7 @@ Order printed copies of a Book in its own template (`books.layoutId`, chosen wit
 
 **Response** 201: `OrderView`. Same key → the same order.
 
-**Errors**: 400 `INVALID_ADDRESS` (UK address check), `INVALID_QUANTITY`, `INVALID_EMAIL`; 404 Book; 409 `LAYOUT_NOT_SET` (no template chosen for the Book), `LAYOUT_MISMATCH` (another template; `details.layoutId` is the Book's), `PRINT_NOT_READY` (the print copies of the pictures are still being made, or failed; `details.status`), `LAYOUT_UNSUPPORTED`, `NO_PRICE`, `BOOK_HAS_MISSING_ART`, `BOOK_NOT_FINISHED`.
+**Errors**: 400 `INVALID_ADDRESS` (UK address check), `INVALID_QUANTITY`, `INVALID_EMAIL`; 404 Book; 409 `LAYOUT_NOT_SET` (no template chosen for the Book), `LAYOUT_MISMATCH` (another template; `details.layoutId` is the Book's), `PRINT_NOT_READY` (the print copies of the pictures are still being made, or failed; `details.status`), `LAYOUT_UNSUPPORTED`, `NO_PRICE`, `BOOK_HAS_MISSING_ART`, `BOOK_NOT_FINISHED`, `STYLE_SUSPENDED` (the Book's personal Style is paused after a report).
 
 ### GET `/api/orders`, GET `/api/orders/[orderId]`
 
@@ -932,11 +934,11 @@ The family's orders newest first (`OrderView[]`, without render details), or one
 
 Create a Stripe Checkout Session (order id in `client_reference_id` and metadata; the Price's `externalPriceId` when set, else `price_data` with the same amount) and return `{ "url" }`. The browser returns to `/orders/{id}?paid=1`; the webhook marks the order paid.
 
-**Errors**: 409 `ORDER_RENDERING`, `ORDER_STATE`; 503 `STRIPE_NOT_CONFIGURED`.
+**Errors**: 409 `ORDER_RENDERING`, `ORDER_STATE`, `STYLE_SUSPENDED`; 503 `STRIPE_NOT_CONFIGURED`.
 
 ### POST `/api/orders/[orderId]/pay-with-credits`
 
-Pay with print credits, one per copy, spent in the same transaction that marks the order paid. **Errors**: 402 `ENTITLEMENT_LIMIT` (`details.remaining`); 409 `ORDER_STATE`.
+Pay with print credits, one per copy, spent in the same transaction that marks the order paid. **Errors**: 402 `ENTITLEMENT_LIMIT` (`details.remaining`); 409 `ORDER_STATE`, `STYLE_SUSPENDED`.
 
 ### POST `/api/orders/[orderId]/cancel`
 
@@ -964,59 +966,18 @@ Admin only. `AdminOrderView` = `OrderView` + `ownerUid`, `renderId`, `approval`,
 
 ## Entitlement Routes
 
-### POST `/api/entitlements/check`
-
-Non-consuming **pre-flight** check of an allowance (no client calls it for stories any more:
-`POST /api/stories` itself refuses with 402 `ENTITLEMENT_LIMIT` before creating anything). It **only reads**
-the ledger (never writes) and reports remaining capacity, scoped to the named child (child pool
-first, then the family pool — see `docs/PRODUCTS.md`). A brand-new family is treated as free-tier
-seeded (1 story) in memory.
-
-The authoritative **decrement** happens server-side at completion — `story.finish` consumes one
-`story_allowance` in the transaction that sets the Story `complete` (every mode alike). Only `story_allowance` may be checked here; `storybook_allowance`
-is charged inside `POST /api/books` (in the transaction that creates the Book), and `print_credit` is reserved for print time (not yet
-enforced — see `docs/PRODUCTS.md`).
-
-**Auth**: Bearer ID token required.
-
-**Request Body**:
-```json
-{
-  "component": "story_allowance",
-  "childId": "child-id"
-}
-```
-
-**Response**: `200 OK`
-```json
-{
-  "ok": true,
-  "allowed": true,
-  "remaining": 1,
-  "source": "child"
-}
-```
-
-**Errors**:
-- `400 Bad Request`: Missing/unsupported `component` (only `story_allowance` is permitted)
-- `401 Unauthorized`: Missing or invalid token
-- `402 Payment Required`: Story allowance exhausted (`allowed: false`, `code: "ENTITLEMENT_LIMIT"`, `remaining`)
-- `403 Forbidden`: `childId` does not belong to the caller
-
----
-
 ### GET `/api/entitlements/summary`
 
 Read-only roll-up of how much the caller's family has left to create, for "X stories left" UI
 (parent overview card + kids create badge). Server-first: remaining counts are resolved server-side
-(child pool + family pool — see `docs/PRODUCTS.md`) so every client renders the same numbers. Never
-writes the ledger; a brand-new family is treated as free-tier seeded in memory.
+(the child's own live lots plus the family's) so every client renders the same numbers. Never
+writes the ledger; a family without a free lot is counted with the free plan added, in memory.
 
 **Auth**: Bearer ID token required.
 
 **Query params**:
-- `childId?` — when supplied (and owned by the caller), the counts include that child's own pool
-  plus the family pool; otherwise only the family pool is reported.
+- `childId?` — when supplied (and owned by the caller), the counts include that child's own lots
+  plus the family's; otherwise only the family's lots are counted.
 
 **Response**: `200 OK`
 ```json
@@ -1179,45 +1140,23 @@ Delete a cloned voice.
 
 ### POST `/api/music/generate`
 
-Generate background music for a story type using ElevenLabs Music API.
+Compose a story type's background track with the ElevenLabs Music API from the story type's **saved**
+`backgroundMusic.prompt` (save the prompt first, through `PUT /api/admin/story-types/{id}`), store it and
+record it on the story type (`src/server/catalog/story-type-music.ts`).
 
-**Authorization**: Requires `isAdmin` or `isWriter` role.
+**Auth**: `withRoute({ auth: 'user' })`, then writer or admin (403 otherwise).
 
-**Request Body**:
-```json
-{
-  "storyTypeId": "animal_adventure_v1",
-  "prompt": "gentle whimsical lullaby with soft piano and magical sparkles",
-  "durationMs": 45000
-}
-```
+**Request Body**: `{ "storyTypeId": "animal_adventure_v1", "durationMs": 45000 }`. `durationMs` is optional
+(clamped to 30 000–60 000, default 45 000).
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `storyTypeId` | string | Yes | Target story type ID |
-| `prompt` | string | No | Music prompt (uses story type's saved prompt if not provided) |
-| `durationMs` | number | No | Duration in ms (30000-60000, default 45000) |
+**Response**: `{ ok: true, data: { audioUrl, durationMs } }`.
 
-**Response**: `200 OK`
-```json
-{
-  "ok": true,
-  "audioUrl": "https://firebasestorage.googleapis.com/...",
-  "durationMs": 45000
-}
-```
+**Errors**: 400 `NO_MUSIC_PROMPT` (no saved prompt); 403; 404 `STORY_TYPE_NOT_FOUND`; 503 `MUSIC_NOT_CONFIGURED`
+(no `ELEVENLABS_API_KEY`) or `MUSIC_FAILED` (the service refused).
 
-**Error Responses**:
-- `400` - Missing storyTypeId or no prompt provided
-- `403` - Not admin or writer
-- `404` - Story type not found
-- `503` - Music service not configured (missing API key)
-- `500` - Generation failed
-
-**Notes**:
-- Music is uploaded to Firebase Storage at `story-types/{storyTypeId}/background-music.mp3`
-- Updates `backgroundMusic` field on the story type document
-- Generation status is tracked in `backgroundMusic.generation.status`
+**Notes**: the track is stored at `story-types/{storyTypeId}/background-music.mp3`; `backgroundMusic.audioUrl`,
+`storagePath`, `durationMs` and `generation.*` are server-owned (`recordStoryTypeMusic`), so a writer's replace
+keeps them.
 
 ---
 
@@ -1359,8 +1298,8 @@ Sprint 2). Every route:
 
 Service: `src/server/personal-styles/service.ts`; jobs `./jobs.ts`; admin review `./review.ts`.
 api-client: `api.personalStyles.*`. A draft is sent for checking with `/submit`; it ends `ready`,
-`held` for an admin, or `draft` again with a reason on each refused picture. Choosing a `ready` Style
-when making a Book is Sprint 4.
+`held` for an admin, or `draft` again with a reason on each refused picture. A `ready` Style is offered
+to the family's children by `GET /api/book-styles`.
 
 **PersonalStyleView**:
 ```json
@@ -1368,6 +1307,7 @@ when making a Book is Sprint 4.
   "styleId": "ps_3f9c…", "name": "Our crayons", "status": "draft", "statusLabel": "Draft", "statusReason": null,
   "ageFrom": null, "ageTo": null, "imageCount": 1, "maxImages": 5, "canAddImages": true, "canEdit": true,
   "canSubmit": true, "samplePath": null, "createdAt": "2026-12-13T12:00:00.000Z",
+  "books": [{ "bookId": "bk_…", "title": "Robin and the Moon", "href": "/parent/books/bk_…" }],
   "images": [{ "imageId": "…", "origin": "made-it", "originLabel": "I made it myself", "sourceUrl": null,
                "rightsHolder": null, "notes": null, "previewPath": "/api/personal-styles/ps_3f9c…/images/…",
                "check": null }]
@@ -1376,22 +1316,44 @@ when making a Book is Sprint 4.
 
 `check` is `{ verdict: 'pass' | 'hold' | 'reject', reasons: string[] }` once the Style has been
 submitted; `reasons` are plain words for the parent. `canSubmit` is true for a draft with at least one
-picture and none refused. `samplePath` is set once a sample has been drawn.
+picture and none refused. `samplePath` is set once a sample has been drawn. `books` are the family's
+Books made in this Style, newest first, each linking to the parent's Book page.
+
+### GET `/api/book-styles`
+
+The Styles a child can choose when making a Book. **Auth**: signed-in user; open in child mode.
+**Query**: `childId` (optional; the family's own child, else 404 `CHILD_NOT_FOUND`). With a child
+whose date of birth is known, Styles whose age range leaves the child out are dropped (a missing bound
+is open). Service: `src/server/catalog/book-styles.ts`.
+
+**Response** (200): `{ ok: true, data: { styles: BookStyleChoice[], familyCount } }`. The first
+`familyCount` entries are the family's `ready` personal Styles (only while `personal_styles` is on for
+the family), by name; the curated Styles follow, preferred first, then by title.
+`BookStyleChoice`: `{ id, kind: 'personal' | 'curated', title, sampleImageUrl, samplePrivate, ageFrom,
+ageTo }`. For a personal Style `sampleImageUrl` is `/api/book-styles/{id}/sample` and `samplePrivate` is
+true: fetch it with the bearer token.
+
+### GET `/api/book-styles/{styleId}/sample`
+
+The sample picture of a family's `ready` personal Style, for the chooser. **Auth**: signed-in user;
+open in child mode. 404 `STYLE_NOT_FOUND` when the flag is off, the Style is another family's or is
+not ready; 404 `SAMPLE_NOT_FOUND` when no sample is stored. `Cache-Control: private, no-store`.
 
 ### GET `/api/personal-styles`
 
 The family's Styles (not deleted), newest first.
 
-**Response** (200): `{ ok: true, data: { styles: PersonalStyleView[], used, maxStyles: 3, canCreate,
+**Response** (200): `{ ok: true, data: { styles: PersonalStyleView[], used, maxStyles, canCreate,
 statement: { version }, origins: [{ value, label }] } }`. `used` counts every Style except deleted and
-rejected ones. `statement.version` is the upload statement the page shows and must send back with each
+rejected ones. `maxStyles` is the family's live `personal_style_slots` (from its plan and top-ups; the
+free plan's by default). `statement.version` is the upload statement the page shows and must send back with each
 picture.
 
 ### POST `/api/personal-styles`
 
 Start a draft. **Body**: `{ name (1–60), ageFrom?, ageTo? }` (ages 0–18, from ≤ to, else 400
-`INVALID_AGES`). **Response** 201 with the `PersonalStyleView`. **Errors**: 409 `STYLE_LIMIT` when the
-family already has 3.
+`INVALID_AGES`). **Response** 201 with the `PersonalStyleView`. **Errors**: 409 `STYLE_LIMIT` (`details.max`) when the
+family already uses all its `personal_style_slots`.
 
 ### GET / PATCH / DELETE `/api/personal-styles/{styleId}`
 
@@ -1412,7 +1374,7 @@ Add a picture to a draft Style.
   "dataUrl": "data:image/png;base64,…",
   "rights": {
     "origin": "made-it | permission | bought-licence | out-of-copyright",
-    "attestationVersion": "ps-attest-v0-draft",
+    "attestationVersion": "ps-attest-v1",
     "attested": true,
     "source": { "sourceUrl": "https://…", "rightsHolder": "Aunt Jo", "notes": "…" }
   }
@@ -1472,6 +1434,42 @@ Admin only (403 otherwise); not behind the feature flag.
   `reviews`. **Response**: `{ style: PersonalStyleView, outcome: 'ready' | 'draft' | 'making' }`. 409
   `STYLE_NOT_HELD` when it is no longer waiting.
 - **GET `…/{styleId}/images/{imageId}`** and **GET `…/{styleId}/sample`**: the files, for review.
+
+### Moderation: suspend, unsuspend, remove, purge (`src/server/personal-styles/moderation.ts`)
+
+Admin only. Every action is appended to the Style's `audit` (`{ action, by, role, at, reason,
+reportId }`); a `reportId` also adds the Style to that report's `styleIds`.
+
+- **GET `/api/admin/personal-styles/find?q=`**: `{ styles: ModerationStyleView[] }`. `q` is a Style
+  id (`ps_…`), the id of a Book made in one, or a family uid; without `q`, the suspended Styles.
+  `ModerationStyleView`: `{ styleId, ownerUid, name, status, statusLabel, statusReason, createdAt,
+  pictures: [{ imageId, previewPath (null once deleted), originLabel, sourceUrl, rightsHolder, notes,
+  statementVersion, attestedAt }], samplePath, bookCount, audit, canSuspend, canUnsuspend, canRemove }`.
+- **POST `…/{styleId}/suspend`**: `{ reason: 'report' | 'check', note?, reportId? }`. The Style stops at
+  once for new Books, redraws, print preparation and print orders; Books already made stay readable;
+  running jobs stop. The family sees the notice (`ps-suspend-v1`) on `/parent/styles` and by
+  email. **Response**: `{ style, notified }` (`notified` false when no email could be sent). 409
+  `STYLE_NOT_SUSPENDABLE` (deleted or already suspended).
+- **POST `…/{styleId}/unsuspend`**: `{ note?, reportId? }`. Back to `ready` if it was ready, else
+  `draft`. **Response**: `{ style }`. 409 `STYLE_NOT_SUSPENDED`.
+- **POST `…/{styleId}/remove`**: `{ note?, reportId? }`. Deleted after review: files gone at once, the
+  rights record kept. **Response**: `{ style, filesDeleted }`. 409 `STYLE_DELETED`.
+- **POST `/api/admin/personal-styles/purge`**: `{ ownerUid, note? }`. Every Style of one family deleted
+  the same way (account closure or an erasure request; the app has no self-service account deletion
+  yet). **Response**: `{ ownerUid, deleted, filesDeleted }`.
+
+### Takedown reports (`src/server/personal-styles/reports.ts`)
+
+- **POST `/api/content-reports`**: public, no sign-in (page `/report-content`). **Body**: `{ name,
+  email, work (≥ 10 chars), whereSeen (≥ 5), link?, statement: true, textVersion:
+  'ps-takedown-v1', website? }` (`website` is a honeypot). **Response**: always `{ received:
+  true }` for a valid body; a filled honeypot or a sixth report from one address within 24 hours is
+  dropped silently. 400 for a missing field, an unticked statement or an old `textVersion`.
+- **GET `/api/admin/content-reports`**: admin. `{ reports: ContentReportView[], openCount }`: open ones
+  oldest first, then the latest 50 closed. `ContentReportView`: `{ reportId, status, name, email, work,
+  whereSeen, link, textVersion, createdAt, styleIds, outcome, closedBy, closedAt }`.
+- **POST `/api/admin/content-reports/{reportId}/close`**: admin. `{ outcome }`. **Response**: the
+  report. 409 `REPORT_CLOSED`; 404 `REPORT_NOT_FOUND`.
 
 ---
 
@@ -1634,8 +1632,10 @@ Response: `{ ok: true, catalog: CatalogEntry[] }` where `CatalogEntry = Product 
 
 ### `/api/admin/products` (admin only)
 - `GET` — list all products (incl. inactive), ordered by `sortOrder`.
-- `POST` — create. Body: Product fields (`name`, `kind`, `scope`, `interval?`, `grants[]`, `printProductId?`, `active`, `sortOrder?`). Server-validated (`validateProduct`).
+- `POST` — create. Body: Product fields (`name`, `kind`, `set`, `scope`, `interval?`, `grants[]`, `printProductId?`, `active`, `sortOrder?`). Server-validated (`validateProduct`).
 - `PUT` — update. Body as POST plus `productId`.
+- `set` must meet its set's rules (400): the free plan and subscriptions plans in `plans` (no one-time plans); a print-linked product in `prints`; scope `gift` in `gifts`.
+- `POST`/`PUT` refuse (409) a second active product of kind `free`: the one active free product is the free plan every family starts with.
 - `DELETE` — `?productId=` — deletes the product and its prices.
 
 ### `/api/admin/prices` (admin only)
@@ -1668,17 +1668,30 @@ The caller's Story and Book counts, in total and per child, counted the way the 
 (Stories: not abandoned, as `GET /api/stories`; Books: all, as the book lists). For count badges
 that link to those lists. **Auth**: signed-in user (their own family).
 
-**Response** (200 OK): `{ "ok": true, "data": { "totals": { "stories": 5, "books": 2 }, "byChild": { "<childId>": { "stories": 3, "books": 1 } } } }`
-(a child with nothing yet is absent).
+**Response** (200 OK): `{ "ok": true, "data": { "totals": { "stories": 5, "books": 2 }, "byChild": { "<childId>": { "stories": 3, "books": 1 } }, "personalStyles": 1 } }`
+(a child with nothing yet is absent). `personalStyles` counts the family's personal Styles that are not
+deleted, as `/parent/styles` lists them; `null` while `personal_styles` is off for the family.
 
 ---
 
 ## Admin Routes
 
+### Story types (`/api/admin/story-types/{id}`)
+
+The admin Story Types page writes story types only here; `storyTypes` is not a catalog collection. Both
+routes call the one write path, `src/server/catalog/story-type-authoring.ts`, which checks the role (writer or
+admin, else 403) and the document against the one schema (`src/lib/story-type-schema.ts`). Answers
+`{ ok: true, data }`.
+
+| Route | Body | What it does |
+|-------|------|--------------|
+| `PUT /api/admin/story-types/{id}` | `{ storyType, replace?, ifUpdatedAt? }` | Create, or replace with `replace: true` (previous version to `history`); as `PUT /api/internal/story-types/{id}` below. The page sends the whole authored document with the `updatedAt` it read; 409 `STORY_TYPE_CHANGED` when someone saved in between. 201 created / 200 replaced, `{ id, created, summary }` |
+| `PATCH /api/admin/story-types/{id}` | `{ status?, ageFrom?, ageTo? }` | As `PATCH /api/internal/story-types/{id}`; `{ id, summary }` |
+
 ### Authored configuration (`/api/admin/catalog/**`, slice 6.4a)
 
 The admin and writer pages change the authored configuration only through these routes (the rules refuse
-browser writes by writers). Collections: `storyTypes`, `storyPhases`, `promptConfigs`, `storyOutputTypes`,
+browser writes by writers). Collections: `storyPhases`, `promptConfigs`, `storyOutputTypes`,
 `printLayouts` (writers and admins), `printProducts`, `storyGenerators` (admins). One exception: a writer
 may `PATCH` a `storyGenerators` document when every field in the body is `childGuide` or under it
 (`childGuide.about`, `childGuide.howTo`); any other field in the same body is 403 (`WRITER_FIELDS`,
@@ -1699,33 +1712,59 @@ api-client: `api.catalog.admin.create`, `set`, `update`, `remove`, `batch`.
 
 > All admin routes require `isAdmin` or `isWriter` role.
 
+### GET `/api/admin/ai-costs`
+
+What the AI calls of the last `days` cost, estimated from `aiFlowLogs` and the price table
+`config/aiPricing` when the report is read (`src/server/ai/costs.ts`). **Auth**: admin.
+**Query**: `days` 1–90 (default 30; logs are kept 90 days).
+
+**Response** (200 OK): `{ "ok": true, "data": AICostReport }` (`src/lib/ai-costs.ts`): `from`, `to`,
+`days`, `usdToGbp`, `total { calls, usd, unpricedCalls }`, `unpriced[] { what, calls }` (the model
+and missing price), `byPurpose[]`, `perBook`, `perManuscript`, `perStory` (`count`, `averageUsd`,
+`maxUsd`) and the 20 costliest `topFamilies[]`. A call whose model has no price counts as unpriced,
+never as free. Speech in story creation (`POST /api/tts`) and voice cloning are not logged, so not counted.
+
+### GET `/api/admin/ai-costs/pricing`
+
+The AI price table and the models it can price (every default model plus any priced one).
+**Auth**: admin. **Response**: `{ "ok": true, "data": { pricing: { models: { "<model id>": ModelPrice }, usdToGbp }, models: string[] } }`.
+`ModelPrice` (US dollars): `inputPerMTokUsd`, `outputPerMTokUsd`, `perImageUsd`,
+`perThousandCharsUsd`, `perClipUsd`, each optional.
+
+### PUT `/api/admin/ai-costs/pricing`
+
+Replace the price table. **Auth**: admin. **Body**: `{ models: Record<string, ModelPrice>, usdToGbp: number | null }`.
+Returns the same shape as GET. Records `updatedBy` and `updatedAt`.
+
 ### GET `/api/admin/allowances`
 
 One family's allowances. **Auth**: admin (`isAdmin` claim). **Query**: `q=<email or uid>`.
 
 **Response** (200 OK): `{ "ok": true, "data": FamilyAllowances }` (`src/lib/entitlements/admin-types.ts`):
-`uid`, `email`, `ledgerExists` (false: nothing made yet, free-tier balances shown), `family` and
-`children[].rows` (per component: `label`, `meter`, `total`, `used`, `remaining`, `reset`), and the
-last 30 `history` entries.
+`uid`, `email`, `ledgerExists` (false: nothing made yet, the free plan's lots shown), `family` and
+`children[].rows` (per component: `label`, `unit`, `total`, `used`, `remaining` over the scope's live
+lots, and `lots[]`: `id`, `source`, `quantity`, `spent`, `remaining`, `validTo`), and the last 30
+`history` entries.
 
 **Errors**: 400 `QUERY_REQUIRED`; 404 `ACCOUNT_NOT_FOUND`.
 
 ### GET `/api/admin/allowances/summary`
 
-Stories and books every family can still make (family pool plus each child's own), for the
-admin Users list. **Auth**: admin.
+Stories and books every family can still make (the family's live lots plus each child's own), for
+the admin Users list. **Auth**: admin.
 
 **Response** (200 OK): `{ "ok": true, "data": { "byUid": { "<uid>": { "stories": 3, "books": 1 } }, "freeTier": { "stories": 1, "books": 2 } } }`.
-A uid missing from `byUid` has made nothing yet and has the free tier.
+A uid missing from `byUid` has made nothing yet and has the free plan (`freeTier`).
 
 ### POST `/api/admin/allowances`
 
-Adjust one balance and record it in `entitlementLedgers/{uid}/grants` with the admin and reason, in
+Adjust what one scope has left and record it in `entitlementLedgers/{uid}/grants` with the admin and reason, in
 one transaction. **Auth**: admin.
 
 **Body**: `{ uid, childId?, component: 'story_allowance'|'storybook_allowance'|'print_credit', mode: 'add'|'setRemaining', quantity: int (-1000..1000), reason: string (3–300) }`.
-`add` changes what is left by `quantity` (never below what is used); `setRemaining` makes exactly
-`quantity` available. Quotas keep their reset rule. A child's own balance is used before the family pool.
+`add` with a positive `quantity` adds a new `admin` lot; a negative one takes units from the scope's
+own live lots, latest-expiring (then newest) first, never below zero; `setRemaining` makes exactly
+`quantity` left. A child's own lots are spent before the family's.
 
 **Response** (200 OK): the family's `FamilyAllowances` after the change.
 
@@ -2493,7 +2532,7 @@ Scan database for orphaned, incomplete, or deprecated data.
 - Orphaned Stories
 - Non-Production Users (excluding admins)
 - Orphaned Print Documents
-- Old AI Logs (>30 days)
+- Old AI Logs (older than `LEGAL.aiLogRetentionDays`, 90 days, the period the privacy notice states)
 - Deprecated Collections (legacy storyBooks, outputs)
 
 ---
@@ -2565,22 +2604,13 @@ Seed image styles catalog.
 
 ### POST `/api/imageStyles/generateSample`
 
-Generate sample image for style.
+(Re)generate a Style's sample (selection) image from its `stylePrompt` and the one fixed sample scene every Style shows ("Two small children, one afro-caribbean and one white, talking to a bright red dragon.").
 
-**Request Body**:
-```json
-{
-  "styleId": "watercolor"
-}
-```
+**Authentication**: an admin ID token **or** `X-Internal-Secret` (`assertSecretOrAdmin`); body read only after auth.
 
-**Response**: `200 OK`
-```json
-{
-  "ok": true,
-  "sampleImageUrl": "https://..."
-}
-```
+**Request Body**: `{ "imageStyleId": "pd-beskow" }`
+
+**Response** 200: `{ "ok": true, "data": { "imageUrl": "https://storage.googleapis.com/…/sample_….jpg" } }`. Errors: 400 `INVALID_BODY` (no `imageStyleId`), 401/403, 404 `NOT_FOUND` (no such Style), 503 `SAMPLE_FAILED` (the image model returned no picture).
 
 ---
 
@@ -3018,7 +3048,7 @@ The catalogue: `{ modes, personas: PersonaPreset[], defaultStoryTypes, maxTurns 
   "castNames": ["Biscuit"]
 }
 ```
-`personaId` **or** `persona` (not both). `model` overrides the mode's `creation.text` model for this run (compare models on the same child). `storyTypeId` is adventure only. `storyType` (adventure only, not with `storyTypeId`) is a draft story type in the shape of a `storyTypes` document, played without writing it to the catalogue; it is kept in `session.draftStoryType` and used on every step; 400 `INVALID_BODY` without `arcTemplate.steps` or `promptConfig.roleDefinition`. `castNames` puts family members in the cast at setup.
+`personaId` **or** `persona` (not both). `model` overrides the mode's `creation.text` model for this run (compare models on the same child). `storyTypeId` is adventure only. `storyType` (adventure only, not with `storyTypeId`) is a draft story type in the authored shape (`src/lib/story-type-schema.ts`, checked as `PUT /api/internal/story-types/{id}` checks it, so a draft that plays can be saved as it is), played without writing it to the catalogue; it is kept in `session.draftStoryType` and used on every step; 400 `INVALID_STORY_TYPE` when it does not pass. `castNames` puts family members in the cast at setup.
 
 **Response** (200): `EvalStepResult` plus `adversary` (the preset's script, or null):
 ```json
@@ -3066,28 +3096,29 @@ Errors: 400 `INVALID_BODY`; 404 `PERSONA_NOT_FOUND`, `MODE_NOT_FOUND` (live, no 
 
 ### Story type authoring: `/api/internal/story-types`
 
-Adventure story types (`storyTypes`) written whole from one JSON document, for automated callers (a Claude session) and admins, instead of the admin page's ~25 form fields. Client: `scripts/story-types.py` (`list`, `get`, `put file.json [--replace]`, `live`, `draft`, `ages`).
+Adventure story types (`storyTypes`) written whole from one JSON document, for automated callers (a Claude session) and admins. The same functions serve the admin page's `/api/admin/story-types/{id}` and check the same schema (`src/lib/story-type-schema.ts`). Client: `scripts/story-types.py` (`list`, `get`, `put file.json [--replace]`, `live`, `draft`, `ages`, `resave <id|--all> [--dry-run]`).
 
 **Auth (all)**: an admin ID token **or** `X-Internal-Secret: $INTERNAL_API_SECRET` (`assertSecretOrAdmin`). A wrong secret is 401; a non-admin user 403. Body validation runs only after auth. There is no DELETE: retiring a type is `status: draft`.
 
 #### GET `/api/internal/story-types`
-`{ storyTypes: [{ id, name, status, ageFrom, ageTo, steps, hasPromptConfig }] }`, live and draft, youngest band first.
+`{ storyTypes: [{ id, name, status, ageFrom, ageTo, steps, hasMusic, lastWrittenBy, updatedAt }] }`, live and draft, youngest band first (`updatedAt` ISO). A document that is not in the story type shape is logged and left out, as the engine leaves it out.
 
 #### GET `/api/internal/story-types/{id}`
-The whole document (`id` plus the stored fields). 404 `STORY_TYPE_NOT_FOUND`.
+The stored document read through the schema (`id`, the authored fields, the server-owned `backgroundMusic` track, `lastWrittenBy`, `createdAt`, `updatedAt`; fields the schema does not know are left out). 404 `STORY_TYPE_NOT_FOUND`; 409 `STORY_TYPE_MALFORMED` when it does not parse.
 
 #### PUT `/api/internal/story-types/{id}`
 ```json
-{ "storyType": { "name": "The Pirate Map", "shortDescription": "…", "status": "draft", "ageFrom": 5, "ageTo": 9, "tags": ["pirates"],
+{ "storyType": { "name": "The Pirate Map", "shortDescription": "…", "status": "draft", "ageFrom": 5, "ageTo": 9,
     "arcTemplate": { "steps": [{ "id": "map", "label": "The map", "guidance": "…", "suggestsNewCharacter": false }] },
     "promptConfig": { "roleDefinition": "…", "behaviorRules": ["…"], "narrativeStyle": "…", "thematicElements": ["…"], "pacing": "moderate",
-      "emotionalTone": "adventurous", "storyBeatInstructions": "…", "endingInstructions": "…", "model": { "name": "", "temperature": 0.8 } } },
-  "replace": false }
+      "emotionalTone": "adventurous", "storyBeatInstructions": "…", "endingInstructions": "…", "model": { "temperature": 0.8 } },
+    "backgroundMusic": { "prompt": "sea shanty on a ukulele" } },
+  "replace": false, "ifUpdatedAt": "2026-12-15T05:00:00.000Z" }
 ```
-`id` (path) is lowercase letters, digits, `-` and `_` (400 `INVALID_ID`); a body `id` must match it (409 `ID_MISMATCH`). The document is checked against what the adventure engine reads: name, short description, 1–12 arc steps with unique ids, `promptConfig.roleDefinition` and `storyBeatInstructions`, `pacing`/`emotionalTone` from their enums, ages 0–18 with `ageFrom ≤ ageTo`, an optional `promptConfig.ledger { threadKinds: 1–6 × { kind (lowercase), meaning, max? 1–12 }, maxOpen? 1–12 }`; unknown fields are refused (400 `INVALID_STORY_TYPE`, `details` lists the issues). `status` defaults to `draft`. An existing id is 409 `STORY_TYPE_EXISTS` unless `replace: true`, which first copies the old document to `storyTypes/{id}/history`. **Response**: 201 created / 200 replaced, `{ id, created, summary }`.
+`id` (path) is lowercase letters, digits, `-` and `_` (400 `INVALID_ID`); a body `id` must match it (409 `ID_MISMATCH`). The document is checked against what the adventure engine reads: name, short description, 1–12 arc steps with unique ids, `promptConfig.roleDefinition` and `storyBeatInstructions`, `pacing`/`emotionalTone` from their enums, ages 0–18 with `ageFrom ≤ ageTo`, an optional `promptConfig.ledger { threadKinds: 1–6 × { kind (lowercase), meaning, max? 1–12 }, maxOpen? 1–12 }`, `promptConfig.model { temperature?, maxOutputTokens? }` (the model itself is chosen by purpose), an optional `backgroundMusic { prompt }`; unknown fields are refused, including the server-owned music track (400 `INVALID_STORY_TYPE`, `details` lists the issues). `status` defaults to `draft`. An existing id is 409 `STORY_TYPE_EXISTS` unless `replace: true`, which first copies the old document to `storyTypes/{id}/history`; a replace keeps the generated music track and `createdAt`. `ifUpdatedAt` (optional, ISO) refuses a replace with 409 `STORY_TYPE_CHANGED` when the stored `updatedAt` differs. **Response**: 201 created / 200 replaced, `{ id, created, summary }`.
 
 #### PATCH `/api/internal/story-types/{id}`
-`{ status?: 'live'|'draft', ageFrom?: number|null, ageTo?: number|null }` (at least one). Going live needs arc steps and a prompt config (409 `STORY_TYPE_INCOMPLETE`); 404 when missing. **Response**: `{ id, summary }`.
+`{ status?: 'live'|'draft', ageFrom?: number|null, ageTo?: number|null }` (at least one). The changed document must still be a valid story type (400 `INVALID_STORY_TYPE`, e.g. `ageFrom` above `ageTo`, or a stored document not in the shape); 404 when missing. **Response**: `{ id, summary }`.
 
 ### Style import: `/api/internal/image-styles`
 
@@ -3097,7 +3128,7 @@ Creates a Style (`imageStyles/{styleId}`) from up to five reference images, each
 **Auth**: an admin ID token **or** `X-Internal-Secret: $INTERNAL_API_SECRET` (`assertSecretOrAdmin`); body validation runs only after auth.
 
 ```json
-{ "styleId": "pd-japanese-woodblock", "title": "Japanese Woodblock", "description": "…", "stylePrompt": "…", "sampleDescription": "…",
+{ "styleId": "pd-japanese-woodblock", "title": "Japanese Woodblock", "description": "…", "stylePrompt": "…",
   "ageFrom": 4, "ageTo": 8, "preferred": false,
   "images": [{ "imageUrl": "https://www.artic.edu/iiif/2/…/full/843,/0/default.jpg",
     "source": { "sourceUrl": "https://www.artic.edu/artworks/24645", "licence": "cc0", "rightsHolder": "Art Institute of Chicago",

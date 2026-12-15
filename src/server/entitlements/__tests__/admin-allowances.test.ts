@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FakeFirestore } from '../../testing/fake-firestore';
-import { adjustAllowance, adjustBalances, getFamilyAllowances, type AdminAllowanceDeps } from '../admin-allowances';
+import { adjustAllowance, getFamilyAllowances, type AdminAllowanceDeps } from '../admin-allowances';
 
 const admin = { uid: 'a1', email: 'admin@example.com' };
 
@@ -8,10 +8,21 @@ function setup() {
   const fake = new FakeFirestore();
   fake.store.set('children/c1', { ownerUid: 'p1', displayName: 'Emma' });
   fake.store.set('children/x', { ownerUid: 'p2', displayName: 'Other' });
+  fake.store.set('products/free1', {
+    kind: 'free',
+    set: 'plans',
+    active: true,
+    grants: [
+      { component: 'story_allowance', quantity: 1, reset: 'lifetime' },
+      { component: 'storybook_allowance', quantity: 2, reset: 'lifetime' },
+    ],
+  });
+  // The free plan, partly spent: 1 of 1 story and 1 of 2 books.
   fake.store.set('entitlementLedgers/p1', {
-    family: { story_allowance: { allowance: 1, used: 1, reset: 'lifetime' }, storybook_allowance: { allowance: 2, used: 1, reset: 'lifetime' } },
-    children: {},
-    freeTierGranted: true,
+    lots: [
+      { id: 'free:free1:story_allowance', component: 'story_allowance', scope: 'family', childId: null, quantity: 1, spent: 1, source: 'free', sourceRef: 'free1', validFrom: new Date(0), validTo: null, endedAt: null },
+      { id: 'free:free1:storybook_allowance', component: 'storybook_allowance', scope: 'family', childId: null, quantity: 2, spent: 1, source: 'free', sourceRef: 'free1', validFrom: new Date(0), validTo: null, endedAt: null },
+    ],
   });
   const deps: AdminAllowanceDeps = {
     db: fake.asFirestore(),
@@ -22,20 +33,6 @@ function setup() {
 }
 
 const remaining = (rows: Array<{ component: string; remaining: number }>, component: string) => rows.find((r) => r.component === component)!.remaining;
-
-describe('adjustBalances', () => {
-  it('adds to (or takes from) what is left, never below what is used, and keeps the reset rule', () => {
-    const q = { story_allowance: { allowance: 3, used: 2, reset: 'per_period' as const, periodStart: 'p' } };
-    expect(adjustBalances(q, { component: 'story_allowance', mode: 'add', quantity: 5 }).story_allowance).toEqual({ allowance: 8, used: 2, reset: 'per_period', periodStart: 'p' });
-    expect(adjustBalances(q, { component: 'story_allowance', mode: 'add', quantity: -9 }).story_allowance).toMatchObject({ allowance: 2, used: 2 });
-    expect(adjustBalances(q, { component: 'story_allowance', mode: 'setRemaining', quantity: 10 }).story_allowance).toMatchObject({ allowance: 12, used: 2 });
-  });
-
-  it('handles consumables and missing balances', () => {
-    expect(adjustBalances({}, { component: 'print_credit', mode: 'add', quantity: 2 }).print_credit).toEqual({ granted: 2, consumed: 0, balance: 2 });
-    expect(adjustBalances({}, { component: 'storybook_allowance', mode: 'setRemaining', quantity: 4 }).storybook_allowance).toEqual({ allowance: 4, used: 0, reset: 'lifetime' });
-  });
-});
 
 describe('admin allowances', () => {
   it("shows a family's balances by email, with each child, and 404s an unknown account", async () => {
@@ -48,11 +45,14 @@ describe('admin allowances', () => {
     await expect(getFamilyAllowances(deps, 'nobody@example.com')).rejects.toMatchObject({ status: 404 });
   });
 
-  it('a family with no ledger yet shows the free tier it starts with', async () => {
+  it('a family with no ledger yet shows the free plan it starts with', async () => {
     const { deps } = setup();
     const view = await getFamilyAllowances(deps, 'p3');
     expect(view.ledgerExists).toBe(false);
     expect(remaining(view.family, 'story_allowance')).toBe(1);
+    expect(view.family.find((r) => r.component === 'storybook_allowance')!.lots).toEqual([
+      { id: 'free:free1:storybook_allowance', source: 'free', quantity: 2, spent: 0, remaining: 2, validTo: null },
+    ]);
   });
 
   it('adjusts the family pool or a child, and records who, what and why', async () => {
@@ -68,7 +68,23 @@ describe('admin allowances', () => {
         ['child:Emma', 'storybook_allowance', 0, 3, 'admin@example.com', 'gift'],
       ])
     );
-    expect(fake.store.get('entitlementLedgers/p1')).toMatchObject({ family: { story_allowance: { allowance: 11, used: 1 } } });
+    const stored = fake.store.get('entitlementLedgers/p1')!;
+    expect((stored.lots as Array<{ id: string; source: string; quantity: number; spent: number }>).map((l) => [l.source, l.quantity, l.spent])).toEqual(
+      expect.arrayContaining([
+        ['free', 1, 1],
+        ['free', 2, 1],
+        ['admin', 10, 0],
+        ['admin', 3, 0],
+      ])
+    );
+  });
+
+  it('takes units away from the latest-expiring lots of that scope only', async () => {
+    const { deps } = setup();
+    await adjustAllowance(deps, admin, { uid: 'p1', component: 'storybook_allowance', mode: 'add', quantity: 4, reason: 'top up' });
+    const view = await adjustAllowance(deps, admin, { uid: 'p1', component: 'storybook_allowance', mode: 'setRemaining', quantity: 2, reason: 'too many' });
+    expect(remaining(view.family, 'storybook_allowance')).toBe(2);
+    expect(view.history.find((h) => h.reason === 'too many')).toMatchObject({ remainingBefore: 5, remainingAfter: 2 });
   });
 
   it("refuses another family's child", async () => {
@@ -78,17 +94,19 @@ describe('admin allowances', () => {
 });
 
 describe('allowanceTotals', () => {
-  it("sums each family's pool and children's own balances, with the free tier for families without a ledger", async () => {
+  it("sums each family's lots and children's own, with the free plan for families without a ledger", async () => {
     const { deps, fake } = setup();
+    const lot = (id: string, component: string, scope: 'family' | 'child', childId: string | null, quantity: number, spent: number) => ({
+      id, component, scope, childId, quantity, spent, source: 'admin', sourceRef: null, validFrom: new Date(0), validTo: null, endedAt: null,
+    });
+    // No free lot yet: counted with the free plan added (1 story, 2 books).
     fake.store.set('entitlementLedgers/p9', {
-      family: { story_allowance: { allowance: 5, used: 2, reset: 'lifetime' } },
-      children: { k1: { story_allowance: { allowance: 3, used: 0, reset: 'lifetime' }, storybook_allowance: { allowance: 1, used: 1, reset: 'lifetime' } } },
-      freeTierGranted: true,
+      lots: [lot('a', 'story_allowance', 'family', null, 5, 2), lot('b', 'story_allowance', 'child', 'k1', 3, 0), lot('c', 'storybook_allowance', 'child', 'k1', 1, 1)],
     });
     const { allowanceTotals } = await import('../admin-allowances');
     const totals = await allowanceTotals(deps.db, deps.now());
     expect(totals.byUid.p1).toEqual({ stories: 0, books: 1 });
-    expect(totals.byUid.p9).toEqual({ stories: 6, books: 0 });
+    expect(totals.byUid.p9).toEqual({ stories: 7, books: 2 });
     expect(totals.freeTier).toEqual({ stories: 1, books: 2 });
   });
 });

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
-import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { getFirestore, FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { requireAdminUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { validateProduct } from '@/lib/catalog/validate';
@@ -19,6 +19,7 @@ function productFromBody(body: any): Partial<Product> {
     name: typeof body.name === 'string' ? body.name.trim() : undefined,
     description: typeof body.description === 'string' ? body.description.trim() : undefined,
     kind: body.kind,
+    set: body.set,
     scope: body.scope,
     interval: body.interval ?? null,
     grants: Array.isArray(body.grants)
@@ -28,6 +29,17 @@ function productFromBody(body: any): Partial<Product> {
     active: body.active === true,
     sortOrder: typeof body.sortOrder === 'number' ? body.sortOrder : 0,
   };
+}
+
+/**
+ * The free plan is the one active product of kind `free` (src/server/entitlements/ledger.ts gives
+ * its grants to every family): refuse a second.
+ */
+async function secondFreePlan(firestore: Firestore, product: Partial<Product>, productId: string | null): Promise<string | null> {
+  if (product.kind !== 'free' || !product.active) return null;
+  const snap = await firestore.collection(COLLECTION).where('kind', '==', 'free').where('active', '==', true).get();
+  const other = snap.docs.find((d) => d.id !== productId);
+  return other ? `"${other.data().name ?? other.id}" is already the active free plan; deactivate it first` : null;
 }
 
 export async function GET(request: Request) {
@@ -55,6 +67,8 @@ export async function POST(request: Request) {
     if (errors.length) return err(400, errors.join('; '));
 
     const firestore = getFirestore();
+    const conflict = await secondFreePlan(firestore, product, null);
+    if (conflict) return err(409, conflict);
     const ref = await firestore.collection(COLLECTION).add({
       ...product,
       createdAt: FieldValue.serverTimestamp(),
@@ -84,6 +98,8 @@ export async function PUT(request: Request) {
     const firestore = getFirestore();
     const ref = firestore.collection(COLLECTION).doc(productId);
     if (!(await ref.get()).exists) return err(404, 'Product not found');
+    const conflict = await secondFreePlan(firestore, product, productId);
+    if (conflict) return err(409, conflict);
     await ref.update({ ...product, updatedAt: FieldValue.serverTimestamp(), updatedBy: user.email || user.uid });
     return NextResponse.json({ ok: true });
   } catch (e) {

@@ -1,12 +1,20 @@
 import { z } from 'zod';
 import { ai } from '@/ai/genkit';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { logAIFlow } from '@/lib/ai-flow-logger';
 import { getImageGenerationModel } from '@/lib/ai-model-config';
+import { NO_WORDS_RULE } from '@/server/books/art-prompts';
 
 // Fallback model name if config fails to load
 const FALLBACK_IMAGE_MODEL = 'googleai/gemini-3.1-flash-image';
+
+/**
+ * The one scene every Style's sample (selection) image shows, so Styles are
+ * compared like for like. Owner's rule (2026-12-13).
+ */
+export const STYLE_SAMPLE_SCENE =
+    'Two small children, one afro-caribbean and one white, talking to a bright red dragon.';
 
 const ImageStyleSampleInputSchema = z.object({
     imageStyleId: z.string().describe("The ID of the imageStyle document"),
@@ -42,19 +50,23 @@ export async function imageStyleSampleFlow(input: z.infer<typeof ImageStyleSampl
             };
         }
 
-        const { sampleDescription, stylePrompt } = imageStyle;
+        const { stylePrompt } = imageStyle;
 
-        if (!sampleDescription || !stylePrompt) {
+        if (!stylePrompt) {
             return {
                 ok: false,
-                errorMessage: 'ImageStyle must have both sampleDescription and stylePrompt',
+                errorMessage: 'ImageStyle must have a stylePrompt',
             };
         }
 
         // 2. Generate the image using Gemini image generation
-        const fullPrompt = `${sampleDescription}
+        // The sample is a picture from a Book, so it follows the Book pages' no-words rule:
+        // period styles (Meggendorfer, Trier) otherwise letter captions and shop signs.
+        const fullPrompt = `${STYLE_SAMPLE_SCENE}
 
-Style: ${stylePrompt}`;
+Style: ${stylePrompt}
+
+${NO_WORDS_RULE}`;
 
         // Load the image generation model from central config
         const imageModel = await getImageGenerationModel().catch(() => FALLBACK_IMAGE_MODEL);
@@ -156,6 +168,8 @@ Style: ${stylePrompt}`;
         // 6. Update the imageStyle document with the new sample image URL
         await imageStyleRef.update({
             sampleImageUrl: publicUrl,
+            // Styles made before the fixed sample scene carried their own; drop it.
+            sampleDescription: FieldValue.delete(),
             updatedAt: new Date(),
         });
 

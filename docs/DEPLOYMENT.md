@@ -243,9 +243,9 @@ body and skips the Firestore probe; set `true` (or remove) to restore. Proves
 probe load-shed switch.
 
 **`personal_styles`** (default `false`): families upload their own pictures to
-make a private Style (`docs/sprints/personal-styles/PLAN.md`). Stays off until a
-solicitor has signed off `docs/legal/personal-styles/DRAFT-TEXTS.md`; then UID
-allowlist first.
+make a private Style (`docs/sprints/personal-styles/PLAN.md`). The owner switched
+it on for every family on 2026-12-14 (Remote Config default `true`, no
+conditions). Once it has run without trouble, delete the flag and its checks.
 
 ### Rules of thumb
 
@@ -516,3 +516,33 @@ The animated avatar (`likeness.animate`) uses `FAL_KEY` (already mounted in `app
 `config/aiModels` `purposes['likeness.animate']` set to a `veo-…` model with Veo enabled on the Gemini key.
 Without either, avatars are still drawn; only the animation is skipped (the job fails with
 `ANIMATION_NOT_CONFIGURED`).
+
+## 13. AI request log retention (the #117 release)
+
+The privacy notice says AI request logs are kept for 90 days (`LEGAL.aiLogRetentionDays` in
+`src/lib/legal.ts`). Every new `aiFlowLogs` document carries `expireAt`; Firestore deletes it once a
+TTL policy is on that field. Turn the policy on once per project:
+
+```bash
+gcloud firestore fields ttls update expireAt --collection-group=aiFlowLogs --enable-ttl --project=<project>
+```
+
+Logs written before #117 have no `expireAt` and TTL never touches them. Remove them once with the
+admin cleanup (Admin → Cleanup, AI logs older than 90 days), repeated until it finds none (it takes
+500 a pass).
+
+## 14. Entitlement lots and the Free plan (purchasing 1b and 1c)
+
+A family's allowances are dated lots, and the free plan every new family starts with is the active
+product of kind `free` in Admin → Products, not a code constant. Without one, **new families can make
+nothing** (the server logs `no active free product`). The 1b conversion of old ledgers ran on
+2026-12-15; old-shape ledgers are no longer read.
+
+With the 1c release (picture Style slots and product sets), in Admin → Products **as soon as it is
+live** (`/api/health` shows the new version; the fields do not exist before):
+
+1. Edit the Free product: set **Set** to Plans, and add a grant of 3 **Picture Style slots**
+   (`lifetime`). Until then no family can start a new picture Style (the old fixed limit of 3 is
+   gone); existing Styles keep working. Every family, old and new, gets the slots on its next read.
+2. Edit every other product shown under "No set yet" and choose its set (a print-linked product goes
+   in Printed books).

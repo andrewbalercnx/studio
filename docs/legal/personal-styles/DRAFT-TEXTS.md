@@ -1,10 +1,10 @@
-# Personal styles – draft legal texts
+# Personal styles – legal texts
 
-> **DRAFT FOR SOLICITOR REVIEW – NOT FINAL. Do not publish or show to users.**
->
-> Written 2026-12-13 by the engineering team as a starting point for a UK IP solicitor. None of
-> this is legal advice. The feature these texts cover ships behind the `personal_styles` flag,
-> which stays off until a solicitor has approved these texts or replaced them.
+> **Approved by Andrew on 2026-12-13** (the upload statement, the takedown page and the notice to a
+> parent, versions `ps-attest-v1`, `ps-takedown-v1`, `ps-suspend-v1`). The Terms clause and the
+> privacy addition now live on the Terms and Privacy pages and are reviewed there. Still open: the
+> takedown email address. Written by the engineering team; not legal advice. The questions at the end
+> were drafted for a solicitor and remain unanswered.
 >
 > Plan: [`docs/sprints/personal-styles/PLAN.md`](../../sprints/personal-styles/PLAN.md).
 
@@ -33,36 +33,13 @@ the wording does not change what an earlier parent agreed to.
 
 ## 1. Terms of Service clause
 
-Version id: `ps-terms-v0-draft`
-
-> Storypic has no Terms of Service page yet. This clause is written to sit in one.
-
-**Pictures you upload to make your own style**
-
-1. **What you can upload.** You may upload a picture only if (a) you made it yourself, (b) the
-   person who owns it has given you permission to use it this way, (c) you have bought a licence
-   that allows it, or (d) it is out of copyright. Do not upload pictures of characters, logos or
-   brands that belong to someone else, or photographs of people other than your own family.
-2. **What you let us do.** You give Storypic a non-exclusive, worldwide, royalty-free licence to
-   store, copy, change the size and format of, and send your pictures to our service providers,
-   only for the purpose of making books for your family and keeping our service safe. We do not
-   show your pictures or your style to anyone outside your family, add them to our own styles, or
-   use them to train any AI model. This licence ends when you delete the pictures, except for
-   copies in books you have already made and in our backups for up to [30] days.
-3. **Your promise to us.** You confirm that each picture you upload meets point 1, and that using
-   it as described in point 2 will not break anyone else's rights. If someone makes a claim
-   against Storypic because a picture you uploaded did not meet point 1, you agree to cover
-   Storypic's reasonable costs and losses from that claim.
-4. **What we may do.** We may refuse a picture, stop a style from being used, or remove it,
-   if our checks flag it, if someone tells us it breaks their rights, or if we reasonably think
-   it does. If we stop a style, books already made with it stay in your library, but you cannot
-   make new books, redraw pages or order prints in that style while we look into it.
-5. **Books you make.** Books made in your own style are for your family's personal use. You may
-   not sell them or share them publicly.
+Now part of the Terms page, section 4 "Pictures you upload to make your own style"
+(`src/app/terms/page.tsx`, `/terms#uploaded-pictures`, version `terms-v1`). The page is the
+only copy; review and change the text there.
 
 ## 2. Upload statement (shown with every picture)
 
-Version id: `ps-attest-v0-draft`
+Version id: `ps-attest-v1`
 
 **Where is this picture from?** (one answer required)
 
@@ -81,11 +58,11 @@ Optional fields: "Link to where it came from", "Who made it", "Anything else we 
 
 > ☐ I confirm this picture is mine to use like this. It doesn't show anyone else's characters,
 > logos or brands, or photos of people outside my family. I've read the
-> [rules for uploaded pictures](#terms-link).
+> [rules for uploaded pictures](/terms#uploaded-pictures).
 
 ## 3. Takedown page ("Report content")
 
-Version id: `ps-takedown-v0-draft`. Public page, no sign-in needed.
+Version id: `ps-takedown-v1`. Public page, no sign-in needed.
 
 **Report a picture or style that uses your work**
 
@@ -110,7 +87,7 @@ Email: [content-reports@ – address to be set up]
 
 ## 4. Notice to the parent when a style is stopped
 
-Version id: `ps-suspend-v0-draft`. Sent by email and shown on the style's page.
+Version id: `ps-suspend-v1`. Sent by email and shown on the style's page.
 
 **We've paused your picture style "[Style name]"**
 
@@ -127,27 +104,9 @@ You can also delete the style at any time from Your styles.
 
 ## 5. Privacy notice addition
 
-Version id: `ps-privacy-v0-draft`
-
-> Storypic has no Privacy page yet; the analytics consent banner is the only privacy text in the
-> app. This section is written to sit in one.
-
-**Pictures you upload to make your own style**
-
-- **What we keep:** the pictures, your answer about where each came from, the statement you
-  ticked and when, and the results of our automatic checks.
-- **Why:** to make your family's books in that style, to keep the service free of other
-  people's characters and brands, and to show what you told us if someone says a picture is
-  theirs.
-- **Who sees them:** you, your children's book choices, and Storypic staff when a picture is
-  held for review or reported.
-- **Who processes them:** Google (cloud storage, and the Gemini API that describes the style and
-  draws the pictures). We use Gemini's paid service, whose terms say Google does not use what we
-  send to improve its products; Google keeps it for a limited time to detect misuse
-  ([Gemini API terms](https://ai.google.dev/gemini/terms)). Mixam prints the books you order.
-- **How long:** until you delete the style or your account. Copies in our backups are deleted
-  within [30] days. We keep the record of your answer and ticked statement, without the picture,
-  for [period to be set] in case of a claim.
+Now part of the Privacy page, section 4 "Pictures you upload to make your own style"
+(`src/app/privacy/page.tsx`, `/privacy#uploaded-pictures`, version `privacy-v1`). The page is
+the only copy.
 
 ---
 

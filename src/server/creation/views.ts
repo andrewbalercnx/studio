@@ -195,7 +195,7 @@ export async function listStoriesForChild(db: Firestore, user: VerifiedUser, chi
 }
 
 /** The caller's child (persona scope applied); 400 without an id, 404 when missing or soft-deleted. */
-async function requireOwnChild(db: Firestore, user: VerifiedUser, childId: string): Promise<{ ownerUid: string; data: Record<string, unknown> }> {
+export async function requireOwnChild(db: Firestore, user: VerifiedUser, childId: string): Promise<{ ownerUid: string; data: Record<string, unknown> }> {
   if (!childId || childId.includes('/')) throw new BadRequestError('childId is required', { code: 'INVALID_QUERY' });
   const childSnap = await db.collection('children').doc(childId).get();
   const child = childSnap.data();

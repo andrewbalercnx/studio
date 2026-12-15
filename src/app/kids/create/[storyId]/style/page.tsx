@@ -1,12 +1,12 @@
 'use client';
 
-import { use, useEffect, useMemo } from 'react';
+import { use, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoaderCircle } from 'lucide-react';
 import { useUser } from '@/firebase/auth/use-user';
 import { useKidsPWA } from '../../../layout';
 import { OnboardingTipTrigger } from '@/components/onboarding/onboarding-tip-trigger';
-import { BookChooser, ageFromDateOfBirth } from '@/components/books';
+import { BookChooser } from '@/components/books';
 
 /**
  * Kids PWA: the child picks a Form and a Style for a finished story; the Book
@@ -17,8 +17,7 @@ export default function KidsStyleSelectionPage({ params }: { params: Promise<{ s
   const { storyId } = use(params);
   const router = useRouter();
   const { user, loading: userLoading } = useUser();
-  const { childId, childProfile, isLocked } = useKidsPWA();
-  const childAge = useMemo(() => ageFromDateOfBirth(childProfile?.dateOfBirth), [childProfile]);
+  const { childId, isLocked } = useKidsPWA();
 
   useEffect(() => {
     if (!userLoading && (!user || !isLocked || !childId)) {
@@ -40,7 +39,7 @@ export default function KidsStyleSelectionPage({ params }: { params: Promise<{ s
       <OnboardingTipTrigger tipId="artGeneration" wizardId="tip-first-art" />
       <BookChooser
         storyId={storyId}
-        childAge={childAge}
+        childId={childId}
         onCreated={(bookId) => router.replace(`/kids/book/${bookId}`)}
         onExit={() => router.push(`/kids/story/${storyId}/read`)}
       />

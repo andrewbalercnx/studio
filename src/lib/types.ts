@@ -1202,104 +1202,6 @@ export type StoryPhase = {
   orderIndex: number;
 };
 
-export type ArcStep = {
-  id: string;
-  label: string;
-  guidance?: string;
-  suggestsNewCharacter?: boolean;  // Hint to AI that this step is a good opportunity to introduce a new character
-};
-
-// === Story Type Prompt Configuration ===
-
-export type StoryTypeModelConfig = {
-  name: string;                    // e.g., 'googleai/gemini-3.8-flash'
-  temperature?: number;            // Default: 0.7
-  maxOutputTokens?: number;        // Default: 10000
-};
-
-/**
- * What the story ledger tracks for a story type (src/server/creation/ledger.ts).
- * A thread is anything opened that the ending must close (a clue, a suspect, a riddle).
- */
-export type StoryLedgerConfig = {
-  threadKinds: Array<{ kind: string; meaning: string; /** Most threads of this kind in the whole story. */ max?: number }>;
-  /** Most threads open at once. */
-  maxOpen?: number;
-};
-
-export type StoryTypePromptConfig = {
-  // Role & Identity (REQUIRED - no defaults)
-  roleDefinition: string;          // Who the AI is for this story type
-  behaviorRules: string[];         // Array of behavioral rules
-
-  // Narrative Guidance
-  narrativeStyle: string;          // Tone, voice, and style guidance
-  thematicElements: string[];      // Key themes to weave throughout
-  pacing: 'slow' | 'moderate' | 'fast';
-  emotionalTone: 'gentle' | 'playful' | 'adventurous' | 'calm';
-
-  // Per-Phase Instructions
-  warmupInstructions?: string;     // For warmup phase
-  storyBeatInstructions: string;   // For story beat generation
-  endingInstructions?: string;     // For ending generation
-
-  // Story ledger: the thread kinds this story tracks and their limits (adventure)
-  ledger?: StoryLedgerConfig;
-
-  // Model Settings
-  model: StoryTypeModelConfig;
-};
-
-export type StoryType = {
-  id: string;
-  name: string;
-  shortDescription: string;
-  // Age range - either can be undefined/null for "no limit"
-  ageFrom?: number | null;  // Minimum age (inclusive), null/undefined = no minimum
-  ageTo?: number | null;    // Maximum age (inclusive), null/undefined = no maximum
-  /** @deprecated Use ageFrom/ageTo instead */
-  ageRange?: string;
-  status: "live" | "draft";
-  tags: string[];
-
-  // Arc structure
-  arcTemplate: {
-    steps: ArcStep[];
-  };
-
-  // Prompt configuration (merged from PromptConfig)
-  promptConfig?: StoryTypePromptConfig;
-
-  // Level band variations (optional - for age-appropriate adjustments)
-  levelBandOverrides?: {
-    [levelBand: string]: Partial<StoryTypePromptConfig>;
-  };
-
-  // Metadata
-  version?: number;
-  createdAt?: any;
-  updatedAt?: any;
-
-  // @deprecated - kept for backward compatibility during migration
-  defaultPhaseId?: string;
-  endingPhaseId?: string;
-  levelBands?: string[];
-
-  // Background music for story generation waiting screen
-  backgroundMusic?: {
-    prompt?: string;           // AI prompt for music generation
-    audioUrl?: string | null;  // Firebase Storage URL
-    storagePath?: string;      // Storage path for management
-    durationMs?: number;       // Duration in milliseconds
-    generation?: {
-      status: 'idle' | 'pending' | 'generating' | 'ready' | 'error';
-      lastRunAt?: any;
-      lastCompletedAt?: any;
-      lastErrorMessage?: string | null;
-    };
-  };
-};
-
 export type Character = {
     id: string;
     displayName: string;
@@ -1646,7 +1548,6 @@ export type ImageStyle = {
   ageFrom?: number | null; // Minimum age (0, null, or undefined = no minimum)
   ageTo?: number | null; // Maximum age (0, null, or undefined = no maximum)
   stylePrompt: string;
-  sampleDescription: string;
   sampleImageUrl?: string | null;
   exampleImages?: ImageStyleExampleImage[]; // Reference images for AI generation
   // Scene-specific style exemplars (generated once, keyed by sceneTag)
@@ -2349,8 +2250,9 @@ export type DevTodo = {
 // ============================================================
 
 /** Code-defined entitlement components (the grantable building blocks). */
-export type EntitlementComponentKey = 'print_credit' | 'story_allowance' | 'storybook_allowance';
-export type EntitlementMeter = 'consumable' | 'quota' | 'boolean';
+export type EntitlementComponentKey = 'print_credit' | 'story_allowance' | 'storybook_allowance' | 'personal_style_slots';
+/** quota and consumable: units spent from lots. capacity: how many may exist at once (live lots' quantities summed; never spent). */
+export type EntitlementMeter = 'consumable' | 'quota' | 'capacity';
 export type EntitlementScope = 'family' | 'child';
 
 export type EntitlementComponentDef = {
@@ -2373,6 +2275,8 @@ export type ProductGrant = {
 };
 
 export type ProductKind = 'one_time' | 'subscription' | 'free';
+/** Catalogue groups (src/lib/catalog/product-sets.ts). */
+export type ProductSetKey = 'plans' | 'top_ups' | 'prints' | 'gifts';
 export type ProductScope = 'family' | 'child' | 'gift';
 export type BillingInterval = 'month' | 'year';
 
@@ -2382,6 +2286,8 @@ export type Product = {
   name: string;
   description?: string;
   kind: ProductKind;
+  /** Which catalogue group it belongs to; see PRODUCT_SETS. */
+  set: ProductSetKey;
   scope: ProductScope;
   interval?: BillingInterval | null; // subscriptions only
   grants: ProductGrant[];
@@ -2413,90 +2319,47 @@ export type Price = {
 export type CatalogEntry = Product & { prices: Price[] };
 
 // ============================================================
-// Entitlement Ledger (runtime balances) — Stream D
-// Per-family / per-child balances that product grants top up and that
-// story/storybook/print creation consume. Server-authoritative: clients
-// may read their own ledger but only the server (admin SDK) may write it.
-// Pure granting/checking logic lives in src/lib/entitlements/**. See docs/PRODUCTS.md.
+// Entitlement Ledger (runtime) — dated lots (docs/sprints/purchasing/PLAN.md, phase 1b)
+// One document per family, keyed by the parent's uid, written only by the server.
+// Pure lot logic: src/server/entitlements/lots.ts; reads and writes: src/server/entitlements/ledger.ts.
 // ============================================================
 
-/** Where a grant came from, for auditing and (later) refund/expiry handling. */
-export type GrantSource = 'free_tier' | 'purchase' | 'gift' | 'manual';
+/** Where a lot came from. */
+export type LotSource = 'free' | 'admin' | 'plan' | 'purchase' | 'gift';
 
 /**
- * A consumable balance (e.g. print_credit). Decrements on use; topped up by grants.
- * `granted` and `consumed` are cumulative lifetime counters; `balance = granted - consumed`
- * is the redeemable amount and is stored explicitly for cheap reads and rule checks.
+ * A quantity of one component, from one source, for the family or one child, valid from
+ * `validFrom` until `validTo` (null: for good) unless ended early (`endedAt`, e.g. a refund).
+ * Remaining = quantity - spent.
  */
-export type ConsumableBalance = {
-  granted: number; // cumulative units ever granted
-  consumed: number; // cumulative units ever consumed
-  balance: number; // granted - consumed; never negative
+export type EntitlementLot = {
+  id: string;
+  component: EntitlementComponentKey;
+  scope: EntitlementScope;
+  childId: string | null;
+  quantity: number;
+  spent: number;
+  source: LotSource;
+  /** The product, admin grant, purchase or subscription the lot came from. */
+  sourceRef: string | null;
+  validFrom: Date;
+  validTo: Date | null;
+  endedAt: Date | null;
 };
 
-/**
- * A quota balance (e.g. story_allowance, storybook_allowance). `allowance` is the cap for
- * the current window; `used` is consumption within that window. `reset` records how the
- * allowance behaves over time and (for per_period) when the current window began so the
- * server can roll it over. `remaining = max(0, allowance - used)`.
- */
-export type QuotaBalance = {
-  allowance: number; // cap for the current window
-  used: number; // consumed within the current window
-  reset: GrantReset; // one_time | per_period | lifetime
-  periodStart?: any; // window start (Firestore Timestamp); set for per_period quotas
-};
-
-/**
- * The set of balances held for a single scope (a family pool, or one child's own allowance).
- * Component keys map to either a consumable or quota balance depending on the component's meter.
- */
-export type EntitlementBalances = {
-  print_credit?: ConsumableBalance;
-  story_allowance?: QuotaBalance;
-  storybook_allowance?: QuotaBalance;
-};
-
-/**
- * A family's entitlement ledger document. Keyed by parentUid. Holds the family-pool balances
- * plus an optional per-child map for child-scoped allowances. Scope resolution at consume time
- * draws from a child's own balances first, then the family pool. See docs/PRODUCTS.md.
- */
+/** A family's entitlement ledger (`entitlementLedgers/{parentUid}`). */
 export type EntitlementLedger = {
-  parentUid: string; // document id = parentUid
-  family: EntitlementBalances; // family-pool balances (scope: 'family')
-  children?: Record<string, EntitlementBalances>; // childId -> that child's own balances (scope: 'child')
-  freeTierGranted?: boolean; // guards one-time free-tier seeding (idempotency)
-  createdAt?: any;
-  updatedAt?: any;
-};
-
-/** Identifies which balances to consult/charge. childId optional (omit => family pool only). */
-export type LedgerScope = {
   parentUid: string;
-  childId?: string;
+  lots: EntitlementLot[];
 };
 
 /**
  * A read-only, client-facing roll-up of how much a family (optionally for one child) has left to
- * create. `remaining` is the total spendable across the child pool + family pool (see
- * remainingForScope). Surfaced by GET /api/entitlements/summary for "X stories left" UI.
+ * create: the child's own live lots plus the family's. Surfaced by GET /api/entitlements/summary.
  */
 export type EntitlementSummary = {
   story: { remaining: number };
   storybook: { remaining: number };
-};
-
-/** Result of a canConsume/consume check: whether it is allowed and the remaining amount after. */
-export type EntitlementCheck = {
-  allowed: boolean;
-  /** Remaining units in the relevant scope. For a passed canConsume this is current remaining;
-   *  after a successful consume it is the post-decrement remaining. */
-  remaining: number;
-  /** Which scope satisfied the request ('child' or 'family'), when allowed. */
-  source?: EntitlementScope;
-  /** Human-readable reason when denied. */
-  reason?: string;
 };
 
 // ============================================================================

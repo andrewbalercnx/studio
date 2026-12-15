@@ -57,9 +57,16 @@ export default function KidsLayout({ children }: { children: React.ReactNode }) 
       setChildId(null);
       setIsLocked(false);
       localStorage.removeItem(KIDS_CHILD_ID_KEY);
-      syncPersonaCookie(null, null);
+      void syncPersonaCookie(null, null);
     }
   }, [errorCode, childId]);
+
+  // Mirror the lock to the signed httpOnly persona cookie (fire-and-forget;
+  // chokepoints fail open without it, so this never blocks the kid). Also runs
+  // for a lock restored on this device, since the parent console clears the cookie.
+  useEffect(() => {
+    if (user && isLocked && childId) void syncPersonaCookie(user, childId);
+  }, [user, isLocked, childId]);
 
   const lockToChild = useCallback((newChildId: string) => {
     setChildId(newChildId);
@@ -67,10 +74,7 @@ export default function KidsLayout({ children }: { children: React.ReactNode }) 
     if (typeof window !== 'undefined') {
       localStorage.setItem(KIDS_CHILD_ID_KEY, newChildId);
     }
-    // Mirror the lock to the signed httpOnly persona cookie (fire-and-forget;
-    // chokepoints fail open without it, so this never blocks the kid).
-    syncPersonaCookie(user, newChildId);
-  }, [user]);
+  }, []);
 
   const unlock = useCallback(() => {
     setChildId(null);
@@ -79,7 +83,7 @@ export default function KidsLayout({ children }: { children: React.ReactNode }) 
       localStorage.removeItem(KIDS_CHILD_ID_KEY);
     }
     // Back to parent/unscoped: clear the persona cookie.
-    syncPersonaCookie(null, null);
+    void syncPersonaCookie(null, null);
   }, []);
 
   // Show loading while checking auth and child state

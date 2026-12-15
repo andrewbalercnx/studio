@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ChevronDown, ChevronUp, Check, Music } from 'lucide-react';
 import { useEffect, useState, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
-import type { StoryType, StoryTypePromptConfig, ArcStep } from '@/lib/types';
+import type { ArcStep, StoryTypeAuthored, StoryTypeDocument, StoryTypePromptConfig } from '@/lib/story-type-schema';
 import { ArcStepEditor } from './arc-step-editor';
 import { BackgroundMusicEditor } from './background-music-editor';
 import { PromptConfigEditor } from './prompt-config-editor';
@@ -18,10 +18,10 @@ export function StoryTypeCard({
   onUpdateSettings,
   onUpdateMusic
 }: {
-  storyType: StoryType;
+  storyType: StoryTypeDocument;
   onUpdateArcSteps: (storyTypeId: string, steps: ArcStep[]) => Promise<void>;
   onUpdatePromptConfig: (storyTypeId: string, promptConfig: StoryTypePromptConfig) => Promise<void>;
-  onUpdateSettings: (storyTypeId: string, updates: Partial<StoryType>) => Promise<void>;
+  onUpdateSettings: (storyTypeId: string, updates: Partial<StoryTypeAuthored>) => Promise<void>;
   onUpdateMusic: (storyTypeId: string, musicConfig: { prompt: string }) => Promise<void>;
 }) {
   const [expanded, setExpanded] = useState(false);

@@ -16,7 +16,7 @@
 
 ## Changes
 
-### 2026-12-13
+### 2026-12-15
 
 #### `#111` - Stories reach the length for the child's age
 
@@ -39,6 +39,288 @@ early ending carry the length. Measured locally: adventure 360 → 746 words at 
 - Tests: lengthen kept, rejected (token dropped, not longer), skipped (long enough); compile and
   freeplay prompts carry the length.
 - Docs: SYSTEM_DESIGN.
+
+#### `#125` - Admin products: grant quantity box can be cleared
+
+**Type**: Fix (admin)
+
+**Summary**: Clearing a grant's quantity on Admin → Products put 0 straight back, so typing 3 gave
+"03". An empty box now stays empty while typing (saved as 0, which validation refuses).
+
+**Modified**: `src/app/admin/products/page.tsx`.
+
+#### `#124` - Story types: one schema, one write path
+
+**Type**: Refactor (story type authoring; PR 1 of 3 towards the story type MCP)
+
+**Summary**: Story types have one zod definition (`src/lib/story-type-schema.ts`): an authored part
+(strict) and a stored part that adds the server-owned fields. Every write goes through
+`putStoryType` / `patchStoryType`: the admin page (new `PUT`/`PATCH /api/admin/story-types/{id}`),
+the internal route and the music generator. Firestore rules now refuse direct client writes to
+`storyTypes`. The creation engine reads story types only through the stored schema, so the
+no-config fallbacks are gone. Fields nothing reads are removed from the schema, the admin UI and the
+fixtures: `tags`, `warmupInstructions`, `model.name`, `defaultPhaseId`, `endingPhaseId`, `levelBands`,
+`ageRange`, `version`, `levelBandOverrides` and string arc steps. `backgroundMusic` joins the schema:
+`prompt` is authored; `audioUrl`, `storagePath`, `durationMs` and `generation` are server-owned.
+
+**Changes**:
+- `POST /api/music/generate` takes `{storyTypeId, durationMs?}` and composes only from the saved
+  prompt (no prompt override); it runs on `withRoute` and records the track via `recordStoryTypeMusic`.
+- `putStoryType` takes `ifUpdatedAt` (409 `STORY_TYPE_CHANGED` when stale), keeps the existing music
+  track across a replace, and records `lastWrittenBy` (`admin:uid`, `writer:uid`, `internal-secret`).
+- `storyTypes` removed from the generic catalog write route (`CATALOG_COLLECTIONS`).
+- Admin story types page: saves through the API with `ifUpdatedAt`; sample types and "Reset to
+  Sample Types" removed; malformed documents are listed instead of silently shown.
+- `scripts/story-types.py resave <id|--all> [--dry-run]`: rewrites stored documents through the new
+  schema (run after deploy to drop the removed fields from production).
+- Deleted `scripts/load-story-types.mjs` (a third direct write path) and the unused
+  `src/lib/migrations/migrate-story-types.ts`.
+- Docs: `SYSTEM_DESIGN.md` (Story types: one schema, one write path), `SCHEMA.md`, `API.md`.
+
+**Created**: `src/lib/story-type-schema.ts`, `src/server/catalog/story-type-music.ts`,
+`src/app/api/admin/story-types/[storyTypeId]/route.ts`
+
+**Modified**: `src/server/catalog/story-type-authoring.ts`, `src/server/catalog/writes.ts`,
+`src/server/creation/story-types.ts`, `src/server/creation/engines/{adventure,shared,guided,freeplay}.ts`,
+`src/server/creation/ledger.ts`, `src/server/creation/eval/{session,story-types}.ts`,
+`src/server/http/secret-or-admin.ts`, `src/app/api/music/generate/route.ts`,
+`src/app/api/internal/story-types/**`, `src/app/admin/{storyTypes,storyDesigner}/page.tsx`,
+`src/components/admin/story-types/*`, `src/components/admin/regression/*`, `src/lib/types.ts`,
+`packages/api-client/src/client.ts`, `packages/shared-types/src/catalog.ts`, `firestore.rules`,
+`tests/firestore-rules/check-rules.mjs`, `scripts/story-types.py`, story type JSON fixtures, tests.
+
+**Deleted**: `scripts/load-story-types.mjs`, `src/lib/migrations/migrate-story-types.ts`
+
+#### `#123` - Picture Style slots as a plan component; product sets
+
+**Type**: Feature (entitlements and catalogue, purchasing phase 1c-1)
+
+**Summary**: The fixed limit of three personal Styles per family is now the capacity component
+`personal_style_slots`: the sum of a family's live lots, never spent, so plans and top-ups can grant
+more. The free plan is given per component, so a component added to it reaches existing families
+once. Products belong to a set (`plans` exclusive, `top_ups`, `prints`, `gifts`) with rules checked on
+save; the admin products page is grouped by set. The old-ledger conversion is removed (it ran
+2026-12-15).
+
+**Removed**: `MAX_PERSONAL_STYLES_PER_FAMILY`, `src/server/entitlements/{legacy,migrate-lots}.ts`,
+`scripts/migrate-ledger-lots.ts`.
+
+**Created**: `src/lib/catalog/product-sets.ts`.
+
+**Modified**: entitlement components and types, `lots.ts` (`capacity`), `ledger.ts` (`withFreePlan`,
+`readFreePlan`), admin allowances, personal Styles service, product validation, admin products route
+and page, e2e seed, tests, docs (SCHEMA, API, SYSTEM_DESIGN, DEPLOYMENT §14, PLAN).
+
+**Owner step**: right after deploy, add 3 Picture Style slots and Set = Plans to the Free product, and
+give other products a set (`docs/DEPLOYMENT.md` §14).
+
+### 2026-12-14
+
+#### `#122` - Entitlements as dated lots; the free plan is a catalogue product
+
+**Type**: Refactor (entitlements, purchasing phase 1b)
+
+**Summary**: `entitlementLedgers` holds dated lots (component, source, scope, quantity, spent, valid
+from/to) instead of one balance per pool, so plan renewals, top-ups and admin grants can be live
+together with their own expiry. Spends record the lots they took (`books.allowance.lots`,
+`printOrders.payment.credits.lots`) and give-backs return units to them. The free tier is the active
+product of kind `free` (Admin → Products), not a code constant; the admin route refuses a second one.
+
+**Removed**: `src/lib/entitlements/{check,grant,ledger.server}.ts` and tests, `src/server/books/allowance.ts`,
+`POST /api/entitlements/check`, `FREE_TIER_GRANTS`, `freeTierGranted` and the `family`/`children`
+balance maps (converted on read by `src/server/entitlements/legacy.ts` and by
+`scripts/migrate-ledger-lots.ts`; both go in phase 1c).
+
+**Created**: `src/server/entitlements/{lots,ledger,legacy,migrate-lots}.ts`, `scripts/migrate-ledger-lots.ts`,
+`src/server/testing/free-plan.ts`, tests `lots.test.ts`, `ledger.test.ts`.
+
+**Modified**: story finish, Book creation and Manuscript failure, order pay-with-credits and cancel,
+book/order schemas, admin allowances (rows list live lots), `/api/entitlements/summary`, admin products
+route and page, e2e seed, docs (SCHEMA, API, SYSTEM_DESIGN, DEPLOYMENT §14, PLAN; PRODUCTS marked out of date).
+
+**Owner step**: create the Free product, then run the migration script (`docs/DEPLOYMENT.md` §14).
+
+#### `#121` - AI Costs: starting prices for every default model
+
+**Type**: Improvement (admin tools, purchasing phase 1a)
+
+**Summary**: The AI price table started with only the Gemini Flash text price, so pictures, speech and
+video showed as unpriced. Its defaults now hold starting guesses researched online for every model the
+app uses by default (Gemini 3.1 Flash Image $0.067 a picture, ElevenLabs eleven_v3 $0.08 per 1,000
+characters, Kling 1.6 Pro about $0.66 a 5-second clip), with sources in the code. An admin save on
+`/admin/ai-costs` still replaces them.
+
+**Changes**:
+- `src/server/ai/pricing.ts`: `DEFAULT_AI_PRICING` and its sources.
+- `src/app/admin/ai-costs/page.tsx`: the price table says the defaults are guesses to check.
+
+#### `#120` - Purchasing 1a: what AI costs us (cost report and price table)
+
+**Type**: Feature (admin tools, purchasing phase 1a)
+
+**Summary**: Harness AI calls log what they made (`kind`) and their billable units (`units`); a new
+admin page `/admin/ai-costs` prices the last 1–90 days of `aiFlowLogs` with an admin price table
+(`config/aiPricing`) by purpose, per Book, per Manuscript, per story and by family. Costs are worked
+out when read, never stored; unpriced models are reported, never counted as free. Adds the purchasing
+build plan with the owner's decisions.
+
+**Changes**:
+- `src/server/ai/harness.ts`: log entries carry `kind` and `units` (`callUnits`).
+- `src/lib/ai-flow-logger.ts`: stores `kind` and `units`.
+- New `src/lib/ai-costs.ts` (price table and report shapes), `src/server/ai/pricing.ts` (`config/aiPricing`, `estimateCallCost`), `src/server/ai/costs.ts` (report).
+- New routes `GET /api/admin/ai-costs`, `GET/PUT /api/admin/ai-costs/pricing`; new page `src/app/admin/ai-costs/page.tsx`; link on the admin dashboard.
+- Tests `src/server/ai/__tests__/costs.test.ts`; regression test `API_ADMIN_AI_COSTS`.
+- Docs: API, SCHEMA, SYSTEM_DESIGN, new `docs/sprints/purchasing/PLAN.md`.
+
+#### `#119` - Admin cleanup removes AI logs on the privacy notice's 90 days; dashboard link
+
+**Type**: Fix (admin tools, data retention)
+
+**Summary**: The admin cleanup's "old AI logs" category used a hard-coded 30 days, which disagreed
+with the 90 days the privacy notice states and the Firestore TTL applies. It now reads
+`LEGAL.aiLogRetentionDays`, and the admin dashboard links to `/admin/cleanup` (there was no link).
+
+**Changes**:
+- `src/app/api/admin/cleanup/route.ts`: `scanOrphanedAILogs` takes the age from `src/lib/legal.ts`;
+  the 30-day default is gone.
+- `src/app/admin/page.tsx`: "Cleanup" button in System Maintenance.
+- `docs/API.md`.
+
+#### `#118` - Style sample images carry no words
+
+**Type**: Fix (image prompts)
+
+**Summary**: Style sample (selection) images are drawn with the same no-words rule as Book pages,
+so period styles stop lettering captions and shop signs (Meggendorfer's German caption, Trier's
+"BAKERY"). Book pages were already protected; only the samples showed text. Existing samples
+change only when regenerated.
+
+**Changes**:
+- `src/server/books/art-prompts.ts`: `NO_WORDS_RULE`, the page text rule as one constant.
+- `src/ai/flows/image-style-sample-flow.ts`: the sample prompt ends with `NO_WORDS_RULE`.
+- `docs/SYSTEM_DESIGN.md` §6 "Style sample images".
+- `docs/DEPLOYMENT.md` §6: `personal_styles` is on for every family (owner's decision, 2026-12-14).
+
+#### `#117` - Terms and Privacy approved; AI request logs kept 90 days
+
+**Type**: Feature (legal pages, data retention)
+
+**Summary**: Fills in the company details Andrew gave (Rich Connexions Ltd, 16198074, registered
+address, contact and privacy emails, ICO ZB957187), sets the retention periods, and turns off the
+"proposed text" notice. AI request logs now expire after 90 days through Firestore TTL.
+
+**Changes**:
+- `src/lib/legal.ts`: company facts, `draft: false`, versions `terms-v1` / `privacy-v1`,
+  `aiLogRetentionDays: 90`, `uploadRecordYears: 6`.
+- `src/app/privacy/page.tsx`: retention lines read those two values.
+- `src/lib/ai-flow-logger.ts`: every log gets `expireAt` = now + 90 days.
+- Docs: SCHEMA (`aiFlowLogs.expireAt`), SYSTEM_DESIGN, DEPLOYMENT §13 (turn on the TTL policy; clear
+  older logs once), DRAFT-TEXTS versions.
+
+### 2026-12-13
+
+#### `#116` - Terms and Privacy pages with proposed text
+
+**Type**: Feature (legal pages, proposed text)
+
+**Summary**: Adds public `/terms` and `/privacy` pages. Both are proposed text with a visible notice
+until approved; company details are placeholders in `src/lib/legal.ts`. The personal picture styles
+clause and privacy addition (formerly only in `docs/legal/personal-styles/DRAFT-TEXTS.md`) are now
+section 4 of each page.
+
+**Changes**:
+- New `src/app/terms/page.tsx`, `src/app/privacy/page.tsx`, `src/components/legal/legal-page.tsx`,
+  `src/lib/legal.ts`.
+- Links: signup ("By signing up you agree…"), landing footer (Terms · Privacy), the upload statement
+  on `/parent/styles` (rules for uploaded pictures), the analytics consent banner, the report page.
+- `DRAFT-TEXTS.md` §1 and §5 point to the pages, which are now the only copy.
+- The personal styles texts Andrew approved on 2026-12-13 drop "draft" from their versions:
+  `ps-attest-v1`, `ps-takedown-v1`, `ps-suspend-v1` (pictures uploaded before keep the version they
+  ticked); `DRAFT-TEXTS.md` marked approved.
+- e2e: the pages open signed out and signup links to them.
+
+#### `#115` - Every Style's selection image shows the same scene
+
+**Type**: Feature / Schema cleanup
+
+**Summary**: The owner's standing rule: every Style's sample (selection) image draws "Two small
+children, one afro-caribbean and one white, talking to a bright red dragon." The scene is one code
+constant, so the per-Style `sampleDescription` field is removed everywhere; regenerating a sample
+deletes it from old Style documents. `POST /api/imageStyles/generateSample` also takes the internal
+secret, so every existing sample can be redrawn without an admin session.
+
+**Changes**:
+- `src/ai/flows/image-style-sample-flow.ts`: `STYLE_SAMPLE_SCENE`; prompt is the scene plus `stylePrompt`; saving a sample deletes `sampleDescription`.
+- `src/app/api/imageStyles/generateSample/route.ts`: `withRoute` + `assertSecretOrAdmin`; 400/404/503 errors.
+- `sampleDescription` removed from `ImageStyle` (`src/lib/types.ts`), the import schema (`src/server/catalog/style-import.ts` + test), the seed styles, and the admin Style form (`src/app/admin/image-styles/page.tsx`, which now reads the new error envelope).
+- Regression test `API_IMAGE_STYLES_GENERATE_SAMPLE`.
+- Docs: `SCHEMA.md`, `API.md`, `SYSTEM_DESIGN.md`.
+
+#### `#114` - Personal styles Sprint 5: takedown, suspend, deletion and audit
+
+**Type**: Feature (dark, behind `personal_styles`)
+
+**Summary**: A rights holder can report a picture style from a public page; an admin finds the style
+from the report and pauses it, which stops new books, redraws, print preparation and print orders at
+once, and tells the family. After review the admin unpauses or removes it. Every action is logged on
+the style with who, when and why.
+
+**Changes**:
+- New `src/server/personal-styles/moderation.ts`: suspend (with the family notice by email and on the
+  page), unsuspend, remove, family purge, and find by Book, Style or family; `audit[]` on each Style.
+- New `src/server/personal-styles/reports.ts` and collection `contentReports` (rules: no client
+  access); honeypot and 5 reports per address per day.
+- Routes: public `POST /api/content-reports`; admin `GET /api/admin/content-reports`, `POST
+  …/{reportId}/close`, `GET /api/admin/personal-styles/find`, `POST …/{styleId}/suspend`,
+  `…/unsuspend`, `…/remove`, `POST /api/admin/personal-styles/purge`.
+- `stylePrintRefusal` (catalog): 409 `STYLE_SUSPENDED` on `PUT /api/books/{id}/layout`, `POST
+  /api/orders`, checkout and pay-with-credits.
+- The parent's delete shares `deletedStyleUpdate` with removal and purge, and is logged too.
+- Pages: `/report-content` (public; linked from the landing page while the flag is on);
+  `/admin/personal-styles` gains content reports and the style finder with pause, unpause and remove;
+  admin dashboard counts open reports.
+- api-client and shared-types: `ModerationStyleView`, `ContentReportView`, `ContentReportInput`;
+  `personalStyles.report`, `personalStyles.admin.{find,suspend,unsuspend,remove,purgeFamily,reports,closeReport}`.
+- FakeFirestore stores a `Date` as a `Timestamp`, as Firestore does.
+- Tests: unit (moderation, reports, orders refused while suspended), rules (`contentReports`), e2e
+  (report → pause → family sees it → removal), regression `API_CONTENT_REPORTS`,
+  `API_ADMIN_PERSONAL_STYLE_FIND`.
+
+#### `#113` - Personal styles Sprint 4: choosing a family style when making a book
+
+**Type**: Feature (dark, behind `personal_styles`) and fix
+
+**Summary**: Children choose their family's own picture Styles under "Made by your family" in every
+Book chooser, from a new server list that also does the age filtering the clients used to do. Parents
+see how many Styles they have and which Books were made in each. The parent console now clears the
+child persona cookie, so a parent coming back from kids mode is not refused as the child.
+
+**Changes**:
+- New `GET /api/book-styles?childId=` (`src/server/catalog/book-styles.ts`): ready personal Styles
+  first, then curated ones, both filtered by the child's age; `familyCount` marks the split.
+- New `GET /api/book-styles/{styleId}/sample` (`src/server/personal-styles/choices.ts`): a personal
+  Style's sample for the chooser, through `checkStyle`, open in child mode.
+- `useBookCatalog(childId)` reads the new route; client `styleSuitsAge` and age helpers removed (web
+  and mobile). `BookChooser` takes `childId` and shows two headed groups; private samples load with
+  the bearer token (`PrivatePicture` on web, Image headers on mobile).
+- api-client `catalog.bookStyles` replaces `catalog.imageStyles`; shared-types `BookStyleChoice` and
+  `BookStyleList` replace `ImageStyle` and `StyleOption`.
+- `PersonalStyleView.books`: the Books made in a Style, shown on `/parent/styles` with links.
+- `GET /api/library/summary` gains `personalStyles`; the parent home shows "N picture styles of your
+  own →" linking to `/parent/styles`.
+- `ParentGuard` clears the persona cookie before rendering parent pages; the kids layout sets it
+  whenever a lock is present (also on restore). `syncPersonaCookie` returns its promise.
+- `/parent/styles` shows an error with "Try again" instead of a spinner when the list fails.
+- Tests: unit tests for the list, the sample route and the summary count; e2e "a child chooses the
+  family style" and "the parent console clears the persona cookie"; regression `API_BOOK_STYLES`.
+
+#### `#112` - Personal styles: measurement results for Sprint 3
+
+**Type**: Docs
+
+**Summary**: Records objective 6 (personal Styles judged as good as curated ones: 6.33 against 6.38
+on one story) in `docs/testing/personal-styles/CHECK-MEASUREMENT.md` and the sprint plan.
+
 #### `#110` - Personal styles Sprint 3: checking the pictures and making the style
 
 **Type**: Feature (dark, behind `personal_styles`)

@@ -10,6 +10,7 @@ import { NoImageReturnedError } from '../../ai/harness';
 import { bookPages, books, castSheets, jobs, manuscriptPages, manuscripts } from '../../data/repositories';
 import { createBook, createManuscript, lockBook, reillustrateBook, retryPage, setBookLayout, unlockBook, type BookUnlockHook } from '../service';
 import { createBench, seed, user, type Bench } from './helpers';
+import { ledgerSpent } from '../../testing/free-plan';
 
 const p1 = user('p1');
 const p2 = user('p2');
@@ -26,8 +27,7 @@ beforeEach(async () => {
 });
 
 async function ledgerUsed(uid = 'p1'): Promise<number> {
-  const snapshot = await bench.db.collection('entitlementLedgers').doc(uid).get();
-  return (snapshot.data()?.family?.storybook_allowance?.used as number | undefined) ?? 0;
+  return ledgerSpent(bench.db, uid, 'storybook_allowance');
 }
 
 async function jobsOfKind(kind: string) {
@@ -203,7 +203,7 @@ describe('creation rules', () => {
 
     await createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'water' });
     expect(await ledgerUsed()).toBe(2);
-    // Free tier: two books.
+    // The free plan: two books.
     await expect(createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'water' })).rejects.toMatchObject({
       status: 402,
       code: 'ENTITLEMENT_LIMIT',
@@ -605,7 +605,7 @@ describe('personal Styles (ps_…)', () => {
         url: 'gs://bucket/users/p1/styles/ps_mine/i1.png',
         storagePath: 'users/p1/styles/ps_mine/i1.png',
         source: { sourceUrl: null, licence: 'own-work', rightsHolder: null, attribution: null, notes: null },
-        attestation: { textVersion: 'ps-attest-v0-draft', origin: 'made-it', uid: ownerUid },
+        attestation: { textVersion: 'ps-attest-v1', origin: 'made-it', uid: ownerUid },
       },
     ],
     ...extra,

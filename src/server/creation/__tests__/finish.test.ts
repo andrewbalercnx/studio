@@ -9,6 +9,7 @@ import { jobs, stories } from '../../data/repositories';
 import { finishSpec, STORY_FINISH_KIND, tidySynopsis, tidyTitle } from '../finish';
 import { createStory, retryFinish, submitTurn } from '../service';
 import { createBench, key, ledgerUsed, seed, user, type Bench } from './helpers';
+import { ledgerWith } from '../../testing/free-plan';
 
 const p1 = user('p1');
 let bench: Bench;
@@ -98,7 +99,7 @@ describe('story.finish', () => {
 
   it('still completes when the allowance ran out meanwhile, recording that it was not charged', async () => {
     const storyId = await storyAtFinishing(true);
-    await bench.db.collection('entitlementLedgers').doc('p1').set({ freeTierGranted: true, family: { story_allowance: { allowance: 1, used: 1, reset: 'lifetime' } } });
+    await bench.db.collection('entitlementLedgers').doc('p1').set(ledgerWith('story_allowance', 1, 1));
     await bench.drain();
     expect(await stories.using(bench.db).require(storyId)).toMatchObject({
       status: 'complete',

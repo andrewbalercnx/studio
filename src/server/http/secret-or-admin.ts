@@ -5,9 +5,9 @@
  */
 import { isInternalSecretValid } from '@/lib/internal-secret';
 import { ForbiddenError, UnauthenticatedError } from '../errors';
-import { isAdmin, verifyUserToken } from './auth';
+import { isAdmin, verifyUserToken, type VerifiedUser } from './auth';
 
-export type SecretOrAdminCaller = { kind: 'secret' } | { kind: 'admin'; uid: string };
+export type SecretOrAdminCaller = { kind: 'secret' } | { kind: 'admin'; uid: string; user: VerifiedUser };
 
 export async function assertSecretOrAdmin(request: Request, env: Record<string, string | undefined> = process.env): Promise<SecretOrAdminCaller> {
   const secret = request.headers.get('X-Internal-Secret');
@@ -17,5 +17,5 @@ export async function assertSecretOrAdmin(request: Request, env: Record<string, 
   }
   const user = await verifyUserToken(request);
   if (!isAdmin(user)) throw new ForbiddenError('Admin access required');
-  return { kind: 'admin', uid: user.uid };
+  return { kind: 'admin', uid: user.uid, user };
 }

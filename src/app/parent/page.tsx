@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { useUser } from '@/firebase/auth/use-user';
 import type { ChildView } from '@/lib/api';
 import { useChildren } from '@/lib/people/use-people';
-import { BookOpen, LoaderCircle, Plus, Sparkles, User } from 'lucide-react';
+import { BookOpen, LoaderCircle, Palette, Plus, Sparkles, User } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -59,7 +59,7 @@ function ChildIcon({ profile, counts }: { profile: ChildView; counts: LibraryCou
 export default function ParentOverviewPage() {
   const { user } = useUser();
   const { isParentGuardValidated } = useParentGuard();
-  const { forChild } = useLibrarySummary();
+  const { summary, forChild } = useLibrarySummary();
 
   // The family's children through the API (slice 6.2); the server leaves out deleted ones.
   const { items: visibleChildren, loading: childrenLoading, error: childrenError } = useChildren();
@@ -121,6 +121,13 @@ export default function ParentOverviewPage() {
           {renderContent()}
         </CardContent>
       </Card>
+
+      {summary?.personalStyles != null && (
+        <Link href="/parent/styles" className="inline-flex items-center gap-1 text-primary hover:underline">
+          <Palette className="h-4 w-4" />
+          {plural(summary.personalStyles, 'picture style', 'picture styles')} of your own →
+        </Link>
+      )}
 
       <EntitlementSummaryCard />
     </div>

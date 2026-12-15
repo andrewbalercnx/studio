@@ -5,11 +5,6 @@
   "ageFrom": 10,
   "ageTo": 12,
   "status": "live",
-  "tags": [
-    "sea",
-    "science",
-    "expedition"
-  ],
   "arcTemplate": {
     "steps": [
       {
@@ -63,7 +58,6 @@
     "storyBeatInstructions": "Write one or two paragraphs for this step, ending on tension, then offer three choices that are real decisions with different risks.",
     "endingInstructions": "Offer three different endings, each one paragraph, each following from the hard choice and showing what it cost and what it gained.",
     "model": {
-      "name": "",
       "temperature": 0.8
     }
   }

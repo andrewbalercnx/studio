@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { useAdminStatus } from '@/hooks/use-admin-status';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { LoaderCircle, Settings, Users, Printer, Database, Bug, Trash2, Mail, ShieldCheck, Upload, FileText, MapPin, Cpu, Tag, Gauge, Activity, Palette } from 'lucide-react';
+import { LoaderCircle, Settings, Users, Printer, Database, Bug, Trash2, Mail, ShieldCheck, Upload, FileText, MapPin, Cpu, Tag, Gauge, Activity, Palette, Flag, Eraser } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useDiagnostics } from '@/hooks/use-diagnostics';
 import { Switch } from '@/components/ui/switch';
@@ -37,12 +37,18 @@ export default function AdminDashboardPage() {
   const [sendingTestEmail, setSendingTestEmail] = useState(false);
   // Family picture Styles waiting for a person (null while loading or when the call fails).
   const [heldStyles, setHeldStyles] = useState<number | null>(null);
+  // Open takedown reports (null while loading or when the call fails).
+  const [openReports, setOpenReports] = useState<number | null>(null);
   useEffect(() => {
     if (!isAdmin) return;
     api.personalStyles.admin
       .held()
       .then((result) => setHeldStyles(result.count))
       .catch(() => setHeldStyles(null));
+    api.personalStyles.admin
+      .reports()
+      .then((result) => setOpenReports(result.openCount))
+      .catch(() => setOpenReports(null));
   }, [isAdmin]);
 
   const handleSendTestEmail = async () => {
@@ -156,8 +162,19 @@ export default function AdminDashboardPage() {
                 </Link>
               </Button>
               <Button asChild variant="outline" size="sm">
+                <Link href="/admin/personal-styles#reports">
+                  <Flag className="mr-2 h-4 w-4" />
+                  {openReports === null ? 'Content Reports' : `${openReports} Open Content ${openReports === 1 ? 'Report' : 'Reports'}`}
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
                 <Link href="/admin/deleted-items">
                   <Trash2 className="mr-2 h-4 w-4" /> View Deleted Items
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/cleanup">
+                  <Eraser className="mr-2 h-4 w-4" /> Cleanup
                 </Link>
               </Button>
               <Button asChild variant="outline" size="sm">
@@ -173,6 +190,11 @@ export default function AdminDashboardPage() {
               <Button asChild variant="outline" size="sm">
                 <Link href="/admin/ai-models">
                   <Cpu className="mr-2 h-4 w-4" /> AI Models
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/ai-costs">
+                  <Cpu className="mr-2 h-4 w-4" /> AI Costs
                 </Link>
               </Button>
               <Button asChild variant="outline" size="sm">

@@ -9,6 +9,7 @@
  * come from the server. Hidden unless the `personal_styles` flag is on.
  */
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { LoaderCircle, Palette, Plus, Send, Trash2, Upload, X } from 'lucide-react';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { useToast } from '@/hooks/use-toast';
@@ -145,6 +146,13 @@ function AddPictureForm({
           photos of people outside my family.
         </Label>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Read the{' '}
+        <Link href="/terms#uploaded-pictures" target="_blank" className="underline">
+          rules for uploaded pictures
+        </Link>
+        .
+      </p>
 
       <Button onClick={upload} disabled={!canUpload}>
         {busy ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
@@ -302,7 +310,23 @@ function StyleCard({
           </p>
         )}
         {style.status === 'ready' && (
-          <p className="text-sm text-muted-foreground">Ready. Choosing it when you make a book comes in the next update.</p>
+          <p className="text-sm text-muted-foreground">Ready. Your children can choose it under &quot;Made by your family&quot; when they make a book.</p>
+        )}
+        {style.books.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-sm font-medium">
+              {style.books.length} {style.books.length === 1 ? 'book' : 'books'} made in this style
+            </p>
+            <ul className="space-y-1 text-sm">
+              {style.books.map((book) => (
+                <li key={book.bookId}>
+                  <Link href={book.href} className="underline">
+                    {book.title} →
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </CardContent>
     </Card>
@@ -314,6 +338,7 @@ export default function PersonalStylesPage() {
   const { toast } = useToast();
   const [list, setList] = useState<PersonalStyleListView | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -321,7 +346,9 @@ export default function PersonalStylesPage() {
     setLoading(true);
     try {
       setList(await api.personalStyles.list());
+      setLoadError(null);
     } catch (error) {
+      setLoadError(errorMessage(error));
       toast({ title: "We couldn't load your picture styles", description: errorMessage(error), variant: 'destructive' });
     } finally {
       setLoading(false);
@@ -375,8 +402,20 @@ export default function PersonalStylesPage() {
         </p>
       </div>
 
-      {loading || !list ? (
+      {loading ? (
         <LoaderCircle className="h-6 w-6 animate-spin" />
+      ) : !list ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>We couldn&apos;t load your picture styles</CardTitle>
+            <CardDescription>{loadError}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" onClick={() => void load()}>
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
       ) : (
         <>
           <Card>
