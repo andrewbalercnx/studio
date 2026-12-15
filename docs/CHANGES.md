@@ -55,6 +55,7 @@ writes and spending. One tool ships (`whoami`); story type and test tools are th
 **Modified**: `src/server/errors.ts`, `src/app/admin/page.tsx`, `next.config.ts`, `firestore.rules`,
 `tests/firestore-rules/check-rules.mjs`, `src/components/admin/regression/{shared.tsx,scenario-api-tests.ts}`,
 `package.json`, `package-lock.json`, docs
+
 #### `#111` - Stories reach the length for the child's age
 
 **Type**: Fix (creation engines)
