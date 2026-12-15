@@ -18,7 +18,7 @@
 
 ### 2026-12-15
 
-#### `#130` - AI credits and a per-family safety cap, behind `purchasing`
+#### `#132` - AI credits and a per-family safety cap, behind `purchasing`
 
 **Type**: Feature (purchasing 1c-3, dark behind the `purchasing` flag)
 
