@@ -117,6 +117,12 @@ export function storyLength(age: number | null): { paragraphs: string; words: st
   return { paragraphs: '10-12', words: '1000-1400', beatSentences: '6-8' };
 }
 
+/** The story length for this age in words, as numbers (`storyLength().words`). */
+export function storyWordRange(age: number | null): { min: number; max: number } {
+  const [min, max] = storyLength(age).words.split('-').map(Number);
+  return { min, max };
+}
+
 /** The length instruction for a prompt that writes a whole story (overrides any paragraph count in the template). */
 export function storyLengthGuidance(age: number | null): string {
   const l = storyLength(age);
