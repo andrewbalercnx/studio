@@ -47,7 +47,7 @@ export function assertFreeChildSlot(slots: ChildSlots, childId: string | null): 
     throw new ConflictError(
       slots.limit === 0
         ? 'Your plan has no child slots.'
-        : `Your plan has ${slots.limit} active ${slots.limit === 1 ? 'child' : 'children'}. Pause one, or add a child to your plan.`,
+        : `Your plan allows ${slots.limit} active ${slots.limit === 1 ? 'child' : 'children'}. Pause one, or add a child to your plan.`,
       { code: 'CHILD_LIMIT', details: { limit: slots.limit, active: others } }
     );
   }

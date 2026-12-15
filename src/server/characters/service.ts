@@ -19,13 +19,14 @@ import type { JobRunner, JobSpec } from '../jobs';
 import { likenessWrite, listOwnedPeople, normalize, ownerOf, personaChildId, photoIdOf, readLikeness, type Person } from './entities';
 import { animateSpec, avatarSpec, likenessSpecs } from './likeness-jobs';
 import { assertFreeChildSlot, childSlotsIn } from '../entitlements/child-slots';
+import { withMeter } from '../entitlements/ai-meter';
 
 export type PeopleDeps = {
   db: Firestore;
   runner: Pick<JobRunner, 'enqueueInTransaction'>;
   blobs: BlobStore;
   now: () => Date;
-  /** The `purchasing` flag for a family: child slots are enforced only while it is on. Absent: off. */
+  /** The `purchasing` flag for a family: child slots and the AI meter apply only while it is on. Absent: off. */
   purchasingOn?: (ownerUid: string) => Promise<boolean>;
 };
 
@@ -214,7 +215,7 @@ export async function createPerson(
   if (kind === 'character' && (parsed as CharacterInput).childId) {
     await loadOwnedRaw(deps.db, user, 'child', (parsed as CharacterInput).childId!);
   }
-  await commitWithJobs(deps, async (tx) => {
+  const create = () => commitWithJobs(deps, async (tx) => {
     if ((await tx.get(ref)).exists) return { specs: [] };
     if (kind === 'child' && !(parsed as ChildInput).paused) await assertChildSlotIn(deps, tx, user.uid, null);
     const now = FieldValue.serverTimestamp();
@@ -233,6 +234,9 @@ export async function createPerson(
     });
     return { specs: [avatarSpec({ kind, id, ownerUid: user.uid }, 'description', (parsed as ChildInput).description ?? null)], apply };
   });
+  // A new character's avatar is drawn: AI credits (a repeat of the same key is not charged again).
+  if (kind === 'character' && !(await ref.get()).exists) await withMeter(deps, user.uid, 'character_create', create);
+  else await create();
   return getPerson(deps.db, user, kind, id);
 }
 
@@ -296,11 +300,16 @@ export async function addPhoto(deps: PeopleDeps, user: VerifiedUser, kind: Perso
   const { person } = await loadOwnedRaw(deps.db, user, kind, id);
   if (person.likeness.photos.length >= MAX_PHOTOS) throw new ConflictError(`At most ${MAX_PHOTOS} photos`, { code: 'TOO_MANY_PHOTOS' });
   const { contentType, data } = parseDataUrl(body.dataUrl);
+  // A photo redoes the appearance and portrait: AI credits.
+  return withMeter(deps, person.ownerUid, 'photo_change', () => storePhoto(deps, user, kind, id, person.ownerUid, contentType, data));
+}
+
+async function storePhoto(deps: PeopleDeps, user: VerifiedUser, kind: PersonKind, id: string, ownerUid: string, contentType: string, data: Buffer): Promise<PersonView> {
   const stored = await deps.blobs.save(
-    `users/${person.ownerUid}/${COLLECTION_FOR[kind]}/${id}/photos/${deps.now().getTime()}_${randomUUID().slice(0, 8)}.${EXTENSIONS[contentType] ?? 'img'}`,
+    `users/${ownerUid}/${COLLECTION_FOR[kind]}/${id}/photos/${deps.now().getTime()}_${randomUUID().slice(0, 8)}.${EXTENSIONS[contentType] ?? 'img'}`,
     data,
     contentType,
-    { ownerUid: person.ownerUid, uploadedBy: user.uid }
+    { ownerUid, uploadedBy: user.uid }
   );
   const ref = deps.db.collection(COLLECTION_FOR[kind]).doc(id);
   await commitWithJobs(deps, async (tx) => {
@@ -316,10 +325,12 @@ export async function addPhoto(deps: PeopleDeps, user: VerifiedUser, kind: Perso
 
 /** Remove a photo: delete the file and redo the appearance and portrait from the rest (cleared when none are left). */
 export async function removePhoto(deps: PeopleDeps, user: VerifiedUser, kind: PersonKind, id: string, photoId: string): Promise<PersonView> {
-  await loadOwnedRaw(deps.db, user, kind, id);
+  const { person: owned } = await loadOwnedRaw(deps.db, user, kind, id);
+  if (!owned.likeness.photos.some((url) => photoIdOf(url) === photoId)) throw new NotFoundError('Photo not found', { code: 'PHOTO_NOT_FOUND' });
   const ref = deps.db.collection(COLLECTION_FOR[kind]).doc(id);
   let removed: string | null = null;
-  await commitWithJobs(deps, async (tx) => {
+  // The appearance and portrait are redone from the rest: AI credits.
+  await withMeter(deps, owned.ownerUid, 'photo_change', () => commitWithJobs(deps, async (tx) => {
     const current = normalize(kind, id, (await tx.get(ref)).data() ?? {});
     removed = current.likeness.photos.find((url) => photoIdOf(url) === photoId) ?? null;
     if (!removed) throw new NotFoundError('Photo not found', { code: 'PHOTO_NOT_FOUND' });
@@ -330,7 +341,7 @@ export async function removePhoto(deps: PeopleDeps, user: VerifiedUser, kind: Pe
       specs: [...likenessSpecs(owner, photos), ...(usedAsAvatar && photos.length === 0 ? [avatarSpec(owner, 'description', current.description)] : [])],
       apply: () => tx.update(ref, likenessWrite({ photos, ...(usedAsAvatar ? { avatar: null, avatarSource: null } : {}) }) as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>),
     };
-  });
+  }));
   const path = removed ? storagePathOfUrl(removed) : null;
   if (path && deps.blobs.delete) await deps.blobs.delete(path).catch((error) => console.warn('[people] Could not delete photo file', path, (error as Error)?.message));
   return getPerson(deps.db, user, kind, id);
@@ -339,7 +350,9 @@ export async function removePhoto(deps: PeopleDeps, user: VerifiedUser, kind: Pe
 /** Run the appearance and portrait again from the current photos. */
 export async function refreshLikeness(deps: PeopleDeps, user: VerifiedUser, kind: PersonKind, id: string): Promise<PersonView> {
   const { person } = await loadOwnedRaw(deps.db, user, kind, id);
-  await commitWithJobs(deps, async () => ({ specs: likenessSpecs(person, person.likeness.photos, `refresh-${deps.now().getTime()}`) }));
+  await withMeter(deps, person.ownerUid, 'likeness_refresh', () =>
+    commitWithJobs(deps, async () => ({ specs: likenessSpecs(person, person.likeness.photos, `refresh-${deps.now().getTime()}`) }))
+  );
   return getPerson(deps.db, user, kind, id);
 }
 
@@ -347,7 +360,9 @@ export async function refreshLikeness(deps: PeopleDeps, user: VerifiedUser, kind
 export async function animateAvatar(deps: PeopleDeps, user: VerifiedUser, id: string): Promise<PersonView> {
   const { person } = await loadOwnedRaw(deps.db, user, 'child', id);
   if (!person.likeness.avatar) throw new ConflictError('There is no avatar to dance yet', { code: 'NO_AVATAR' });
-  await commitWithJobs(deps, async () => ({ specs: [animateSpec(person, person.likeness.avatar!, `again-${deps.now().getTime()}`)] }));
+  await withMeter(deps, person.ownerUid, 'dance', () =>
+    commitWithJobs(deps, async () => ({ specs: [animateSpec(person, person.likeness.avatar!, `again-${deps.now().getTime()}`)] }))
+  );
   return getPerson(deps.db, user, 'child', id);
 }
 
@@ -433,15 +448,15 @@ export async function setAvatar(deps: PeopleDeps, user: VerifiedUser, kind: Pers
     await ref.update(likenessWrite({ avatar: url, avatarSource: 'photo' }) as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>);
   } else {
     if (body.source === 'portrait' && !person.likeness.portrait) throw new ConflictError('There is no portrait yet: add a photo first', { code: 'NO_PORTRAIT' });
-    // Choosing to draw again clears a chosen photo, so the drawn avatar may replace it.
-    await commitWithJobs(deps, async (tx) => {
+    // Choosing to draw again clears a chosen photo, so the drawn avatar may replace it. AI credits.
+    await withMeter(deps, person.ownerUid, 'avatar_redraw', () => commitWithJobs(deps, async (tx) => {
       return {
         specs: [avatarSpec(person, body.source as 'portrait' | 'description', body.source === 'portrait' ? person.likeness.portrait : person.description, `new-${deps.now().getTime()}`)],
         apply: () => {
           if (person.likeness.avatarSource === 'photo') tx.update(ref, { 'likeness.avatarSource': null, updatedAt: FieldValue.serverTimestamp() });
         },
       };
-    });
+    }));
   }
   return getPerson(deps.db, user, kind, id);
 }

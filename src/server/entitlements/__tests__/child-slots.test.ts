@@ -6,6 +6,7 @@ vi.mock('@/lib/persona.server', () => ({
 }));
 
 import { createPerson, restorePerson, updatePerson, deletePerson, type PeopleDeps } from '../../characters/service';
+import { DEFAULT_AI_CREDITS } from '@/lib/ai-credits';
 import { createStory } from '../../creation/service';
 import { createBench, key, seed, user, type Bench } from '../../creation/__tests__/helpers';
 import { librarySummary } from '../../library/summary';
@@ -54,7 +55,7 @@ describe('child slots (family)', () => {
 
   it('with purchasing on, a paused child cannot start a story and an over-full family must pause first', async () => {
     await withSlots(1);
-    const services = { ...bench.services, purchasingOn: async () => true };
+    const services = { ...bench.services, purchasingOn: async () => true, prices: async () => DEFAULT_AI_CREDITS };
     await expect(createStory(services, p1, { childId: 'c1', modeId: 'wizard', idempotencyKey: key() })).rejects.toMatchObject({ code: 'CHILD_LIMIT' });
     await bench.db.collection('children').doc('c2').update({ paused: true });
     await expect(createStory(services, p1, { childId: 'c2', modeId: 'wizard', idempotencyKey: key() })).rejects.toMatchObject({ code: 'CHILD_PAUSED' });

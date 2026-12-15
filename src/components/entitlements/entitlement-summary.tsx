@@ -52,7 +52,7 @@ export function useEntitlementSummary(childId?: string, refreshKey?: unknown): S
           return;
         }
         setState({
-          summary: { story: data.story, storybook: data.storybook },
+          summary: { story: data.story, storybook: data.storybook, aiCredits: data.aiCredits ?? null },
           loading: false,
           error: false,
         });
@@ -115,6 +115,12 @@ export function EntitlementSummaryCard({ className }: { className?: string }) {
             </Link>
           ))}
         </div>
+        {summary.aiCredits && (
+          <p className="mt-4 text-sm text-muted-foreground" data-testid="ai-credits-left">
+            {plural(summary.aiCredits.remaining, 'AI credit', 'AI credits')} left on your plan, for new avatars, dances,
+            likeness refreshes and read-aloud.
+          </p>
+        )}
         {(summary.story.remaining === 0 || summary.storybook.remaining === 0) && (
           <p className="mt-4 text-sm text-muted-foreground">
             You&apos;ve used your free {summary.story.remaining === 0 ? 'stories' : 'storybooks'}.

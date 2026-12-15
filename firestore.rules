@@ -344,6 +344,8 @@ service cloud.firestore {
     // with their steps subcollection. Server only.
     match /storyTests/{id} { allow read, write: if false; }
     match /storyTests/{id}/steps/{stepId} { allow read, write: if false; }
+    // The AI meter (src/server/entitlements/ai-meter.ts): safety cap counts per family. Server only.
+    match /aiUsage/{uid} { allow read, write: if false; }
 
     // ========== DENY ALL OTHER COLLECTIONS ==========
     match /{document=**} {

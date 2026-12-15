@@ -554,6 +554,12 @@ live** (`/api/health` shows the new version; the fields do not exist before):
    slots** (`lifetime`) to the Free product, and 2 to the first paid plan when it exists. With the
    flag on and no `child_slots` grant, a family can add no child and start no story. A family that
    already has more children than its slots is asked to pause the extra ones on its Children page.
+4. **Before turning on `purchasing` for anyone else** (the 1c-3 release): add a grant of **AI credits**
+   (`lifetime`) to the Free product, for example 30. With the flag on and no credits, a family cannot
+   add or change photos, refresh a likeness, draw a new avatar, make the dance, add a character, test a
+   pronunciation, preview or clone a voice. Credit prices and the safety cap (default 60 AI actions an
+   hour, 300 a day per family) are on Admin → AI costs. The flag also turns on the safety cap, which
+   counts story turns.
 
 ## 15. MCP server for writers and admins
 
