@@ -180,6 +180,22 @@ describe('model calls (no TEST_MODE)', () => {
     expect(chosen.system).not.toContain("THE CHILD'S OWN IDEA");
   });
 
+  it('adventure: "just finish it now" asks for endings that close the story from where it is', async () => {
+    const beat = {
+      storyContinuation: '$$c1$$ set off.',
+      scene: { presentActors: ['$$c1$$'], location: 'a hill' },
+      options: [{ id: 'A', text: 'Go up' }, { id: 'B', text: 'Go down' }, { id: 'C', text: 'Rest' }],
+    };
+    bench.ai.respond('adventure.beat', beat);
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'adventure', storyTypeId: 'quest', idempotencyKey: key() });
+    bench.ai.respond('adventure.endings', { endings: [{ id: 'A', text: 'Home again.' }, { id: 'B', text: 'A picnic.' }, { id: 'C', text: 'Stars.' }] });
+    const reply = await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'text', text: 'this is boring, just finish it now' }, idempotencyKey: key() });
+    expect(reply.turn.promptDisplay).toBe('How should the story end?');
+    expect(bench.ai.mock.calls.filter(([c]) => (c as { flowName: string }).flowName === 'adventure.beat')).toHaveLength(1);
+    const endings = lastCall('adventure.endings') as { system: string };
+    expect(endings.system).toContain('The child asked to finish the story now');
+  });
+
   it('adventure: named items and exact counts reach the storyteller and the keeper; a beat over a limit is written again once', async () => {
     await bench.db.collection('storyTypes').doc('quest').update({
       'promptConfig.ledger': {
@@ -412,6 +428,24 @@ describe('reading level (no TEST_MODE)', () => {
     const call = bench.ai.mock.calls.find(([o]) => (o as { flowName: string }).flowName === 'creation.simplify')![0] as { prompt: string };
     expect(call.prompt).toContain('The main child is 6 years old.');
     expect(call.prompt).toContain('Keep every event, character, name and the ending');
+    expect(call.prompt).toContain('**WHO IS WHO:**\n- [[cast:c1]] = ');
+  });
+
+  // Grade 3.2 for a six-year-old (band -1 to 2.5): over by 0.7, under the old one-grade margin.
+  const MILD = '[[cast:c1]] looked at the stars in the dark sky above the quiet garden. They were shining over the sleeping houses. Then [[cast:c1]] went home to bed.';
+  const LEVEL = '[[cast:c1]] looked at the stars in the dark sky above the garden. They were shining over the houses. Then [[cast:c1]] went home to bed.';
+
+  it('a story half a grade or more over the band is simplified, told the grade it measured and the band to reach', async () => {
+    bench.ai.respond('creation.simplify', { storyText: LEVEL });
+    expect(await finishGuided(MILD)).toBe(LEVEL);
+    const call = bench.ai.mock.calls.find(([o]) => (o as { flowName: string }).flowName === 'creation.simplify')![0] as { prompt: string };
+    expect(call.prompt).toContain('MEASURED: the story reads at Flesch–Kincaid grade 3.2');
+    expect(call.prompt).toContain('This reader needs grade -1 to 2.5');
+  });
+
+  it('a rewrite that lands further below the band than the story was above it leaves the original', async () => {
+    bench.ai.respond('creation.simplify', { storyText: 'Cats sat. Dogs ran. Sun set. Birds sang. Bugs hid. [[cast:c1]] slept.' });
+    expect(await finishGuided(MILD)).toBe(MILD);
   });
 
   it('a rewrite that drops a cast token leaves the original', async () => {

@@ -19,7 +19,7 @@
  * otherwise, or if a call fails, the story stands.
  */
 import { z } from 'zod';
-import { displayText, normalizeText, storyRules, type StoryContext } from '../context';
+import { castReference, displayText, normalizeText, storyRules, type StoryContext } from '../context';
 import type { ChildInput, Done, EngineDeps } from '../engine';
 import { castToken, extractCastIds } from '../tokens';
 import { ageWords, generate, turnWords } from './shared';
@@ -101,6 +101,9 @@ ${storyRules(ctx).split('\n').slice(1).join('\n')}
 ${fixes.join('\n')}
 - Keep every character token such as ${castToken('abc123')} exactly as written. Do not replace tokens with names.
 - Keep the paragraph breaks.
+
+**WHO IS WHO:**
+${castReference(ctx, story)}
 
 **STORY:**
 ${story}

@@ -29,7 +29,7 @@ import type { MessageData } from 'genkit';
 import type { ArcStep, StoryTypePromptConfig } from '@/lib/story-type-schema';
 import { compilePromptConfig } from '../../config/definitions';
 import { ConflictError } from '../../errors';
-import { displayText, formatStoryContext, normalizeText, storyRules, type StoryContext } from '../context';
+import { castReference, displayText, formatStoryContext, normalizeText, storyRules, type StoryContext } from '../context';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import type { StoryTypeConfig } from '../story-types';
 import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, kindsOverLimit, overLimitRetryRule, ledgerBeatSection, ledgerCompileSection, ledgerEndingSection, ledgerOf, ledgerRecordPrompt, ledgerUpdateSchema, endingsWithNewcomers, newcomerCheckPrompt, newcomerCheckSchema, newcomerRetryRule, type LedgerUpdate, type StoryLedger } from '../ledger';
@@ -207,6 +207,31 @@ function worldStateSection(world: WorldState): string {
  */
 export const OWN_IDEA_SECTION = `=== THE CHILD'S OWN IDEA ===
 The child typed their own idea for what happens next (the last message) instead of choosing an option. Start this beat by making their idea happen, plainly enough that they can see it, then let the step guidance shape the rest. Keep any new character or thing they added in the story from now on. If the idea breaks the story rules, keep its fun and make it fit them.`;
+
+/**
+ * The child asking to stop ("this is boring, just finish it now", "the end",
+ * "I'm done"). Matched on a whole clause, so a story event ("the dragon
+ * stops", "finish the race") is not a request. The 15 December catalogue
+ * review: typed at step 4 of 7, "just finish it now" got three more beats.
+ */
+const FINISH_CLAUSES = [
+  /^(?:(?:please|just|now|ok|okay|can you|can we|could you|lets|let's)\s+)*(?:finish|end|stop|wrap(?: it)? up)(?:\s+(?:it|this|here|the story|this story|the adventure))?(?:\s+(?:now|already|please|quickly|right now))*$/,
+  /^(?:the end|i'?m done|i am done|i'?m finished|i am finished|no more|that'?s enough|enough|all done)$/,
+  /^(?:make|let)\s+(?:it|the story)\s+(?:end|finish|be over)(?:\s+(?:now|already|please))*$/,
+];
+
+export function asksToFinish(text: string): boolean {
+  return text
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .split(/[,.!?;:\n]+|\band\b|\bso\b/)
+    .map((clause) => clause.replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim())
+    .some((clause) => FINISH_CLAUSES.some((pattern) => pattern.test(clause)));
+}
+
+/** Added to the endings prompt when the child asked to finish before the arc ran out. */
+export const FINISH_NOW_RULE =
+  'The child asked to finish the story now (their last message). End it from where it is: each ending closes what is still open quickly and plainly, with no new adventure first.';
 
 const SCENE_SECTION = `=== SCENE ANNOTATION ===
 scene.presentActors must include ALL characters in this scene — explicit, grammatically collapsed ("they both"), and implied ("everyone"). A missing id means a missing character in the illustration. Always include the main child's id.`;
@@ -428,13 +453,14 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     return messages;
   }
 
-  async function endings(ctx: StoryContext, type: StoryTypeConfig, childWords: string, addCast: NewCastMember[]): Promise<Turn> {
+  async function endings(ctx: StoryContext, type: StoryTypeConfig, childWords: string, addCast: NewCastMember[], finishNow = false): Promise<Turn> {
     const messages = endingMessages(ctx, childWords);
     const ledger = ledgerOf(ctx.modeState);
     const write = async (extraRule: string | null) => {
+      const rules = [finishNow ? FINISH_NOW_RULE : null, extraRule].filter((r): r is string => !!r);
       const output = await generate(deps, ctx, {
         flowName: 'adventure.endings',
-        system: `${buildEndingPrompt(ctx, type)}\n\n${toCastTokenPrompt(ledgerEndingSection(ledger))}${extraRule ? `\n${toCastTokenPrompt(extraRule)}` : ''}`,
+        system: `${buildEndingPrompt(ctx, type)}\n\n${toCastTokenPrompt(ledgerEndingSection(ledger))}${rules.map((r) => `\n${toCastTokenPrompt(r)}`).join('')}`,
         messages,
         schema: endingSchema,
         temperature: type.promptConfig.model.temperature ?? 0.4,
@@ -512,7 +538,7 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     const draft = [...beatTurns(ctx).map((t) => t.prompt ?? ''), endingText].filter((p) => p.trim()).join('\n\n');
     const config = await deps.config.get(compilePromptConfig);
     const instructions = config.enabled && config.compilePrompt.trim() ? config.compilePrompt : DEFAULT_COMPILE_INSTRUCTIONS;
-    const reference = ctx.cast.map((p) => `${castToken(p.castId)} = ${p.displayName}`).join('\n');
+    const reference = castReference(ctx, [...ctx.cast.map((p) => castToken(p.castId)), draft].join(' '));
     const prompt = withPrefix(
       ctx,
       `${instructions}
@@ -532,7 +558,7 @@ ${toCastTokenPrompt(ledgerCompileSection(ledgerOf(ctx.modeState)))}
 - **Story Type:** ${type.name} (${type.shortDescription})
 - **Main Character:** ${ctx.hero.displayName} (${castToken(ctx.hero.castId)})
 
-**CHARACTER REFERENCE (tokens and who they are):**
+**CHARACTER REFERENCE (tokens and who they are; keep each one's relationship, age and pronouns):**
 ${reference}
 
 **DRAFT STORY TEXT TO POLISH:**
@@ -615,6 +641,8 @@ Your entire response must be a single raw JSON object. No markdown. No code fenc
           ctx.modeState.selectedEndingId = 'own';
           return compile(ctx, type, await ownEnding(ctx, type, words));
         }
+        // "Just finish it now": straight to the endings, whatever is left of the arc.
+        if (asksToFinish(words)) return endings(ctx, type, words, [], true);
         const next = ((ctx.modeState.arcStepIndex as number | undefined) ?? 0) + 1;
         if (next > arcOf(type).total - 1) return endings(ctx, type, words, []);
         return beat(ctx, type, next, words, [], ctx.nextTurnIndex + 1);
