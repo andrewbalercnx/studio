@@ -18,7 +18,7 @@
 
 ### 2026-12-15
 
-#### `#PRNUM` - The child's ideas stay in the story; stand-ins are not copies; the judge counts both
+#### `#133` - The child's ideas stay in the story; stand-ins are not copies; the judge counts both
 
 **Type**: Fix (creation engines, eval judge)
 
