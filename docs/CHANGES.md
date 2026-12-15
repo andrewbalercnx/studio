@@ -18,6 +18,40 @@
 
 ### 2026-12-15
 
+#### `#148` - Story engine fixes from the catalogue review: untested live types, finish now, who is who, reading level
+
+**Type**: Fix
+
+**Summary**: Four engine-side findings (E1, E3, E5, E6) of the 15 December story catalogue review, in
+which each of the 16 live story types was played and judged once. E2 (the judge reads the story type)
+and E4 (made-up names) are in #147. No story type is changed.
+
+- **E1, untested live types.** All 16 live types were rewritten on 15 December (the one-off production
+  resave by the removed secret route) and stayed live with no test. A live type edited or restored
+  without a judged test of its new content now shows as `untested` in `list_story_types`, and the
+  confirm preview says so. Story tests keep a hash of what the tested document says
+  (`storyTests.storyTypeHash`), so a draft played and judged inline under the type's id before it is
+  saved counts as a test of the saved version, for the flag and for going live. Flagged rather than
+  refused, so an urgent fix is never blocked.
+- **E3, "just finish it now".** In adventure, typed words that ask to stop (`asksToFinish`, matched on
+  a whole clause) go straight to the endings, whatever is left of the arc, with a rule to close what is
+  open from where the story is. Before, the Science Adventure test got three more beats after it.
+- **E5, siblings.** The passes that rewrite a finished story (compile, revise, lengthen, simplify) saw
+  only cast tokens, so simplify turned Maya (14, she/her) into "He". They now get who is who: name,
+  relationship to the main child, age, pronouns (`castReference`). The story context says brothers
+  and sisters stay children of their age (`SIBLINGS_RULE`).
+- **E6, reading level.** The simplify pass runs at half a grade over the band (was one), tells the
+  model the grade it measured and the band to reach, and keeps a rewrite only if it lands closer to the
+  band. A story below its band is still left alone (the measure is ±1 grade; making text harder risks
+  hard words).
+
+**Files**: `src/server/creation/eval/story-tests.ts`, `src/server/mcp/story-type-tools.ts`,
+`src/server/creation/engines/{adventure,simplify,review}.ts`, `src/server/creation/context.ts`;
+tests `src/server/mcp/__tests__/story-tools.test.ts`,
+`src/server/creation/__tests__/{engines,model-calls,cast-reference}.test.ts` (new: cast-reference).
+Docs: SYSTEM_DESIGN (§13 adventure endings, simplify, who is who; §15 untested live types), SCHEMA
+(`storyTests.storyTypeHash`), API (MCP story type tools).
+
 #### `#146` - Stripe ids per mode and Publish to Stripe (purchasing 1c-4)
 
 **Type**: Feature
