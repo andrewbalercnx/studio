@@ -15,13 +15,13 @@
  * - AI calls are logged against the tester's uid. Tests expire after 30 days
  *   (TTL on `expireAt`).
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { childInputSchema, type ChildInput } from '../../data/schemas/story';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../errors';
-import { authoredPartOf } from '@/lib/story-type-schema';
-import { parseAuthoredStoryType, readStoryType, storyTypeVersion } from '../../catalog/story-type-authoring';
+import { readStoryType, storyTypeVersion } from '../../catalog/story-type-authoring';
+import { STORY_TESTS, countsAsTestOf, storedStoryTypeHash, storyTypeContentHash, type TestedAs } from '../../catalog/story-type-tested';
 import { judgeEval, transcript, verdictSchema, type Verdict } from './judge';
 import { personaSchema, type AdversaryScript } from './personas';
 import {
@@ -37,7 +37,7 @@ import {
 } from './session';
 import { readability, type Readability } from '../reading';
 
-export const STORY_TESTS = 'storyTests';
+export { STORY_TESTS };
 export const STORY_TEST_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Firestore's document limit is 1 MiB; a step whose prompts are larger keeps the first part. */
 const MAX_CALLS_JSON = 900_000;
@@ -109,34 +109,6 @@ export type StoryTestStep = {
   story: { titleHint: string | null; text: string; readability: Readability } | null;
 };
 
-function stable(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(stable);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable((value as Record<string, unknown>)[key])]));
-  }
-  return value;
-}
-
-/**
- * What a story type says, whatever its status or music track: a draft tested
- * inline and the saved type with the same words have the same hash, so a draft
- * tested before it replaces a live type counts as a test of the new version.
- * Null when the document does not parse.
- */
-export function storyTypeContentHash(id: string, raw: Record<string, unknown>): string | null {
-  try {
-    const { status: _s, backgroundMusic: _m, ...content } = parseAuthoredStoryType(id, raw);
-    return createHash('sha256').update(JSON.stringify(stable(content))).digest('hex').slice(0, 32);
-  } catch {
-    return null;
-  }
-}
-
-/** The content hash of a saved story type. */
-export function storedStoryTypeHash(stored: Parameters<typeof authoredPartOf>[0] & { id: string }): string | null {
-  return storyTypeContentHash(stored.id, authoredPartOf(stored) as unknown as Record<string, unknown>);
-}
-
 function newTestId(): string {
   return `test_${randomBytes(8).toString('hex')}`;
 }
@@ -190,7 +162,7 @@ export async function startStoryTest(
     hash = storedStoryTypeHash(stored);
   } else {
     storyTypeId = typeof input.storyType?.id === 'string' ? input.storyType.id : 'draft';
-    hash = storyTypeContentHash(storyTypeId, input.storyType ?? {});
+    hash = storyTypeContentHash(input.storyType ?? {});
   }
   const result = await startEval(testerDeps(deps, uid), {
     modeId: 'adventure',
@@ -339,22 +311,13 @@ export async function listStoryTests(db: Firestore, storyTypeId: string): Promis
     .slice(0, 50);
 }
 
-/**
- * Judged tests of a saved story type as it stands: tests of its current
- * version, and tests of a draft with the same content (played inline under the
- * same id before it was saved).
- */
-export async function judgedTestsAt(db: Firestore, storyTypeId: string, version: string | null, hash: string | null = null): Promise<StoryTestSummary[]> {
-  if (!version && !hash) return [];
-  const tests = await listStoryTests(db, storyTypeId);
-  return tests.filter(
-    (test) => test.judged && ((!test.draft && version !== null && test.storyTypeVersion === version) || (hash !== null && test.storyTypeHash === hash))
-  );
-}
-
-/** Judged tests of a document about to be saved under this id (drafts played inline with the same content). */
-export async function judgedTestsOfContent(db: Firestore, storyTypeId: string, hash: string | null): Promise<StoryTestSummary[]> {
-  return hash ? judgedTestsAt(db, storyTypeId, null, hash) : [];
+/** Judged tests of a story type as it stands (`countsAsTestOf`): tests of this content, or of this version from before the content hash. */
+export async function judgedTestsOf(db: Firestore, storyTypeId: string, at: TestedAs): Promise<StoryTestSummary[]> {
+  const snap = await db.collection(STORY_TESTS).where('storyTypeId', '==', storyTypeId).get();
+  return snap.docs
+    .filter((doc) => countsAsTestOf(doc.data() as StoryTestDoc, at))
+    .map((doc) => summaryOf(doc.id, doc.data() as StoryTestDoc))
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 }
 
 export async function getStoryTest(

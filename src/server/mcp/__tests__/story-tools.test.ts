@@ -140,7 +140,7 @@ describe('story type tools', () => {
     expect(refused.error.code).toBe('NOT_TESTED');
   });
 
-  it('tests, judges, then goes live with a confirm; changes to a live type need a confirm', async () => {
+  it('tests, judges, then goes live with a confirm; changes to a live type need a test of the new content and a confirm', async () => {
     await call('create_story_type', { id: 'under-sea', storyType: draft });
     const testId = await playAndJudge('under-sea');
 
@@ -150,52 +150,30 @@ describe('story type tools', () => {
 
     const live = await confirmed('set_story_type_status', { id: 'under-sea', status: 'live' });
     expect(live).toMatchObject({ isError: false, summary: { status: 'live' } });
+    expect((await call('list_story_types', {})).storyTypes[0]).toMatchObject({ id: 'under-sea', judgedTests: 1 });
 
-    const read = await call('get_story_type', { id: 'under-sea' });
-    const args = { id: 'under-sea', storyType: { ...read.storyType, shortDescription: 'A new blurb' }, ifVersion: read.version };
-    const preview = await call('update_story_type', args);
+    // New words with no test of them: refused at the preview, before any confirm.
+    let read = await call('get_story_type', { id: 'under-sea' });
+    const next = { ...read.storyType, shortDescription: 'A new blurb' };
+    const untested = await call('update_story_type', { id: 'under-sea', storyType: next, ifVersion: read.version });
+    expect(untested).toMatchObject({ isError: true, error: { code: 'NOT_TESTED' } });
+    expect((await call('get_story_type', { id: 'under-sea' })).storyType.shortDescription).toBe(draft.shortDescription);
+
+    // Played as a draft under the same id first (status and music are not content), then saved.
+    await playAndJudge({ ...next, id: 'under-sea', status: 'draft', backgroundMusic: { prompt: 'Waves' } });
+    const preview = await call('update_story_type', { id: 'under-sea', storyType: next, ifVersion: read.version });
     expect(preview).toMatchObject({ needsConfirmation: true, preview: { changes: ['shortDescription'] } });
-    const done = await call('update_story_type', { ...args, confirmToken: preview.confirmToken });
+    expect(preview.preview.judgedTestsOfThisContent).toHaveLength(1);
+    const done = await call('update_story_type', { id: 'under-sea', storyType: next, ifVersion: read.version, confirmToken: preview.confirmToken });
     expect(done).toMatchObject({ isError: false, summary: { status: 'live' } });
+    read = await call('get_story_type', { id: 'under-sea' });
+    expect(read.judgedTestsAtThisVersion).toHaveLength(1);
 
-    // The new version has no judged test yet; restoring the earlier one also needs a confirm.
+    // The earlier version was tested when it was saved, so it can be restored.
     const history = await call('story_type_history', { id: 'under-sea' });
-    const now = await call('get_story_type', { id: 'under-sea' });
-    expect(now.judgedTestsAtThisVersion).toEqual([]);
-    const restored = await confirmed('restore_story_type_version', {
-      id: 'under-sea',
-      versionId: history.versions[0].versionId,
-      ifVersion: now.version,
-    });
+    const restored = await confirmed('restore_story_type_version', { id: 'under-sea', versionId: history.versions[0].versionId, ifVersion: read.version });
     expect(restored).toMatchObject({ isError: false, summary: { status: 'live' } });
     expect((await call('get_story_type', { id: 'under-sea' })).storyType.shortDescription).toBe(draft.shortDescription);
-  });
-
-  it('flags a live type changed without a judged test, and counts a draft tested inline with the same content', async () => {
-    await call('create_story_type', { id: 'under-sea', storyType: draft });
-    await playAndJudge('under-sea');
-    await confirmed('set_story_type_status', { id: 'under-sea', status: 'live' });
-    expect((await call('list_story_types', {})).storyTypes[0]).toMatchObject({ id: 'under-sea', judgedTests: 1, untested: false });
-
-    // Changed with no test of the new words: still live, flagged untested.
-    let read = await call('get_story_type', { id: 'under-sea' });
-    const changed = { id: 'under-sea', storyType: { ...read.storyType, shortDescription: 'Untested blurb' }, ifVersion: read.version };
-    const preview = await call('update_story_type', changed);
-    expect(preview.preview).toMatchObject({ judgedTestsOfThisContent: [] });
-    expect(preview.preview.note).toContain('untested');
-    const saved = await call('update_story_type', { ...changed, confirmToken: preview.confirmToken });
-    expect(saved).toMatchObject({ isError: false, judgedTests: 0, untested: true, summary: { status: 'live' } });
-    expect((await call('list_story_types', {})).storyTypes[0]).toMatchObject({ judgedTests: 0, untested: true });
-
-    // Played as a draft first (status and music do not count as content), then saved: tested.
-    read = await call('get_story_type', { id: 'under-sea' });
-    const next = { ...read.storyType, shortDescription: 'Tested blurb' };
-    await playAndJudge({ ...next, id: 'under-sea', status: 'draft', backgroundMusic: { prompt: 'Waves' } });
-    const tested = await call('update_story_type', { id: 'under-sea', storyType: next, ifVersion: read.version });
-    expect(tested.preview.judgedTestsOfThisContent).toHaveLength(1);
-    const done = await call('update_story_type', { id: 'under-sea', storyType: next, ifVersion: read.version, confirmToken: tested.confirmToken });
-    expect(done).toMatchObject({ isError: false, judgedTests: 1, untested: false });
-    expect((await call('get_story_type', { id: 'under-sea' })).judgedTestsAtThisVersion).toHaveLength(1);
   });
 
   it('tests a draft passed inline without saving it', async () => {

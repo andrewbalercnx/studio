@@ -5,6 +5,7 @@ import { FakeFirestore } from '../../testing/fake-firestore';
 import { listStoryTypesForAge, loadStoryType } from '../../creation/story-types';
 import { listStoryTypeSummaries, patchStoryType, putStoryType, readStoryType, recordStoryTypeMusic, type StoryTypeCaller } from '../story-type-authoring';
 import type { VerifiedUser } from '../../http/auth';
+import { STORY_TESTS, storyTypeContentHash } from '../story-type-tested';
 
 const DIR = join(process.cwd(), 'docs/testing/creation-eval/2026-12-10-sprint5/story-types');
 const files = readdirSync(DIR).filter((f) => f.endsWith('.json'));
@@ -23,10 +24,16 @@ function db() {
   return new FakeFirestore(() => Date.UTC(2026, 11, 10)).asFirestore();
 }
 
+/** A judged test of exactly this content, as a draft played inline under its id. */
+async function judgedTestOf(d: ReturnType<typeof db>, doc: Record<string, unknown> & { id: string }) {
+  await d.collection(STORY_TESTS).add({ storyTypeId: doc.id, storyTypeHash: storyTypeContentHash(doc), storyTypeVersion: null, draft: true, judged: true });
+}
+
 describe('story type authoring (one write path for storyTypes)', () => {
   it.each(files)('%s passes the check and is read back by the adventure engine', async (file) => {
     const d = db();
     const doc = load(file);
+    await judgedTestOf(d, doc);
     const result = await putStoryType(d, mcpWriter, doc.id, { storyType: doc, replace: false });
     expect(result.created).toBe(true);
     const engine = await loadStoryType(d, doc.id);
@@ -44,6 +51,7 @@ describe('story type authoring (one write path for storyTypes)', () => {
     const doc = load('draft-pirate-map.json');
     await putStoryType(d, mcpWriter, doc.id, { storyType: { ...doc, status: 'draft' }, replace: false });
     await expect(putStoryType(d, mcpWriter, doc.id, { storyType: doc, replace: false })).rejects.toMatchObject({ status: 409, code: 'STORY_TYPE_EXISTS' });
+    await judgedTestOf(d, { ...doc, name: 'The Pirate Map II' });
     const replaced = await putStoryType(d, admin, doc.id, { storyType: { ...doc, name: 'The Pirate Map II' }, replace: true });
     expect(replaced.created).toBe(false);
     expect((await readStoryType(d, doc.id)).name).toBe('The Pirate Map II');
@@ -73,6 +81,7 @@ describe('story type authoring (one write path for storyTypes)', () => {
     const d = db();
     const doc = load('draft-deep-ocean.json');
     await putStoryType(d, writer, doc.id, { storyType: { ...doc, status: 'draft' }, replace: false });
+    await judgedTestOf(d, { ...doc, status: 'live', ageFrom: 9 });
     const live = await patchStoryType(d, writer, doc.id, { status: 'live', ageFrom: 9 });
     expect(live.summary).toMatchObject({ status: 'live', ageFrom: 9, ageTo: 12, lastWrittenBy: 'writer:w1', hasMusic: false });
     await expect(patchStoryType(d, writer, doc.id, { ageFrom: 13 })).rejects.toMatchObject({ status: 400 });
@@ -88,6 +97,7 @@ describe('story type authoring (one write path for storyTypes)', () => {
     const doc = load('draft-moon-picnic.json');
     await expect(putStoryType(d, parent, doc.id, { storyType: doc, replace: false })).rejects.toMatchObject({ status: 403 });
     await expect(patchStoryType(d, parent, doc.id, { status: 'draft' })).rejects.toMatchObject({ status: 403 });
+    await judgedTestOf(d, doc);
     await putStoryType(d, writer, doc.id, { storyType: doc, replace: false });
     expect((await readStoryType(d, doc.id)).lastWrittenBy).toBe('writer:w1');
   });
@@ -95,6 +105,7 @@ describe('story type authoring (one write path for storyTypes)', () => {
   it('keeps the music track across a replace, and refuses a replace when the document changed since it was read', async () => {
     const d = db();
     const doc = load('draft-rockpool-friends.json');
+    await judgedTestOf(d, doc); // the music prompt is not part of what is tested
     const first = await putStoryType(d, writer, doc.id, { storyType: { ...doc, backgroundMusic: { prompt: 'gentle waves' } }, replace: false });
     await recordStoryTypeMusic(d, doc.id, { status: 'ready', audioUrl: 'https://storage.test/a.mp3', storagePath: 'story-types/a.mp3', durationMs: 45000 });
     const current = (await listStoryTypeSummaries(d))[0];
@@ -109,6 +120,25 @@ describe('story type authoring (one write path for storyTypes)', () => {
     await expect(
       putStoryType(d, writer, doc.id, { storyType: doc, replace: true, ifUpdatedAt: '2020-01-01T00:00:00.000Z' })
     ).rejects.toMatchObject({ status: 409, code: 'STORY_TYPE_CHANGED' });
+  });
+
+  it('refuses any write that leaves a type live without a judged test of what it then says', async () => {
+    const d = db();
+    const doc = { ...load('draft-pirate-map.json'), status: 'live' };
+    const refused = { status: 409, code: 'NOT_TESTED' };
+    await expect(putStoryType(d, admin, doc.id, { storyType: doc, replace: false })).rejects.toMatchObject(refused);
+    await putStoryType(d, admin, doc.id, { storyType: { ...doc, status: 'draft' }, replace: false }); // a draft needs no test
+    await expect(patchStoryType(d, admin, doc.id, { status: 'live' })).rejects.toMatchObject(refused);
+    await judgedTestOf(d, doc);
+    await patchStoryType(d, admin, doc.id, { status: 'live' });
+    // Changing the live type's words or ages needs a test of the new content; a test of the old one is not enough.
+    await expect(putStoryType(d, admin, doc.id, { storyType: { ...doc, name: 'Changed' }, replace: true })).rejects.toMatchObject(refused);
+    await expect(patchStoryType(d, admin, doc.id, { ageTo: 12 })).rejects.toMatchObject(refused);
+    await d.collection(STORY_TESTS).add({ storyTypeId: doc.id, storyTypeHash: storyTypeContentHash({ ...doc, name: 'Changed' }), storyTypeVersion: null, draft: true, judged: false });
+    await expect(putStoryType(d, admin, doc.id, { storyType: { ...doc, name: 'Changed' }, replace: true })).rejects.toMatchObject(refused); // not judged
+    expect((await readStoryType(d, doc.id)).name).toBe('The Pirate Map');
+    // Taking it down never needs a test.
+    await patchStoryType(d, admin, doc.id, { status: 'draft' });
   });
 
   it('reads a stored document with fields outside the schema by leaving them out', async () => {

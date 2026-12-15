@@ -228,4 +228,6 @@ export type StoryTypeSummary = {
   lastWrittenBy: string | null;
   /** ISO time. */
   updatedAt: string | null;
+  /** What the schema accepts but no longer works (dead placeholders, ages outside the band, no age bound); the type still saves. */
+  warnings: string[];
 };

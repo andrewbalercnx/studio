@@ -63,14 +63,20 @@ export default function AdminStoryTypesPage() {
 
   const byId = (id: string) => types.find((t) => t.id === id);
 
+  /** Save-time checks from the server: the type saved, but these are worth fixing. */
+  const showWarnings = (warnings: string[]) => {
+    if (warnings.length > 0) toast({ title: 'Saved with warnings', description: warnings.join(' ') });
+  };
+
   /** Every edit sends the whole authored document back, guarded by the `updatedAt` it was read at. */
   const save = async (storyTypeId: string, change: Partial<StoryTypeAuthored>, message: string | null) => {
     const current = byId(storyTypeId);
     if (!current) return;
     const updatedAt = current.updatedAt instanceof Timestamp ? current.updatedAt.toDate().toISOString() : null;
     try {
-      await api.catalog.storyTypes.put(storyTypeId, { ...authoredPartOf(current), ...change }, { replace: true, ifUpdatedAt: updatedAt });
+      const { summary } = await api.catalog.storyTypes.put(storyTypeId, { ...authoredPartOf(current), ...change }, { replace: true, ifUpdatedAt: updatedAt });
       if (message) toast({ title: 'Saved', description: message });
+      showWarnings(summary.warnings);
     } catch (e: any) {
       console.error('Error saving story type:', e);
       toast({ title: 'Error', description: e.message, variant: 'destructive' });
@@ -80,8 +86,9 @@ export default function AdminStoryTypesPage() {
 
   const handleCreateStoryType = async (id: string, storyType: StoryTypeAuthored) => {
     try {
-      await api.catalog.storyTypes.put(id, storyType);
+      const { summary } = await api.catalog.storyTypes.put(id, storyType);
       toast({ title: 'Success', description: `Story type "${storyType.name}" created.` });
+      showWarnings(summary.warnings);
     } catch (e: any) {
       console.error("Error creating story type:", e);
       toast({ title: 'Error', description: e.message, variant: 'destructive' });

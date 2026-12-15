@@ -43,7 +43,7 @@ const listTestChildren: McpTool<Record<string, never>> = {
   name: 'list_test_children',
   title: 'List test children',
   description:
-    'The preset test children (ages 3 to 11): who they are, their family, likes and dislikes, how to play them (brief and tactics) and what a good story does for them (the goals the judge checks). Play the child yourself in answer_story_test, staying in role.',
+    'The preset test children (ages 3 to 12): who they are, their family, likes and dislikes, how to play them (brief and tactics) and what a good story does for them (the goals the judge checks). Play the child yourself in answer_story_test, staying in role.',
   input: z.object({}).strict(),
   role: 'writer',
   gate: 'read',
