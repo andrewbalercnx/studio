@@ -2236,6 +2236,8 @@ export type Product = {
   printProductId?: string | null; // link to manufacturing spec for printed-book products
   active: boolean;
   sortOrder?: number;
+  /** Where it is on Stripe, per mode; written only by Publish to Stripe (src/server/stripe/publish.ts). */
+  stripe?: Partial<Record<'test' | 'live', { productId: string; publishedAt: string; publishedBy: string }>>;
   createdAt?: any;
   updatedAt?: any;
   updatedBy?: string;
@@ -2251,7 +2253,8 @@ export type Price = {
   amountMinor: number;
   interval?: BillingInterval | null; // recurring cadence; null for one-time
   active: boolean;
-  externalPriceId?: string | null; // reserved for Stripe price linkage
+  /** The Stripe Price, per mode; written only by Publish to Stripe. Once set, only `active` may change. */
+  stripe?: Partial<Record<'test' | 'live', { priceId: string }>>;
   createdAt?: any;
   updatedAt?: any;
   updatedBy?: string;

@@ -1,119 +1,94 @@
-# Commercial Catalog — Products, Prices & Entitlements
+# Products, prices, entitlements and Stripe
 
-> **Out of date since purchasing phase 1b (2026-12-14)**: the ledger is now dated lots and the free
-> tier is the active product of kind `free`; see `docs/SYSTEM_DESIGN.md` §"Entitlements" and
-> `docs/SCHEMA.md` `entitlementLedgers`. This file is rewritten in phase 1c
-> (`docs/sprints/purchasing/PLAN.md`).
+> **Last Updated**: 2026-12-15 (purchasing phase 1c-4) · Build plan and decisions:
+> `docs/sprints/purchasing/PLAN.md`.
 
-> **Last Updated**: 2026-06-06 · **Status**: catalog + admin management built (payment-agnostic);
-> entitlement enforcement wired for story + storybook creation. Print-credit enforcement, purchase
-> grants and gifting are deferred (see end). No money moves yet — Stripe is a later sprint.
-
-This describes the payment-agnostic commercial catalog that lets a product manager assemble and manage
-purchasable products ("SKUs") from a fixed set of entitlement components, independent of any payment
-provider.
-
-## Why a separate layer from `PrintProduct`
-
-`PrintProduct` (see SCHEMA) is the **manufacturing spec + our Mixam cost** for a physical book — not a
-customer-facing offer. The catalog here is the **commercial** layer: what we sell, what it grants, and
-(eventually) what it costs. A sellable printed-book product *links* a `PrintProduct` for the physical
-spec but carries its own customer price and entitlement grant.
+What Storypic sells, what each thing gives a family, how the app spends it, and how products reach
+Stripe. Families can't buy plans or top-ups yet (phases 2 and 3); printed books can be paid for by
+card or with print credits today.
 
 ## Three layers
 
-### 1. Entitlement components (code-defined)
-The grantable building blocks. Fixed in code because each needs enforcement logic; the PM assembles
-products from them but does not invent new ones. Registry: `src/lib/catalog/entitlement-components.ts`.
+### 1. Entitlement components (code)
 
-| Key | Meter | Unit | Meaning |
-|-----|-------|------|---------|
-| `print_credit` | consumable | books | balance that decrements when a physical book is printed |
-| `story_allowance` | quota | stories | how many stories may be created |
-| `storybook_allowance` | quota | storybooks | how many storybooks may be generated |
+What a product can give. Each needs enforcement code, so the list is fixed in
+`src/lib/catalog/entitlement-components.ts`; admins assemble products from it.
 
-Each grant in a product also has a **reset rule**: `one_time` (a print credit), `per_period`
-(subscription quota that resets each billing cycle), or `lifetime` (e.g. free tier "1 story ever").
+| Key | Meter | Spent or checked in |
+|-----|-------|---------------------|
+| `story_allowance` | quota | `src/server/creation/finish.ts`, when a story is finished |
+| `storybook_allowance` | quota | `src/server/books/service.ts`, when a Book is made |
+| `print_credit` | consumable | `src/server/orders/service.ts`, paying for a print order with credits |
+| `ai_credit` | consumable | `src/server/entitlements/ai-meter.ts`, per AI action, priced in `config/aiCredits` |
+| `personal_style_slots` | capacity | `src/server/personal-styles/service.ts`, how many personal Styles may exist |
+| `child_slots` | capacity | `src/server/entitlements/child-slots.ts`, how many children may be active |
 
-### 2. Products & Prices (data, admin-managed)
-- **Product** (`products` collection): an assembled offer — `name`, `kind` (`one_time` | `subscription`
-  | `free`), `scope` (`family` | `child` | `gift`), `interval` (`month`/`year`, subscriptions only),
-  `grants[]` (components + quantity + reset), optional `printProductId` (link to manufacturing spec),
-  `active`. This is what the PM builds.
-- **Price** (`prices` collection): a money point on a product — `currency`, `amountMinor` (minor units,
-  e.g. pence), `interval`, `active`, and a reserved `externalPriceId` (Stripe later). **£0 is allowed**
-  (free tier); a product with **no active price** is "configured, not for sale". Mirrors Stripe's
-  Product/Price split 1:1 so there's no migration when payment lands.
+Quota and consumable units are spent; capacity is never spent, it caps how many may exist at once.
+`ai_credit` and `child_slots` are enforced only with the `purchasing` flag on.
 
-A **purchasable SKU = an active product + an active price.**
+Each grant in a product says how it resets: `one_time` (given once when bought), `per_period`
+(given again each billing period; unused units end with the period) or `lifetime` (given once, never
+ends).
+
+### 2. Products and prices (admin data)
+
+- **Product** (`products`): `name`, `description`, `kind` (`one_time` | `subscription` | `free`),
+  `set` (`plans` | `top_ups` | `prints` | `gifts`, `src/lib/catalog/product-sets.ts`), `scope`,
+  `interval` (subscriptions), `grants[]`, optional `printProductId`, `active`, and `stripe` (below).
+- **Price** (`prices`): `productId`, `currency`, `amountMinor` (pence, VAT included), `interval`,
+  `active`, and `stripe` (below).
+
+A sellable item is an active product with an active price. The **free plan** is the one active
+product of kind `free`; every family gets its grants (`src/server/entitlements/ledger.ts`). It has no
+price and is never published to Stripe.
+
+Admin: `/admin/products` (`/api/admin/products`, `/api/admin/prices`). Families read active products
+with their active prices from `GET /api/catalog`.
 
 ### 3. Entitlement ledger (runtime)
-Per-family / per-child balances that a grant tops up and that story/storybook/print creation consume.
-Modelled in `src/lib/entitlements/` (`entitlementLedgers` collection). **Enforcement is wired for
-story and storybook creation**:
-- `story_allowance` is enforced at the shared **completion chokepoint** `POST /api/storyCompile`
-  (covers kids and all parent flows): it pre-flight-blocks at the limit and **consumes on
-  completion** (idempotent via a `storyAllowanceConsumed` flag, so abandoned creates never burn
-  quota). `kids/create` also calls the non-consuming `POST /api/entitlements/check` at start for an
-  early friendly block.
-- `storybook_allowance` is consumed inside `POST /api/storybookV2/create`.
 
-The decrement runs in a Firestore transaction (`consumeEntitlement`) so concurrent creates cannot
-double-spend. `print_credit` enforcement is deliberately deferred — see Deferred, below.
+`entitlementLedgers/{parent uid}` holds dated **lots**: a quantity of one component, from one source
+(`free`, `admin`, `plan`, `purchase`, `gift`), for the family or one child, valid from a date until a
+date or for good. Spending takes from the lot that ends soonest (`src/server/entitlements/lots.ts`)
+inside a Firestore transaction. Admins add, take or set lots at `/admin/allowances`; each change is
+recorded in `entitlementLedgers/{uid}/grants`.
 
-## How the example cases assemble
+## Stripe
 
-| Case | kind / scope | grants | price |
-|------|--------------|--------|-------|
-| Printed book | `one_time` / `family` (+`printProductId`) | `print_credit ×1 one_time` | per-unit £ |
-| Friend buys a print token | `one_time` / `gift` | `print_credit ×1 one_time` | per-unit £ |
-| Family subscription | `subscription` / `family`, monthly | `story_allowance ×N per_period`, `storybook_allowance ×M per_period` | £/mo |
-| Child subscription | `subscription` / `child`, monthly | `story_allowance ×… per_period`, … | £/mo |
-| Free tier (1 story, 2 storybooks) | `free` / `family` | `story_allowance ×1 lifetime`, `storybook_allowance ×2 lifetime` | £0 |
+Prices are set in our admin and published to Stripe (design decision D9). Checkout always names a
+published Stripe Price; there is no inline `price_data`, so what a family pays is what the admin
+page shows.
 
-## Management & access
+**Publish to Stripe** (`/admin/products`, `POST /api/admin/products/{id}/stripe`,
+`src/server/stripe/publish.ts`) makes or updates the Stripe Product and every price of the product,
+in the mode of the server's `STRIPE_SECRET_KEY`:
 
-- Admin/PM page: `/admin/products` — list, create, edit (assemble components + prices),
-  activate/deactivate.
-- Writes go through **server-validated, admin-gated API routes** (`/api/admin/products`,
-  `/api/admin/prices`) — pricing is server-authoritative, never trusted from the client.
-- Consumer/purchase read: `/api/catalog` returns active products with their active prices, assembled
-  server-side (server-first).
-- Firestore rules: `products`/`prices` readable by authenticated users, writable by admins only.
+| Ours | Stripe | Saved as |
+|------|--------|----------|
+| product `{id}` | Product with id `sp_{id}`, `metadata.storypicProductId` | `products/{id}.stripe.{test\|live}` = `{ productId, publishedAt, publishedBy }` |
+| price `{id}` | Price with lookup key `sp_{id}`, `tax_behavior: inclusive`, recurring for an interval | `prices/{id}.stripe.{test\|live}` = `{ priceId }` |
 
-## Allowance management (admin, now) and the road to monetisation
+- **Per mode.** Test and live are separate Stripe accounts' worth of ids, so a product is published
+  once with the test key and once with the live key. Checkout reads the ids of the key's mode; a price
+  without one answers 503 `PRICE_NOT_PUBLISHED`. TEST_MODE without a key uses an in-memory fake that
+  reads the test ids.
+- **Safe to repeat.** The fixed product id and price lookup key mean a second publish updates what
+  the first made, including an interrupted one, instead of making duplicates. Publish again after
+  changing a product's name, description or active switch, or a price's active switch.
+- **Published prices keep their amount.** Stripe can't change a price's amount, so once a price has a
+  Stripe id in either mode, only `active` can change (409 otherwise), and it can't be deleted. To
+  charge a new amount, add a new price, publish, and switch the old one off. A product with anything
+  on Stripe can't be deleted either: switch it off.
+- **Tax.** Prices are VAT-inclusive GBP (D10). Checkout doesn't yet turn on Stripe Tax; that waits for
+  the accountant's answers on VAT registration.
 
-`/admin/allowances` (`GET/POST /api/admin/allowances`, `src/server/entitlements/admin-allowances.ts`)
-finds a family by email and shows the family pool and each child's own balances; an admin adds to,
-takes from, or sets what is left of any component, with a required reason. Each change and the
-balance it changed are written in one transaction, and the change is recorded in
-`entitlementLedgers/{uid}/grants` (`source: 'admin'`, who, before → after, reason).
+Webhooks (`/api/webhooks/stripe`, `STRIPE_WEBHOOK_SECRET`) are recorded once each in `stripeEvents`.
+Today they mark print orders paid or refunded; purchases of plans and top-ups follow in phases 2
+and 3.
 
-That history is the seam for monetisation. A completed purchase will apply its product's grants
-with `applyProductGrants` and write a `grants` record with `source: 'purchase'`, the product and
-price ids and the payment reference. Gift redemption will do the same with `source: 'gift'`. The
-admin page then shows bought, gifted and manual changes in one list. Still to come, in order:
-1. Product-driven grants (admin "grant product X" using the catalog, not raw numbers).
-2. Stripe Checkout + webhook → grant on payment (`externalPriceId` is the hook).
-3. Subscriptions: per-period renewal of quota grants.
-4. Parent-facing plan page: current balances, history, buy more.
+## What's next
 
-## Design decisions (agreed defaults)
-
-1. **Components fixed in code; products fully admin-assembled.**
-2. **Catalog + admin first; ledger/enforcement second.**
-3. **Gifting (friend → print token) is phase 2** (purchaser ≠ recipient + redeemable codes).
-4. **Scope resolution (when enforcement lands):** consume a child's own allowance first, then draw
-   from the family pool.
-
-## Deferred (clearly out of this build)
-
-- **Print-credit enforcement** — consuming/blocking `print_credit` at print time. **Blocked on
-  grants**: the free tier grants no `print_credit` and there is no purchase flow to grant it yet, so
-  enforcing it now would reject *every* print order. It lands together with the purchase/grant work
-  (Stripe sprint). Story and storybook enforcement are wired — see §3.
-- **Granting on purchase** — topping the ledger up from a completed purchase (free-tier seeding is
-  wired; purchase grants land with payment).
-- **Gifting / redeemable print tokens** — `scope: 'gift'` is modelled in the type but the
-  purchaser→recipient redemption flow is phase 2.
-- **Payment** — Stripe Checkout/webhooks (separate sprint); `externalPriceId` is the reserved hook.
+1. Phase 2: one-time purchases (top-ups, Extra child) through Checkout, granting lots on payment,
+   and the "buy more" offer when an allowance runs out.
+2. Phase 3: plans as Stripe subscriptions, the Customer Portal, renewals giving `per_period` lots.
+3. Phase 4: gifts.
