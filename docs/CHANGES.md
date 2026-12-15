@@ -18,7 +18,7 @@
 
 ### 2026-12-15
 
-#### `#124` - Admin products: grant quantity box can be cleared
+#### `#125` - Admin products: grant quantity box can be cleared
 
 **Type**: Fix (admin)
 
