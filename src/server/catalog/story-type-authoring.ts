@@ -1,12 +1,11 @@
 /**
  * The one write path for `storyTypes`: the admin page (`/api/admin/story-types/**`),
- * the MCP tools (`src/server/mcp/story-type-tools.ts`), automated callers holding
- * `INTERNAL_API_SECRET` (`/api/internal/story-types`) and the music route all
+ * the MCP tools (`src/server/mcp/story-type-tools.ts`) and the music route all
  * write through here.
  *
  * Guards, because these documents are live content children read:
- * - the caller must be a writer or an admin (or the internal secret); checked
- *   here, so no route can skip it;
+ * - the caller must be a writer or an admin; checked here, so no route can
+ *   skip it;
  * - a document is written whole and checked against the authored schema
  *   (`src/lib/story-type-schema.ts`), the shape the adventure engine reads;
  * - an existing story type is replaced only when the caller says `replace: true`,
@@ -33,20 +32,16 @@ import {
 export { STORY_TYPE_ID };
 
 /**
- * Who is writing: a signed-in user (must be a writer or admin), an MCP
- * connection (roles read from the claim on this call), or a holder of the
- * internal secret.
+ * Who is writing: a signed-in user (must be a writer or admin) or an MCP
+ * connection (roles read from the claim on this call).
  */
 export type StoryTypeCaller =
   | { kind: 'user'; user: VerifiedUser }
-  | { kind: 'mcp'; uid: string; isAdmin: boolean; isWriter: boolean }
-  | { kind: 'internal-secret' };
+  | { kind: 'mcp'; uid: string; isAdmin: boolean; isWriter: boolean };
 
 /** Recorded as `lastWrittenBy` and `history.replacedBy`. */
 export function authorOf(caller: StoryTypeCaller): string {
   switch (caller.kind) {
-    case 'internal-secret':
-      return 'internal-secret';
     case 'mcp':
       return `${caller.isAdmin ? 'admin' : 'writer'}:${caller.uid}`;
     case 'user':
@@ -56,7 +51,6 @@ export function authorOf(caller: StoryTypeCaller): string {
 
 function assertMayWrite(caller: StoryTypeCaller): void {
   const allowed =
-    caller.kind === 'internal-secret' ||
     (caller.kind === 'user' && isPrivileged(caller.user)) ||
     (caller.kind === 'mcp' && (caller.isAdmin || caller.isWriter));
   if (!allowed) throw new ForbiddenError('Writer access required');

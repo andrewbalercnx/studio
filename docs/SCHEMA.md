@@ -665,15 +665,15 @@ them and a replace keeps them).
 | `backgroundMusic.prompt` | string | authored, optional | What the music service composes the track from |
 | `backgroundMusic.audioUrl`, `storagePath`, `durationMs` | string, string, number | server-owned | The generated track (`POST /api/music/generate`); read by `GET /api/stories/{id}/music` |
 | `backgroundMusic.generation` | `{ status: 'idle'\|'pending'\|'generating'\|'ready'\|'error', lastRunAt?, lastCompletedAt?, lastErrorMessage? }` | server-owned | Track generation progress |
-| `lastWrittenBy` | string | server-owned | `admin:{uid}`, `writer:{uid}` or `internal-secret` |
+| `lastWrittenBy` | string | server-owned | `admin:{uid}` or `writer:{uid}`; `internal-secret` on documents last written by the removed secret route, until their next save |
 | `createdAt`, `updatedAt` | timestamp | server-owned | `updatedAt` is the optimistic-concurrency guard for `ifUpdatedAt` |
 
 Removed 2026-12-15 (nothing read them): `tags`, `defaultPhaseId`, `endingPhaseId`, `levelBands`, `ageRange`,
 `version`, `levelBandOverrides`, `promptConfig.warmupInstructions`, `promptConfig.model.name`. The reader leaves
-them out; `scripts/story-types.py resave --all` rewrites each document without them.
+them out; every production document was rewritten without them on 2026-12-15.
 
-**Subcollection `history`**: the previous version of the document, copied before every replace (admin page,
-`/api/internal/story-types`), plus `replacedAt` and `replacedBy`.
+**Subcollection `history`**: the previous version of the document, copied before every replace (admin page, MCP
+`update_story_type` and `restore_story_type_version`), plus `replacedAt` and `replacedBy`.
 
 **Security**: read by any signed-in user; no client writes (the server writes through the schema).
 

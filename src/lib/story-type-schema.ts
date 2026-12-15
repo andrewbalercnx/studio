@@ -107,7 +107,7 @@ function build(mode: Mode) {
   const storedShape = {
     ...authoredShape,
     backgroundMusic: z.object({ prompt: z.string().optional(), ...musicTrack }).optional(),
-    /** Who last wrote it: `admin:{uid}`, `writer:{uid}` or `internal-secret`. */
+    /** Who last wrote it: `admin:{uid}` or `writer:{uid}` (`internal-secret` on documents last written by the removed secret route). */
     lastWrittenBy: z.string().optional(),
     createdAt: z.unknown().optional(),
     updatedAt: z.unknown().optional(),

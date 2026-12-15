@@ -189,7 +189,7 @@ lists, readers ── GET /api/stories?childId (newest first, abandoned left out
   `GET /api/stories/{id}/music` (`src/server/creation/music.ts`): the StoryType's
   `backgroundMusic.audioUrl` if it has one, else the mode's (`storyGenerators`), both made with
   ElevenLabs in the admin music tools, else a default: a live StoryType's track picked by the
-  Story's id, so a StoryType written without music (e.g. by `/api/internal/story-types`) still has some. The route also returns the child's `musicEnabled`; the
+  Story's id, so a StoryType written without music still has some. The route also returns the child's `musicEnabled`; the
   round button at the bottom right turns music off or on and saves it with
   `PATCH /api/children/{id}`. `useBackgroundMusic` fades the audio element's own volume (Storage
   URLs have no CORS headers, so no Web Audio) and, when the browser refuses autoplay, starts on the
@@ -1029,19 +1029,19 @@ touches story types goes through it:
 |-----|-----------------|---------|
 | Adventure engine, creation evaluation | reads | `storyTypeFromDocument` (`src/server/creation/story-types.ts`): the stored schema; a document that does not parse is left out with a log line |
 | Admin Story Types page | reads (live snapshot), writes | parses each document with the stored schema; every edit sends the whole authored part to `PUT /api/admin/story-types/{id}` with the `updatedAt` it read |
-| Automated callers (`scripts/story-types.py`) | reads, writes | `/api/internal/story-types` (admin or `INTERNAL_API_SECRET`) |
+| Claude over MCP | reads, writes, tests | the story type and story test tools (§15), as a writer or admin |
 | Music route | writes the track | `recordStoryTypeMusic` (server-owned fields only); composes from the saved prompt |
 | Creation evaluation drafts | checks | the authored schema, so a draft that plays can be saved as it is |
 
 All writes run in `src/server/catalog/story-type-authoring.ts`, which checks the caller's role itself
-(writer or admin, or the internal secret), refuses unknown fields, copies the previous version to
+(writer or admin), refuses unknown fields, copies the previous version to
 `storyTypes/{id}/history` before a replace, keeps the server-owned fields, refuses a replace whose
 `ifUpdatedAt` is stale (409 `STORY_TYPE_CHANGED`) and records `lastWrittenBy`. There is no delete:
 retiring a type is `status: draft`. The Firestore rules refuse every client write.
 
 The stored schema strips unknown fields where the authored one refuses them: a stray field in Firestore
-never takes a story type away from children, and `scripts/story-types.py resave --all` writes each document
-back in exactly the schema's shape.
+never takes a story type away from children. Every production document was rewritten in exactly the
+schema's shape on 2026-12-15, before the secret-based write route was removed.
 
 Rationale: story types are the area where new creation ideas land, and they are increasingly written by
 Claude (drafted, tested against child agents, then saved). Before 2026-12-15 the page wrote free-form

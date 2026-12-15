@@ -45,11 +45,18 @@ child's answer each turn. Gates are now `read`, `write` and `confirm`; any tool 
 - `src/server/mcp/`: gate redesign in `tools.ts` and `server.ts` (`estimateUsd`, `confirmIf`; the
   `ai` gate is gone), `registry.ts` (the tool list), `services.ts` (evaluation, music and pricing
   dependencies, faked in tests).
+- Retired the secret-based story type path, after every production story type was rewritten in the
+  schema's shape (2026-12-15, on the owner's word): removed `/api/internal/story-types` (GET, PUT,
+  PATCH), `scripts/story-types.py` and the `internal-secret` caller. Story types are written from the
+  admin page or over MCP. Regression check `API_STORY_TYPES_INTERNAL` became `API_STORY_TYPES_ADMIN`
+  (invalid document 400 on the admin route); the `assertSecretOrAdmin` test moved to
+  `src/server/http/__tests__/secret-or-admin.test.ts`.
 - `authoredPartOf` drops a document id, so a story type read with its id goes back as authored.
 - Rules: `storyTests` and its `steps` are server only (rules check added). DEPLOYMENT §15: TTL on
   `storyTests.expireAt`.
 - Tests: `src/server/mcp/__tests__/story-tools.test.ts` (12).
-- Docs: API (tools table, gates), SCHEMA (`storyTests`), SYSTEM_DESIGN §15.
+- Docs: API (tools table, gates, "Story type document" replaces the internal route section), SCHEMA
+  (`storyTests`, `lastWrittenBy`), SYSTEM_DESIGN §15 and the story type table.
 
 #### `#126` - Child slots: how many children are active, behind `purchasing`
 
