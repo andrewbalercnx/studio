@@ -22,6 +22,7 @@ import {
   type StartStoryTestInput,
 } from '../creation/eval/story-tests';
 import { PERSONA_PRESETS } from '../creation/eval/personas';
+import { previewStoryTypePrompt, previewStoryTypePromptSchema, type PreviewStoryTypePromptInput } from '../creation/eval/prompt-preview';
 import type { ChildInput } from '../data/schemas/story';
 import type { McpTool, ToolContext } from './tools';
 
@@ -108,4 +109,15 @@ const getTest: McpTool<{ testId: string; includeCalls?: boolean }> = {
   run: async ({ db }, { testId, includeCalls }) => getStoryTest(db, testId, { includeCalls }),
 };
 
-export const storyTestTools = [listTestChildren, startTest, answerTest, judgeTest, getTest];
+const previewPrompt: McpTool<PreviewStoryTypePromptInput> = {
+  name: 'preview_story_type_prompt',
+  title: 'Preview the storyteller prompt',
+  description:
+    'Shows the exact prompt the storyteller would be sent at one arc step (at: 1 is the first beat) or at the endings (at: "endings"), built by the live engine from a saved story type or a draft, for a test child. Use it to see what each field does and what the engine already adds (child profile, reading level, safety rules, ledger rules, output format) so the story type does not repeat or contradict it. Free: no AI call, nothing saved.',
+  input: previewStoryTypePromptSchema,
+  role: 'writer',
+  gate: 'read',
+  run: async (ctx, args) => previewStoryTypePrompt(await ctx.services.evalDeps(), args),
+};
+
+export const storyTestTools = [listTestChildren, previewPrompt, startTest, answerTest, judgeTest, getTest];

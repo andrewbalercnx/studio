@@ -36,12 +36,17 @@ const obj = <T extends z.ZodRawShape>(mode: Mode, shape: T) => (mode === 'strict
 
 function build(mode: Mode) {
   const arcStep = obj(mode, {
-    id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
-    label: text(80),
-    /** What should happen in this step, for the storyteller. */
-    guidance: z.string().max(2000).optional(),
-    /** A good moment to bring in a new character. */
-    suggestsNewCharacter: z.boolean().optional(),
+    id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).describe('Unique within the arc. Shown to the storyteller as "Arc Step: id (label)".'),
+    label: text(80).describe('A short name for the step, shown to the storyteller beside the id.'),
+    guidance: z
+      .string()
+      .max(2000)
+      .optional()
+      .describe("What must happen in this step. Sent as \"Step Guidance\" in this step's beat prompt only."),
+    suggestsNewCharacter: z
+      .boolean()
+      .optional()
+      .describe("true: the engine asks that at least one of this beat's three options brings in a new named character, whom the child can add to the story by choosing it."),
   });
 
   /** What the story ledger tracks (src/server/creation/ledger.ts): threads the ending must close. */
@@ -49,45 +54,85 @@ function build(mode: Mode) {
     threadKinds: z
       .array(
         obj(mode, {
-          kind: z.string().trim().regex(/^[a-z][a-z -]{0,29}$/, 'a lowercase word or two'),
-          meaning: text(200),
-          /** Most threads of this kind in the whole story. */
-          max: z.number().int().min(1).max(12).optional(),
+          kind: z.string().trim().regex(/^[a-z][a-z -]{0,29}$/, 'a lowercase word or two').describe('A lowercase word or two, e.g. "clue" or "suspect".'),
+          meaning: text(200).describe('What counts as one, as the storyteller and the ledger keeper read it.'),
+          max: z
+            .number()
+            .int()
+            .min(1)
+            .max(12)
+            .optional()
+            .describe('Most threads of this kind in the whole story. At the limit the storyteller is told to add no more and reuse the ones it has.'),
         })
       )
       .min(1)
-      .max(6),
-    /** Most threads open at once. */
-    maxOpen: z.number().int().min(1).max(12).optional(),
+      .max(6)
+      .describe('The kinds of open thread this story keeps track of. Without a ledger the engine uses question, problem and promise, with at most 3 open.'),
+    maxOpen: z.number().int().min(1).max(12).optional().describe('Most threads open at once; at the limit the next beat may open none.'),
   });
 
   const promptConfig = obj(mode, {
-    roleDefinition: text(4000),
-    behaviorRules: z.array(text(600)).max(20).default([]),
-    narrativeStyle: z.string().max(600).default(''),
-    thematicElements: z.array(text(120)).max(12).default([]),
-    pacing: z.enum(STORY_TYPE_PACINGS).default('moderate'),
-    emotionalTone: z.enum(STORY_TYPE_TONES).default('gentle'),
-    storyBeatInstructions: text(4000),
-    endingInstructions: z.string().max(4000).optional(),
-    ledger: ledger.optional(),
-    /** Generation settings. The model itself is chosen by purpose (ADR-0008), not here. */
+    roleDefinition: text(4000).describe(
+      'Who the storyteller is in this story type and what kind of story it tells. Sent first, under "ROLE & IDENTITY", in every beat and ending prompt.'
+    ),
+    behaviorRules: z
+      .array(text(600))
+      .max(20)
+      .default([])
+      .describe(
+        'Rules for this story type, sent as bullets under the role in every beat and ending prompt. The engine already adds safety, the child\'s dislikes, reading level, beat length and the three-option format for every story type; do not repeat those.'
+      ),
+    narrativeStyle: z.string().max(600).default('').describe('How the prose should read. Sent as "Style:" in every beat prompt (not the endings).'),
+    thematicElements: z
+      .array(text(120))
+      .max(12)
+      .default([])
+      .describe('Themes, sent as bullets under "Themes:" in every beat prompt, beside the child\'s own likes ("Child\'s Inspirations").'),
+    pacing: z.enum(STORY_TYPE_PACINGS).default('moderate').describe('Sent as the single word "Pacing: ..." in every beat prompt.'),
+    emotionalTone: z.enum(STORY_TYPE_TONES).default('gentle').describe('Sent as the single word "Emotional Tone: ..." in every beat prompt.'),
+    storyBeatInstructions: text(4000).describe(
+      'How to write each beat, sent last in the narrative guidance of every beat prompt. The engine already asks for one paragraph continuing the story and exactly three options, and sets the paragraph length from the child\'s age.'
+    ),
+    endingInstructions: z
+      .string()
+      .max(4000)
+      .optional()
+      .describe(
+        'The task for the endings: replaces the default (three different happy endings, a moment of triumph or warmth for the child). The engine adds that every open ledger thread must be closed and that no one new may appear. The child picks one or types their own; the story is then polished as a whole.'
+      ),
+    ledger: ledger
+      .optional()
+      .describe('What the story ledger tracks: the threads the endings must close. Set it for mysteries and trails, to cap clues or suspects.'),
     model: obj(mode, {
-      temperature: z.number().min(0).max(2).optional(),
-      maxOutputTokens: z.number().int().min(256).max(20000).optional(),
-    }).default({}),
+      temperature: z.number().min(0).max(2).optional().describe('Beats default 0.7; endings default 0.4.'),
+      maxOutputTokens: z.number().int().min(256).max(20000).optional().describe('Beats default 10000; endings 2000. Rarely needed.'),
+    })
+      .default({})
+      .describe('Generation settings. The model itself is chosen by the platform, not here.'),
   });
 
   const authoredShape = {
-    name: text(80),
-    shortDescription: text(300),
-    status: z.enum(STORY_TYPE_STATUSES).default('draft'),
-    ageFrom: age.default(null),
-    ageTo: age.default(null),
-    arcTemplate: obj(mode, { steps: z.array(arcStep).min(1).max(12) }),
+    name: text(80).describe('What the child taps when choosing a kind of story, and the story type\'s name in every prompt.'),
+    shortDescription: text(300).describe(
+      'One or two sentences on what this story is. Not shown to the child: sent under the name at the top of every beat, ending and polish prompt.'
+    ),
+    status: z
+      .enum(STORY_TYPE_STATUSES)
+      .default('draft')
+      .describe('live: offered to children in the age band. draft: hidden. Changed only with set_story_type_status (create always saves a draft).'),
+    ageFrom: age.default(null).describe('Youngest age offered it (inclusive); null for no lower bound. Reading level comes from the child\'s own age.'),
+    ageTo: age.default(null).describe('Oldest age offered it (inclusive); null for no upper bound.'),
+    arcTemplate: obj(mode, {
+      steps: z
+        .array(arcStep)
+        .min(1)
+        .max(12)
+        .describe('One beat per step, in order: the storyteller writes a paragraph and three options, the child picks or types. After the last step come three endings.'),
+    }),
     promptConfig,
-    /** The prompt the music service composes this story type's background track from. */
-    backgroundMusic: obj(mode, { prompt: text(1000) }).optional(),
+    backgroundMusic: obj(mode, {
+      prompt: text(1000).describe('What the music service composes the background track from (generate_story_type_music). It loops while the child creates.'),
+    }).optional(),
   };
 
   const musicTrack = {

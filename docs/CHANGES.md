@@ -18,6 +18,29 @@
 
 ### 2026-12-15
 
+#### `#130` - MCP: story type guidance for Claude (field descriptions, prompt preview, workflow)
+
+**Type**: Feature (MCP)
+
+**Summary**: Claude could see each story type field's name, type and limits but not what it means. Every
+authored field now has a description saying where the storyteller uses it, carried into the tool
+schemas from the one story type schema. A new read tool, `preview_story_type_prompt`, returns the
+exact prompt the live engine builds at an arc step or the endings, for a test child, so Claude sees what
+each field does and what the engine already adds. The server instructions now give the authoring
+workflow and the craft rules learned in the creation evaluations.
+
+**Changes**:
+- `src/lib/story-type-schema.ts`: `.describe()` on every authored field (code comments did not reach the
+  JSON Schema).
+- `src/server/creation/eval/prompt-preview.ts` (new): runs `startEval`/`stepEval` with a stand-in model
+  (placeholder beats, empty ledger updates) and captures the beat or endings call; no AI call, nothing
+  stored. `NO_SUCH_STEP` past the last step.
+- `src/server/mcp/story-test-tools.ts`: `preview_story_type_prompt` (writer, read).
+- `src/server/mcp/server.ts`: server instructions extended with the workflow, examples to start from,
+  arc length, and that clues and suspects are the storyteller's to plant, capped by the ledger.
+- Tests: preview at a step, a later step, the endings and past the end, with no model call.
+- Docs: API (tools table), SYSTEM_DESIGN §15.
+
 #### `#129` - Children page: active child count stays current
 
 **Type**: Fix (parent UI, behind `purchasing`)
