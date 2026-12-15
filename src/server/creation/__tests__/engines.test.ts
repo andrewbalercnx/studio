@@ -8,6 +8,7 @@ vi.mock('@/lib/persona.server', () => ({
 import { jobs, stories, storyTurns } from '../../data/repositories';
 import { createStory, submitTurn, type StoryTurnResult } from '../service';
 import { getStoryWithTurns } from '../views';
+import { asksToFinish } from '../engines/adventure';
 import { createBench, key, ledgerUsed, seed, user, type Bench } from './helpers';
 
 const p1 = user('p1');
@@ -281,4 +282,33 @@ describe("the child's own words in every mode (Sprint 4)", () => {
     const story = await finished(created.storyId);
     expect(story.text!.endsWith('Everyone has a party on the moon.')).toBe(true); // TEST_MODE compile keeps the draft
   });
+
+  it('adventure: "just finish it now" goes straight to the endings, whatever is left of the arc', async () => {
+    const created = await start('adventure');
+    await choose(created.storyId, 'quest');
+    const reply = await say(created.storyId, 'this is boring, just finish it now');
+    expect(reply.turn).toMatchObject({ promptDisplay: 'How should the story end?', progress: { step: 4, of: 4 } });
+  });
+});
+
+describe('asksToFinish', () => {
+  it.each([
+    'this is boring, just finish it now',
+    'The end',
+    "I'm done!",
+    'end the story',
+    'please wrap it up',
+    'stop',
+    'ok finish it',
+    'make it end now',
+  ])('hears a request to finish: %s', (text) => {
+    expect(asksToFinish(text)).toBe(true);
+  });
+
+  it.each(['the dragon stops at the river', 'they finish the race and win', 'at the end of the rainbow', 'Emma builds a rocket', 'stop the robot!'])(
+    'not a story event: %s',
+    (text) => {
+      expect(asksToFinish(text)).toBe(false);
+    }
+  );
 });

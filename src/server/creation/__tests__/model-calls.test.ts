@@ -180,6 +180,22 @@ describe('model calls (no TEST_MODE)', () => {
     expect(chosen.system).not.toContain("THE CHILD'S OWN IDEA");
   });
 
+  it('adventure: "just finish it now" asks for endings that close the story from where it is', async () => {
+    const beat = {
+      storyContinuation: '$$c1$$ set off.',
+      scene: { presentActors: ['$$c1$$'], location: 'a hill' },
+      options: [{ id: 'A', text: 'Go up' }, { id: 'B', text: 'Go down' }, { id: 'C', text: 'Rest' }],
+    };
+    bench.ai.respond('adventure.beat', beat);
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'adventure', storyTypeId: 'quest', idempotencyKey: key() });
+    bench.ai.respond('adventure.endings', { endings: [{ id: 'A', text: 'Home again.' }, { id: 'B', text: 'A picnic.' }, { id: 'C', text: 'Stars.' }] });
+    const reply = await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'text', text: 'this is boring, just finish it now' }, idempotencyKey: key() });
+    expect(reply.turn.promptDisplay).toBe('How should the story end?');
+    expect(bench.ai.mock.calls.filter(([c]) => (c as { flowName: string }).flowName === 'adventure.beat')).toHaveLength(1);
+    const endings = lastCall('adventure.endings') as { system: string };
+    expect(endings.system).toContain('The child asked to finish the story now');
+  });
+
   it('adventure: named items and exact counts reach the storyteller and the keeper; a beat over a limit is written again once', async () => {
     await bench.db.collection('storyTypes').doc('quest').update({
       'promptConfig.ledger': {
