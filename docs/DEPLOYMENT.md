@@ -538,10 +538,11 @@ product of kind `free` in Admin → Products, not a code constant. Without one, 
 nothing** (the server logs `no active free product`). The 1b conversion of old ledgers ran on
 2026-12-15; old-shape ledgers are no longer read.
 
-With the 1c release (picture Style slots and product sets), in Admin → Products **before merging**:
+With the 1c release (picture Style slots and product sets), in Admin → Products **as soon as it is
+live** (`/api/health` shows the new version; the fields do not exist before):
 
 1. Edit the Free product: set **Set** to Plans, and add a grant of 3 **Picture Style slots**
-   (`lifetime`). Without it no family can start a picture Style (the old fixed limit of 3 is gone).
-   Every family, old and new, gets the slots the first time it is read.
+   (`lifetime`). Until then no family can start a new picture Style (the old fixed limit of 3 is
+   gone); existing Styles keep working. Every family, old and new, gets the slots on its next read.
 2. Edit every other product shown under "No set yet" and choose its set (a print-linked product goes
    in Printed books).
