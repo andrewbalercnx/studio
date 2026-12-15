@@ -23,6 +23,7 @@ export { aiPricingSchema, modelPriceSchema, type AIPricing, type ModelPrice } fr
  * - Gemini 3.1 Flash Image: $0.067 per picture at the default 1K size (Vertex AI list price as quoted
  *   by litellm and others); input $0.50 per million tokens (aggregator figure).
  * - ElevenLabs eleven_v3: $0.08 per 1,000 characters (ElevenLabs API pricing page).
+ * - ElevenLabs voice cloning: no charge per clone (the plan limits how many voices exist), so 0.
  * - Kling 1.6 Pro image-to-video: about $0.66 per 5-second clip ($0.13125 a second at AIMLAPI; fal.ai
  *   no longer lists v1.6, so this is another provider's price).
  */
@@ -33,6 +34,7 @@ export const DEFAULT_AI_PRICING: AIPricing = {
     'googleai/gemini-3.8-flash': { inputPerMTokUsd: 0.75, outputPerMTokUsd: 3.75 },
     'googleai/gemini-3.1-flash-image': FLASH_IMAGE,
     'elevenlabs/eleven_v3': { perThousandCharsUsd: 0.08 },
+    'elevenlabs/voice-clone': { perThousandCharsUsd: 0 },
     'fal-ai/kling-video/v1.6/pro/image-to-video': { perClipUsd: 0.66 },
   },
   usdToGbp: null,

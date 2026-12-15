@@ -8,6 +8,9 @@ import { requireParentOrAdminUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import type { ParentVoice } from '@/lib/types';
 import { DEFAULT_TTS_VOICE } from '@/lib/tts-config';
+import { isAppError } from '@/server/errors';
+import { cloneVoice, getSpeechDeps } from '@/server/speech';
+import { speechError } from '@/server/speech/http';
 
 // Allow up to 120 seconds for voice cloning
 export const maxDuration = 120;
@@ -94,39 +97,17 @@ export async function POST(request: Request) {
       );
     }
 
-    // Check for API key
-    const apiKey = process.env.ELEVENLABS_API_KEY;
-    if (!apiKey) {
-      console.error('[api/voices/clone] ELEVENLABS_API_KEY environment variable not set');
-      return NextResponse.json(
-        { ok: false, errorMessage: 'Voice cloning service is not configured. Please contact support.' },
-        { status: 503 }
-      );
-    }
-
     // Convert File to Buffer for ElevenLabs
     const audioBuffer = Buffer.from(await audioFile.arrayBuffer());
 
-    // Initialize ElevenLabs client
-    const elevenlabs = new ElevenLabsClient({ apiKey });
-
-    // Create the voice clone using Instant Voice Cloning (IVC)
+    // Clone through the AI harness (logged, ElevenLabs breaker); while `purchasing` is on it costs AI credits.
     console.log('[api/voices/clone] Creating voice clone for user:', authUser.uid);
-
-    const cloneResponse = await elevenlabs.voices.ivc.create(
-      {
-        name: `${name.trim()} (${authUser.uid.substring(0, 8)})`, // Include partial UID for uniqueness
-        files: [new Blob([audioBuffer], { type: audioFile.type || 'audio/webm' })],
-        removeBackgroundNoise: true,
-        description: `Family voice created by ${authUser.email || authUser.uid}`,
-      },
-      {
-        timeoutInSeconds: 90,
-        maxRetries: 1,
-      }
-    );
-
-    const elevenLabsVoiceId = cloneResponse.voiceId;
+    const elevenLabsVoiceId = await cloneVoice(await getSpeechDeps(), authUser.uid, {
+      name: `${name.trim()} (${authUser.uid.substring(0, 8)})`, // Include partial UID for uniqueness
+      audio: audioBuffer,
+      contentType: audioFile.type || 'audio/webm',
+      description: `Family voice created by ${authUser.email || authUser.uid}`,
+    });
     console.log('[api/voices/clone] Voice created with ID:', elevenLabsVoiceId);
 
     // Upload the original audio to Firebase Storage for backup
@@ -188,6 +169,7 @@ export async function POST(request: Request) {
       );
     }
 
+    if (isAppError(e)) return speechError(e, '[api/voices/clone]');
     console.error('[api/voices/clone] POST Error:', e);
 
     // Handle specific ElevenLabs errors

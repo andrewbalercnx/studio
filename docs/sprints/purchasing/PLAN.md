@@ -51,8 +51,9 @@ Everything customer-facing is behind the flag `purchasing` (off by default).
      (`products.set`). PR #123.
   2. Capacity component `child_slots` (Free 1, first plan 2, Extra child add-on 1) and
      `children.paused`, enforced behind `purchasing` (D16–D18). PR #126.
-  3. Consumable `ai_credit` and feature components; the per-family safety cap on AI calls;
-     `/api/tts` and voice clone onto the harness.
+  3. Consumable `ai_credit` priced per action (`config/aiCredits`, Admin → AI costs), the per-family
+     safety cap (`aiUsage`), `/api/tts` and voice preview and clone onto the harness (the diagnostics
+     ElevenLabs version switch removed). Feature components wait for plans (phase 3).
   4. Stripe ids per mode and Publish to Stripe; `externalPriceId` removed; `docs/PRODUCTS.md` rewritten.
 
 ### Phase 2 – one-time purchases

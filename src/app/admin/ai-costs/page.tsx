@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * Admin: what AI costs us (GET /api/admin/ai-costs, GET/PUT /api/admin/ai-costs/pricing).
+ * Admin: what AI costs us (GET /api/admin/ai-costs, GET/PUT /api/admin/ai-costs/pricing), and what
+ * families pay for it in AI credits, with the per-family safety cap (GET/PUT /api/admin/ai-credits).
  * The report prices the AI call logs of the last N days with the price table below it; calls
  * whose model has no price are counted as unpriced, never as free. Feeds plan and credit
  * prices (docs/sprints/purchasing/PLAN.md, phase 1a).
@@ -15,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { AICostReport, AIPricing, ModelPrice } from '@/lib/ai-costs';
+import { CREDIT_ACTIONS, CREDIT_ACTION_LABELS, type AICredits } from '@/lib/ai-credits';
 
 type PricingView = { pricing: AIPricing; models: string[] };
 
@@ -263,11 +265,80 @@ function PriceTable({ view, onSave }: { view: PricingView; onSave: (pricing: Pic
   );
 }
 
+function CreditTable({ credits, onSave }: { credits: AICredits; onSave: (next: Pick<AICredits, 'prices' | 'safetyCap'>) => Promise<void> }) {
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [perHour, setPerHour] = useState('');
+  const [perDay, setPerDay] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPrices(Object.fromEntries(CREDIT_ACTIONS.map((a) => [a, String(credits.prices[a])])));
+    setPerHour(String(credits.safetyCap.perHour));
+    setPerDay(String(credits.safetyCap.perDay));
+  }, [credits]);
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave({
+        prices: Object.fromEntries(CREDIT_ACTIONS.map((a) => [a, Number(prices[a] || 0)])) as AICredits['prices'],
+        safetyCap: { perHour: Number(perHour), perDay: Number(perDay) },
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">AI credits and the safety cap</CardTitle>
+        <CardDescription>
+          What each costly action costs a family in AI credits (0 makes it free), and the most AI actions one family may start per hour
+          and per day whatever its plan. Stories, story turns, new Books and page retries count towards the cap without costing
+          credits. Applies only while the purchasing flag is on for the family.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <table className="w-full text-sm">
+          <tbody>
+            {CREDIT_ACTIONS.map((a) => (
+              <tr key={a} className="border-t">
+                <td className="py-1 pr-3">{CREDIT_ACTION_LABELS[a].label}</td>
+                <td className="py-1 pr-2">
+                  <Input className="h-8 w-20" inputMode="numeric" value={prices[a] ?? ''} onChange={(e) => setPrices((p) => ({ ...p, [a]: e.target.value }))} />
+                </td>
+                <td className="py-1 text-muted-foreground">credits {CREDIT_ACTION_LABELS[a].per}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span>Safety cap: at most</span>
+          <Input className="h-9 w-20" inputMode="numeric" value={perHour} onChange={(e) => setPerHour(e.target.value)} />
+          <span>AI actions an hour and</span>
+          <Input className="h-9 w-20" inputMode="numeric" value={perDay} onChange={(e) => setPerDay(e.target.value)} />
+          <span>a day per family</span>
+          <Button size="sm" disabled={busy} onClick={save}>
+            {busy ? 'Saving…' : 'Save credits'}
+          </Button>
+        </div>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function AICostsPage() {
   const { isAuthenticated, isAdmin, loading: authLoading } = useAdminStatus();
   const [days, setDays] = useState(30);
   const [report, setReport] = useState<AICostReport | null>(null);
   const [pricing, setPricing] = useState<PricingView | null>(null);
+  const [credits, setCredits] = useState<AICredits | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -275,9 +346,14 @@ export default function AICostsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [r, p] = await Promise.all([call<AICostReport>(`/api/admin/ai-costs?days=${window}`), call<PricingView>('/api/admin/ai-costs/pricing')]);
+      const [r, p, c] = await Promise.all([
+        call<AICostReport>(`/api/admin/ai-costs?days=${window}`),
+        call<PricingView>('/api/admin/ai-costs/pricing'),
+        call<AICredits>('/api/admin/ai-credits'),
+      ]);
       setReport(r);
       setPricing(p);
+      setCredits(c);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -297,8 +373,7 @@ export default function AICostsPage() {
       <div>
         <h1 className="text-2xl font-semibold">AI costs</h1>
         <p className="text-sm text-muted-foreground">
-          Estimated from the AI call logs (kept 90 days) and the price table. Read-aloud in story creation and voice cloning are not
-          logged yet, so they are not included.
+          Estimated from the AI call logs (kept 90 days) and the price table.
         </p>
       </div>
       <div className="flex items-center gap-2">
@@ -319,6 +394,12 @@ export default function AICostsPage() {
             setPricing(saved);
             setReport(await call<AICostReport>(`/api/admin/ai-costs?days=${days}`));
           }}
+        />
+      )}
+      {credits && (
+        <CreditTable
+          credits={credits}
+          onSave={async (next) => setCredits(await call<AICredits>('/api/admin/ai-credits', { method: 'PUT', body: JSON.stringify(next) }))}
         />
       )}
     </div>

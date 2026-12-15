@@ -7,6 +7,7 @@ import { getServerFirestore } from '@/lib/server-firestore';
 import { readLots } from '@/server/entitlements/ledger';
 import { remaining } from '@/server/entitlements/lots';
 import type { EntitlementSummary } from '@/lib/types';
+import { getFeatureFlag } from '@/lib/feature-flags.server';
 
 /**
  * GET /api/entitlements/summary[?childId=...]
@@ -18,7 +19,8 @@ import type { EntitlementSummary } from '@/lib/types';
  * When `childId` is supplied it is verified to belong to the caller and the counts include that
  * child's own lots plus the family's; otherwise only the family's lots are counted.
  *
- * Response: `{ ok, story: { remaining }, storybook: { remaining } }`.
+ * Response: `{ ok, story: { remaining }, storybook: { remaining }, aiCredits: { remaining } | null }`;
+ * `aiCredits` is the family's AI credits, null while the `purchasing` flag is off for the family.
  */
 export async function GET(request: Request) {
   const requestId = generateRequestId();
@@ -44,10 +46,11 @@ export async function GET(request: Request) {
     }
 
     const now = new Date();
-    const lots = await readLots(firestore, uid, now);
+    const [lots, purchasing] = await Promise.all([readLots(firestore, uid, now), getFeatureFlag('purchasing', { uid, email: user.email ?? undefined })]);
     const summary: EntitlementSummary = {
       story: { remaining: remaining(lots, 'story_allowance', childId ?? null, now) },
       storybook: { remaining: remaining(lots, 'storybook_allowance', childId ?? null, now) },
+      aiCredits: purchasing ? { remaining: remaining(lots, 'ai_credit', null, now) } : null,
     };
 
     return NextResponse.json({ ok: true, ...summary, requestId });

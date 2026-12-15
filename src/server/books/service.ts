@@ -18,11 +18,14 @@ import { chargeIn, readLedgerIn } from '../entitlements/ledger';
 import { ART_PAGE_KINDS, illustrateSpec, paginateSpec, preparePrintSpec, prepareCastSpec, rollupArt, statusFromArt } from './jobs';
 import { isFinished, loadStorySource, type StorySource } from './story-source';
 import { DEFAULT_TTS_VOICE } from '@/lib/tts-config';
+import { meterAction } from '../entitlements/ai-meter';
 
 export type BookServiceDeps = {
   db: Firestore;
   runner: Pick<JobRunner, 'enqueueInTransaction'>;
   now?: () => Date;
+  /** The `purchasing` flag for a family: the AI safety cap applies only while it is on. Absent: off. */
+  purchasingOn?: (ownerUid: string) => Promise<boolean>;
 };
 
 function sha(text: string, length = 24): string {
@@ -282,6 +285,9 @@ export async function createBook(deps: BookServiceDeps, user: VerifiedUser, body
   const bookId = body.idempotencyKey ? bookIdFor(story.ownerUid, body.idempotencyKey) : (await bookRepo.newRef()).id;
   const book = { id: bookId, ownerUid: story.ownerUid };
 
+  // A new Book counts towards the family's AI safety cap (its pictures are paid by the storybook allowance).
+  if (!(await bookRepo.get(bookId))) await meterAction(deps, story.ownerUid, 'book_create');
+
   const outcome = await db.runTransaction(async (tx) => {
     // Reads.
     const existingBook = await bookRepo.getIn(tx, bookId);
@@ -362,6 +368,8 @@ export async function retryPage(
   // Redrawing needs the Style's references: refuse early with the reason rather than queue a job that fails.
   await requireUsableStyle(db, owned.styleId, owned.ownerUid);
   const pageRepo = bookPages.using(db).of(bookId);
+  // Redrawing a failed picture is free (the failure was ours) but counts towards the AI safety cap.
+  await meterAction(deps, owned.ownerUid, 'page_retry');
 
   const outcome = await db.runTransaction(async (tx) => {
     const book = await bookRepo.requireIn(tx, bookId);
