@@ -18,6 +18,15 @@
 
 ### 2026-12-15
 
+#### `#125` - Admin products: grant quantity box can be cleared
+
+**Type**: Fix (admin)
+
+**Summary**: Clearing a grant's quantity on Admin → Products put 0 straight back, so typing 3 gave
+"03". An empty box now stays empty while typing (saved as 0, which validation refuses).
+
+**Modified**: `src/app/admin/products/page.tsx`.
+
 #### `#124` - Story types: one schema, one write path
 
 **Type**: Refactor (story type authoring; PR 1 of 3 towards the story type MCP)
