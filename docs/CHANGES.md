@@ -18,6 +18,16 @@
 
 ### 2026-12-15
 
+#### `#128` - Children page: active child count stays current
+
+**Type**: Fix (parent UI, behind `purchasing`)
+
+**Summary**: The "N of M children active" line was counted once when the page opened, so adding a
+child from an empty page showed "0 of 1". It is now counted again whenever a child is added, removed,
+paused or resumed. Display only: the server counts on every request, so enforcement was never wrong.
+
+**Modified**: `src/app/parent/children/page.tsx`.
+
 #### `#126` - Child slots: how many children are active, behind `purchasing`
 
 **Type**: Feature (purchasing 1c-2, dark behind the `purchasing` flag)

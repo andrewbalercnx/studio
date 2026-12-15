@@ -9,7 +9,7 @@ import { useAdminStatus } from '@/hooks/use-admin-status';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { LoaderCircle, Plus, Pencil, Sparkles, Image as ImageIcon, Volume2, Pause, Play } from 'lucide-react';
 import { DiagnosticsPanel } from '@/components/diagnostics-panel';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { DeleteButton, UndoBanner, useDeleteWithUndo } from '@/components/shared/DeleteWithUndo';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -38,6 +38,12 @@ export default function ManageChildrenPage() {
     // purchasing is off, and then nothing about pausing is shown.
     const { summary, reload: reloadSummary } = useLibrarySummary();
     const childSlots = summary?.childSlots ?? null;
+    // Count again whenever a child is added, removed, paused or resumed, however it happened
+    // (the create dialog, delete, undo, pause), so the line never shows a stale number.
+    const childrenKey = children.map((c) => `${c.id}:${c.paused ? 1 : 0}`).join(',');
+    useEffect(() => {
+        if (!loading) reloadSummary();
+    }, [childrenKey, loading, reloadSummary]);
 
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [isPhotosOpen, setIsPhotosOpen] = useState(false);
@@ -86,7 +92,6 @@ export default function ManageChildrenPage() {
     const handlePausedChange = async (child: ChildView, paused: boolean) => {
         try {
             replacePerson(await api.people.update('child', child.id, { paused }));
-            reloadSummary();
         } catch (err) {
             toast({ title: paused ? 'Could not pause' : 'Could not resume', description: err instanceof Error ? err.message : String(err), variant: 'destructive' });
         }
@@ -101,24 +106,22 @@ export default function ManageChildrenPage() {
         try {
             await api.people.remove('child', childId);
             await reload();
-            reloadSummary();
             markAsDeleted({ id: childId, name: child.displayName, type: 'child' });
             toast({ title: 'Child profile deleted', description: `${child.displayName} has been removed.` });
         } catch (err) {
             toast({ title: 'Could not delete', description: err instanceof Error ? err.message : String(err), variant: 'destructive' });
         }
-    }, [children, markAsDeleted, reload, reloadSummary, toast]);
+    }, [children, markAsDeleted, reload, toast]);
 
     const handleUndoDelete = useCallback(async (childId: string) => {
         try {
             await api.people.restore('child', childId);
             await reload();
-            reloadSummary();
             toast({ title: 'Undo successful', description: 'The child profile has been restored.' });
         } catch (err) {
             toast({ title: 'Could not restore', description: err instanceof Error ? err.message : String(err), variant: 'destructive' });
         }
-    }, [reload, reloadSummary, toast]);
+    }, [reload, toast]);
 
     const visibleChildren = children;
 
@@ -163,7 +166,7 @@ export default function ManageChildrenPage() {
             <>
             {childSlots && (
                 <p className="mb-4 text-sm text-muted-foreground" data-testid="child-slots">
-                    {childSlots.active} of {plural(childSlots.limit, 'child', 'children')} on your plan active.
+                    {childSlots.active} of {plural(childSlots.limit, 'child', 'children')} active on your plan.
                     {childSlots.active > childSlots.limit && ' Pause a child so the others can keep making stories.'}
                 </p>
             )}
