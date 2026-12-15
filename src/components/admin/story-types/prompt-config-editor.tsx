@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import type { StoryTypeDocument, StoryTypePromptConfig } from '@/lib/story-type-schema';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { LedgerEditor } from './ledger-editor';
 
 // Prompt Config Editor Component
 export function PromptConfigEditor({
@@ -211,6 +212,15 @@ export function PromptConfigEditor({
           />
         </div>
       </div>
+
+      {/* Story Ledger */}
+      <LedgerEditor
+        value={config.ledger}
+        onChange={(ledger) => {
+          const { ledger: _old, ...rest } = config;
+          setConfig(ledger ? { ...rest, ledger } : rest);
+        }}
+      />
 
       {/* Model Settings */}
       <div className="space-y-2">

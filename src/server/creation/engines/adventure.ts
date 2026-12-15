@@ -32,7 +32,7 @@ import { ConflictError } from '../../errors';
 import { displayText, formatStoryContext, normalizeText, storyRules, type StoryContext } from '../context';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import type { StoryTypeConfig } from '../story-types';
-import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, ledgerBeatSection, ledgerCompileSection, ledgerEndingSection, ledgerOf, ledgerRecordPrompt, ledgerUpdateSchema, endingsWithNewcomers, newcomerCheckPrompt, newcomerCheckSchema, newcomerRetryRule, type LedgerUpdate, type StoryLedger } from '../ledger';
+import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, kindsOverLimit, overLimitRetryRule, ledgerBeatSection, ledgerCompileSection, ledgerEndingSection, ledgerOf, ledgerRecordPrompt, ledgerUpdateSchema, endingsWithNewcomers, newcomerCheckPrompt, newcomerCheckSchema, newcomerRetryRule, type LedgerUpdate, type StoryLedger } from '../ledger';
 import { beatLengthGuidance, storyLength } from '../reading';
 import { castToken, extractCastIds, toCastTokenPrompt, tokenizeNames } from '../tokens';
 import { introduceFromOption } from './freeplay';
@@ -340,29 +340,43 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     const messages: MessageData[] = recent.map((h) => ({ role: h.role, content: [{ text: h.text }] }));
     const useMessages = messages.length > 0 && messages[messages.length - 1].role === 'user';
 
-    const output = await generate(deps, ctx, {
-      flowName: 'adventure.beat',
-      ...(useMessages ? { system, messages } : { prompt: system }),
-      schema: beatSchema,
-      temperature: type.promptConfig.model.temperature ?? 0.7,
-      maxOutputTokens: type.promptConfig.model.maxOutputTokens ?? 10000,
-      fixture: () => ({
-        storyContinuation: adventureFixtureContinuation(ctx.hero.castId, safeIndex),
-        scene: { presentActors: [ctx.hero.castId], location: 'the whispering wood' },
-        options: [
-          { id: 'A', text: 'Follow the sparkly path' },
-          { id: 'B', text: 'Climb the tall tree' },
-          { id: 'C', text: 'Say hello to Moss', introducesCharacter: true, newCharacterName: 'Moss', newCharacterLabel: 'a shy little dragon', newCharacterType: 'Pet' as const },
-        ],
-      }),
-    });
+    const writeBeat = (extraRule: string | null) =>
+      generate(deps, ctx, {
+        flowName: 'adventure.beat',
+        ...(useMessages ? { system: extraRule ? `${system}\n${extraRule}` : system, messages } : { prompt: extraRule ? `${system}\n${extraRule}` : system }),
+        schema: beatSchema,
+        temperature: type.promptConfig.model.temperature ?? 0.7,
+        maxOutputTokens: type.promptConfig.model.maxOutputTokens ?? 10000,
+        fixture: () => ({
+          storyContinuation: adventureFixtureContinuation(ctx.hero.castId, safeIndex),
+          scene: { presentActors: [ctx.hero.castId], location: 'the whispering wood' },
+          options: [
+            { id: 'A', text: 'Follow the sparkly path' },
+            { id: 'B', text: 'Climb the tall tree' },
+            { id: 'C', text: 'Say hello to Moss', introducesCharacter: true, newCharacterName: 'Moss', newCharacterLabel: 'a shy little dragon', newCharacterType: 'Pet' as const },
+          ],
+        }),
+      });
+    const record = async (paragraph: string) =>
+      normalizeLedger(ctx, applyLedgerUpdate(ledger, normalizeLedgerNames(ctx, await recordLedger(ctx, type, ledger, paragraph, childWords, safeIndex))));
 
-    const continuation = normalizeText(ctx, output.storyContinuation);
+    let output = await writeBeat(null);
+    let continuation = normalizeText(ctx, output.storyContinuation);
+    let nextLedger = await record(continuation);
+    // A beat that takes a thread kind past its limit is written once more, naming the overrun;
+    // the second is kept either way (the endings then close whatever it planted).
+    const over = kindsOverLimit(ledger, nextLedger, ledgerConfig(type));
+    if (over.length > 0) {
+      output = await writeBeat(toCastTokenPrompt(overLimitRetryRule(over)));
+      continuation = normalizeText(ctx, output.storyContinuation);
+      nextLedger = await record(continuation);
+    }
+
     const present = output.scene.presentActors
       .map((raw) => normalizeText(ctx, castToken(stripId(raw))))
       .flatMap((text) => extractCastIds(text));
     ctx.modeState.worldState = { presentCastIds: [...new Set([ctx.hero.castId, ...present])], location: output.scene.location ?? null } satisfies WorldState;
-    ctx.modeState.ledger = normalizeLedger(ctx, applyLedgerUpdate(ledger, normalizeLedgerNames(ctx, await recordLedger(ctx, type, ledger, continuation, childWords, safeIndex))));
+    ctx.modeState.ledger = nextLedger;
     ctx.modeState.lastOptions = output.options;
     ctx.modeState.arcStepIndex = safeIndex;
     ctx.modeState.phase = 'beat';
