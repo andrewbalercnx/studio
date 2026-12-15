@@ -40,7 +40,7 @@ help text (`LEDGER_HELP`, one source for both); the prompt preview shows them.
 - `src/server/creation/engines/adventure.ts`: one rewrite of a beat that breaks a limit.
 - `src/components/admin/story-types/ledger-editor.tsx` (new), wired into the prompt config editor.
 - `src/server/mcp/server.ts`: instructions mention the ledger fields and the rewrite.
-- Tests: ledger helpers, schema checks, the engine rewrite and named items, the preview.
+- Tests: ledger helpers, schema checks, the engine rewrite and named items, the preview; e2e `admin-story-ledger.spec.ts` (sets an exact count and a named item in the editor, checks it is stored).
 - Docs: SCHEMA, API, SYSTEM_DESIGN.
 
 #### `#130` - MCP: story type guidance for Claude (field descriptions, prompt preview, workflow)
