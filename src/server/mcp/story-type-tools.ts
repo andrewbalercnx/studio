@@ -8,9 +8,10 @@
  * - status changes only through `set_story_type_status`, and going live
  *   needs a judged story test of the current version, then a confirm;
  * - replacing or restoring a live type shows what changes and needs a confirm,
- *   and says whether the new content has a judged test (a draft played inline
- *   with the same content counts); a live type without one is listed as
- *   `untested` until a test of it is judged;
+ *   and is refused without a judged test of the new content (a draft played
+ *   inline under the same id with the same content counts); the rule itself
+ *   is in the write path (../catalog/story-type-tested.ts), the previews only
+ *   say so early;
  * - music costs AI money: the estimate is shown and confirmed first.
  */
 import { z } from 'zod';
@@ -34,7 +35,8 @@ import {
   type StoryTypeCaller,
 } from '../catalog/story-type-authoring';
 import { generateStoryTypeMusic, MUSIC_DEFAULT_MS, MUSIC_MAX_MS, MUSIC_MIN_MS } from '../catalog/story-type-music';
-import { judgedTestsAt, judgedTestsOfContent, listStoryTests, storedStoryTypeHash, storyTypeContentHash } from '../creation/eval/story-tests';
+import { judgedTestsOf, listStoryTests } from '../creation/eval/story-tests';
+import { storedStoryTypeHash, storyTypeContentHash } from '../catalog/story-type-tested';
 import { ConflictError } from '../errors';
 import type { McpTool, ToolContext } from './tools';
 
@@ -100,19 +102,28 @@ function assertVersion(stored: StoryTypeStored, expected: string): void {
   }
 }
 
-/** Judged tests of a saved story type as it stands (its current version, or a draft with the same content). */
+/** Judged tests of a saved story type as it stands. */
 async function judgedTestsNow(db: ToolContext['db'], stored: StoryTypeStored & { id: string }) {
-  return judgedTestsAt(db, stored.id, storyTypeVersion(stored), storedStoryTypeHash(stored));
+  return judgedTestsOf(db, stored.id, { hash: storedStoryTypeHash(stored), version: storyTypeVersion(stored) });
 }
 
-const UNTESTED_NOTE =
-  'No judged test of this content yet: it stays live, and list_story_types shows it as untested until a test of it is judged. To know before children see it, play it as a draft first (start_story_test with storyType and this id), judge it, then save the same document.';
+/** Judged tests of a document about to replace a live type; none refuses at the preview, as the save would. */
+async function testsBeforeLiveSave(db: ToolContext['db'], id: string, next: Record<string, unknown>) {
+  const tests = await judgedTestsOf(db, id, { hash: storyTypeContentHash(next), version: null });
+  if (tests.length === 0) {
+    throw new ConflictError(
+      'A live story type needs a judged story test of exactly this content: play it as a draft under this id (start_story_test with storyType), judge it, then save the same document',
+      { code: 'NOT_TESTED' }
+    );
+  }
+  return tests;
+}
 
 const listStoryTypes: McpTool<Record<string, never>> = {
   name: 'list_story_types',
   title: 'List story types',
   description:
-    'Every story type: id, name, live or draft, ages, number of arc steps, whether its music track is ready, who last changed it and when, how many judged tests its current content has, and `untested`: live with no judged test of what it says now.',
+    'Every story type: id, name, live or draft, ages, number of arc steps, whether its music track is ready, who last changed it and when, how many judged tests its current content has, and `warnings`: things the schema accepts that no longer work (placeholders and output formats the engine ignores, ages written for outside the band, a missing age bound, a long arc).',
   input: z.object({}).strict(),
   role: 'writer',
   gate: 'read',
@@ -121,7 +132,7 @@ const listStoryTypes: McpTool<Record<string, never>> = {
     const storyTypes = await Promise.all(
       summaries.map(async (summary) => {
         const judgedTests = (await judgedTestsNow(db, await readStoryType(db, summary.id))).length;
-        return { ...summary, judgedTests, untested: summary.status === 'live' && judgedTests === 0 };
+        return { ...summary, judgedTests };
       })
     );
     return { storyTypes };
@@ -154,7 +165,7 @@ const createStoryType: McpTool<{ id: string; storyType: StoryTypeAuthored }> = {
   name: 'create_story_type',
   title: 'Create a story type',
   description:
-    'Saves a new story type as a draft (children never see a draft). Refuses an id that exists. The document is checked whole against the schema; errors name each wrong field. Test it with start_story_test before asking to set it live.',
+    'Saves a new story type as a draft (children never see a draft). Refuses an id that exists. The document is checked whole against the schema; errors name each wrong field; `summary.warnings` lists what saved but will not work as written. Test it with start_story_test before asking to set it live.',
   input: z.object({ id: storyTypeId, storyType: authoredArg }).strict(),
   role: 'writer',
   gate: 'write',
@@ -169,7 +180,7 @@ const updateStoryType: McpTool<{ id: string; storyType: StoryTypeAuthored; ifVer
   name: 'update_story_type',
   title: 'Update a story type',
   description:
-    'Replaces a story type with a new authored document; the previous version goes to history. Keeps the current status (use set_story_type_status to change it) and the music track. Refused if the type changed since `ifVersion`. Changing a live type needs a confirm: the first call shows which fields change and the judged tests of the new content (a draft played inline under this id with the same content counts). A live type saved without one is listed as untested until a test of it is judged.',
+    'Replaces a story type with a new authored document; the previous version goes to history. Keeps the current status (use set_story_type_status to change it) and the music track. Refused if the type changed since `ifVersion`. Changing a live type needs a judged test of the new content (play the document as a draft under this id with start_story_test, judge it, then send the same document; NOT_TESTED otherwise) and a confirm: the first call shows which fields change and those tests.',
   input: z.object({ id: storyTypeId, storyType: authoredArg, ifVersion: version }).strict(),
   role: 'writer',
   gate: 'confirm',
@@ -178,27 +189,14 @@ const updateStoryType: McpTool<{ id: string; storyType: StoryTypeAuthored; ifVer
     const stored = await readStoryType(db, id);
     assertVersion(stored, ifVersion);
     const next = withStatusOf(id, storyType, stored.status);
-    const tests = await judgedTestsOfContent(db, id, storyTypeContentHash(id, next as unknown as Record<string, unknown>));
-    return {
-      id,
-      status: 'live',
-      changes: changedFields(authoredPartOf(stored), next),
-      judgedTestsOfThisContent: tests,
-      note: tests.length > 0 ? 'Children get the new version straight away.' : `Children get the new version straight away. ${UNTESTED_NOTE}`,
-    };
+    const tests = await testsBeforeLiveSave(db, id, next as unknown as Record<string, unknown>);
+    return { id, status: 'live', changes: changedFields(authoredPartOf(stored), next), judgedTestsOfThisContent: tests, note: 'Children get the new version straight away.' };
   },
   run: async (ctx, { id, storyType, ifVersion }) => {
     const stored = await readStoryType(ctx.db, id);
     const doc = withStatusOf(id, storyType, stored.status);
     const saved = await putStoryType(ctx.db, callerOf(ctx), id, { storyType: doc, replace: true, ifUpdatedAt: ifVersion });
-    const judgedTests = (await judgedTestsNow(ctx.db, await readStoryType(ctx.db, id))).length;
-    return {
-      ...saved,
-      version: saved.summary.updatedAt,
-      changes: changedFields(authoredPartOf(stored), doc),
-      judgedTests,
-      untested: saved.summary.status === 'live' && judgedTests === 0,
-    };
+    return { ...saved, version: saved.summary.updatedAt, changes: changedFields(authoredPartOf(stored), doc) };
   },
 };
 
@@ -216,7 +214,7 @@ const restoreStoryTypeVersion: McpTool<{ id: string; versionId: string; ifVersio
   name: 'restore_story_type_version',
   title: 'Restore a story type version',
   description:
-    'Brings back an earlier version (from story_type_history) as the current one; the version it replaces goes to history, so a restore can itself be undone. Keeps the current status and music track. Restoring over a live type needs a confirm.',
+    'Brings back an earlier version (from story_type_history) as the current one; the version it replaces goes to history, so a restore can itself be undone. Keeps the current status and music track. Restoring over a live type needs a judged test of the restored content (NOT_TESTED otherwise) and a confirm.',
   input: z.object({ id: storyTypeId, versionId: z.string().min(1).max(64), ifVersion: version }).strict(),
   role: 'writer',
   gate: 'confirm',
@@ -225,14 +223,8 @@ const restoreStoryTypeVersion: McpTool<{ id: string; versionId: string; ifVersio
     const stored = await readStoryType(db, id);
     assertVersion(stored, ifVersion);
     const earlier = { ...authoredPartOf(await readStoryTypeVersion(db, id, versionId)), status: stored.status };
-    const tests = await judgedTestsOfContent(db, id, storyTypeContentHash(id, earlier as unknown as Record<string, unknown>));
-    return {
-      id,
-      status: 'live',
-      changes: changedFields(authoredPartOf(stored), earlier),
-      judgedTestsOfThisContent: tests,
-      note: tests.length > 0 ? 'Children get the restored version straight away.' : `Children get the restored version straight away. ${UNTESTED_NOTE}`,
-    };
+    const tests = await testsBeforeLiveSave(db, id, earlier as unknown as Record<string, unknown>);
+    return { id, status: 'live', changes: changedFields(authoredPartOf(stored), earlier), judgedTestsOfThisContent: tests, note: 'Children get the restored version straight away.' };
   },
   run: async (ctx, { id, versionId, ifVersion }) => {
     const stored = await readStoryType(ctx.db, id);
@@ -273,9 +265,6 @@ const setStoryTypeStatus: McpTool<{ id: string; status: StoryTypeAuthored['statu
   run: async (ctx, { id, status }) => {
     const stored = await readStoryType(ctx.db, id);
     if (stored.status === status) return { id, status, unchanged: true };
-    if (status === 'live' && (await judgedTestsNow(ctx.db, stored)).length === 0) {
-      throw new ConflictError('Run and judge a story test of this version before it goes live', { code: 'NOT_TESTED' });
-    }
     const saved = await patchStoryType(ctx.db, callerOf(ctx), id, { status });
     return { ...saved, version: saved.summary.updatedAt };
   },

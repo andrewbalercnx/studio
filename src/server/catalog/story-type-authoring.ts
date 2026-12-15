@@ -13,7 +13,9 @@
  * - `ifUpdatedAt` refuses a replace when the document changed since the caller
  *   read it, so one editor never silently overwrites another;
  * - server-owned fields (the music track, `createdAt`) survive a replace;
- * - there is no delete: retiring a type is a status change (`draft`).
+ * - there is no delete: retiring a type is a status change (`draft`);
+ * - a write that leaves a type live needs a judged story test of what it then
+ *   says (`assertTestedForLive`, ./story-type-tested.ts).
  */
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
@@ -21,6 +23,8 @@ import type { StoryTypeSummary } from '@storypic/shared-types';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../errors';
 import { isAdmin, isPrivileged, type VerifiedUser } from '../http/auth';
 import { STORY_TYPES_COLLECTION } from '../creation/story-types';
+import { storyTypeWarnings } from './story-type-warnings';
+import { assertTestedForLive, storedStoryTypeHash, storyTypeContentHash } from './story-type-tested';
 import {
   STORY_TYPE_ID,
   storyTypeAuthoredSchema,
@@ -115,6 +119,7 @@ function summary(id: string, doc: StoryTypeStored): StoryTypeSummary {
     hasMusic: typeof doc.backgroundMusic?.audioUrl === 'string' && doc.backgroundMusic.audioUrl.length > 0,
     lastWrittenBy: doc.lastWrittenBy ?? null,
     updatedAt: isoOf(doc.updatedAt),
+    warnings: storyTypeWarnings(doc),
   };
 }
 
@@ -175,6 +180,12 @@ export async function putStoryType(
     if (existing.exists && body.ifUpdatedAt && isoOf(existing.get('updatedAt')) !== new Date(body.ifUpdatedAt).toISOString()) {
       throw new ConflictError('This story type changed since you opened it; reload and apply your change again', { code: 'STORY_TYPE_CHANGED' });
     }
+    if (doc.status === 'live') {
+      const hash = storyTypeContentHash(doc as unknown as Record<string, unknown>);
+      const current = existing.exists ? storyTypeStoredSchema.safeParse(existing.data()) : null;
+      const unchanged = current?.success === true && storedStoryTypeHash(current.data) === hash;
+      await assertTestedForLive(db, tx, id, { hash, version: unchanged ? isoOf(existing.get('updatedAt')) : null });
+    }
     if (existing.exists) {
       tx.set(ref.collection('history').doc(), { ...existing.data(), replacedAt: FieldValue.serverTimestamp(), replacedBy: author });
     }
@@ -206,6 +217,12 @@ export async function patchStoryType(
     if (!existing.exists) throw new NotFoundError('Story type not found', { code: 'STORY_TYPE_NOT_FOUND' });
     const checked = storyTypeStoredSchema.safeParse({ ...existing.data(), ...body });
     if (!checked.success) throw invalid(checked.error.issues);
+    if (checked.data.status === 'live') {
+      const hash = storedStoryTypeHash(checked.data);
+      const before = storyTypeStoredSchema.safeParse(existing.data());
+      const unchanged = before.success && storedStoryTypeHash(before.data) === hash;
+      await assertTestedForLive(db, tx, id, { hash, version: unchanged ? isoOf(existing.get('updatedAt')) : null });
+    }
     tx.update(ref, { ...body, updatedAt: FieldValue.serverTimestamp(), lastWrittenBy: authorOf(caller) });
   });
   return { id, summary: summary(id, await readStoryType(db, id)) };

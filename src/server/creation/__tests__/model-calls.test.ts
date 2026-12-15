@@ -504,6 +504,14 @@ describe('reading level (no TEST_MODE)', () => {
     expect(flowCall('creation.revise')!.prompt).toContain('Zappy is too close to Pikachu. Make Zappy a blue fox whose ears glow.');
   });
 
+  it('review: the reviewer reads who is who; a family member with the wrong pronouns or role is fixed', async () => {
+    bench.ai.respond('creation.review', { ideas: [], lookalikes: [], leaks: [], family: [{ person: 'Emma', problem: 'called "he" in "He tapped the screen"', fix: 'Use she/her.' }] });
+    bench.ai.respond('creation.revise', { storyText: FULL });
+    await finishGuided(FULL);
+    expect(flowCall('creation.review')!.prompt).toMatch(/\*\*WHO IS WHO:\*\*\n- \[\[cast:c1\]\] = Emma: the main child/);
+    expect(flowCall('creation.revise')!.prompt).toContain('- Emma: called "he" in "He tapped the screen". Use she/her. Fix it everywhere they appear.');
+  });
+
   it('review: instruction wording is taken out even when the reviewer misses it', async () => {
     const leaky = `${FULL}\n\nThen an original creature named Sparky joined them.`;
     bench.ai.respond('creation.review', { ideas: [], lookalikes: [], leaks: [] });

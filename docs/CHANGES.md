@@ -18,6 +18,31 @@
 
 ### 2026-12-15
 
+#### `#149` - Refuse untested live story types; save-time warnings; family check; 12-year-old test child
+
+**Type**: Fix
+
+**Summary**: Follows #148 with the parts of the engine spec it left open. E1 is now a refusal, as Andrew
+chose: no write can leave a story type live unless a judged test of exactly that content exists.
+
+- **E1, refuse instead of flag.** `src/server/catalog/story-type-tested.ts` (new) holds the content hash
+  (`storyTypeContentHash`, moved from `eval/story-tests.ts`) and `assertTestedForLive`, called inside the
+  transaction by `putStoryType` and `patchStoryType`. Going live, editing a live type and restoring a
+  version of a live type all answer `NOT_TESTED` (409) without one, from the admin page and MCP alike.
+  The `untested` flag and its note are removed from the MCP tools; `set_story_type_status` relies on the
+  write path instead of its own check.
+- **Save-time warnings.** `src/server/catalog/story-type-warnings.ts` (new): unfilled `$$` placeholders,
+  output-format or `storyContinuation` text, `warmupData`, ages outside the band, no `ageFrom`/`ageTo`,
+  more than 5 arc steps. `StoryTypeSummary.warnings`; shown by MCP and in a toast on the admin page.
+- **Family check in review.** `creation.review` gets a WHO IS WHO list of the cast and names any family
+  member whose relationship, age or pronoun the story gets wrong; the fix goes to the one rewrite.
+- **Test child `zara-12`** (Zara 12, younger brother Idris 6, pet Pixel), the top of the age range.
+
+**Files**: `src/server/catalog/story-type-tested.ts`, `story-type-warnings.ts` (new) and tests,
+`story-type-authoring.ts`, `src/server/creation/eval/story-tests.ts`, `personas.ts`,
+`src/server/creation/engines/review.ts`, `src/server/mcp/story-type-tools.ts`, `story-test-tools.ts`,
+`packages/shared-types/src/catalog.ts`, `src/app/admin/storyTypes/page.tsx`, docs.
+
 #### `#148` - Story engine fixes from the catalogue review: untested live types, finish now, who is who, reading level
 
 **Type**: Fix
