@@ -18,7 +18,7 @@
 
 ### 2026-12-15
 
-#### `#128` - Children page: active child count stays current
+#### `#129` - Children page: active child count stays current
 
 **Type**: Fix (parent UI, behind `purchasing`)
 
