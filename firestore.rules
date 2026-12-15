@@ -340,6 +340,10 @@ service cloud.firestore {
     match /mcpConfirms/{id} { allow read, write: if false; }
     match /mcpUsage/{id} { allow read, write: if false; }
     match /adminActions/{id} { allow read, write: if false; }
+    // Story tests played over MCP (src/server/creation/eval/story-tests.ts),
+    // with their steps subcollection. Server only.
+    match /storyTests/{id} { allow read, write: if false; }
+    match /storyTests/{id}/steps/{stepId} { allow read, write: if false; }
 
     // ========== DENY ALL OTHER COLLECTIONS ==========
     match /{document=**} {

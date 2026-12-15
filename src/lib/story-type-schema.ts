@@ -146,7 +146,7 @@ export type StoryTypeStored = z.output<typeof storyTypeStoredSchema>;
 export type StoryTypeDocument = StoryTypeStored & { id: string };
 
 /** The authored part of a stored document: what a writer edits and sends back whole. */
-export function authoredPartOf(doc: StoryTypeStored): StoryTypeAuthored {
-  const { lastWrittenBy: _w, createdAt: _c, updatedAt: _u, backgroundMusic, ...rest } = doc;
+export function authoredPartOf(doc: StoryTypeStored & { id?: string }): StoryTypeAuthored {
+  const { id: _id, lastWrittenBy: _w, createdAt: _c, updatedAt: _u, backgroundMusic, ...rest } = doc;
   return { ...rest, ...(backgroundMusic?.prompt ? { backgroundMusic: { prompt: backgroundMusic.prompt } } : {}) };
 }

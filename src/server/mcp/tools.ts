@@ -6,22 +6,26 @@
  *   role – the least role that may call it (the claim is read on every call)
  *   gate – read: just runs. write: runs and is audited. confirm: the first call
  *          returns a preview and a confirmToken, the second call with that token
- *          runs it. ai: as confirm, with the estimated AI cost in the preview,
- *          counted against the caller's daily cap.
+ *          runs it (only when `confirmIf` says so, if the tool has one).
+ *   estimateUsd – present on tools that spend AI money: the estimate is shown in
+ *          a confirm preview and counted against the caller's daily cap, and at
+ *          most two such calls run at once.
  * Input schemas are zod; the JSON Schema clients see is derived from them.
  */
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { Firestore } from 'firebase-admin/firestore';
 import type { McpPrincipal } from './oauth';
+import type { ToolServices } from './services';
 
-export type ToolGate = 'read' | 'write' | 'confirm' | 'ai';
+export type ToolGate = 'read' | 'write' | 'confirm';
 export type ToolRole = 'writer' | 'admin';
 
 export type ToolContext = {
   db: Firestore;
   principal: McpPrincipal;
   now: () => number;
+  services: ToolServices;
 };
 
 export type ToolResult = {
@@ -33,12 +37,15 @@ export type McpTool<Args = unknown> = {
   name: string;
   title: string;
   description: string;
-  input: z.ZodType<Args>;
+  /** zod schema whose output is `Args` (typed loosely: some schemas, like the story type's, infer through refinements). */
+  input: z.ZodTypeAny;
   role: ToolRole;
   gate: ToolGate;
-  /** Required for gate 'ai': the estimated cost in US dollars, from the AI price table. */
+  /** AI-spending tools: the estimated cost in US dollars, from the AI price table. */
   estimateUsd?: (ctx: ToolContext, args: Args) => Promise<number>;
-  /** Required for gates 'confirm' and 'ai': what will happen, shown before the confirm call. */
+  /** Gate 'confirm': whether this call needs confirming (default: always), e.g. only for a live story type. */
+  confirmIf?: (ctx: ToolContext, args: Args) => Promise<boolean>;
+  /** Gate 'confirm': what will happen, shown before the confirm call. */
   preview?: (ctx: ToolContext, args: Args) => Promise<unknown>;
   run: (ctx: ToolContext, args: Args) => Promise<unknown>;
 };
@@ -56,11 +63,12 @@ export function mayCall(tool: AnyMcpTool, principal: McpPrincipal): boolean {
 export function inputSchemaOf(tool: AnyMcpTool): Record<string, unknown> {
   const schema = zodToJsonSchema(tool.input, { target: 'jsonSchema7', $refStrategy: 'none' }) as Record<string, unknown>;
   delete schema.$schema;
-  if (tool.gate === 'confirm' || tool.gate === 'ai') {
+  if (tool.gate === 'confirm') {
     const properties = { ...((schema.properties as Record<string, unknown>) ?? {}) };
     properties[CONFIRM_TOKEN_ARG] = {
       type: 'string',
-      description: 'Leave out on the first call, which returns a preview and a confirmToken. Send that token to carry it out.',
+      description:
+        'Leave out on the first call: if the change needs confirming, that call changes nothing and returns a preview and a confirmToken. Send the token back, with the same arguments, to carry it out.',
     };
     schema.properties = properties;
   }
@@ -73,8 +81,8 @@ export function annotationsOf(tool: AnyMcpTool): Record<string, unknown> {
     title: tool.title,
     readOnlyHint: readOnly,
     destructiveHint: tool.gate === 'confirm',
-    idempotentHint: readOnly,
     openWorldHint: false,
+    idempotentHint: readOnly,
   };
 }
 
@@ -94,5 +102,4 @@ const whoami: McpTool<Record<string, never>> = {
   }),
 };
 
-/** Every tool the server offers. Story type and story test tools join in the next step. */
-export const MCP_TOOLS: readonly AnyMcpTool[] = [whoami];
+export const accountTools: readonly AnyMcpTool[] = [whoami];

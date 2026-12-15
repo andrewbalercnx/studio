@@ -1702,24 +1702,42 @@ A browser `Origin` other than this site or `https://claude.ai` answers 403. An u
 **Methods**: `initialize` (protocol versions 2025-11-25, 2025-06-18, 2025-03-26), `ping`,
 `tools/list` (only the tools the caller's role may use), `tools/call`. Notifications answer 202.
 
-**Tools** (`src/server/mcp/tools.ts`):
+**Tools** (`src/server/mcp/registry.ts`; story types in `story-type-tools.ts`, story tests in `story-test-tools.ts`):
 
 | Tool | Role | Gate | Does |
 |------|------|------|------|
 | `whoami` | writer | read | The account, its roles read now, and the connection |
+| `list_story_types` | writer | read | Every story type: id, name, status, version, last writer |
+| `get_story_type` | writer | read | One story type in the authored shape (send it back whole to edit), its `version`, music, last writer and judged tests at this version |
+| `create_story_type` | writer | write | Saves a new story type as a draft (`STORY_TYPE_EXISTS` if the id is taken) |
+| `update_story_type` | writer | confirm when live | Replaces the authored part, keeping the stored status. `ifVersion` refuses a stale write (`STORY_TYPE_CHANGED`); the preview lists the changed fields |
+| `story_type_history` | writer | read | Earlier versions, newest first (50 at most) |
+| `restore_story_type_version` | writer | confirm when live | Puts an earlier version back (the current one goes to history) |
+| `set_story_type_status` | writer | confirm when it changes | draft, live or archived. Going live needs a judged non-draft story test of the current version (`NOT_TESTED`) |
+| `generate_story_type_music` | writer | confirm, metered | Makes the background track from the saved `backgroundMusic.prompt` (`NO_MUSIC_PROMPT`); estimate $0.80 a minute |
+| `list_story_tests` | writer | read | Tests of one story type, newest first, with their scores |
+| `list_test_children` | writer | read | The preset test children: age, likes, family, how to play them, their goals |
+| `start_story_test` | writer | write, metered | Starts a test of a saved type (at its current version) or an inline draft, with a preset or inline child; returns the first turn |
+| `answer_story_test` | writer | write, metered | Sends the child's answer (`choice`, `text`, `ending`…); returns the next turn or the finished story. Only the tester (`NOT_YOUR_TEST`); a parallel answer is refused (`TEST_CHANGED`); `EVAL_DONE` once written |
+| `judge_story_test` | writer | write, metered | Judges the finished story against goals (optional judge model); stores the verdict |
+| `get_story_test` | writer | read | A test's transcript, story, verdict and, on request, each step's model calls (full prompts) |
 
 **Tool results**: `content` (the JSON as text) and `structuredContent`. Errors the caller can act on
 come back as a result with `isError: true` and `{ error: { code, message, details? } }`:
-`INVALID_ARGUMENTS`, domain codes, `RATE_LIMITED`, `AI_BUSY`, `AI_SPEND_CAP`, `CONFIRM_INVALID`.
+`INVALID_ARGUMENTS`, domain codes, `RATE_LIMITED`, `AI_BUSY`, `AI_SPEND_CAP`, `CONFIRM_INVALID` (domain codes include `STORY_TYPE_CHANGED`, `NOT_TESTED`, `NO_MUSIC_PROMPT`, `NOT_YOUR_TEST`, `TEST_CHANGED`, `TEST_NOT_FOUND`, `EVAL_DONE`).
 
 **Gates and limits** (`src/server/mcp/guard.ts`), for every tool call:
 - 60 calls a minute per account.
-- `confirm` and `ai` tools: the first call changes nothing and returns
+- Gates are `read`, `write` and `confirm`. A `confirm` tool may confirm only in some cases (above:
+  "when live", "when it changes"); otherwise it acts on the first call.
+- When confirmation applies, the first call changes nothing and returns
   `{ needsConfirmation: true, preview, estimatedCostUsd?, confirmToken }`; calling again with the same
   arguments plus `confirmToken` does the work. The token is bound to the account, tool and arguments,
   lasts 5 minutes and works once.
-- `ai` tools: at most 2 running per account, and a daily cap on estimated cost ($6 writers, $25 admins).
-- `write`, `confirm` and `ai` calls are recorded in `adminActions`.
+- Metered tools (those that call paid AI): at most 2 running per account, and a daily cap on estimated
+  cost ($6 writers, $25 admins). Story test steps are metered but not confirmed, since a test is many
+  small calls.
+- `write` and `confirm` calls, and every metered call, are recorded in `adminActions`.
 
 ### GET `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/api/mcp`
 

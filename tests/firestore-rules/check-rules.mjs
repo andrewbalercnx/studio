@@ -234,6 +234,8 @@ await check('admin reads an MCP token record directly', 'deny', () => getDoc(doc
 await check('admin reads an MCP connection directly', 'deny', () => getDoc(doc(admin, 'mcpGrants', 'g1')));
 await check('parent writes an MCP token record', 'deny', () => setDoc(doc(parent, 'mcpTokens', 't2'), { kind: 'access' }));
 await check('admin writes the audit log directly', 'deny', () => setDoc(doc(admin, 'adminActions', 'a1'), { tool: 'x' }));
+await check('admin reads a story test directly', 'deny', () => getDoc(doc(admin, 'storyTests', 't1')));
+await check('writer writes a story test step directly', 'deny', () => setDoc(doc(writer, 'storyTests', 't1', 'steps', '0'), { n: 0 }));
 
 // systemConfig: only diagnostics is readable by non-admins.
 await check('read diagnostics', 'allow', () => getDoc(doc(parent, 'systemConfig', 'diagnostics')));
