@@ -5,10 +5,6 @@
   "ageFrom": 3,
   "ageTo": 5,
   "status": "live",
-  "tags": [
-    "sea",
-    "gentle"
-  ],
   "arcTemplate": {
     "steps": [
       {
@@ -55,7 +51,6 @@
     "storyBeatInstructions": "Write two to four short sentences for this step, then offer three choices. Each choice is something the child would point at or do.",
     "endingInstructions": "Offer three endings, each two or three short sentences. Every ending: the crab is home, the child waves goodbye, and one small happy thing happens (a song, a shell gift, a splash).",
     "model": {
-      "name": "",
       "temperature": 0.7
     }
   }

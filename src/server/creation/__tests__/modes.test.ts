@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FakeFirestore } from '../../testing/fake-firestore';
 import { creationModeFromGenerator, listCreationModes, loadCreationMode, MODE_SOURCE_IDS, modeAvailability, modeIdForSource, temperatureFor } from '../modes';
-import { listStoryTypesForAge, normalizeArcSteps } from '../story-types';
+import { listStoryTypesForAge } from '../story-types';
 
 describe('CreationMode adapter over storyGenerators', () => {
   it('maps the five surviving modes onto their documents', () => {
@@ -59,15 +59,20 @@ describe('CreationMode adapter over storyGenerators', () => {
     ]);
   });
 
-  it('reads StoryTypes for an age and normalises string arc steps', async () => {
-    expect(normalizeArcSteps(['go_home', { id: 'x', label: 'X', suggestsNewCharacter: true }, 3])).toEqual([
-      { id: 'go_home', label: 'Go Home' },
-      { id: 'x', label: 'X', guidance: undefined, suggestsNewCharacter: true },
-    ]);
+  it('reads StoryTypes for an age, leaving out documents not in the story type shape', async () => {
     const db = new FakeFirestore().asFirestore();
-    await db.collection('storyTypes').doc('a').set({ name: 'B type', status: 'live', ageFrom: 3, ageTo: 6 });
-    await db.collection('storyTypes').doc('b').set({ name: 'A type', status: 'live' });
-    await db.collection('storyTypes').doc('c').set({ name: 'C', status: 'draft' });
+    const type = (name: string, status: string, ages: Record<string, number> = {}) => ({
+      name,
+      shortDescription: `${name}, briefly`,
+      status,
+      ...ages,
+      arcTemplate: { steps: [{ id: 'go', label: 'Go' }] },
+      promptConfig: { roleDefinition: 'A storyteller', storyBeatInstructions: 'One paragraph, three choices' },
+    });
+    await db.collection('storyTypes').doc('a').set(type('B type', 'live', { ageFrom: 3, ageTo: 6 }));
+    await db.collection('storyTypes').doc('b').set(type('A type', 'live'));
+    await db.collection('storyTypes').doc('c').set(type('C', 'draft'));
+    await db.collection('storyTypes').doc('d').set({ name: 'No arc', status: 'live' });
     expect((await listStoryTypesForAge(db, 8)).map((t) => t.storyTypeId)).toEqual(['b']);
     expect((await listStoryTypesForAge(db, null)).map((t) => t.storyTypeId)).toEqual(['b', 'a']);
   });

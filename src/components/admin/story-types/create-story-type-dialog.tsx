@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import type { StoryType } from '@/lib/types';
+import type { StoryTypeAuthored } from '@/lib/story-type-schema';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { defaultPromptConfig } from './shared';
@@ -18,7 +18,7 @@ export function CreateStoryTypeDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreate: (storyType: Omit<StoryType, 'createdAt' | 'updatedAt'>) => Promise<void>;
+  onCreate: (id: string, storyType: StoryTypeAuthored) => Promise<void>;
 }) {
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
@@ -28,7 +28,6 @@ export function CreateStoryTypeDialog({
     ageFrom: 3 as number | null,
     ageTo: 5 as number | null,
     status: 'draft' as 'live' | 'draft',
-    tags: ''
   });
 
   const handleCreate = async () => {
@@ -36,17 +35,12 @@ export function CreateStoryTypeDialog({
 
     setSaving(true);
     try {
-      const newStoryType: Omit<StoryType, 'createdAt' | 'updatedAt'> = {
-        id: formData.id,
+      const newStoryType: StoryTypeAuthored = {
         name: formData.name,
         shortDescription: formData.shortDescription,
         ageFrom: formData.ageFrom,
         ageTo: formData.ageTo,
         status: formData.status,
-        tags: formData.tags.split(',').map(t => t.trim()).filter(Boolean),
-        defaultPhaseId: 'story_beat_phase_v1',
-        endingPhaseId: 'ending_phase_v1',
-        levelBands: ['low', 'medium', 'high'],
         arcTemplate: {
           steps: [
             { id: 'introduce_character', label: 'Introduce Character', guidance: 'Introduce the main character in their familiar world.' },
@@ -60,7 +54,7 @@ export function CreateStoryTypeDialog({
         promptConfig: { ...defaultPromptConfig }
       };
 
-      await onCreate(newStoryType);
+      await onCreate(formData.id, newStoryType);
 
       // Reset form
       setFormData({
@@ -70,7 +64,6 @@ export function CreateStoryTypeDialog({
         ageFrom: 3,
         ageTo: 5,
         status: 'draft',
-        tags: ''
       });
       onOpenChange(false);
     } finally {
@@ -181,17 +174,6 @@ export function CreateStoryTypeDialog({
                 <SelectItem value="live">Live</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="create-tags">Tags</Label>
-            <Input
-              id="create-tags"
-              placeholder="e.g., adventure, space, exploration"
-              value={formData.tags}
-              onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-            />
-            <p className="text-xs text-muted-foreground">Comma-separated list of tags</p>
           </div>
         </div>
 

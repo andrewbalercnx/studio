@@ -5,7 +5,6 @@
   "ageFrom": 8,
   "ageTo": 10,
   "status": "draft",
-  "tags": ["mystery", "detective"],
   "arcTemplate": {
     "steps": [
       {
@@ -62,6 +61,6 @@
       ],
       "maxOpen": 8
     },
-    "model": { "name": "", "temperature": 0.8 }
+    "model": { "temperature": 0.8 }
   }
 }

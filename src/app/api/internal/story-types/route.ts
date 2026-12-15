@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/internal/story-types — every adventure story type, live and draft:
- * `{ storyTypes: [{ id, name, status, ageFrom, ageTo, steps, hasPromptConfig }] }`,
+ * `{ storyTypes: [{ id, name, status, ageFrom, ageTo, steps, hasMusic, lastWrittenBy, updatedAt }] }`,
  * youngest first. Admin or X-Internal-Secret.
  */
 export const GET = withRoute({ auth: 'public', name: 'storyTypes.internal.list' }, async ({ request }) => {

@@ -192,9 +192,10 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Written only by the server (src/server/catalog/story-type-authoring.ts), which checks the schema.
     match /storyTypes/{document=**} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin();
+      allow write: if false;
     }
 
     match /storyOutputTypes/{document=**} {

@@ -5,7 +5,6 @@
   "ageFrom": 3,
   "ageTo": 5,
   "status": "draft",
-  "tags": ["finding", "gentle", "outdoors"],
   "arcTemplate": {
     "steps": [
       {
@@ -61,6 +60,6 @@
       ],
       "maxOpen": 4
     },
-    "model": { "name": "", "temperature": 0.7 }
+    "model": { "temperature": 0.7 }
   }
 }

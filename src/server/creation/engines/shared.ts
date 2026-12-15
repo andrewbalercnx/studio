@@ -153,15 +153,8 @@ Your output includes a "scene" field. In scene.presentActors, list the [[cast:id
 • Implied presence: "everyone cheered" → include all characters currently in the scene
 • Always include the main child's ID`;
 
-const ENDING_INSTRUCTIONS = `=== STORY ENDING INSTRUCTIONS ===
-Your task is to bring the story to a satisfying conclusion.
-• Wrap up the narrative threads naturally
-• Give the main child a moment of triumph or warm resolution
-• End on a positive, memorable note
-• The ending should feel earned based on the journey`;
-
 /** The shared storyteller system message, with the family as `[[cast:id]]` tokens. */
-export function storySystemMessage(ctx: StoryContext, flow: 'story_beat' | 'ending', options: { prefix?: boolean } = {}): string {
+export function storySystemMessage(ctx: StoryContext, options: { prefix?: boolean } = {}): string {
   const age = ageWords(ctx.childAge);
   const context = formatStoryContext(ctx);
   const message = `You are a master storyteller working with a child to create a personalized, engaging story featuring that child as the protagonist.
@@ -209,7 +202,8 @@ Character ideas that work well in children's stories:
 
 ${TOKEN_RULE}
 
-${flow === 'story_beat' ? `${BEAT_INSTRUCTIONS}\n• ${beatLengthGuidance(ctx.childAge)}` : ENDING_INSTRUCTIONS}`;
+${BEAT_INSTRUCTIONS}
+• ${beatLengthGuidance(ctx.childAge)}`;
   return options.prefix ? withPrefix(ctx, message) : message;
 }
 

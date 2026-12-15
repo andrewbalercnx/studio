@@ -100,13 +100,15 @@ await check('edit own character directly', 'deny', () => updateDoc(doc(parent, '
 await check('admin edits a child', 'allow', () => updateDoc(doc(admin, 'children', 'c1'), { displayName: 'Emma' }));
 
 // Authored configuration (slice 6.4a): written through /api/admin/catalog/**; browser writes admin only.
-await setDoc(doc(admin, 'storyTypes', 'quest'), { name: 'Quest' });
+// Story types: written only by the server through the story type schema; no browser writes at all.
+await seedBypassingRules('storyTypes', 'quest', { name: 'Quest' });
 await check('parent reads a story type', 'allow', () => getDoc(doc(parent, 'storyTypes', 'quest')));
 for (const c of ['storyTypes', 'storyPhases', 'promptConfigs', 'storyOutputTypes', 'printLayouts']) {
   await check(`writer writes ${c} directly`, 'deny', () => setDoc(doc(writer, c, 'w-test'), { name: 'x' }));
 }
 await check('parent writes a print product', 'deny', () => setDoc(doc(parent, 'printProducts', 'pp'), { name: 'x' }));
-await check('admin writes a story type', 'allow', () => updateDoc(doc(admin, 'storyTypes', 'quest'), { name: 'Quest 2' }));
+await check('admin writes a story type directly', 'deny', () => updateDoc(doc(admin, 'storyTypes', 'quest'), { name: 'Quest 2' }));
+await check('admin writes story type history directly', 'deny', () => setDoc(doc(admin, 'storyTypes', 'quest', 'history', 'h1'), { name: 'x' }));
 
 // Story sessions and the old storybook subcollections are gone (slice 5.4): no client access.
 await check('create a story session', 'deny', () => setDoc(doc(parent, 'storySessions', 's2'), { parentUid: 'p1', childId: 'c1', status: 'in_progress' }));

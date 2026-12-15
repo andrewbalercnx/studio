@@ -40,6 +40,7 @@ import type {
   RenderView,
   StoryOutputType,
   StoryStatus,
+  StoryTypeSummary,
   StoryMusicView,
   StoryTurnResult,
   StoryTurnView,
@@ -53,7 +54,7 @@ type ViewOf<K extends PersonKind> = K extends 'child' ? ChildView : CharacterVie
 type InputOf<K extends PersonKind> = K extends 'child' ? ChildProfileInput : CharacterProfileInput;
 
 /** The authored configuration collections written through `/api/admin/catalog/**`. */
-export type CatalogCollectionName = 'storyTypes' | 'storyPhases' | 'promptConfigs' | 'storyOutputTypes' | 'printLayouts' | 'printProducts' | 'storyGenerators';
+export type CatalogCollectionName = 'storyPhases' | 'promptConfigs' | 'storyOutputTypes' | 'printLayouts' | 'printProducts' | 'storyGenerators';
 
 const PEOPLE: Record<PersonKind, string> = { child: '/children', character: '/characters' };
 
@@ -180,7 +181,7 @@ function catalogApi(t: Transport) {
     /** The Styles a child can choose for a Book: the family's own first, then curated, filtered to the child's age. */
     bookStyles: (childId?: string | null) => t.call<BookStyleList>('GET', `/book-styles${query({ childId: childId ?? null })}`),
     /**
-     * Writers and admins: change the authored configuration (story types and phases, prompt configs,
+     * Writers and admins: change the authored configuration (story phases, prompt configs,
      * output types, print layouts; print products and story generators are admin only). The server
      * stamps `createdAt` / `updatedAt`.
      */
@@ -195,6 +196,25 @@ function catalogApi(t: Transport) {
       remove: (collection: CatalogCollectionName, id: string) => t.call<{ id: string; deleted: true }>('DELETE', `/admin/catalog/${seg(collection)}/${seg(id)}`),
       batch: (collection: CatalogCollectionName, items: Array<{ id: string; data: Record<string, unknown> }>, options: { merge?: boolean } = {}) =>
         t.call<{ written: number }>('POST', `/admin/catalog/${seg(collection)}/batch`, { items, merge: options.merge === true }),
+    },
+    /**
+     * Writers and admins: story types, written whole in the authored shape (src/lib/story-type-schema.ts).
+     * `replace` is needed to overwrite; `ifUpdatedAt` (the `updatedAt` read) refuses with 409
+     * STORY_TYPE_CHANGED when someone else saved in between.
+     */
+    storyTypes: {
+      put: (id: string, storyType: Record<string, unknown>, options: { replace?: boolean; ifUpdatedAt?: string | null } = {}) =>
+        t.call<{ id: string; created: boolean; summary: StoryTypeSummary }>('PUT', `/admin/story-types/${seg(id)}`, {
+          storyType,
+          replace: options.replace === true,
+          ...(options.ifUpdatedAt ? { ifUpdatedAt: options.ifUpdatedAt } : {}),
+        }),
+      /** Status (going live needs a complete story type) and ages. */
+      patch: (id: string, patch: { status?: 'live' | 'draft'; ageFrom?: number | null; ageTo?: number | null }) =>
+        t.call<{ id: string; summary: StoryTypeSummary }>('PATCH', `/admin/story-types/${seg(id)}`, patch),
+      /** Compose the background track from the saved music prompt (30–60 s). */
+      generateMusic: (id: string, durationMs?: number) =>
+        t.call<{ audioUrl: string; durationMs: number }>('POST', '/music/generate', { storyTypeId: id, ...(durationMs ? { durationMs } : {}) }),
     },
   };
 }
