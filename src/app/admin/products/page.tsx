@@ -282,7 +282,8 @@ export default function ProductsAdminPage() {
                       <SelectTrigger className="flex-1"><SelectValue /></SelectTrigger>
                       <SelectContent>{ENTITLEMENT_COMPONENT_LIST.map((c) => <SelectItem key={c.key} value={c.key}>{c.label}</SelectItem>)}</SelectContent>
                     </Select>
-                    <Input type="number" min={1} className="w-20" value={g.quantity} onChange={(e) => setGrant(i, { quantity: Number(e.target.value) })} />
+                    {/* 0 shows as an empty box, so clearing it to type a new number does not leave a 0 in front. */}
+                    <Input type="number" min={1} className="w-20" value={g.quantity || ''} onChange={(e) => setGrant(i, { quantity: e.target.value === '' ? 0 : Number(e.target.value) })} />
                     <Select value={g.reset} onValueChange={(v: GrantReset) => setGrant(i, { reset: v })}>
                       <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
                       <SelectContent>{RESETS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
