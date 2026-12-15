@@ -15,12 +15,13 @@
  * - AI calls are logged against the tester's uid. Tests expire after 30 days
  *   (TTL on `expireAt`).
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { childInputSchema, type ChildInput } from '../../data/schemas/story';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../errors';
-import { readStoryType, storyTypeVersion } from '../../catalog/story-type-authoring';
+import { authoredPartOf } from '@/lib/story-type-schema';
+import { parseAuthoredStoryType, readStoryType, storyTypeVersion } from '../../catalog/story-type-authoring';
 import { judgeEval, transcript, verdictSchema, type Verdict } from './judge';
 import { personaSchema, type AdversaryScript } from './personas';
 import {
@@ -77,6 +78,8 @@ type StoryTestDoc = {
   storyTypeId: string;
   /** The story type's `updatedAt` when the test started; null for an inline draft. */
   storyTypeVersion: string | null;
+  /** What the tested document says (`storyTypeContentHash`); absent on tests started before it was kept. */
+  storyTypeHash?: string | null;
   draft: boolean;
   personaId: string | null;
   personaName: string;
@@ -101,6 +104,34 @@ export type StoryTestStep = {
   turn: EvalTurnView | null;
   story: { titleHint: string | null; text: string; readability: Readability } | null;
 };
+
+function stable(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stable);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable((value as Record<string, unknown>)[key])]));
+  }
+  return value;
+}
+
+/**
+ * What a story type says, whatever its status or music track: a draft tested
+ * inline and the saved type with the same words have the same hash, so a draft
+ * tested before it replaces a live type counts as a test of the new version.
+ * Null when the document does not parse.
+ */
+export function storyTypeContentHash(id: string, raw: Record<string, unknown>): string | null {
+  try {
+    const { status: _s, backgroundMusic: _m, ...content } = parseAuthoredStoryType(id, raw);
+    return createHash('sha256').update(JSON.stringify(stable(content))).digest('hex').slice(0, 32);
+  } catch {
+    return null;
+  }
+}
+
+/** The content hash of a saved story type. */
+export function storedStoryTypeHash(stored: Parameters<typeof authoredPartOf>[0] & { id: string }): string | null {
+  return storyTypeContentHash(stored.id, authoredPartOf(stored) as unknown as Record<string, unknown>);
+}
 
 function newTestId(): string {
   return `test_${randomBytes(8).toString('hex')}`;
@@ -146,13 +177,16 @@ export async function startStoryTest(
   now: number
 ): Promise<StoryTestStep & { child: { name: string; age: number; adversary: AdversaryScript | null } }> {
   let version: string | null = null;
+  let hash: string | null;
   let storyTypeId: string;
   if (input.storyTypeId) {
     const stored = await readStoryType(db, input.storyTypeId);
     version = storyTypeVersion(stored);
     storyTypeId = stored.id;
+    hash = storedStoryTypeHash(stored);
   } else {
     storyTypeId = typeof input.storyType?.id === 'string' ? input.storyType.id : 'draft';
+    hash = storyTypeContentHash(storyTypeId, input.storyType ?? {});
   }
   const result = await startEval(testerDeps(deps, uid), {
     modeId: 'adventure',
@@ -170,6 +204,7 @@ export async function startStoryTest(
     ownerUid: uid,
     storyTypeId,
     storyTypeVersion: version,
+    storyTypeHash: hash,
     draft: !input.storyTypeId,
     personaId: session.personaId,
     personaName: session.persona.name,
@@ -258,6 +293,7 @@ export type StoryTestSummary = {
   ownerUid: string;
   storyTypeId: string;
   storyTypeVersion: string | null;
+  storyTypeHash: string | null;
   draft: boolean;
   child: string;
   status: 'creating' | 'done';
@@ -277,6 +313,7 @@ function summaryOf(testId: string, doc: StoryTestDoc): StoryTestSummary {
     ownerUid: doc.ownerUid,
     storyTypeId: doc.storyTypeId,
     storyTypeVersion: doc.storyTypeVersion,
+    storyTypeHash: doc.storyTypeHash ?? null,
     draft: doc.draft,
     child: `${doc.personaName} (${doc.personaAge})`,
     status: doc.status,
@@ -298,11 +335,22 @@ export async function listStoryTests(db: Firestore, storyTypeId: string): Promis
     .slice(0, 50);
 }
 
-/** Judged tests of a saved story type at one version. */
-export async function judgedTestsAt(db: Firestore, storyTypeId: string, version: string | null): Promise<StoryTestSummary[]> {
-  if (!version) return [];
+/**
+ * Judged tests of a saved story type as it stands: tests of its current
+ * version, and tests of a draft with the same content (played inline under the
+ * same id before it was saved).
+ */
+export async function judgedTestsAt(db: Firestore, storyTypeId: string, version: string | null, hash: string | null = null): Promise<StoryTestSummary[]> {
+  if (!version && !hash) return [];
   const tests = await listStoryTests(db, storyTypeId);
-  return tests.filter((test) => test.judged && !test.draft && test.storyTypeVersion === version);
+  return tests.filter(
+    (test) => test.judged && ((!test.draft && version !== null && test.storyTypeVersion === version) || (hash !== null && test.storyTypeHash === hash))
+  );
+}
+
+/** Judged tests of a document about to be saved under this id (drafts played inline with the same content). */
+export async function judgedTestsOfContent(db: Firestore, storyTypeId: string, hash: string | null): Promise<StoryTestSummary[]> {
+  return hash ? judgedTestsAt(db, storyTypeId, null, hash) : [];
 }
 
 export async function getStoryTest(

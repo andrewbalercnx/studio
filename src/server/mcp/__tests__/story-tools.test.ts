@@ -71,8 +71,9 @@ async function confirmed(name: string, args: Record<string, unknown>, principal:
   return call(name, { ...args, confirmToken: preview.confirmToken }, principal);
 }
 
-async function playAndJudge(storyTypeId: string) {
-  let step = await call('start_story_test', { storyTypeId, personaId: 'leo-5' });
+async function playAndJudge(storyType: string | Record<string, unknown>) {
+  const subject = typeof storyType === 'string' ? { storyTypeId: storyType } : { storyType };
+  let step = await call('start_story_test', { ...subject, personaId: 'leo-5' });
   expect(step.isError).toBe(false);
   const testId = step.testId as string;
   for (let i = 0; i < 20 && step.turn; i += 1) {
@@ -168,6 +169,33 @@ describe('story type tools', () => {
     });
     expect(restored).toMatchObject({ isError: false, summary: { status: 'live' } });
     expect((await call('get_story_type', { id: 'under-sea' })).storyType.shortDescription).toBe(draft.shortDescription);
+  });
+
+  it('flags a live type changed without a judged test, and counts a draft tested inline with the same content', async () => {
+    await call('create_story_type', { id: 'under-sea', storyType: draft });
+    await playAndJudge('under-sea');
+    await confirmed('set_story_type_status', { id: 'under-sea', status: 'live' });
+    expect((await call('list_story_types', {})).storyTypes[0]).toMatchObject({ id: 'under-sea', judgedTests: 1, untested: false });
+
+    // Changed with no test of the new words: still live, flagged untested.
+    let read = await call('get_story_type', { id: 'under-sea' });
+    const changed = { id: 'under-sea', storyType: { ...read.storyType, shortDescription: 'Untested blurb' }, ifVersion: read.version };
+    const preview = await call('update_story_type', changed);
+    expect(preview.preview).toMatchObject({ judgedTestsOfThisContent: [] });
+    expect(preview.preview.note).toContain('untested');
+    const saved = await call('update_story_type', { ...changed, confirmToken: preview.confirmToken });
+    expect(saved).toMatchObject({ isError: false, judgedTests: 0, untested: true, summary: { status: 'live' } });
+    expect((await call('list_story_types', {})).storyTypes[0]).toMatchObject({ judgedTests: 0, untested: true });
+
+    // Played as a draft first (status and music do not count as content), then saved: tested.
+    read = await call('get_story_type', { id: 'under-sea' });
+    const next = { ...read.storyType, shortDescription: 'Tested blurb' };
+    await playAndJudge({ ...next, id: 'under-sea', status: 'draft', backgroundMusic: { prompt: 'Waves' } });
+    const tested = await call('update_story_type', { id: 'under-sea', storyType: next, ifVersion: read.version });
+    expect(tested.preview.judgedTestsOfThisContent).toHaveLength(1);
+    const done = await call('update_story_type', { id: 'under-sea', storyType: next, ifVersion: read.version, confirmToken: tested.confirmToken });
+    expect(done).toMatchObject({ isError: false, judgedTests: 1, untested: false });
+    expect((await call('get_story_type', { id: 'under-sea' })).judgedTestsAtThisVersion).toHaveLength(1);
   });
 
   it('tests a draft passed inline without saving it', async () => {
