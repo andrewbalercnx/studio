@@ -217,4 +217,25 @@ describe('story type tools', () => {
     const preview = await call('generate_story_type_music', { id: 'under-sea', durationMs: 60_000 });
     expect(preview).toMatchObject({ needsConfirmation: true, estimatedCostUsd: 0.8, preview: { prompt: 'Soft waves and a glockenspiel' } });
   });
+  it('previews the storyteller prompt at a step and at the endings, without calling the model', async () => {
+    const first = await call('preview_story_type_prompt', { storyType: draft });
+    expect(first.isError).toBe(false);
+    expect(first.flow).toBe('adventure.beat');
+    expect(first.system).toContain('You tell a gentle sea story.');
+    expect(first.system).toContain('Arc Step: dive (Diving in)');
+    expect(first.system).toContain('BEAT LENGTH');
+    const second = await call('preview_story_type_prompt', { storyType: draft, at: 2, personaId: 'priya-8' });
+    expect(second.system).toContain('Arc Step: lost (A lost fish)');
+    expect(second.messages.some((m: any) => m.text.includes('Placeholder for the paragraph'))).toBe(true);
+    const endings = await call('preview_story_type_prompt', { storyType: draft, at: 'endings' });
+    expect(endings.flow).toBe('adventure.endings');
+    expect(endings.system).toContain('Generate three possible endings');
+    const hunt = { ...draft, promptConfig: { ...draft.promptConfig, ledger: { threadKinds: [{ kind: 'missing', meaning: 'a lost thing', exactly: 2, seeds: ['the shell'] }] } } };
+    const withLedger = await call('preview_story_type_prompt', { storyType: hunt });
+    expect(withLedger.system).toContain('Exactly 2 in the whole story: 0 so far, 2 still to plant. Named ones: "the shell"');
+    const tooFar = await call('preview_story_type_prompt', { storyType: draft, at: 4 });
+    expect(tooFar.isError).toBe(true);
+    expect(tooFar.error.code).toBe('NO_SUCH_STEP');
+    expect(generateText).not.toHaveBeenCalled();
+  });
 });

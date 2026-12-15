@@ -17,7 +17,7 @@
  * Used by `adventure`; written mode-agnostic so freeplay and guided can adopt it.
  */
 import { z } from 'zod';
-import type { StoryLedgerConfig } from '@/lib/story-type-schema';
+import { DEFAULT_LEDGER_CONFIG, type StoryLedgerConfig } from '@/lib/story-type-schema';
 
 export type LedgerEntry = { name: string; note: string };
 export type LedgerThread = { id: string; kind: string; text: string; status: 'open' | 'resolved'; resolution?: string };
@@ -25,15 +25,7 @@ export type StoryLedger = { characters: LedgerEntry[]; things: LedgerEntry[]; th
 
 export const EMPTY_LEDGER: StoryLedger = { characters: [], things: [], threads: [] };
 
-/** Kinds used when a story type names none. */
-export const DEFAULT_LEDGER_CONFIG: StoryLedgerConfig = {
-  threadKinds: [
-    { kind: 'question', meaning: 'a mystery, riddle or question the story has raised' },
-    { kind: 'problem', meaning: 'something that has gone wrong and still needs putting right' },
-    { kind: 'promise', meaning: 'something a character set out, promised or needs to do' },
-  ],
-  maxOpen: 3,
-};
+export { DEFAULT_LEDGER_CONFIG };
 
 const MAX_ENTRIES = 24;
 const NOTE = 200;
@@ -130,6 +122,45 @@ export function threadCounts(ledger: StoryLedger): Record<string, number> {
   return counts;
 }
 
+type ThreadKind = StoryLedgerConfig['threadKinds'][number];
+
+/** The most threads a kind may have (its `exactly` or `max`), or undefined for no limit. */
+export function kindLimit(k: ThreadKind): number | undefined {
+  return k.exactly ?? k.max;
+}
+
+function sameItem(a: string, b: string): boolean {
+  const x = a.trim().toLowerCase();
+  const y = b.trim().toLowerCase();
+  return !!x && !!y && (x === y || x.includes(y) || y.includes(x));
+}
+
+/** A kind's named items not yet planted (no thread of the kind names them). */
+export function unplantedSeeds(ledger: StoryLedger, k: ThreadKind): string[] {
+  const texts = ledger.threads.filter((t) => t.kind === k.kind).map((t) => t.text);
+  return (k.seeds ?? []).filter((seed) => !texts.some((t) => sameItem(t, seed)));
+}
+
+/**
+ * Kinds a beat took past their limit: more threads of the kind after the beat
+ * than allowed, and more than before it (a story already over keeps its count).
+ */
+export function kindsOverLimit(before: StoryLedger, after: StoryLedger, config: StoryLedgerConfig): Array<{ kind: string; limit: number; count: number }> {
+  const was = threadCounts(before);
+  const now = threadCounts(after);
+  return config.threadKinds.flatMap((k) => {
+    const limit = kindLimit(k);
+    const count = now[k.kind] ?? 0;
+    return limit !== undefined && count > limit && count > (was[k.kind] ?? 0) ? [{ kind: k.kind, limit, count }] : [];
+  });
+}
+
+/** The rule added when a beat is written again because it broke a limit. */
+export function overLimitRetryRule(over: Array<{ kind: string; limit: number; count: number }>): string {
+  const list = over.map((o) => `${o.count} ${o.kind} threads where the story allows ${o.limit}`).join('; ');
+  return `• Your first paragraph for this beat broke the ledger limits: it made ${list}. Write the beat again without anything new of ${over.length === 1 ? 'that kind' : 'those kinds'}: use only the ones already in the ledger.`;
+}
+
 function ledgerLines(ledger: StoryLedger): string[] {
   const lines: string[] = [];
   lines.push('Characters:');
@@ -153,28 +184,47 @@ function ledgerLines(ledger: StoryLedger): string[] {
 export function ledgerBeatSection(ledger: StoryLedger, config: StoryLedgerConfig, lastBeat: boolean): string {
   const counts = threadCounts(ledger);
   const open = openThreads(ledger).length;
+  const owed: string[] = [];
   const kinds = config.threadKinds.map((k) => {
     const used = counts[k.kind] ?? 0;
-    if (k.max === undefined) return `- ${k.kind}: ${k.meaning}`;
+    const seeds = unplantedSeeds(ledger, k);
+    const named = k.seeds?.length ? ` Named ones: ${k.seeds.map((n) => `"${n}"`).join(', ')}${seeds.length ? ` (still to plant: ${seeds.map((n) => `"${n}"`).join(', ')})` : ' (all planted)'}.` : '';
+    if (k.exactly !== undefined) {
+      const left = Math.max(0, k.exactly - used);
+      if (left > 0) owed.push(`${left} more ${k.kind}${seeds.length ? ` (${seeds.map((n) => `"${n}"`).join(', ')})` : ''}`);
+      return `- ${k.kind}: ${k.meaning}. Exactly ${k.exactly} in the whole story: ${used} so far${left === 0 ? ', add no more' : `, ${left} still to plant`}.${named}`;
+    }
+    if (seeds.length) owed.push(seeds.map((n) => `"${n}"`).join(', '));
+    if (k.max === undefined) return `- ${k.kind}: ${k.meaning}.${named}`;
     const left = Math.max(0, k.max - used);
-    return `- ${k.kind}: ${k.meaning}. ${used} of at most ${k.max} in the whole story${left === 0 ? ': add no more' : `: you may add ${left} more`}.`;
+    return `- ${k.kind}: ${k.meaning}. ${used} of at most ${k.max} in the whole story${left === 0 ? ': add no more' : `: you may add ${left} more`}.${named}`;
   });
   const rules = [
     'Stay consistent with the ledger: a character or thing stays who and where it is unless this beat moves it.',
     'Every clue, suspect or other thread the paragraph shows counts against its limit, so plant only as many as are left.',
     `Thread kinds this story uses:\n${kinds.join('\n')}`,
   ];
+  if (config.threadKinds.some((k) => k.seeds?.length)) {
+    rules.push('A named item is planted by its name (or plainly as that thing), so the child can recognise it later. Any of a kind beyond its named ones you invent.');
+  }
   // A kind at its limit gets a concrete ban with the list to reuse: "add no more" alone was
   // ignored (a local re-test reached 8 clues against a limit of 4).
   for (const k of config.threadKinds) {
-    if (k.max === undefined || (counts[k.kind] ?? 0) < k.max) continue;
+    const limit = kindLimit(k);
+    if (limit === undefined || (counts[k.kind] ?? 0) < limit) continue;
     const found = ledger.threads.filter((t) => t.kind === k.kind).map((t) => `"${t.text}"`).join('; ');
-    rules.push(`NO NEW ${k.kind.toUpperCase()}: the story already has all ${k.max} it may have (${found}). This paragraph must not show anything new of this kind${k.kind === 'clue' || /clue|points to/i.test(k.meaning) ? ': no new marks, prints, sounds, smells, objects found or odd details' : ''}. Use only the ones above: look at them again, put them together, or let a character explain one.`);
+    rules.push(`NO NEW ${k.kind.toUpperCase()}: the story already has all ${limit} it may have (${found}). This paragraph must not show anything new of this kind${k.kind === 'clue' || /clue|points to/i.test(k.meaning) ? ': no new marks, prints, sounds, smells, objects found or odd details' : ''}. Use only the ones above: look at them again, put them together, or let a character explain one.`);
   }
-  if (lastBeat) rules.push('This is the last beat before the endings. Open no new thread; move the open ones towards their answers.');
-  else if (config.maxOpen !== undefined && open >= config.maxOpen) {
+  if (lastBeat) {
+    rules.push(
+      owed.length
+        ? `This is the last beat before the endings. Plant what the story still owes now (${owed.join('; ')}), and open nothing else; move the open threads towards their answers.`
+        : 'This is the last beat before the endings. Open no new thread; move the open ones towards their answers.'
+    );
+  } else if (config.maxOpen !== undefined && open >= config.maxOpen) {
     rules.push(`${open} threads are open, the most this story allows. Open no new thread in this beat; move one towards its answer.`);
   } else if (config.maxOpen !== undefined) rules.push(`Never have more than ${config.maxOpen} threads open at once.`);
+  if (!lastBeat && owed.length) rules.push(`Still to plant before the endings: ${owed.join('; ')}. Spread them over the beats that are left.`);
   rules.push('Anyone who turns out to matter at the end (who did it, who helps) must already be in the story before the ending.');
   return ['=== STORY LEDGER ===', 'What the story has set up so far.', ...ledgerLines(ledger), '', 'Ledger rules:', ...rules.map((r) => `• ${r}`)].join('\n');
 }
@@ -193,7 +243,9 @@ function nextThreadId(ledger: StoryLedger): string {
  * call: the keeper only reads and records.
  */
 export function ledgerRecordPrompt(ledger: StoryLedger, config: StoryLedgerConfig, paragraph: string, childWords: string | null): string {
-  const kinds = config.threadKinds.map((k) => `- ${k.kind}: ${k.meaning}`).join('\n');
+  const kinds = config.threadKinds
+    .map((k) => `- ${k.kind}: ${k.meaning}${k.seeds?.length ? `. Named ones: ${k.seeds.map((n) => `"${n}"`).join(', ')}; when the paragraph plants one, write its text as that name` : ''}`)
+    .join('\n');
   return [
     "You keep the ledger of a children's story that is written one paragraph at a time. Read the NEW PARAGRAPH and return ledgerUpdates: only what it adds or changes. Record only what the paragraph says; invent nothing.",
     '',

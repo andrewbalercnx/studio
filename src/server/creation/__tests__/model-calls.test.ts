@@ -179,6 +179,38 @@ describe('model calls (no TEST_MODE)', () => {
     expect(chosen.system).not.toContain("THE CHILD'S OWN IDEA");
   });
 
+  it('adventure: named items and exact counts reach the storyteller and the keeper; a beat over a limit is written again once', async () => {
+    await bench.db.collection('storyTypes').doc('quest').update({
+      'promptConfig.ledger': {
+        threadKinds: [
+          { kind: 'missing', meaning: 'a picnic thing that has gone missing', exactly: 2, seeds: ['the cake', 'the cups'] },
+          { kind: 'hint', meaning: 'something that shows where a missing thing is', max: 1 },
+        ],
+      },
+    });
+    bench.ai.respond('adventure.beat', (o: Record<string, unknown>) => ({
+      storyContinuation: String(o.prompt ?? o.system).includes('broke the ledger limits') ? '$$c1$$ saw crumbs.' : '$$c1$$ saw crumbs and a ribbon.',
+      scene: { presentActors: ['$$c1$$'] },
+      options: [{ id: 'A', text: 'Follow' }, { id: 'B', text: 'Wait' }, { id: 'C', text: 'Call' }],
+    }));
+    bench.ai.respond('adventure.ledger', (o: Record<string, unknown>) =>
+      String(o.prompt).includes('and a ribbon')
+        ? { threads: [{ id: 'T1', kind: 'missing', text: 'the cake', status: 'open' }, { id: 'T2', kind: 'hint', text: 'crumbs', status: 'open' }, { id: 'T3', kind: 'hint', text: 'a ribbon', status: 'open' }] }
+        : { threads: [{ id: 'T1', kind: 'missing', text: 'the cake', status: 'open' }, { id: 'T2', kind: 'hint', text: 'crumbs', status: 'open' }] },
+    );
+    const created = await createStory(bench.services, p1, { childId: 'c1', modeId: 'adventure', storyTypeId: 'quest', idempotencyKey: key() });
+    const beats = bench.ai.mock.calls.map(([c]) => c as Record<string, unknown>).filter((c) => c.flowName === 'adventure.beat');
+    expect(beats).toHaveLength(2);
+    const first = String(beats[0].prompt);
+    expect(first).toContain('- missing: a picnic thing that has gone missing. Exactly 2 in the whole story: 0 so far, 2 still to plant. Named ones: "the cake", "the cups" (still to plant: "the cake", "the cups").');
+    expect(first).toContain('Still to plant before the endings: 2 more missing ("the cake", "the cups").');
+    expect(String(beats[1].prompt)).toContain('Your first paragraph for this beat broke the ledger limits: it made 2 hint threads where the story allows 1.');
+    expect(String(lastCall('adventure.ledger').prompt)).toContain('Named ones: "the cake", "the cups"; when the paragraph plants one, write its text as that name');
+    const stored = await stories.using(bench.db).require(created.storyId);
+    expect((stored.modeState.ledger as { threads: Array<{ text: string }> }).threads.map((t) => t.text)).toEqual(['the cake', 'crumbs']);
+    expect(JSON.stringify(stored)).not.toContain('a ribbon');
+  });
+
   it('adventure: the story ledger carries threads from beat to beat, limits them, and the endings and compile must close them', async () => {
     await bench.db.collection('storyTypes').doc('quest').update({
       'promptConfig.ledger': { threadKinds: [{ kind: 'clue', meaning: 'something found that points to the answer', max: 1 }], maxOpen: 2 },
