@@ -24,7 +24,7 @@ import { NotFoundError } from '../errors';
 import type { CreationMode } from './modes';
 import { readingGuidance } from './reading';
 import { loadStoryType, type StoryTypeConfig } from './story-types';
-import { HERO_ALIASES, castToken, normalizeModelText, renderCastTokens } from './tokens';
+import { HERO_ALIASES, castToken, extractCastIds, normalizeModelText, renderCastTokens } from './tokens';
 
 export type CastPerson = {
   /** = the document id (castId equals ref.id for every cast member). */
@@ -369,7 +369,7 @@ export function formatStoryContext(ctx: Pick<StoryContext, 'roster' | 'cast' | '
   const added = new Set(ctx.castMembers.filter((m) => m.addedBy !== 'setup').map((m) => m.castId));
   const introduced = ctx.cast.filter((p) => added.has(p.castId) && p.ref.kind === 'character');
   return {
-    fullContext: `**CHILD PROFILE (Main Subject of Story):**\n${formatChild(ctx.hero, true)}\n\n**SIBLINGS:**\n${siblingsContext}\n\n**SUPPORTING CHARACTERS:**\n${charactersContext}\n\n${storyRules(ctx)}`,
+    fullContext: `**CHILD PROFILE (Main Subject of Story):**\n${formatChild(ctx.hero, true)}\n\n**SIBLINGS:**\n${siblings.length ? `${SIBLINGS_RULE}\n` : ''}${siblingsContext}\n\n**SUPPORTING CHARACTERS:**\n${charactersContext}\n\n${storyRules(ctx)}`,
     newlyIntroducedContext: introduced
       .map((p) => {
         const description = p.description ? ` - ${p.description}` : '';
@@ -391,6 +391,47 @@ export function describePerson(person: CastPerson): string {
   if (person.likes.length) parts.push(`Likes: ${person.likes.join(', ')}`);
   if (person.dislikes.length) parts.push(`Dislikes: ${person.dislikes.join(', ')}`);
   return `${parts.join('. ')}.`;
+}
+
+/**
+ * Brothers and sisters are children in the story too. The 15 December review:
+ * Sam's sister Maya (14) became "an expert sonar technician" on the crew.
+ */
+export const SIBLINGS_RULE =
+  "Brothers and sisters keep their age and who they are to the main child: they are children, and play a part a child of their age could play (not a grown-up's job) unless the main child asks for it.";
+
+/** Who someone is to the main child, for a cast reference line. */
+function relationOf(person: CastPerson): string {
+  if (person.isHero) return 'the main child';
+  if (person.ref.kind === 'child') {
+    const p = (person.pronouns ?? '').toLowerCase();
+    return `the main child's ${p.startsWith('she') ? 'sister' : p.startsWith('he') ? 'brother' : 'brother or sister'}`;
+  }
+  if (person.characterType === 'Family' && person.relationship) return `the main child's ${person.relationship}`;
+  return (person.characterType ?? 'Other').toLowerCase();
+}
+
+/**
+ * The people in a text, one line each: token, name, who they are to the main
+ * child, age and pronouns. For prompts that rewrite a finished story (polish,
+ * lengthen, simplify, revise), which see only tokens: without it the simplify
+ * pass turned Maya (14, she/her) into "He tapped the glowing glass screen"
+ * (test_a65686e248895e15). A family member without pronouns is they/them; a
+ * character the story made up keeps whatever the story gave it.
+ */
+export function castReference(ctx: Pick<StoryContext, 'roster' | 'hero'>, text: string): string {
+  const ids = new Set([ctx.hero.castId, ...extractCastIds(text)]);
+  const lines = ctx.roster
+    .filter((p) => ids.has(p.castId))
+    .sort((a, b) => Number(b.isHero) - Number(a.isHero))
+    .map((p) => {
+      const parts = [relationOf(p)];
+      if (p.age !== null) parts.push(ageText(p.age));
+      if (p.pronouns) parts.push(p.pronouns);
+      else if (p.origin === 'parent' || p.isHero) parts.push('they/them');
+      return `- ${castToken(p.castId)} = ${p.displayName}: ${parts.join(', ')}`;
+    });
+  return `${lines.join('\n')}\nEveryone keeps the relationship, age and pronouns given here in every sentence.`;
 }
 
 /** Today's formatAgeDescription. */

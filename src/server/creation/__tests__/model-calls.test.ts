@@ -428,6 +428,7 @@ describe('reading level (no TEST_MODE)', () => {
     const call = bench.ai.mock.calls.find(([o]) => (o as { flowName: string }).flowName === 'creation.simplify')![0] as { prompt: string };
     expect(call.prompt).toContain('The main child is 6 years old.');
     expect(call.prompt).toContain('Keep every event, character, name and the ending');
+    expect(call.prompt).toContain('**WHO IS WHO:**\n- [[cast:c1]] = ');
   });
 
   it('a rewrite that drops a cast token leaves the original', async () => {

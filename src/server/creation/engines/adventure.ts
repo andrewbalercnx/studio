@@ -29,7 +29,7 @@ import type { MessageData } from 'genkit';
 import type { ArcStep, StoryTypePromptConfig } from '@/lib/story-type-schema';
 import { compilePromptConfig } from '../../config/definitions';
 import { ConflictError } from '../../errors';
-import { displayText, formatStoryContext, normalizeText, storyRules, type StoryContext } from '../context';
+import { castReference, displayText, formatStoryContext, normalizeText, storyRules, type StoryContext } from '../context';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import type { StoryTypeConfig } from '../story-types';
 import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, kindsOverLimit, overLimitRetryRule, ledgerBeatSection, ledgerCompileSection, ledgerEndingSection, ledgerOf, ledgerRecordPrompt, ledgerUpdateSchema, endingsWithNewcomers, newcomerCheckPrompt, newcomerCheckSchema, newcomerRetryRule, type LedgerUpdate, type StoryLedger } from '../ledger';
@@ -538,7 +538,7 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     const draft = [...beatTurns(ctx).map((t) => t.prompt ?? ''), endingText].filter((p) => p.trim()).join('\n\n');
     const config = await deps.config.get(compilePromptConfig);
     const instructions = config.enabled && config.compilePrompt.trim() ? config.compilePrompt : DEFAULT_COMPILE_INSTRUCTIONS;
-    const reference = ctx.cast.map((p) => `${castToken(p.castId)} = ${p.displayName}`).join('\n');
+    const reference = castReference(ctx, [...ctx.cast.map((p) => castToken(p.castId)), draft].join(' '));
     const prompt = withPrefix(
       ctx,
       `${instructions}
@@ -558,7 +558,7 @@ ${toCastTokenPrompt(ledgerCompileSection(ledgerOf(ctx.modeState)))}
 - **Story Type:** ${type.name} (${type.shortDescription})
 - **Main Character:** ${ctx.hero.displayName} (${castToken(ctx.hero.castId)})
 
-**CHARACTER REFERENCE (tokens and who they are):**
+**CHARACTER REFERENCE (tokens and who they are; keep each one's relationship, age and pronouns):**
 ${reference}
 
 **DRAFT STORY TEXT TO POLISH:**

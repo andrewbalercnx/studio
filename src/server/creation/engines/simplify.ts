@@ -19,7 +19,7 @@
  * measures easier; otherwise, or if the model fails, the original stands.
  */
 import { z } from 'zod';
-import { displayText, normalizeText, storyRules, type StoryContext } from '../context';
+import { castReference, displayText, normalizeText, storyRules, type StoryContext } from '../context';
 import type { CreationModeEngine, Done, EngineDeps } from '../engine';
 import { isDone } from '../engine';
 import { readability, storyLength, storyWordRange, targetGradeFor } from '../reading';
@@ -59,6 +59,9 @@ ${storyRules(ctx).split('\n').slice(1).join('\n')}
 - Keep the reading level the story has now: the same kind of sentences and words, no harder.
 - Keep every character token such as ${castToken('abc123')} exactly as written. Do not replace tokens with names.
 - Keep the paragraph breaks between scenes; a long scene may become two paragraphs.
+
+**WHO IS WHO:**
+${castReference(ctx, done.text)}
 
 **STORY:**
 ${done.text}
@@ -105,6 +108,9 @@ ${storyRules(ctx).split('\n').slice(1).join('\n')}
 - Split long sentences and swap hard words for everyday ones. Keep every event, character, name and the ending exactly as they are. Do not add anything.
 - Keep every character token such as ${castToken('abc123')} exactly as written. Do not replace tokens with names.
 - Keep the paragraph breaks.
+
+**WHO IS WHO:**
+${castReference(ctx, done.text)}
 
 **STORY:**
 ${done.text}
