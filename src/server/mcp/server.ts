@@ -23,7 +23,13 @@ const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
 
 export const SERVER_INSTRUCTIONS =
   'StoryPic is a picture-book app for children. This connection acts as a StoryPic writer or admin. ' +
-  'Tools that change live content or spend AI money return a preview and a confirmToken first; show the person the preview and call again with the token only once they agree.';
+  'Tools that change live content or spend AI money return a preview and a confirmToken first; show the person the preview and call again with the token only once they agree.\n\n' +
+  'Making a story type: start from a live one close to what you want (list_story_types, get_story_type; picnic-hunt and midnight-mystery show the story ledger in use) and keep its shape. ' +
+  'Each field\'s description says where the storyteller uses it, and preview_story_type_prompt shows the exact prompt the engine builds from a story type, including what it adds for every story type ' +
+  '(the child\'s profile, reading level, safety rules, the three-option format), so write only what is particular to this story. ' +
+  'The newer, tested story types use 4 or 5 arc steps (older ones 6 or 7). Clues, suspects and other puzzle pieces are the storyteller\'s to plant and resolve: cap them with the ledger rather than expecting the child to supply them. ' +
+  'Save with create_story_type (always a draft), play it as a test child (list_test_children, start_story_test, answer_story_test, staying in role), judge it (judge_story_test), revise and test again. ' +
+  'A story type goes live only after a judged test of its current version, through set_story_type_status, with the person\'s agreement.';
 
 /** Browser origins allowed to call the endpoint (DNS-rebinding guard); calls without Origin are server-to-server. */
 function allowedOrigins(baseUrl: string): Set<string> {
