@@ -18,6 +18,16 @@
 
 ### 2026-12-15
 
+#### `#129` - Children page: active child count stays current
+
+**Type**: Fix (parent UI, behind `purchasing`)
+
+**Summary**: The "N of M children active" line was counted once when the page opened, so adding a
+child from an empty page showed "0 of 1". It is now counted again whenever a child is added, removed,
+paused or resumed. Display only: the server counts on every request, so enforcement was never wrong.
+
+**Modified**: `src/app/parent/children/page.tsx`.
+
 #### `#128` - MCP tools for story type authoring and story tests
 
 **Type**: Feature (MCP, PR 3 of 3 towards story type authoring from Claude)
