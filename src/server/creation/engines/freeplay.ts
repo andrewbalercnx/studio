@@ -119,7 +119,7 @@ export function createFreeplayEngine(deps: EngineDeps): CreationModeEngine {
     const instruction =
       temperature > 0.8
         ? `\n\n**YOU MUST END THE STORY NOW.**\nDo NOT ask another question. Do NOT provide options.\nInstead:\n1. Set "isStoryComplete": true\n2. Set "question": "" (empty string)\n3. Set "options": [] (empty array)\n4. Provide "finalStory": A complete, satisfying story that wraps up all the adventures ${history ? 'based on all the choices the child made' : ''}.\n${storyLengthGuidance(ctx.childAge)}`
-        : `\nContinue the story based on what the child has told you. Ask the next creative question or advance the plot!`;
+        : `\nContinue the story based on what the child has told you. Ask the next creative question or advance the plot!\nIf the child asks to finish and you end the story now (isStoryComplete true), the finalStory still tells the whole story: ${storyLengthGuidance(ctx.childAge)}`;
     const sessionContext =
       messageCount === 0
         ? `=== STARTING THE STORY ===\nWelcome the child warmly and ask an exciting opening question!`

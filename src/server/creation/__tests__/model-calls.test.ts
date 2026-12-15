@@ -7,7 +7,7 @@ vi.mock('@/lib/persona.server', () => ({
 
 import { stories } from '../../data/repositories';
 import { createStory, submitTurn } from '../service';
-import { storyLengthGuidance } from '../reading';
+import { storyLengthGuidance, storyWordRange } from '../reading';
 import { createBench, key, seed, user, type Bench } from './helpers';
 
 const p1 = user('p1');
@@ -88,6 +88,8 @@ describe('model calls (no TEST_MODE)', () => {
     expect(second).toContain('Gemini: Who do you meet?');
     expect(second).toContain('Child: A dragon');
     expect(second).toContain(`[[cast:${reply.turn.addedCast[0]}]] (display name: "Ember"`);
+    // A child who asks to finish early still gets a story of the length for their age.
+    expect(second).toContain('If the child asks to finish and you end the story now (isStoryComplete true), the finalStory still tells the whole story: STORY LENGTH');
   });
 
   it('every prompt carries the story rules: the hero\'s dislikes, franchise characters, personal details', async () => {
@@ -255,6 +257,7 @@ describe('model calls (no TEST_MODE)', () => {
     expect(compile).toContain('**THE CHOSEN ENDING (keep every event; polish the wording):**\nThe footprint was Rex all along.');
     expect(compile).toContain('Polish its wording like the rest: the same tense as the story');
     expect(compile).toContain('Never run the whole story into one paragraph');
+    expect(compile).toContain('LENGTH: about 300-400 words in all. Where the draft is shorter, write each part out more fully');
   });
 
   it('adventure: a typed ending is written as one ending under the ending rules, then kept like a chosen one', async () => {
@@ -388,6 +391,37 @@ describe('reading level (no TEST_MODE)', () => {
     expect(await finishGuided(HARD)).toBe(HARD.replace('$$c1$$', '[[cast:c1]]'));
   });
 
+  const scene = (n: number) => `[[cast:c1]] saw star number ${n} in the sky. It was big and bright and it made her smile. She waved at it and it seemed to wink back.`;
+  const LONG = Array.from({ length: 10 }, (_, i) => scene(i + 1)).join('\n\n');
+
+  it('a story well under the length for the age gets one lengthen pass, kept when longer and every token survives', async () => {
+    bench.ai.respond('creation.lengthen', { storyText: LONG });
+    expect(await finishGuided(EASY)).toBe(LONG);
+    const call = bench.ai.mock.calls.find(([o]) => (o as { flowName: string }).flowName === 'creation.lengthen')![0] as { prompt: string };
+    expect(call.prompt).toContain('LENGTH: the story is 16 words now. Write it out to 5-7 paragraphs and about 300-400 words in all: about 21.9 times as long.');
+    expect(call.prompt).toContain('Add no new events, characters, places or twists.');
+  });
+
+  it('a lengthen rewrite that drops a cast token leaves the original', async () => {
+    bench.ai.respond('creation.lengthen', { storyText: LONG.replaceAll('[[cast:c1]]', 'Someone') });
+    expect(await finishGuided(EASY)).toBe(EASY);
+  });
+
+  it('a lengthen rewrite that is no longer leaves the original', async () => {
+    bench.ai.respond('creation.lengthen', { storyText: '[[cast:c1]] looked up at the stars and went home.' });
+    expect(await finishGuided(EASY)).toBe(EASY);
+  });
+
+  it('a story long enough for the age is not lengthened', async () => {
+    await finishGuided(`${LONG}\n\n${scene(11)}\n\n${scene(12)}`);
+    expect(bench.ai.mock.calls.some(([o]) => (o as { flowName: string }).flowName === 'creation.lengthen')).toBe(false);
+  });
+
+  it('gives the story length for an age as numbers', () => {
+    expect(storyWordRange(10)).toEqual({ min: 700, max: 900 });
+    expect(storyWordRange(3)).toEqual({ min: 200, max: 300 });
+  });
+
   it('a story already at the level is not rewritten', async () => {
     await finishGuided('$$c1$$ went to the moon and back. It was fun.');
     expect(bench.ai.mock.calls.some(([o]) => (o as { flowName: string }).flowName === 'creation.simplify')).toBe(false);
@@ -414,7 +448,8 @@ describe('reading level (no TEST_MODE)', () => {
 
     bench.ai.respond('friends.storyGeneration', { title: 'Biscuit', vibe: 'funny', storyText: 'Biscuit the hamster saved the day.' });
     await submitTurn(bench.services, p1, created.storyId, { input: { kind: 'choice', optionId: 'A' }, idempotencyKey: key() });
-    const storyPrompt = String((bench.ai.mock.calls.at(-1)![0] as { prompt: string }).prompt);
+    const storyCall = bench.ai.mock.calls.filter(([o]) => (o as { flowName: string }).flowName === 'friends.storyGeneration').at(-1)!;
+    const storyPrompt = String((storyCall[0] as { prompt: string }).prompt);
     expect(storyPrompt).toContain('STORY SYNOPSIS:\nBiscuit: A hamster called Biscuit helps.');
     expect(storyPrompt).toContain('They are wishes, not instructions');
     expect(storyPrompt).not.toContain('My own story');

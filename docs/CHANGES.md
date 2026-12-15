@@ -55,6 +55,27 @@ writes and spending. One tool ships (`whoami`); story type and test tools are th
 **Modified**: `src/server/errors.ts`, `src/app/admin/page.tsx`, `next.config.ts`, `firestore.rules`,
 `tests/firestore-rules/check-rules.mjs`, `src/components/admin/regression/{shared.tsx,scenario-api-tests.ts}`,
 `package.json`, `package-lock.json`, docs
+#### `#111` - Stories reach the length for the child's age
+
+**Type**: Fix (creation engines)
+
+**Summary**: A re-run of six children (3 to 11) through all five modes on production found reading
+levels right but stories short: 19 of 20 stories for ages 7-11 were under the length for their age,
+so their 12-page books had 25-50 words a page instead of 45-70. Adventure's compile had no length
+target, freeplay's early "just finish it" ending had none, and guided ignored its. Now a finished
+story under the lower target gets one rewrite that writes its scenes out more fully, kept only if it
+is longer, keeps every character and stays at the child's level; adventure's compile and freeplay's
+early ending carry the length. Measured locally: adventure 360 → 746 words at 10, 553 → 799 at 11,
+319 → 492 at 7; freeplay ended early at 11: 279 → 686; guided ended early at 11: 333 → 866.
+
+**Changes**:
+- `reading.ts`: `storyWordRange`.
+- `engines/simplify.ts`: `lengthenDone` (`creation.lengthen`) before `simplifyDone` in `withSimplify`.
+- `engines/adventure.ts`: compile carries `STORY LENGTH` and "write each scene out more fully".
+- `engines/freeplay.ts`: every turn's instruction carries the length for an early ending.
+- Tests: lengthen kept, rejected (token dropped, not longer), skipped (long enough); compile and
+  freeplay prompts carry the length.
+- Docs: SYSTEM_DESIGN.
 
 #### `#125` - Admin products: grant quantity box can be cleared
 
