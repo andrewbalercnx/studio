@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyLedgerUpdate, EMPTY_LEDGER, ledgerBeatSection, ledgerConfigFrom, ledgerSummary, openThreads } from '../ledger';
+import { applyLedgerUpdate, EMPTY_LEDGER, ledgerBeatSection, ledgerSummary, openThreads } from '../ledger';
 
 describe('story ledger', () => {
   it('merges characters and things by name, threads by id; a resolved thread stays resolved', () => {
@@ -33,11 +33,5 @@ describe('story ledger', () => {
     const section = ledgerBeatSection(ledger, { threadKinds: [{ kind: 'clue', meaning: 'a clue', max: 4 }, { kind: 'suspect', meaning: 'who might have done it', max: 2 }], maxOpen: 2 }, false);
     expect(section).toContain('2 threads are open, the most this story allows. Open no new thread in this beat');
     expect(section).toContain('- clue: a clue. 1 of at most 4 in the whole story: you may add 3 more.');
-  });
-
-  it('reads a stored config and ignores an unusable one', () => {
-    expect(ledgerConfigFrom({ threadKinds: [{ kind: 'clue', meaning: 'x', max: 4.7 }, { meaning: 'no kind' }], maxOpen: 3 })).toEqual({ threadKinds: [{ kind: 'clue', meaning: 'x', max: 4 }], maxOpen: 3 });
-    expect(ledgerConfigFrom({ threadKinds: [] })).toBeNull();
-    expect(ledgerConfigFrom('nope')).toBeNull();
   });
 });

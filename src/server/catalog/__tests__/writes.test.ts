@@ -19,13 +19,14 @@ describe('configuration writes', () => {
   });
 
   it('lets writers and admins write authored config, and only admins write print products and generators', async () => {
-    await expect(createCatalogDoc(deps, parent, 'storyTypes', { data: { name: 'Quest' } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const { id } = await createCatalogDoc(deps, writer, 'storyTypes', { data: { name: 'Quest' } });
-    expect((await fake.collection('storyTypes').doc(id).get()).data()).toMatchObject({ name: 'Quest' });
+    await expect(createCatalogDoc(deps, parent, 'storyPhases', { data: { name: 'Quest' } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const { id } = await createCatalogDoc(deps, writer, 'storyPhases', { data: { name: 'Quest' } });
+    expect((await fake.collection('storyPhases').doc(id).get()).data()).toMatchObject({ name: 'Quest' });
     await expect(setCatalogDoc(deps, writer, 'printProducts', 'pp1', { data: { name: 'Hardback' } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await setCatalogDoc(deps, admin, 'printProducts', 'pp1', { data: { name: 'Hardback' } });
     expect((await fake.collection('printProducts').doc('pp1').get()).exists).toBe(true);
     expect(() => catalogCollection('users')).toThrow();
+    expect(() => catalogCollection('storyTypes')).toThrow(); // written through story-type-authoring only
   });
 
   it('lets writers change only the child guide on a story generator', async () => {
@@ -71,6 +72,6 @@ describe('configuration writes', () => {
     expect(() => cleanData({ __proto: 1 })).toThrow();
     expect(() => cleanData({ 'a.b': 1 })).toThrow();
     expect(cleanData({ 'a.b': 1 }, { dotted: true })).toEqual({ 'a.b': 1 });
-    await expect(setCatalogDoc(deps, writer, 'storyTypes', '../users', { data: {} })).rejects.toMatchObject({ code: 'INVALID_ID' });
+    await expect(setCatalogDoc(deps, writer, 'storyPhases', '../users', { data: {} })).rejects.toMatchObject({ code: 'INVALID_ID' });
   });
 });

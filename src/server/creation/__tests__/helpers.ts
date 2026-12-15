@@ -149,7 +149,7 @@ export async function seed(db: Firestore): Promise<void> {
     status: 'live',
     ageFrom: 3,
     ageTo: 8,
-    arcTemplate: { steps: ['setup', { id: 'meet', label: 'Meet a friend', suggestsNewCharacter: true }, 'resolve'] },
+    arcTemplate: { steps: [{ id: 'setup', label: 'Setup' }, { id: 'meet', label: 'Meet a friend', suggestsNewCharacter: true }, { id: 'resolve', label: 'Resolve' }] },
     promptConfig: {
       roleDefinition: 'You are a quest guide.',
       behaviorRules: ['Be kind'],
@@ -158,11 +158,17 @@ export async function seed(db: Firestore): Promise<void> {
       pacing: 'moderate',
       emotionalTone: 'adventurous',
       storyBeatInstructions: 'Write one paragraph.',
-      model: { name: 'googleai/gemini-2.5-flash', temperature: 0.6 },
+      model: { temperature: 0.6 },
     },
   });
-  await db.collection('storyTypes').doc('teen').set({ name: 'Teen Saga', status: 'live', ageFrom: 13, arcTemplate: { steps: ['a'] } });
-  await db.collection('storyTypes').doc('draft').set({ name: 'Draft', status: 'draft', arcTemplate: { steps: ['a'] } });
+  const minimal = (name: string) => ({
+    name,
+    shortDescription: name,
+    arcTemplate: { steps: [{ id: 'a', label: 'A' }] },
+    promptConfig: { roleDefinition: `You tell ${name}.`, storyBeatInstructions: 'One paragraph.' },
+  });
+  await db.collection('storyTypes').doc('teen').set({ ...minimal('Teen Saga'), status: 'live', ageFrom: 13 });
+  await db.collection('storyTypes').doc('draft').set({ ...minimal('Draft'), status: 'draft' });
 }
 
 export async function ledgerUsed(db: Firestore, uid = 'p1'): Promise<number> {

@@ -5,7 +5,6 @@
   "ageFrom": 5,
   "ageTo": 8,
   "status": "draft",
-  "tags": ["riddles", "treasure", "puzzle"],
   "arcTemplate": {
     "steps": [
       {
@@ -61,6 +60,6 @@
       ],
       "maxOpen": 4
     },
-    "model": { "name": "", "temperature": 0.8 }
+    "model": { "temperature": 0.8 }
   }
 }

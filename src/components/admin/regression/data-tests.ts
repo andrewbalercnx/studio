@@ -62,7 +62,7 @@ export async function runDataTests({ firestore, updateTestResult, setDiagnostics
         fsSummary.storyTypesCount = snap.size;
         if (snap.empty) throw new Error('Collection is empty.');
         const typeDoc = snap.docs[0].data();
-        if (!typeDoc.name || !typeDoc.defaultPhaseId || !typeDoc.arcTemplate?.steps?.length) {
+        if (!typeDoc.name || !typeDoc.promptConfig?.roleDefinition || !typeDoc.arcTemplate?.steps?.length) {
             throw new Error('First story type doc is missing key fields.');
         }
         updateTestResult('DATA_STORY_TYPES', { status: 'PASS', message: `Found ${snap.size} types. First doc OK.` });

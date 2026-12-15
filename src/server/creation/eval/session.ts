@@ -30,7 +30,9 @@ import { createEngines, type AdventureCatalog } from '../engines';
 import { findPersonalDetails, withoutPersonalDetails } from '../personal-details';
 import { MODE_SOURCE_IDS, creationModeFromGenerator, loadCreationMode, type CreationMode } from '../modes';
 import { inputDisplay, record } from '../service';
-import { listStoryTypesForAge, loadStoryType, storyTypeFromDocument, type StoryTypeConfig } from '../story-types';
+import { listStoryTypesForAge, loadStoryType, storyTypeConfigOf, type StoryTypeConfig } from '../story-types';
+import { parseAuthoredStoryType } from '../../catalog/story-type-authoring';
+import { STORY_TYPE_ID } from '@/lib/story-type-schema';
 import { findPreset, buildPeople, personaSchema, type AdversaryScript, type Persona } from './personas';
 import { readability, type Readability } from '../reading';
 import { ledgerOf, ledgerSummary, openThreads } from '../ledger';
@@ -370,9 +372,9 @@ export const startEvalBodySchema = z
     /** Adventure only: skip the "what kind of story" turn. */
     storyTypeId: z.string().min(1).max(128).optional(),
     /**
-     * Adventure only: a draft story type in the shape of a `storyTypes` document
-     * (name, shortDescription, ageFrom, ageTo, arcTemplate.steps, promptConfig),
-     * tested without writing it to the catalogue. Replaces `storyTypeId`.
+     * Adventure only: a draft story type in the authored shape of a `storyTypes`
+     * document (src/lib/story-type-schema.ts), tested without writing it to the
+     * catalogue. Replaces `storyTypeId`.
      */
     storyType: z.record(z.unknown()).optional(),
     /** Names from the persona's family to put in the cast at setup (as a child choosing who is in it). */
@@ -385,13 +387,10 @@ export type StartEvalBody = z.infer<typeof startEvalBodySchema>;
 export const stepEvalBodySchema = z.object({ session: evalSessionSchema, input: childInputSchema });
 export type StepEvalBody = z.infer<typeof stepEvalBodySchema>;
 
-/** A draft story type given inline: parsed as the catalogue parses a `storyTypes` document. */
+/** A draft story type given inline: checked as a writer's document is before it is saved, so a draft that tests can be saved as it is. */
 function draftStoryType(raw: Record<string, unknown>): StoryTypeConfig {
-  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : 'draft';
-  const parsed = storyTypeFromDocument(id, raw);
-  if (parsed.arcSteps.length === 0) throw new BadRequestError('A draft story type needs arcTemplate.steps', { code: 'INVALID_BODY' });
-  if (!parsed.promptConfig) throw new BadRequestError('A draft story type needs promptConfig.roleDefinition', { code: 'INVALID_BODY' });
-  return parsed;
+  const id = typeof raw.id === 'string' && STORY_TYPE_ID.test(raw.id) ? raw.id : 'draft';
+  return storyTypeConfigOf(id, parseAuthoredStoryType(id, raw));
 }
 
 function newEvalId(): string {

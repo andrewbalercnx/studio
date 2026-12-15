@@ -1,12 +1,11 @@
 'use client';
 import { LoaderCircle, Music, Play, Square, CheckCircle } from 'lucide-react';
 import { useEffect, useState, useRef } from 'react';
-import { useAuth } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import type { StoryType } from '@/lib/types';
+import type { StoryTypeDocument } from '@/lib/story-type-schema';
 import { api } from '@/lib/api';
 
 // Background Music Editor Component
@@ -15,11 +14,10 @@ export function BackgroundMusicEditor({
   onSave,
   onDirtyChange
 }: {
-  storyType: StoryType;
+  storyType: StoryTypeDocument;
   onSave: (musicConfig: { prompt: string }) => Promise<void>;
   onDirtyChange?: (isDirty: boolean) => void;
 }) {
-  const auth = useAuth();
   const { toast } = useToast();
   const [prompt, setPrompt] = useState(storyType.backgroundMusic?.prompt || '');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -60,26 +58,12 @@ export function BackgroundMusicEditor({
   };
 
   const handleGenerateMusic = async () => {
-    if (!auth.currentUser || !prompt) return;
+    if (!prompt) return;
     setIsGenerating(true);
     try {
-      const token = await auth.currentUser.getIdToken();
-      const response = await fetch('/api/music/generate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          storyTypeId: storyType.id,
-          prompt,
-          durationMs: 45000, // 45 seconds
-        }),
-      });
-      const result = await response.json();
-      if (!result.ok) {
-        throw new Error(result.errorMessage);
-      }
+      // The track is composed from the saved prompt, so an edited prompt is saved first.
+      if (hasChanges) await onSave({ prompt });
+      await api.catalog.storyTypes.generateMusic(storyType.id);
       toast({ title: 'Success', description: 'Background music generated!' });
     } catch (error: any) {
       toast({ title: 'Error generating music', description: error.message, variant: 'destructive' });

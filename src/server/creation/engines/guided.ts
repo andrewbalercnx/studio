@@ -125,7 +125,7 @@ export function createGuidedEngine(deps: EngineDeps): CreationModeEngine {
   async function next(ctx: StoryContext, message: string, addCast: NewCastMember[]): Promise<Turn | Done> {
     const questionCount = ctx.turns.filter((t) => t.kind === 'prompt').length;
     const system = fillTemplate(modePrompt(ctx, 'systemPrompt', DEFAULT_GUIDED_PROMPT), {
-      systemMessage: storySystemMessage(ctx, 'story_beat'),
+      systemMessage: storySystemMessage(ctx),
       phaseGuidance: phaseGuidance(ctx, questionCount),
       childPreferenceSummary: ctx.preferenceSummary,
     }) + `\n\nWhen you write the finalStory: ${storyLengthGuidance(ctx.childAge)}`;

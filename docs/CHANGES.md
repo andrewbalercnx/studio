@@ -18,6 +18,48 @@
 
 ### 2026-12-15
 
+#### `#124` - Story types: one schema, one write path
+
+**Type**: Refactor (story type authoring; PR 1 of 3 towards the story type MCP)
+
+**Summary**: Story types have one zod definition (`src/lib/story-type-schema.ts`): an authored part
+(strict) and a stored part that adds the server-owned fields. Every write goes through
+`putStoryType` / `patchStoryType`: the admin page (new `PUT`/`PATCH /api/admin/story-types/{id}`),
+the internal route and the music generator. Firestore rules now refuse direct client writes to
+`storyTypes`. The creation engine reads story types only through the stored schema, so the
+no-config fallbacks are gone. Fields nothing reads are removed from the schema, the admin UI and the
+fixtures: `tags`, `warmupInstructions`, `model.name`, `defaultPhaseId`, `endingPhaseId`, `levelBands`,
+`ageRange`, `version`, `levelBandOverrides` and string arc steps. `backgroundMusic` joins the schema:
+`prompt` is authored; `audioUrl`, `storagePath`, `durationMs` and `generation` are server-owned.
+
+**Changes**:
+- `POST /api/music/generate` takes `{storyTypeId, durationMs?}` and composes only from the saved
+  prompt (no prompt override); it runs on `withRoute` and records the track via `recordStoryTypeMusic`.
+- `putStoryType` takes `ifUpdatedAt` (409 `STORY_TYPE_CHANGED` when stale), keeps the existing music
+  track across a replace, and records `lastWrittenBy` (`admin:uid`, `writer:uid`, `internal-secret`).
+- `storyTypes` removed from the generic catalog write route (`CATALOG_COLLECTIONS`).
+- Admin story types page: saves through the API with `ifUpdatedAt`; sample types and "Reset to
+  Sample Types" removed; malformed documents are listed instead of silently shown.
+- `scripts/story-types.py resave <id|--all> [--dry-run]`: rewrites stored documents through the new
+  schema (run after deploy to drop the removed fields from production).
+- Deleted `scripts/load-story-types.mjs` (a third direct write path) and the unused
+  `src/lib/migrations/migrate-story-types.ts`.
+- Docs: `SYSTEM_DESIGN.md` (Story types: one schema, one write path), `SCHEMA.md`, `API.md`.
+
+**Created**: `src/lib/story-type-schema.ts`, `src/server/catalog/story-type-music.ts`,
+`src/app/api/admin/story-types/[storyTypeId]/route.ts`
+
+**Modified**: `src/server/catalog/story-type-authoring.ts`, `src/server/catalog/writes.ts`,
+`src/server/creation/story-types.ts`, `src/server/creation/engines/{adventure,shared,guided,freeplay}.ts`,
+`src/server/creation/ledger.ts`, `src/server/creation/eval/{session,story-types}.ts`,
+`src/server/http/secret-or-admin.ts`, `src/app/api/music/generate/route.ts`,
+`src/app/api/internal/story-types/**`, `src/app/admin/{storyTypes,storyDesigner}/page.tsx`,
+`src/components/admin/story-types/*`, `src/components/admin/regression/*`, `src/lib/types.ts`,
+`packages/api-client/src/client.ts`, `packages/shared-types/src/catalog.ts`, `firestore.rules`,
+`tests/firestore-rules/check-rules.mjs`, `scripts/story-types.py`, story type JSON fixtures, tests.
+
+**Deleted**: `scripts/load-story-types.mjs`, `src/lib/migrations/migrate-story-types.ts`
+
 #### `#123` - Picture Style slots as a plan component; product sets
 
 **Type**: Feature (entitlements and catalogue, purchasing phase 1c-1)

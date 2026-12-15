@@ -213,3 +213,19 @@ export type PersonalImageRights = {
   attested: true;
   source?: { sourceUrl?: string | null; rightsHolder?: string | null; notes?: string | null };
 };
+
+/** A story type in a list (`/api/admin/story-types/**` answers it after a write). */
+export type StoryTypeSummary = {
+  id: string;
+  name: string;
+  status: 'live' | 'draft';
+  ageFrom: number | null;
+  ageTo: number | null;
+  steps: number;
+  /** A background track has been generated. */
+  hasMusic: boolean;
+  /** `admin:{uid}`, `writer:{uid}` or `internal-secret`. */
+  lastWrittenBy: string | null;
+  /** ISO time. */
+  updatedAt: string | null;
+};
