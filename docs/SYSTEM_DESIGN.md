@@ -1523,8 +1523,10 @@ restore, status, music) and story tests (a test child played through a story typ
   was already spent stays spent, the rest goes. A partial refund changes nothing, because which units
   it covers is not knowable; the admin adjusts by hand if needed. The parent buys on `/parent/plan`
   (balances, top-ups, history; Checkout returns there and the page asks until the purchase is paid),
-  linked from the console menu, from the overview card at a limit, and from the story and book
-  choosers when a `402 ENTITLEMENT_LIMIT` stops a child (the link is behind the parent PIN).
+  linked from the console menu, from the overview card at a limit, from the story and book
+  choosers when a `402 ENTITLEMENT_LIMIT` stops a child (the link is behind the parent PIN), and from
+  the "Out of AI credits" toast on the parent screens that spend credits (likeness, new character,
+  pronunciation test, voice preview and clone; `src/components/purchases/out-of-credits.tsx`).
 - Lots that ended or expired more than 60 days ago are pruned on write; the `grants` subcollection
   keeps the history.
 

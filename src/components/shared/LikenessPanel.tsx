@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
+import { speechRouteError, useOutOfCreditsToast } from '@/components/purchases/out-of-credits';
 import { api, fileToDataUrl, likenessBusy, type LikenessPart, type PartStatus, type PersonView } from '@/lib/api';
 
 const POLL_MS = 4_000;
@@ -45,6 +46,7 @@ type Props = {
 
 export function LikenessPanel({ person: initial, onChange }: Props) {
   const { toast } = useToast();
+  const outOfCredits = useOutOfCreditsToast();
   const [person, setPerson] = useState<PersonView>(initial);
   const [pending, setPending] = useState<string | null>(null);
   const onChangeRef = useRef(onChange);
@@ -83,12 +85,13 @@ export function LikenessPanel({ person: initial, onChange }: Props) {
         apply(await action());
         if (done) toast({ title: done });
       } catch (error) {
+        if (outOfCredits(error)) return;
         toast({ title: 'That did not work', description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
       } finally {
         setPending(null);
       }
     },
-    [apply, toast]
+    [apply, toast, outOfCredits]
   );
 
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {

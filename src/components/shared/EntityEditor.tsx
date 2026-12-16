@@ -20,6 +20,7 @@ import {
 import { ArrayInput } from './ArrayInput';
 import { LikenessPanel } from './LikenessPanel';
 import { useToast } from '@/hooks/use-toast';
+import { speechRouteError, useOutOfCreditsToast } from '@/components/purchases/out-of-credits';
 import { useUser } from '@/firebase/auth/use-user';
 import { LoaderCircle, Volume2, Square } from 'lucide-react';
 import { DEFAULT_TTS_VOICE } from '@/lib/tts-config';
@@ -80,6 +81,7 @@ export function EntityEditor({
   onLikenessChange,
 }: EntityEditorProps) {
   const { toast } = useToast();
+  const outOfCredits = useOutOfCreditsToast();
   const { user } = useUser();
   const isEditing = !!entity;
   const isCharacter = entityType === 'character';
@@ -187,7 +189,7 @@ export function EntityEditor({
       const data = await response.json();
 
       if (!data.ok) {
-        throw new Error(data.errorMessage || 'Failed to generate speech');
+        throw speechRouteError(response, data, 'Failed to generate speech');
       }
 
       // Create audio from base64
@@ -220,6 +222,7 @@ export function EntityEditor({
       await audio.play();
     } catch (error: any) {
       console.error('Error testing pronunciation:', error);
+      if (outOfCredits(error)) return;
       toast({
         title: 'Test failed',
         description: error.message || 'Could not generate speech',
@@ -228,7 +231,7 @@ export function EntityEditor({
     } finally {
       setIsTestingPronunciation(false);
     }
-  }, [isPlayingPronunciation, stopPronunciationPlayback, namePronunciation, displayName, user, entity, toast]);
+  }, [isPlayingPronunciation, stopPronunciationPlayback, namePronunciation, displayName, user, entity, toast, outOfCredits]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -276,6 +279,7 @@ export function EntityEditor({
       onSave(saved);
     } catch (err: any) {
       console.error('Error saving entity:', err);
+      if (outOfCredits(err)) return;
       setError(err.message || 'Failed to save');
     } finally {
       setIsSaving(false);
