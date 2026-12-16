@@ -3,7 +3,7 @@
 
 import { useAdminStatus } from '@/hooks/use-admin-status';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { LoaderCircle, Shield, ShieldOff, BrainCircuit, Pencil, User as UserIcon, RefreshCw, Target, Bell, BellOff, Wrench, Eye } from 'lucide-react';
+import { LoaderCircle, Shield, ShieldOff, BrainCircuit, Pencil, RefreshCw, Target, Bell, BellOff, Wrench, Eye } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -18,6 +18,9 @@ import type { TokenUsageByParent, TokenUsageResponse } from '@/app/api/admin/tok
 import type { AllowanceTotalsResponse } from '@/lib/entitlements/admin-types';
 import { authFetch } from '@/lib/auth-fetch';
 import { plural } from '@/hooks/use-library-summary';
+
+/** An account's roles as `GET /api/admin/users/roles` answers them (from the custom claims). */
+type UserRoles = { isAdmin: boolean; isWriter: boolean };
 
 function formatNumber(num: number): string {
   if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
@@ -39,6 +42,20 @@ export default function AdminUsersPage() {
   } | null>(null);
   const [tokenUsageLoading, setTokenUsageLoading] = useState(false);
   const [allowances, setAllowances] = useState<AllowanceTotalsResponse | null>(null);
+  // Admin and writer roles, read from the custom claims on the server (the one source of truth).
+  const [rolesByUid, setRolesByUid] = useState<Record<string, UserRoles>>({});
+  const [roleSaving, setRoleSaving] = useState<string | null>(null);
+
+  const fetchRoles = useCallback(async () => {
+    const response = await authFetch('/api/admin/users/roles', { cache: 'no-store' });
+    const body = await response.json();
+    if (body?.ok) setRolesByUid(body.data.byUid as Record<string, UserRoles>);
+    else toast({ title: 'Error fetching roles', description: body?.error?.message, variant: 'destructive' });
+  }, [toast]);
+
+  useEffect(() => {
+    if (isAdmin) fetchRoles().catch(() => undefined);
+  }, [isAdmin, fetchRoles]);
 
   // Stories and books each family has left (server totals), shown as links to /admin/allowances.
   useEffect(() => {
@@ -102,19 +119,27 @@ export default function AdminUsersPage() {
     }
   }, [isAdmin, fetchTokenUsage]);
 
-  const toggleRole = async (user: UserProfile, role: 'isAdmin' | 'isWriter' | 'isParent') => {
-    if (!firestore) return;
-    const userRef = doc(firestore, 'users', user.id);
-    const newRoleState = !user.roles?.[role];
+  const toggleRole = async (user: UserProfile, role: 'admin' | 'writer') => {
+    const current = rolesByUid[user.id] ?? { isAdmin: false, isWriter: false };
+    const grant = !(role === 'admin' ? current.isAdmin : current.isWriter);
+    setRoleSaving(`${user.id}:${role}`);
     try {
-        await updateDoc(userRef, { [`roles.${role}`]: newRoleState });
-        toast({
-            title: "Success",
-            description: `${user.email}'s ${role} status set to ${newRoleState}.`
-        });
+      const response = await authFetch(`/api/admin/users/${encodeURIComponent(user.id)}/roles`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role, grant }),
+      });
+      const body = await response.json();
+      if (!body?.ok) throw new Error(body?.error?.message ?? 'Could not change the role');
+      setRolesByUid((prev) => ({ ...prev, [user.id]: body.data as UserRoles }));
+      toast({
+        title: grant ? `${role === 'admin' ? 'Admin' : 'Writer'} role granted` : `${role === 'admin' ? 'Admin' : 'Writer'} role removed`,
+        description: `${user.email} gets the change when they next sign in, or within the hour.`,
+      });
     } catch (e: any) {
-        console.error("Error updating user role:", e);
-        toast({ title: "Error updating role", description: e.message, variant: "destructive" });
+      toast({ title: 'Error updating role', description: e.message, variant: 'destructive' });
+    } finally {
+      setRoleSaving(null);
     }
   };
 
@@ -194,13 +219,14 @@ export default function AdminUsersPage() {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {users.map((user) => (
+        {users.map((user) => {
+          const roles = rolesByUid[user.id];
+          return (
           <TableRow key={user.id}>
             <TableCell className="font-mono">{user.email}</TableCell>
             <TableCell className="flex gap-1">
-              {user.roles?.isAdmin && <Badge><Shield className="mr-1"/>Admin</Badge>}
-              {user.roles?.isWriter && <Badge variant="secondary"><Pencil className="mr-1"/>Writer</Badge>}
-              {user.roles?.isParent && <Badge variant="outline">Parent</Badge>}
+              {roles?.isAdmin && <Badge><Shield className="mr-1"/>Admin</Badge>}
+              {roles?.isWriter && <Badge variant="secondary"><Pencil className="mr-1"/>Writer</Badge>}
             </TableCell>
             <TableCell className="whitespace-nowrap">
               {(() => {
@@ -213,17 +239,13 @@ export default function AdminUsersPage() {
               })()}
             </TableCell>
             <TableCell className="text-right space-x-2">
-              <Button variant="outline" size="sm" onClick={() => toggleRole(user, 'isWriter')}>
-                {user.roles?.isWriter ? <Pencil /> : <Pencil />}
-                {user.roles?.isWriter ? 'Revoke Writer' : 'Make Writer'}
+              <Button variant="outline" size="sm" disabled={roleSaving !== null} onClick={() => toggleRole(user, 'writer')}>
+                <Pencil />
+                {roles?.isWriter ? 'Revoke Writer' : 'Make Writer'}
               </Button>
-              <Button variant="outline" size="sm" onClick={() => toggleRole(user, 'isParent')}>
-                <UserIcon />
-                {user.roles?.isParent ? 'Revoke Parent' : 'Make Parent'}
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => toggleRole(user, 'isAdmin')}>
-                {user.roles?.isAdmin ? <ShieldOff /> : <Shield />}
-                {user.roles?.isAdmin ? 'Demote Admin' : 'Promote Admin'}
+              <Button variant="outline" size="sm" disabled={roleSaving !== null} onClick={() => toggleRole(user, 'admin')}>
+                {roles?.isAdmin ? <ShieldOff /> : <Shield />}
+                {roles?.isAdmin ? 'Demote Admin' : 'Promote Admin'}
               </Button>
               <Button
                 variant="destructive"
@@ -259,17 +281,16 @@ export default function AdminUsersPage() {
                 <Wrench className="mr-1 h-4 w-4" />
                 {user.maintenanceUser ? 'Maint On' : 'Maint Off'}
               </Button>
-              {user.roles?.isParent && (
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={`/admin/view-as-parent/${user.id}`}>
-                    <Eye className="mr-1 h-4 w-4" />
-                    View As Parent
-                  </Link>
-                </Button>
-              )}
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/admin/view-as-parent/${user.id}`}>
+                  <Eye className="mr-1 h-4 w-4" />
+                  View As Parent
+                </Link>
+              </Button>
             </TableCell>
           </TableRow>
-        ))}
+          );
+        })}
       </TableBody>
     </Table>
   );

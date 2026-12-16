@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { getServerFirestore } from '@/lib/server-firestore';
 import type { SupportTicket } from '@/lib/types';
@@ -24,7 +24,7 @@ function toIso(value: any): string | null {
  */
 export async function GET(request: NextRequest) {
   try {
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
     const firestore = await getServerFirestore();
 
     // Equality-only query (no orderBy) to avoid a composite index; sort here.

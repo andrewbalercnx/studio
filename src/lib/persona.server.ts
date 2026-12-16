@@ -3,9 +3,8 @@
  *
  * See src/lib/persona.ts for the persona model, cookie format, and the
  * fail-open rule. This module adds:
- *  - secret resolution (PERSONA_COOKIE_SECRET, falling back to
- *    INTERNAL_API_SECRET — the existing Secret Manager-provisioned secret —
- *    so no new secret has to exist for the feature to work in production)
+ *  - the signing key (PERSONA_COOKIE_SECRET, its own Secret Manager secret,
+ *    used for nothing else)
  *  - reading + verifying the cookie from the current request
  *  - the one-call enforcement helper used by every chokepoint route
  */
@@ -19,14 +18,13 @@ import {
 } from './persona';
 
 /**
- * HMAC key for persona cookies. Prefers a dedicated PERSONA_COOKIE_SECRET;
- * falls back to INTERNAL_API_SECRET (already provisioned in Secret Manager and
- * wired through apphosting.yaml). Returns null when neither is configured —
- * cookies then can never be minted nor verified, and every chokepoint
- * fail-opens to legacy behaviour.
+ * HMAC key for persona cookies: PERSONA_COOKIE_SECRET, a secret of its own so
+ * that no other credential can mint a child-mode cookie. Returns null when it
+ * is not configured — cookies then can never be minted nor verified, and every
+ * chokepoint fail-opens to legacy behaviour.
  */
 export function getPersonaSecret(): string | null {
-  return process.env.PERSONA_COOKIE_SECRET || process.env.INTERNAL_API_SECRET || null;
+  return process.env.PERSONA_COOKIE_SECRET || null;
 }
 
 /**

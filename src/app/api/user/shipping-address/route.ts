@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import type { PrintOrderAddress } from '@/lib/types';
 
 /**
@@ -10,7 +10,7 @@ import type { PrintOrderAddress } from '@/lib/types';
  */
 export async function GET(request: NextRequest) {
   try {
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     await initFirebaseAdminApp();
     const firestore = getFirestore();

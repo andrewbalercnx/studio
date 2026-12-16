@@ -6,6 +6,7 @@ import { requireAdminUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { deleteStorageObject, getStoryBucket } from '@/firebase/admin/storage';
 import { LEGAL } from '@/lib/legal';
+import { getRolesAuth, listRoles } from '@/server/users';
 
 // The only valid parent email - all other user data can be cleaned
 const VALID_PARENT_EMAIL = 'parent@rcnx.io';
@@ -263,6 +264,8 @@ async function scanNonProductionUsers(
 ): Promise<CleanupItem[]> {
   const items: CleanupItem[] = [];
   const usersSnap = await firestore.collection('users').get();
+  // Admins and writers are needed for system access; their roles are custom claims.
+  const privileged = await listRoles(await getRolesAuth());
 
   for (const doc of usersSnap.docs) {
     const data = doc.data();
@@ -272,8 +275,7 @@ async function scanNonProductionUsers(
       continue;
     }
 
-    // Skip admin users - they're needed for system access
-    if (data.roles?.isAdmin) {
+    if (privileged[doc.id]) {
       continue;
     }
 
@@ -284,7 +286,6 @@ async function scanNonProductionUsers(
       reason: 'Non-production user account',
       details: {
         email: data.email,
-        roles: data.roles,
         createdAt: data.createdAt?.toDate?.()?.toISOString() || 'unknown',
       },
       canDelete: true,

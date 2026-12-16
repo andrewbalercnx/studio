@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { styleSceneExemplarFlow } from '@/ai/flows/style-scene-exemplar-flow';
 
@@ -13,7 +13,7 @@ const STYLE_DELAY_MS = 5000;
 export async function POST(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     if (!user.claims.isAdmin) {
       return NextResponse.json({ ok: false, errorMessage: 'Admin access required' }, { status: 403 });

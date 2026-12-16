@@ -18,6 +18,44 @@
 
 ### 2026-12-16
 
+#### `#157` - Admin role switches set the claim; PIN errors say nothing about our code; child-mode cookies get their own key
+
+**Type**: Fix (security)
+
+**Summary**: Three issues from the old todo list. The admin Users page's role switches wrote
+`users.roles`, which nothing trusts, so they changed the page and not the access (#134); they now call
+an admin route that sets the custom claim, and the doc copy, the parent role and the code that read
+them are gone. `POST /api/parent/verify-pin` sent `error.stack` to the browser on a 500 (#135); both PIN
+routes now answer a code and a plain message, keep the detail in the log, and take the ID token from
+the header only. Child-mode (persona) cookies were signed with `INTERNAL_API_SECRET` in production
+because `PERSONA_COOKIE_SECRET` was not wired (#140); it is now its own secret with no fallback.
+
+**Changes**:
+- Roles (#134): new `src/server/users/roles.ts` (`listRoles`, `setRole`; an admin cannot remove their own
+  admin role) behind `GET /api/admin/users/roles` and `PUT /api/admin/users/{uid}/roles`. The Users page
+  reads and sets roles through them; the "Make Parent" switch is gone, and "View As Parent" shows for every account.
+- `users.roles` removed: signup no longer writes it; the rules refuse `roles` on owner create and update;
+  `UserProfile.roles`, the view-as-parent badges, the cleanup scan's `roles` read (it now skips admins and
+  writers by claim) and `set-admin.mjs`'s mirror write are gone. `scripts/drop-user-roles.mjs` removes the
+  field from existing documents and lists any account the old switches marked admin or writer without the claim.
+- No parent role: every signed-in account is a parent. `requireParentOrAdminUser`, `hasParentAccess` and
+  the profile-doc fallback are removed; their 37 routes call `requireAuthenticatedUser` (admin routes
+  among them still check `isAdmin` / `isWriter` after it). `isParent` claim reads removed from the header,
+  the regression auth summary and the Firestore test page.
+- PIN routes (#135): `verify-pin` and `set-pin` answer 500 with `{ ok: false, code: 'INTERNAL', message }`
+  only, 401 with `MISSING_TOKEN` / `INVALID_TOKEN` / `PROFILE_NOT_FOUND` and no diagnostics; the `?idToken=`
+  and body token fallbacks and the token-prefix log line are gone; the PIN form and `verify-pin-client`
+  send the header only.
+- Persona key (#140): `getPersonaSecret` reads `PERSONA_COOKIE_SECRET` only; `apphosting.yaml` mounts it.
+- Tests: `src/server/users/__tests__/roles.test.ts`; rules checks updated; regression `API_ADMIN_USER_ROLES`.
+  `src/lib/__tests__/server-auth.test.ts` removed with `hasParentAccess`.
+- Docs: `SYSTEM_DESIGN.md` (Security Model, roles), `API.md`, `SCHEMA.md`.
+
+**Owner steps**: create the `PERSONA_COOKIE_SECRET` secret and grant App Hosting access before merging
+(the deploy fails without it); after deploy, run `scripts/drop-user-roles.mjs` dry run, then `--confirm`.
+Child-mode cookies signed with the old key stop verifying, so a device in child mode drops back to the
+unscoped behaviour until a child is picked again.
+
 #### `#156` - "Get more" where AI credits run out
 
 **Type**: Feature (purchasing, behind `purchasing`)

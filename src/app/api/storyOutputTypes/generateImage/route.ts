@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { storyOutputTypeImageFlow } from '@/ai/flows/story-output-type-image-flow';
 
 export async function POST(request: Request) {
     try {
         await initFirebaseAdminApp();
-        const user = await requireParentOrAdminUser(request);
+        const user = await requireAuthenticatedUser(request);
 
         if (!user.claims.isAdmin) {
             return NextResponse.json(

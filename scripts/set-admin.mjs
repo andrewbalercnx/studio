@@ -6,9 +6,9 @@
  *
  * Roles are Firebase custom claims — the single source of truth the server
  * (src/server/http/auth.ts), the security rules (firestore.rules) and the
- * client (src/hooks/use-admin-status.tsx) all read. A `users/{uid}` doc field
- * can never confer privilege, so this script sets the CLAIM; it also mirrors
- * the role into `users/{uid}.roles` so the admin Users page shows it.
+ * client (src/hooks/use-admin-status.tsx) all read, and nothing is mirrored
+ * into `users/{uid}`. Use it to make the first admin; after that, use the
+ * admin Users page (PUT /api/admin/users/{uid}/roles).
  *
  *   --writer   set the writer role instead of admin
  *   --revoke   remove the role rather than grant it
@@ -22,7 +22,6 @@
 import 'dotenv/config';
 import { initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
@@ -46,7 +45,6 @@ function initAdmin() {
 
 const app = initAdmin();
 const auth = getAuth(app);
-const db = getFirestore(app);
 
 const user = target.includes('@') ? await auth.getUserByEmail(target) : await auth.getUser(target);
 
@@ -54,12 +52,6 @@ const claims = { ...(user.customClaims ?? {}) };
 if (grant) claims[role] = true;
 else delete claims[role];
 await auth.setCustomUserClaims(user.uid, claims);
-
-// Mirror into the users doc so the admin Users page reflects the claim.
-await db.doc(`users/${user.uid}`).set(
-  { roles: { [role]: grant }, updatedAt: FieldValue.serverTimestamp() },
-  { merge: true }
-);
 
 console.log(`${grant ? 'Granted' : 'Revoked'} ${role} for ${user.email ?? user.uid} (uid ${user.uid}).`);
 console.log('Claims now:', JSON.stringify(claims));

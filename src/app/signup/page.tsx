@@ -61,11 +61,6 @@ export default function SignUpPage() {
       await setDoc(userDocRef, {
         id: user.uid,
         email: user.email,
-        roles: {
-            isAdmin: false,
-            isWriter: false,
-            isParent: true,
-        },
         createdAt: serverTimestamp(),
       });
 
