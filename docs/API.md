@@ -1012,7 +1012,7 @@ Body `{ priceId }`. Starts Stripe Checkout in subscription mode for the family's
 
 ### POST `/api/plans/portal`
 
-A Stripe Customer Portal session for the family (card, invoices, cancel): `{ url }`, returning to `/parent/plan`. **Errors**: 403 `PURCHASING_OFF`; 404 `NO_BILLING_ACCOUNT` (the family has never paid by card); 503 `STRIPE_NOT_CONFIGURED`.
+A Stripe Customer Portal session for the family (card, invoices, cancel, change plan): `{ url }`, returning to `/parent/plan`. **Errors**: 403 `PURCHASING_OFF`; 404 `NO_BILLING_ACCOUNT` (the family has never paid by card); 503 `STRIPE_NOT_CONFIGURED`.
 
 ---
 

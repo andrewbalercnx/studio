@@ -577,7 +577,10 @@ live** (`/api/health` shows the new version; the fields do not exist before):
    webhook endpoint: `invoice.paid`, `customer.subscription.updated` and
    `customer.subscription.deleted`. Turn on the **Customer portal** (Settings → Billing → Customer
    portal: allow updating the payment method, viewing invoices and cancelling at the end of the
-   period), in test mode and again in live mode. Then make a product in the **Plans** set, kind
+   period; under "Subscriptions", allow customers to switch plans, list every plan product's monthly
+   price, prorate charges and credits, and set downgrades to take effect at the end of the billing
+   period (D6)), in test mode and again in live mode. Add each new plan product to that list when you
+   make one. Then make a product in the **Plans** set, kind
    subscription, monthly, with its grants (monthly units as `per_period`; slots as `lifetime`, which
    last while the plan runs, including 2 **Child slots**), give it a GBP monthly price and **Publish
    to Stripe**.

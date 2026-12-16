@@ -99,16 +99,19 @@ Customer (`billingAccounts`) and accepts promotion codes made in the Stripe dash
 
 1. Stripe dashboard (once per mode): add `invoice.paid`, `customer.subscription.updated` and
    `customer.subscription.deleted` to the webhook, and turn on the Customer portal (payment method,
-   invoices, cancel at period end). See `docs/DEPLOYMENT.md` §14 step 7.
+   invoices, cancel at period end, switch between the plan products, downgrades at period end). See
+   `docs/DEPLOYMENT.md` §14 step 7.
 2. Admin → Products: a product in the **Plans** set, kind **subscription**, interval **month**. Monthly
    units are `per_period` grants (they expire at the end of each month); slots and other lasting
    things are `lifetime` grants, which last as long as the plan. Give it a GBP monthly price and
    **Publish to Stripe**.
-3. Families see it on **Plan & top-ups**, subscribe through Checkout, and manage it from "Manage plan,
-   card and invoices". If the plan ends, its lots end; everything made stays.
+3. Families see it on **Plan & top-ups**, subscribe through Checkout, and change or cancel it from
+   "Change plan, card or invoices". An upgrade applies now: this month's units become the new plan's,
+   less what was already used. A downgrade applies at the next renewal. If the plan ends, its lots
+   end; everything made stays.
 
 ## What's next
 
 1. Phase 2c: consent to immediate supply at Checkout (D11) and Stripe Tax (D10).
-2. Phase 3b–d: plan upgrades and downgrades, the Extra child add-on, premium features.
+2. Phase 3c–d: the Extra child add-on, premium features.
 3. Phase 4: gifts.

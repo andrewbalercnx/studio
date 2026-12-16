@@ -35,6 +35,21 @@ async function setup(options: { flag?: boolean } = {}) {
   });
   await db.collection('prices').doc('family-gbp').set({ productId: 'family', currency: 'GBP', amountMinor: 799, interval: 'month', active: true });
   await publishProductToStripe({ db, stripe: async () => stripe, now: () => now }, 'family', 'admin@test');
+  await db.collection('products').doc('bigger').set({
+    name: 'Bigger',
+    kind: 'subscription',
+    interval: 'month',
+    set: 'plans',
+    scope: 'family',
+    active: true,
+    sortOrder: 2,
+    grants: [
+      { component: 'storybook_allowance', quantity: 20, reset: 'per_period' },
+      { component: 'story_allowance', quantity: 10, reset: 'per_period' },
+    ],
+  });
+  await db.collection('prices').doc('bigger-gbp').set({ productId: 'bigger', currency: 'GBP', amountMinor: 1499, interval: 'month', active: true });
+  await publishProductToStripe({ db, stripe: async () => stripe, now: () => now }, 'bigger', 'admin@test');
   const deps: PlanDeps = { db, stripe: async () => stripe, now: () => now, baseUrl: 'https://app.test', purchasingOn: async () => options.flag !== false };
   const webhook = (event: StripeEvent) =>
     handleStripeWebhook({ db, stripe: deps.stripe }, [orderStripeEvents({ db } as never), purchaseStripeEvents(deps), planStripeEvents(deps)], JSON.stringify(event), 'fake');
@@ -62,7 +77,7 @@ describe('plans', () => {
   it('offers published monthly plans; nothing while the flag is off', async () => {
     const { deps } = await setup();
     const view = await getPlans(deps, parent);
-    expect(view).toMatchObject({ enabled: true, current: null, offers: [{ productId: 'family', priceId: 'family-gbp', amountMinor: 799, interval: 'month' }] });
+    expect(view).toMatchObject({ enabled: true, current: null, offers: [{ productId: 'family', priceId: 'family-gbp', amountMinor: 799, interval: 'month' }, { productId: 'bigger', amountMinor: 1499 }] });
     expect(await getPlans({ ...deps, purchasingOn: async () => false }, parent)).toEqual({ enabled: false, current: null, offers: [] });
     await expect(startPlan({ ...deps, purchasingOn: async () => false }, parent, { priceId: 'family-gbp' })).rejects.toMatchObject({ code: 'PURCHASING_OFF' });
   });
@@ -105,6 +120,26 @@ describe('plans', () => {
     expect((await getPlans(ctx.deps, parent)).current).toBeNull();
     const sub = (await ctx.db.collection('subscriptions').doc(subscriptionId).get()).data();
     expect(sub).toMatchObject({ status: 'canceled', endedAt: '2027-01-16T09:00:01.000Z' });
+  });
+
+  it('an upgrade mid-month gives the new amount minus what was used (D19) and ends what the new plan lacks', async () => {
+    const ctx = await setup();
+    const { subscriptionId } = await subscribe(ctx);
+    // The family used 5 of the 8 books this month.
+    const ref = ctx.db.collection('entitlementLedgers').doc('p1');
+    const stored = (await ref.get()).data()!.lots as Array<Record<string, unknown>>;
+    await ref.update({ lots: stored.map((l) => (l.source === 'plan' && l.component === 'storybook_allowance' ? { ...l, spent: 5 } : l)) });
+
+    ctx.setNow(new Date('2026-12-20T09:00:00Z'));
+    expect((await ctx.webhook(ctx.stripe.changePrice(subscriptionId, 'sp_bigger-gbp'))).outcome).toBe('granted');
+    const lots = await planLots(ctx.db);
+    const books = lots.find((l) => l.component === 'storybook_allowance') as Lot & { spent: number };
+    expect([books.quantity, books.spent]).toEqual([20, 5]); // 15 left this month
+    expect(lots.find((l) => l.component === 'story_allowance')?.quantity).toBe(10);
+    expect(lots.find((l) => l.component === 'child_slots')?.endedAt).toBeTruthy();
+    expect((await getPlans(ctx.deps, parent)).current).toMatchObject({ productId: 'bigger', name: 'Bigger' });
+    // The same state again changes nothing.
+    expect((await ctx.webhook(ctx.stripe.invoicePaidEvent(subscriptionId, 'subscription_update'))).outcome).toBe('synced');
   });
 
   it('opens the billing portal once the family has a Stripe customer', async () => {
