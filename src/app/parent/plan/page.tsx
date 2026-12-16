@@ -166,7 +166,7 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
         )}
         {current ? (
           <Button variant="outline" onClick={() => go('portal', () => api.plans.portal())} disabled={busy !== null}>
-            {busy === 'portal' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Manage plan, card and invoices'}
+            {busy === 'portal' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Change plan, card or invoices'}
           </Button>
         ) : waitForPlan ? (
           <div className="flex items-center gap-3">

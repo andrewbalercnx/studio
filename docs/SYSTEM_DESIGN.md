@@ -1538,7 +1538,11 @@ restore, status, music) and story tests (a test child played through a story typ
   event can make the same check and none double-grants, whatever order Stripe sends them in. The plan
   counts as live in `past_due` too, so a family keeps it while Stripe retries a failed payment (D21);
   when Stripe gives up or the parent's cancellation takes effect, the plan's live lots end and what was
-  made with them stays (D7). Why reconcile from snapshots rather than act on each event type: Stripe
+  made with them stays (D7). A plan change on the portal (an upgrade takes effect now, pro-rated by
+  Stripe; a downgrade at the period's end, D6) reaches us as a subscription with another price: the
+  current month's lots take the new plan's quantities and keep what was spent, so an upgrade gives
+  the new monthly amount minus what was already used (D19), and plan lots of components the new plan
+  lacks end. Why reconcile from snapshots rather than act on each event type: Stripe
   does not promise event order, and a renewal arrives as `customer.subscription.updated` before its
   `invoice.paid`; a snapshot answers "what should the family have now" the same way every time.
 - Lots that ended or expired more than 60 days ago are pruned on write; the `grants` subcollection

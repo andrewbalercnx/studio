@@ -82,7 +82,8 @@ retries a failed payment and ends only when the subscription is cancelled.
   month for `per_period` grants, one lot for the plan's life for the rest; ended with the plan);
   Plan page shows the plan or the plans to choose, and links to the Customer Portal. Plans must be
   monthly (`validateProduct`).
-- 3b: upgrades and downgrades (D6, D19) through the portal.
+- 3b (PR #159): upgrades and downgrades (D6, D19) through the portal. The reconcile makes the
+  current month's plan lots match the plan now: new quantity, spent kept; components the plan lacks end.
 - 3c: the Extra child add-on (D16, D17).
 - 3d: premium features (needs the owner's list).
 ### Phase 4 – gifts

@@ -413,6 +413,15 @@ export class FakeStripeGateway implements StripeGateway {
     return this.subscriptionEvent('customer.subscription.updated', subscriptionId);
   }
 
+  /** Switch the subscription to another published price now (as the Customer Portal does for an upgrade); returns `customer.subscription.updated`. */
+  changePrice(subscriptionId: string, lookupKey: string): StripeEvent {
+    const price = this.prices.get(lookupKey);
+    if (!price) throw new Error(`No fake price ${lookupKey}`);
+    const item = (this.requireSubscription(subscriptionId).items as { data: Array<Record<string, unknown>> }).data[0];
+    item.price = { id: price.id, lookup_key: price.lookupKey };
+    return this.subscriptionEvent('customer.subscription.updated', subscriptionId);
+  }
+
   /** `cancel_at_period_end` set (as the Customer Portal does); returns `customer.subscription.updated`. */
   scheduleCancel(subscriptionId: string): StripeEvent {
     this.requireSubscription(subscriptionId).cancel_at_period_end = true;

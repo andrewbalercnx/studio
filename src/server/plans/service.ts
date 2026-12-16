@@ -247,28 +247,56 @@ async function applySnapshotIn(
   let ledgerChanged = false;
 
   if (live) {
+    // Make the current period's plan lots match the plan as it is now. A missing lot is added; a
+    // lot whose quantity differs (the family changed plan mid-month, or the plan's grants were
+    // edited) gets the new quantity and keeps what was spent, so an upgrade gives the new monthly
+    // amount minus what was used this month (D19); a plan lot of a component the plan no longer
+    // gives ends. Earlier months' lots are left alone.
     const wanted = planLots(subscriptionId, product, item.quantity, item.periodStart, item.periodEnd);
-    const missing = wanted.filter((lot) => !ledger.lots.some((l) => l.id === lot.id));
-    if (missing.length) {
-      const before = new Map(missing.map((lot) => [lot.component, familyRemaining(ledger.lots, lot.component, now)]));
-      ledger.lots = [...ledger.lots, ...missing];
+    const wantedIds = new Set(wanted.map((lot) => lot.id));
+    const currentIds = new Set([
+      ...wanted.map((lot) => lot.id),
+      ...ledger.lots
+        .filter((l) => l.source === 'plan' && l.sourceRef === subscriptionId && isLive(l, now) && (l.validTo === null || l.validFrom.getTime() === item.periodStart.getTime()))
+        .map((l) => l.id),
+    ]);
+    const changes: Array<{ component: string; delta: number; reason: string }> = [];
+    let lots = ledger.lots;
+    for (const lot of wanted) {
+      const found = lots.find((l) => l.id === lot.id);
+      if (!found) {
+        lots = [...lots, lot];
+        changes.push({ component: lot.component, delta: lot.quantity, reason: lot.validTo ? `"${product.name}" plan, ${iso(item.periodStart).slice(0, 10)} to ${iso(item.periodEnd).slice(0, 10)}` : `"${product.name}" plan` });
+      } else if (found.quantity !== lot.quantity && !found.endedAt) {
+        const delta = Math.max(lot.quantity, found.spent) - Math.max(found.quantity, found.spent);
+        lots = lots.map((l) => (l.id === lot.id ? { ...l, quantity: lot.quantity } : l));
+        changes.push({ component: lot.component, delta, reason: `Plan changed to "${product.name}"` });
+      }
+    }
+    for (const id of currentIds) {
+      if (wantedIds.has(id)) continue;
+      const gone = lots.find((l) => l.id === id)!;
+      lots = lots.map((l) => (l.id === id ? { ...l, endedAt: now } : l));
+      changes.push({ component: gone.component, delta: -lotRemaining(gone), reason: `Plan changed to "${product.name}"` });
+    }
+    if (changes.length) {
+      const before = new Map(changes.map((c) => [c.component, familyRemaining(ledger.lots, c.component, now)]));
+      ledger.lots = lots;
       ledgerChanged = true;
       outcome = 'granted';
-      for (const lot of missing) {
+      for (const change of changes) {
         historyIn(tx, deps.db, ownerUid, {
           source: 'plan',
           byUid: null,
           byEmail: 'stripe',
           childId: null,
           childName: null,
-          component: lot.component,
+          component: change.component,
           mode: 'add',
-          quantity: lot.quantity,
-          remainingBefore: before.get(lot.component) ?? 0,
-          remainingAfter: familyRemaining(ledger.lots, lot.component, now),
-          reason: lot.validTo
-            ? `"${product.name}" plan, ${iso(item.periodStart).slice(0, 10)} to ${iso(item.periodEnd).slice(0, 10)}`
-            : `"${product.name}" plan`,
+          quantity: change.delta,
+          remainingBefore: before.get(change.component) ?? 0,
+          remainingAfter: familyRemaining(ledger.lots, change.component, now),
+          reason: change.reason,
           subscriptionId,
         });
       }

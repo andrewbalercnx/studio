@@ -18,6 +18,23 @@
 
 ### 2026-12-16
 
+#### `#159` - Plans: upgrades and downgrades (purchasing phase 3b)
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: A family changes plan on Stripe's billing page ("Change plan, card or invoices"). An
+upgrade applies now and Stripe charges the pro-rated difference; this month's units become the new
+plan's, less what was already used (D19). A downgrade applies at the next renewal (D6).
+
+**Changes**:
+- `src/server/plans/service.ts`: the reconcile makes the current month's plan lots match the plan now:
+  a missing lot is added, a lot with another quantity takes the new quantity and keeps what was spent,
+  and a plan lot of a component the plan no longer gives ends. Each change is a history record.
+- Fake gateway `changePrice`; test for an upgrade mid-month.
+- Plan page button reads "Change plan, card or invoices".
+- Docs: SYSTEM_DESIGN, API, PRODUCTS, DEPLOYMENT §14 step 7 (portal: switch plans, prorate,
+  downgrades at period end), purchasing PLAN.
+
 #### `#158` - Plans: monthly Stripe subscriptions (purchasing phase 3a)
 
 **Type**: Feature (purchasing, behind `purchasing`)
