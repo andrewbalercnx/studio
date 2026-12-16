@@ -134,6 +134,12 @@ export interface StripeGateway {
   refund(paymentIntentId: string, idempotencyKey: string): Promise<{ id: string }>;
   /** The subscription as Stripe has it now; null when Stripe has no such subscription. */
   getSubscription(subscriptionId: string): Promise<SubscriptionSnapshot | null>;
+  /**
+   * Set how many of a price a subscription carries (an add-on such as Extra child), adding the
+   * item if it has none; charged now, pro-rated, and refused if the payment fails. Returns the
+   * subscription after the change.
+   */
+  setSubscriptionItemQuantity(input: SubscriptionItemQuantityInput): Promise<SubscriptionSnapshot>;
   /** A Stripe Customer Portal session (card, invoices, cancel, plan changes); returns its URL. */
   createPortalSession(input: { customerId: string; returnUrl: string }): Promise<{ url: string }>;
   /** Make the Stripe Product, or bring it up to date. */
@@ -142,6 +148,19 @@ export interface StripeGateway {
   savePrice(input: StripePriceInput): Promise<{ id: string }>;
   /** Verify the signature and parse; throws on a bad signature. */
   constructEvent(rawBody: string, signature: string | null): StripeEvent;
+}
+
+/**
+ * Set a subscription item's quantity (0 removes the item). `charge: 'now'` invoices the pro-rated
+ * difference at once and fails if the card is declined; `'credit'` leaves the unused part as a
+ * credit on the next invoice.
+ */
+export interface SubscriptionItemQuantityInput {
+  subscriptionId: string;
+  stripePriceId: string;
+  quantity: number;
+  charge: 'now' | 'credit';
+  idempotencyKey: string;
 }
 
 export class StripeNotConfiguredError extends Error {
@@ -219,6 +238,21 @@ export async function createStripeGateway(env: Record<string, string | undefined
         if ((e as { code?: string }).code === 'resource_missing') return null;
         throw e;
       }
+    },
+    async setSubscriptionItemQuantity(input) {
+      const sub = await stripe.subscriptions.retrieve(input.subscriptionId);
+      const found = sub.items.data.find((i) => i.price.id === input.stripePriceId);
+      const options =
+        input.charge === 'now'
+          ? { proration_behavior: 'always_invoice' as const, payment_behavior: 'error_if_incomplete' as const }
+          : { proration_behavior: 'create_prorations' as const };
+      const idem = { idempotencyKey: input.idempotencyKey };
+      if (found && input.quantity === 0) await stripe.subscriptionItems.del(found.id, { proration_behavior: options.proration_behavior }, idem);
+      else if (found) await stripe.subscriptionItems.update(found.id, { quantity: input.quantity, ...options }, idem);
+      else if (input.quantity > 0) await stripe.subscriptionItems.create({ subscription: input.subscriptionId, price: input.stripePriceId, quantity: input.quantity, ...options }, idem);
+      const after = subscriptionSnapshot((await stripe.subscriptions.retrieve(input.subscriptionId)) as unknown as Record<string, unknown>);
+      if (!after) throw new Error(`Stripe has no subscription ${input.subscriptionId}`);
+      return after;
     },
     async createPortalSession(input) {
       const session = await stripe.billingPortal.sessions.create({ customer: input.customerId, return_url: input.returnUrl });
@@ -320,6 +354,18 @@ export class FakeStripeGateway implements StripeGateway {
 
   async getSubscription(subscriptionId: string) {
     return subscriptionSnapshot(this.subscriptions.get(subscriptionId));
+  }
+
+  async setSubscriptionItemQuantity(input: SubscriptionItemQuantityInput) {
+    const sub = this.requireSubscription(input.subscriptionId);
+    const price = [...this.prices.values()].find((p) => p.id === input.stripePriceId && p.active);
+    if (!price) throw new Error(`No such active price: ${input.stripePriceId}`);
+    const items = (sub.items as { data: Array<Record<string, unknown>> }).data;
+    const found = items.find((i) => (i.price as { id: string }).id === input.stripePriceId);
+    if (found && input.quantity === 0) items.splice(items.indexOf(found), 1);
+    else if (found) found.quantity = input.quantity;
+    else if (input.quantity > 0) items.push({ ...items[0], price: { id: price.id, lookup_key: price.lookupKey }, quantity: input.quantity });
+    return subscriptionSnapshot(sub)!;
   }
 
   async createPortalSession(input: { customerId: string; returnUrl: string }) {

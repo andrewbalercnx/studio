@@ -263,14 +263,16 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_LIBRARY_SUMMARY', { status: 'ERROR', message: e.message });
   }
 
-  // Test: API_PLANS — plans: anonymous 401, the view's shape, a bad body 400. Starts no Checkout.
+  // Test: API_PLANS — plans: anonymous 401, the view's shape, bad bodies 400 (start and add-on). Starts no Checkout, adds nothing.
   try {
       const anonymous = await globalThis.fetch('/api/plans', { cache: 'no-store' });
       if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
       const plans = await (await authFetch('/api/plans', { cache: 'no-store' })).json();
-      if (typeof plans?.data?.enabled !== 'boolean' || !Array.isArray(plans?.data?.offers)) throw new Error(`plans: ${JSON.stringify(plans).slice(0, 200)}`);
+      if (typeof plans?.data?.enabled !== 'boolean' || !Array.isArray(plans?.data?.offers) || !Array.isArray(plans?.data?.addOnOffers)) throw new Error(`plans: ${JSON.stringify(plans).slice(0, 200)}`);
       const bad = await authFetch('/api/plans', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       if (bad.status !== 400) throw new Error(`bad body: expected 400, got ${bad.status}`);
+      const badAddOn = await authFetch('/api/plans/add-ons', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (badAddOn.status !== 400) throw new Error(`add-on bad body: expected 400, got ${badAddOn.status}`);
       updateTestResult('API_PLANS', { status: 'PASS', message: plans.data.current ? `On ${plans.data.current.name}.` : `${plans.data.offers.length} plans on sale.` });
   } catch (e: any) {
       updateTestResult('API_PLANS', { status: 'ERROR', message: e.message });

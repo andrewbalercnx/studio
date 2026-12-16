@@ -51,7 +51,15 @@ export type PlanView = {
   cancelAtPeriodEnd: boolean;
   currentPeriodEnd: string;
   grants: OfferGrant[];
+  /** Monthly add-ons on the plan, e.g. Extra child × 2. */
+  addOns: Array<{ productId: string; priceId: string; name: string; quantity: number }>;
 };
 
 /** GET /api/plans: `enabled` false while buying is not open for the family or Stripe is not set up. */
-export type PlansView = { enabled: boolean; current: PlanView | null; offers: PlanOffer[] };
+export type PlansView = {
+  enabled: boolean;
+  current: PlanView | null;
+  offers: PlanOffer[];
+  /** Monthly add-ons a family on a plan can add (Top-ups set, kind subscription). */
+  addOnOffers: PlanOffer[];
+};

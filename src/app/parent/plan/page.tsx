@@ -8,7 +8,8 @@
  * bought before (`GET /api/purchases`). Stripe Checkout returns here with
  * `?purchase=<id>`; the page asks for that purchase until the webhook has
  * marked it paid, then refreshes the counts. After a plan Checkout it returns with
- * `?subscribed=1` and asks for the plan until the webhook has recorded it.
+ * `?subscribed=1` and asks for the plan until the webhook has recorded it. Monthly add-ons (an
+ * extra child) are added and taken off here (`PUT /api/plans/add-ons`).
  */
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -142,6 +143,21 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
     }
   };
 
+  // An add-on is charged on the plan's card at once (pro-rated), so no Checkout page.
+  const setAddOn = async (priceId: string, quantity: number) => {
+    if (busy) return;
+    setBusy(`${priceId}:${quantity}`);
+    setError(null);
+    try {
+      setPlans(await api.plans.setAddOn(priceId, quantity));
+      onPlan();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (!plans?.enabled) return null;
   const current = plans.current;
   return (
@@ -165,9 +181,46 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
           </p>
         )}
         {current ? (
-          <Button variant="outline" onClick={() => go('portal', () => api.plans.portal())} disabled={busy !== null}>
-            {busy === 'portal' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Change plan, card or invoices'}
-          </Button>
+          <>
+            {plans.addOnOffers.length > 0 && (
+              <ul className="divide-y" data-testid="add-on-offers">
+                {plans.addOnOffers.map((offer) => {
+                  const has = current.addOns.find((a) => a.priceId === offer.priceId)?.quantity ?? 0;
+                  return (
+                    <li key={offer.priceId} className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <p className="font-medium">
+                          {offer.name}
+                          {has > 0 && <Badge variant="secondary" className="ml-2">{has} on your plan</Badge>}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {offer.description || grantsText(offer.grants)}, {formatMoney(offer.amountMinor, offer.currency)} a month each
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        {has > 0 && (
+                          <Button variant="outline" onClick={() => setAddOn(offer.priceId, has - 1)} disabled={busy !== null} aria-label={`Take one ${offer.name} off`}>
+                            {busy === `${offer.priceId}:${has - 1}` ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Take one off'}
+                          </Button>
+                        )}
+                        <Button onClick={() => setAddOn(offer.priceId, has + 1)} disabled={busy !== null}>
+                          {busy === `${offer.priceId}:${has + 1}` ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Add one'}
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {plans.addOnOffers.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Adding one charges your card now for the rest of this month. Taking one off takes the unused part of this month off your next bill.
+              </p>
+            )}
+            <Button variant="outline" onClick={() => go('portal', () => api.plans.portal())} disabled={busy !== null}>
+              {busy === 'portal' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Change plan, card or invoices'}
+            </Button>
+          </>
         ) : waitForPlan ? (
           <div className="flex items-center gap-3">
             <LoaderCircle className="h-5 w-5 animate-spin text-muted-foreground" />

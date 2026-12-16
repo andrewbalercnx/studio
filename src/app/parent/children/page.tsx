@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { useUser } from '@/firebase/auth/use-user';
 import { Badge } from '@/components/ui/badge';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useAppContext } from '@/hooks/use-app-context';
 import { EntityEditor } from '@/components/shared/EntityEditor';
 import { LikenessPanel } from '@/components/shared/LikenessPanel';
@@ -168,6 +169,8 @@ export default function ManageChildrenPage() {
                 <p className="mb-4 text-sm text-muted-foreground" data-testid="child-slots">
                     {childSlots.active} of {plural(childSlots.limit, 'child', 'children')} active on your plan.
                     {childSlots.active > childSlots.limit && ' Pause a child so the others can keep making stories.'}
+                    {' '}
+                    <Link href="/parent/plan" className="underline">Add a child to your plan →</Link>
                 </p>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

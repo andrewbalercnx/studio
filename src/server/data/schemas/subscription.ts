@@ -20,6 +20,10 @@ export const subscriptionSchema = z.object({
   currentPeriodStart: z.string(),
   currentPeriodEnd: z.string(),
   mode: z.enum(['test', 'live']),
+  /** Monthly add-ons on the same subscription (Top-ups set, kind subscription), e.g. Extra child. */
+  addOns: z
+    .array(z.object({ productId: z.string(), priceId: z.string(), productName: z.string(), quantity: z.number().int().positive() }))
+    .default([]),
   /** When the plan ended (its lots were ended then); null while it runs. */
   endedAt: z.string().nullable().default(null),
   ...stampFields,
