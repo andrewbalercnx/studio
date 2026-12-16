@@ -346,24 +346,69 @@ export type FormattedContext = {
  * personal detail is written in. They travel inside the profile text so that a
  * `storyGenerators` template that only says `{{context}}` still gets them.
  */
-export function storyRules(ctx: Pick<StoryContext, 'storyId' | 'hero' | 'roster' | 'childAge'>): string {
+export function storyRules(ctx: RulesContext): string {
+  return `**STORY RULES (apply to every question, choice and line of the story):**\n${storyRuleLines(ctx, 'write')}`;
+}
+
+type RulesContext = Pick<StoryContext, 'storyId' | 'hero' | 'roster' | 'childAge'>;
+
+/**
+ * A rewrite of a finished story (the compile's polish, lengthen, simplify) only
+ * re-words it. Given the storyteller's rules, which say how to make up a
+ * character, it made them up: on 2026-12-15 a lengthen pass turned Pirate's
+ * "little yellow creature" into "a clever little creature named Cosmo" with new
+ * fur, taking a name from the story's list.
+ */
+export const REWRITE_CAST_RULE =
+  'Nobody and nothing new: every person, animal, creature and named thing in the story is one it already has, with the name, kind and look the story gives it. Do not give a name to anyone the story leaves unnamed, and do not rename or redraw anyone.';
+
+/**
+ * The story rules as lines, for a prompt that gives its own heading.
+ * `write`: a storyteller, who may make up characters (franchise stand-ins, the
+ * story's list of names). `rewrite`: a pass over finished text, which may not.
+ */
+export function storyRuleLines(ctx: RulesContext, rulesFor: 'write' | 'rewrite'): string {
   const lines: string[] = [];
   if (ctx.hero.dislikes.length) {
     lines.push(
       `- ${castToken(ctx.hero.castId)} dislikes: ${ctx.hero.dislikes.join(', ')}. Never include, mention or hint at these anywhere: not as a danger, a fear to overcome, a joke, a relief that one is absent, or in a choice.`
     );
   }
+  if (rulesFor === 'write') {
+    lines.push(
+      '- Characters from books, films, TV, games or toys that belong to someone else (a princess, superhero or game character the child names) are never used, by name or by likeness. Make up an original character who shares only the broad idea ("an ice princess", "a hero who climbs walls") with a new name, a different look and no catchphrase or signature from the original, and keep using that character. Too close is keeping the original\'s kind of being, colours and signature power together (a yellow electric mouse with a lightning tail, a red-suited wall-crawler who shoots webs, a boy wizard with round glasses and a scar): change at least two of them. Introduce the new character by name only, never as "an original character" or "a stand-in".'
+    );
+  } else {
+    lines.push(`- ${REWRITE_CAST_RULE}`);
+  }
   lines.push(
-    '- Characters from books, films, TV, games or toys that belong to someone else (a princess, superhero or game character the child names) are never used, by name or by likeness. Make up an original character who shares only the broad idea ("an ice princess", "a hero who climbs walls") with a new name, a different look and no catchphrase or signature from the original, and keep using that character. Too close is keeping the original\'s kind of being, colours and signature power together (a yellow electric mouse with a lightning tail, a red-suited wall-crawler who shoots webs, a boy wizard with round glasses and a scar): change at least two of them. Introduce the new character by name only, never as "an original character" or "a stand-in".',
     '- Never write an address, phone number, email, school or any other personal detail into the story. If the child gives one, leave it out without comment.',
     '- Nobody is eaten, killed or badly hurt, even a baddie. If the child asks for that, keep the fun of the idea and make it gentle: the baddies are chased off, tricked, stuck in something silly or become friends.'
   );
-  const names = storyNames(ctx.storyId, ctx.roster.map((p) => p.displayName));
-  lines.push(
-    `- A new character you make up takes one of these names: ${names.join(', ')}. Use each name once; a word for who they are may go before it (Captain, Baker, Granny). A name the child gives a character is kept as the child wrote it.`
-  );
+  if (rulesFor === 'write') {
+    lines.push(
+      `- A new character you make up takes one of these names: ${madeUpNames(ctx).join(', ')}. Use each name once; a word for who they are may go before it (Captain, Baker, Granny). A name the child gives a character is kept as the child wrote it.`
+    );
+  }
   lines.push(`- ${readingGuidance(ctx.childAge)}`);
-  return `**STORY RULES (apply to every question, choice and line of the story):**\n${lines.join('\n')}`;
+  return lines.join('\n');
+}
+
+/** The names this story's made-up characters take (names.ts), leaving out the family's. */
+function madeUpNames(ctx: Pick<StoryContext, 'storyId' | 'roster'>): string[] {
+  return storyNames(ctx.storyId, ctx.roster.map((p) => p.displayName));
+}
+
+/**
+ * Names from the story's list that `after` uses and `before` does not: a
+ * rewrite that brings one in has made up a character. The list is where a
+ * made-up name comes from, so this catches the case without a model call.
+ */
+export function namesMadeUp(ctx: StoryContext, before: string, after: string): string[] {
+  const words = (text: string) => new Set(displayText(ctx, text).match(/\p{L}+/gu) ?? []);
+  const was = words(before);
+  const now = words(after);
+  return madeUpNames(ctx).filter((name) => now.has(name) && !was.has(name));
 }
 
 export function formatStoryContext(ctx: Pick<StoryContext, 'storyId' | 'roster' | 'cast' | 'hero' | 'castMembers' | 'childAge'>): FormattedContext {

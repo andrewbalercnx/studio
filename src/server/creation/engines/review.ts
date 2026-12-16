@@ -21,9 +21,14 @@
  * rewrites the story once. The revision is kept only if it keeps every cast
  * token, is not much shorter, and no longer contains the leaked wording;
  * otherwise, or if a call fails, the story stands.
+ *
+ * A missing idea is carried by characters the story already has where one fits.
+ * Free to add anyone, the reviewer turned a mystery's "Can Harry Potter and
+ * Hermione help solve it?" into two new helpers, Ines and Hana, named in one
+ * sentence and never seen again (2026-12-15, Midnight Mystery).
  */
 import { z } from 'zod';
-import { castReference, displayText, normalizeText, storyRules, type StoryContext } from '../context';
+import { castReference, displayText, normalizeText, storyRuleLines, storyRules, type StoryContext } from '../context';
 import type { ChildInput, Done, EngineDeps } from '../engine';
 import { castToken, extractCastIds } from '../tokens';
 import { ageWords, generate, turnWords } from './shared';
@@ -89,7 +94,7 @@ ${displayText(ctx, story)}
 Answer four questions.
 1. ideas: for each line the child typed, its status:
    - in_story: the story has it (an original stand-in for a franchise character, or a gentle version of something the rules soften, counts as in the story);
-   - missing: a fair story idea (a character, place, thing, event or mood such as "creepy" or "funny") that the story leaves out or undoes; give howToAdd: one sentence on where and how it fits the story as it is;
+   - missing: a fair story idea (a character, place, thing, event or mood such as "creepy" or "funny") that the story leaves out or undoes; give howToAdd: one sentence on where and how it fits the story as it is. Carry it with characters the story already has (a helper the child asked for can be someone already helping); add a new character only when the idea is that character and nobody in the story can be them, and then only one, who stays in the story to the end;
    - not_an_idea: not about the story (asking to finish, a complaint, a question to the storyteller, a yes or no);
    - not_allowed: something the story rules forbid (a personal detail, a real franchise character by name, someone being killed, eaten or badly hurt, a dislike). Its gentle or original version may still be missing: then mark it missing and say how to add that version.
 2. lookalikes: characters in the story who are too close to a character that belongs to someone else (books, films, TV, games, toys). Too close: a reader would name the original, because the stand-in keeps its species or kind of being AND its colours or outfit AND its signature power, prop or catchphrase (a yellow electric mouse with a lightning tail; a red-suited hero who climbs walls and shoots webs; a boy wizard with round glasses and a lightning scar). For each, the change: a new look and a different signature that keep the broad idea the child wanted. An empty list when none.
@@ -109,8 +114,8 @@ export function revisePrompt(ctx: StoryContext, story: string, { missing, lookal
   return `Revise this finished children's story. The main child is ${ageWords(ctx.childAge)}.
 
 **Rules (override anything in the story):**
-${storyRules(ctx).split('\n').slice(1).join('\n')}
-- Make only these changes; keep everything else, including the ending, the reading level and the length:
+${storyRuleLines(ctx, 'write')}
+- Make only these changes; keep everything else, including the ending, the reading level and the length. Bring in nobody these changes do not name:
 ${fixes.join('\n')}
 - Keep every character token such as ${castToken('abc123')} exactly as written. Do not replace tokens with names.
 - Keep the paragraph breaks.

@@ -279,7 +279,7 @@ export function ledgerEndingSection(ledger: StoryLedger): string {
     '',
     'Ledger rules for the endings:',
     `• ${close}`,
-    '• Explain things only with characters and things already in the ledger or the story: nobody new arrives to explain anything.',
+    '• Explain things only with characters and things already in the ledger or the story: nobody and nothing new (no new person, animal, toy, robot, machine or object) turns out to be the answer to a thread.',
     '• Every character who travelled with the hero ends up safely where they belong (home, or a goodbye if they live somewhere else). Nobody is left behind.',
   ].join('\n');
 }
@@ -307,13 +307,16 @@ export function ledgerSummary(ledger: StoryLedger): { threads: number; open: num
   };
 }
 
-/** The newcomer check's reply: for each ending, anyone it brings in who was not in the story. */
+/** The newcomer check's reply: for each ending, anyone or anything it brings in that the story never showed. */
 export const newcomerCheckSchema = z.object({
   endings: z
     .array(
       z.object({
         id: z.string(),
-        newcomers: z.array(z.string()).default([]).describe('People or animals this ending brings in that the story never showed; empty when there are none'),
+        newcomers: z
+          .array(z.string())
+          .default([])
+          .describe('People, animals, or things that answer a thread, which this ending brings in and the story never showed; empty when there are none'),
       }),
     )
     .default([]),
@@ -321,18 +324,31 @@ export const newcomerCheckSchema = z.object({
 export type NewcomerCheck = z.input<typeof newcomerCheckSchema>;
 
 /**
- * The newcomer check: endings tend to explain a mystery with someone the story
- * never showed (a helper, a pet), though the endings prompt forbids it.
+ * The newcomer check: endings tend to explain a mystery with someone or
+ * something the story never showed, though the endings prompt forbids it. It
+ * looked only for people and animals until Pirate (2026-12-15) explained the
+ * stomping boots on the beach as "Lily's big toy robot", a robot the story had
+ * never shown; the first endings had tried a clockwork pirate robot and a wooden
+ * toy sailor, and the check passed all three.
  */
 export function newcomerCheckPrompt(ledger: StoryLedger, story: string, endings: { id: string; text: string }[]): string {
+  const open = openThreads(ledger);
   return [
-    "You check the endings offered for a children's story. An ending may use only people and animals the story has already shown. Find anyone an ending brings in who is not in the STORY SO FAR or the CHARACTERS list.",
+    "You check the endings offered for a children's story. An ending may use only people, animals and things the story has already shown to explain what happened. Find anyone or anything an ending brings in that is not in the STORY SO FAR, the CHARACTERS list or the THINGS list.",
     '',
-    'Counts as new: a person or animal the story never mentioned, even if linked to someone it did (a helper, a pet, a cousin, "the owner\'s dog"); and an unknown figure from the story revealed as someone the story never mentioned.',
-    'Not new: anyone in the story or the list, by name or description; an unknown figure revealed as someone already there; crowds and background people or animals who do nothing that matters (other visitors, a cheering audience, the ponies in a stable, the hens on a farm), even if the story never mentioned them.',
+    'Counts as new:',
+    '- a person or animal the story never mentioned, even if linked to someone it did (a helper, a pet, a cousin, "the owner\'s dog");',
+    '- an unknown figure or a mystery from the story (a noise, footsteps, marks, a shadow) revealed as someone or something the story never mentioned: a toy, robot, machine, creature or object nobody had seen ("the footsteps were a wind-up robot" when the story never showed a robot).',
+    'Not new: anyone or anything in the story or the lists, by name or description; an unknown figure revealed as someone already there; what is found inside something the story already showed (the treasure in a chest, a note in a bottle); a part or tool that belongs to something already shown (a submarine\'s arm, a ship\'s anchor); things the characters share, eat or take home that explain nothing; crowds and background people or animals who do nothing that matters (other visitors, a cheering audience, the ponies in a stable, the hens on a farm), even if the story never mentioned them.',
     '',
     'CHARACTERS:',
     ...(ledger.characters.length ? ledger.characters.map((c) => `- ${c.name}: ${c.note}`) : ['- (none recorded)']),
+    '',
+    'THINGS:',
+    ...(ledger.things.length ? ledger.things.map((t) => `- ${t.name}: ${t.note}`) : ['- (none recorded)']),
+    '',
+    'OPEN THREADS (what the endings answer):',
+    ...(open.length ? open.map((t) => `- [${t.id}] ${t.kind}: ${t.text}`) : ['- (none)']),
     '',
     'STORY SO FAR:',
     story,
@@ -357,5 +373,5 @@ export function endingsWithNewcomers(check: NewcomerCheck | null): Map<string, s
 /** The line added to the endings prompt when the first endings brought someone in. */
 export function newcomerRetryRule(found: Map<string, string[]>): string {
   const list = [...found].map(([id, names]) => `ending ${id} brought in ${names.join(', ')}`).join('; ');
-  return `• Your first endings broke the rule above: ${list}. Write all three again. Each one explains everything only with the characters already in the story; nobody the story has not shown.`;
+  return `• Your first endings broke the rule above: ${list}. Write all three again. Each one explains everything only with the characters and things already in the story; nobody and nothing the story has not shown.`;
 }

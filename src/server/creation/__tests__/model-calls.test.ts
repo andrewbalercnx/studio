@@ -453,6 +453,28 @@ describe('reading level (no TEST_MODE)', () => {
     expect(await finishGuided(HARD)).toBe(HARD.replace('$$c1$$', '[[cast:c1]]'));
   });
 
+  /** The story's own list of names for made-up characters, as the storyteller was given it. */
+  function madeUpNamesGiven(): string[] {
+    const system = String(bench.ai.mock.calls.map(([c]) => c as Record<string, unknown>).find((c) => c.flowName === 'guided.respond')!.system);
+    return /A new character you make up takes one of these names: ([^.]+)\./.exec(system)![1].split(', ');
+  }
+
+  it('rewrites of a finished story get the rewrite rules: no one new, and no list of names to make one up from', async () => {
+    bench.ai.respond('creation.simplify', { storyText: EASY });
+    await finishGuided(HARD);
+    const prompt = flowCall('creation.simplify')!.prompt;
+    expect(prompt).toContain('Nobody and nothing new: every person, animal, creature and named thing in the story is one it already has');
+    expect(prompt).not.toContain('A new character you make up takes one of these names');
+    expect(prompt).not.toContain('Make up an original character');
+  });
+
+  it('a simplify rewrite that brings in a name from the story\'s list leaves the original', async () => {
+    let name = '';
+    bench.ai.respond('creation.simplify', () => ({ storyText: EASY.replace('the stars', `the stars with ${(name = madeUpNamesGiven()[0])}`) }));
+    expect(await finishGuided(HARD)).toBe(HARD.replace('$$c1$$', '[[cast:c1]]'));
+    expect(name).not.toBe('');
+  });
+
   it('a failed simplify call leaves the original and the story still completes', async () => {
     bench.ai.respond('creation.simplify', new Error('upstream 500'));
     expect(await finishGuided(HARD)).toBe(HARD.replace('$$c1$$', '[[cast:c1]]'));
@@ -466,12 +488,18 @@ describe('reading level (no TEST_MODE)', () => {
     expect(await finishGuided(EASY)).toBe(LONG);
     const call = bench.ai.mock.calls.find(([o]) => (o as { flowName: string }).flowName === 'creation.lengthen')![0] as { prompt: string };
     expect(call.prompt).toContain('LENGTH: the story is 16 words now. Write it out to 5-7 paragraphs and about 300-400 words in all: about 21.9 times as long.');
-    expect(call.prompt).toContain('Add no new events, characters, places or twists.');
+    expect(call.prompt).toContain('Add no new events, characters, places or twists, and only the characters already in a scene speak in it.');
   });
 
   it('a lengthen rewrite that drops a cast token leaves the original', async () => {
     bench.ai.respond('creation.lengthen', { storyText: LONG.replaceAll('[[cast:c1]]', 'Someone') });
     expect(await finishGuided(EASY)).toBe(EASY);
+  });
+
+  it('a lengthen rewrite that names a made-up character leaves the original', async () => {
+    bench.ai.respond('creation.lengthen', () => ({ storyText: `${LONG}\n\nA little creature named ${madeUpNamesGiven()[1]} waved back.` }));
+    expect(await finishGuided(EASY)).toBe(EASY);
+    expect(flowCall('creation.lengthen')!.prompt).toContain('only the characters already in a scene speak in it');
   });
 
   it('a lengthen rewrite that is no longer leaves the original', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyLedgerUpdate, EMPTY_LEDGER, kindsOverLimit, ledgerBeatSection, ledgerSummary, openThreads, unplantedSeeds } from '../ledger';
+import { applyLedgerUpdate, EMPTY_LEDGER, kindsOverLimit, ledgerBeatSection, ledgerEndingSection, ledgerSummary, newcomerCheckPrompt, newcomerRetryRule, openThreads, unplantedSeeds } from '../ledger';
 import { storyTypeAuthoredSchema } from '@/lib/story-type-schema';
 
 describe('story ledger', () => {
@@ -56,5 +56,23 @@ describe('story ledger', () => {
     expect(withLedger({ threadKinds: [{ kind: 'clue', meaning: 'm', max: 1, seeds: ['a', 'b'] }] }).success).toBe(false);
     expect(withLedger({ threadKinds: [{ kind: 'clue', meaning: 'm' }, { kind: 'clue', meaning: 'n' }] }).success).toBe(false);
     expect(withLedger({ threadKinds: [{ kind: 'clue', meaning: 'm', exactly: 2, seeds: ['a'] }] }).success).toBe(true);
+  });
+
+  it('the newcomer check covers things that answer a thread, not only people and animals', () => {
+    // Pirate, 2026-12-15: the stomping boots on the beach became "Lily's big toy robot", a robot the story never showed.
+    const ledger = applyLedgerUpdate(EMPTY_LEDGER, {
+      characters: [{ name: 'Lily', note: 'on the rival boat' }],
+      things: [{ name: 'the old map', note: 'in Noah\'s hands' }],
+      threads: [{ id: 'T1', kind: 'question', text: 'who made the stomping boots on the beach', status: 'open' }],
+    });
+    const endings = [{ id: 'A', text: "The stomping boots belonged to Lily's big toy robot." }];
+    const prompt = newcomerCheckPrompt(ledger, 'Loud stomping boots echoed down the beach.', endings);
+    expect(prompt).toContain('THINGS:\n- the old map: in Noah\'s hands');
+    expect(prompt).toContain('OPEN THREADS (what the endings answer):\n- [T1] question: who made the stomping boots on the beach');
+    expect(prompt).toContain('a toy, robot, machine, creature or object nobody had seen');
+    expect(prompt).toContain('what is found inside something the story already showed (the treasure in a chest');
+    expect(prompt).toContain('the ponies in a stable');
+    expect(ledgerEndingSection(ledger)).toContain('nobody and nothing new (no new person, animal, toy, robot, machine or object) turns out to be the answer to a thread');
+    expect(newcomerRetryRule(new Map([['A', ['a toy robot']]]))).toContain('ending A brought in a toy robot. Write all three again. Each one explains everything only with the characters and things already in the story');
   });
 });
