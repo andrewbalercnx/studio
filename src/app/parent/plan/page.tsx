@@ -2,7 +2,7 @@
 
 /**
  * Parent: the family's plan (purchasing phases 2 and 3). The plan they are on, or the plans to
- * subscribe to (`GET /api/plans`; changes, card and invoices on Stripe's billing page). What the plan still allows
+ * subscribe to (`GET /api/plans`); plan changes and add-ons here (`POST /api/plans/change`, D22), card and invoices on Stripe's billing page. What the plan still allows
  * (`GET /api/entitlements/summary`), the top-ups for sale (`GET
  * /api/purchases/offers`, bought through Stripe Checkout) and the top-ups
  * bought before (`GET /api/purchases`). Stripe Checkout returns here with
@@ -158,8 +158,24 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
     }
   };
 
+  // Change plan (D6, D22); the current plan's price drops a waiting change.
+  const change = async (priceId: string) => {
+    if (busy) return;
+    setBusy(priceId);
+    setError(null);
+    try {
+      setPlans(await api.plans.change(priceId));
+      onPlan();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (!plans?.enabled) return null;
   const current = plans.current;
+  const otherPlans = current ? plans.offers.filter((o) => o.productId !== current.productId) : [];
   return (
     <Card data-testid="plan-section">
       <CardHeader>
@@ -217,8 +233,40 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
                 Adding one charges your card now for the rest of this month. Taking one off takes the unused part of this month off your next bill.
               </p>
             )}
+            {current.pendingChange && (
+              <div className="flex items-center justify-between gap-3 rounded-md bg-muted p-3" data-testid="plan-pending-change">
+                <p className="text-sm">
+                  Changes to {current.pendingChange.name} on {longDate(current.pendingChange.at)}.
+                </p>
+                <Button variant="outline" size="sm" onClick={() => change(current.priceId)} disabled={busy !== null}>
+                  {busy === current.priceId ? <LoaderCircle className="h-4 w-4 animate-spin" /> : `Keep ${current.name}`}
+                </Button>
+              </div>
+            )}
+            {otherPlans.length > 0 && (
+              <ul className="divide-y" data-testid="plan-changes">
+                {otherPlans.map((offer) => (
+                  <li key={offer.priceId} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="font-medium">{offer.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {offer.description || grantsText(offer.grants)}, {formatMoney(offer.amountMinor, offer.currency)} a month
+                      </p>
+                    </div>
+                    <Button variant="outline" onClick={() => change(offer.priceId)} disabled={busy !== null || current.pendingChange?.priceId === offer.priceId}>
+                      {busy === offer.priceId ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Change to this'}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {otherPlans.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                A bigger plan starts now: you pay the difference for the rest of this month, and this month&apos;s books become the new plan&apos;s, less what you used. A smaller plan starts at your next renewal.
+              </p>
+            )}
             <Button variant="outline" onClick={() => go('portal', () => api.plans.portal())} disabled={busy !== null}>
-              {busy === 'portal' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Change plan, card or invoices'}
+              {busy === 'portal' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Card, invoices or cancel'}
             </Button>
           </>
         ) : waitForPlan ? (

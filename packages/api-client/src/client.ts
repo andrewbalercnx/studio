@@ -161,6 +161,7 @@ function plansApi(t: Transport) {
     /** Subscribe through Stripe Checkout: send the browser to `url`. 409 PLAN_EXISTS. */
     start: (priceId: string) => t.call<{ url: string }>('POST', '/plans', { priceId }),
     /** Add one of a monthly add-on (e.g. Extra child) to the plan, charged now; answers the plans after. */
+    change: (priceId: string) => t.call<PlansView>('POST', '/plans/change', { priceId }),
     setAddOn: (priceId: string, quantity: number) => t.call<PlansView>('PUT', '/plans/add-ons', { priceId, quantity }),
     /** Stripe's billing page for the family (card, invoices, cancel). */
     portal: () => t.call<{ url: string }>('POST', '/plans/portal'),

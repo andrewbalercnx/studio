@@ -2,8 +2,9 @@
  * Plans: monthly Stripe subscriptions (purchasing phase 3a, docs/sprints/purchasing/PLAN.md).
  *
  * A plan is a product in the Plans set, kind `subscription`, monthly (D20), with an active GBP
- * price published to Stripe. The family subscribes through Stripe Checkout and manages the
- * subscription (card, invoices, cancel) on Stripe's Customer Portal. Stripe is the source of the
+ * price published to Stripe. The family subscribes through Stripe Checkout, changes plan and
+ * add-ons on our Plan page (D22: Stripe's Customer Portal cannot change a subscription with more
+ * than one product), and handles card, invoices and cancelling on the portal. Stripe is the source of the
  * subscription's state: every event about it (`checkout.session.completed`, `invoice.paid`,
  * `customer.subscription.updated` / `.deleted`) brings `subscriptions/{id}` up to date and, while
  * the plan is live, makes sure the current month's lots exist:
@@ -101,12 +102,14 @@ export async function getPlans(deps: PlanDeps, user: VerifiedUser): Promise<Plan
     current = {
       subscriptionId: live.id,
       productId: live.productId,
+      priceId: live.priceId,
       name: live.productName,
       status: live.status,
       cancelAtPeriodEnd: live.cancelAtPeriodEnd,
       currentPeriodEnd: live.currentPeriodEnd,
       grants: product ? grantView(product.grants) : [],
       addOns: live.addOns.map((a) => ({ productId: a.productId, priceId: a.priceId, name: a.productName, quantity: a.quantity })),
+      pendingChange: live.pendingChange ? { priceId: live.pendingChange.priceId, name: live.pendingChange.productName, at: live.pendingChange.at } : null,
     };
   }
   return { enabled: true, current, offers, addOnOffers };
@@ -116,7 +119,7 @@ export async function getPlans(deps: PlanDeps, user: VerifiedUser): Promise<Plan
 export async function startPlan(deps: PlanDeps, user: VerifiedUser, input: { priceId: string }): Promise<{ url: string }> {
   if (!(await deps.purchasingOn(user.uid))) throw new ForbiddenError('Plans are not open yet', { code: 'PURCHASING_OFF' });
   if (await livePlan(deps.db, user.uid)) {
-    throw new ConflictError('You already have a plan. Change it on the billing page.', { code: 'PLAN_EXISTS' });
+    throw new ConflictError('You already have a plan. Change it on this page.', { code: 'PLAN_EXISTS' });
   }
   const priceSnap = await deps.db.collection('prices').doc(input.priceId).get();
   const price = priceSnap.exists ? ({ id: priceSnap.id, ...priceSnap.data() } as Price) : null;
@@ -145,7 +148,7 @@ export async function startPlan(deps: PlanDeps, user: VerifiedUser, input: { pri
   return { url: session.url };
 }
 
-/** Stripe's Customer Portal for the family (card, invoices, cancel); returns its URL. */
+/** Stripe's Customer Portal for the family (card, invoices, cancel; plan changes are ours, D22); returns its URL. */
 export async function billingPortal(deps: PlanDeps, user: VerifiedUser): Promise<{ url: string }> {
   if (!(await deps.purchasingOn(user.uid))) throw new ForbiddenError('Plans are not open yet', { code: 'PURCHASING_OFF' });
   const gateway = await deps.stripe();
@@ -179,6 +182,9 @@ export async function setAddOn(deps: PlanDeps, user: VerifiedUser, input: { pric
   const quantity = input.quantity;
   const had = live.addOns.find((a) => a.priceId === price.id)?.quantity ?? 0;
   if (quantity === had) return getPlans(deps, user);
+  // A waiting downgrade's schedule holds the add-ons as they were: drop it, change, and make it again.
+  const waiting = live.pendingChange ? await planChangeIds(deps, gateway, live, live.pendingChange.priceId) : null;
+  if (waiting) await gateway.releaseSchedule(live.id);
   let snapshot: SubscriptionSnapshot;
   try {
     snapshot = await gateway.setSubscriptionItemQuantity({
@@ -193,10 +199,66 @@ export async function setAddOn(deps: PlanDeps, user: VerifiedUser, input: { pric
       throw new PaymentRequiredError('The card was declined. Check it on the billing page and try again.', { code: 'PAYMENT_FAILED', cause: error });
     }
     throw error;
+  } finally {
+    if (waiting) snapshot = await gateway.schedulePriceChange({ subscriptionId: live.id, ...waiting });
   }
+  return applyAndView(deps, user, snapshot, live.id);
+}
+
+async function applyAndView(deps: PlanDeps, user: VerifiedUser, snapshot: SubscriptionSnapshot, subscriptionId: string): Promise<PlansView> {
   const repo = subscriptions.using(deps.db);
-  await deps.db.runTransaction((tx) => applySnapshotIn(tx, deps, repo, snapshot, live.id));
+  await deps.db.runTransaction((tx) => applySnapshotIn(tx, deps, repo, snapshot, subscriptionId));
   return getPlans(deps, user);
+}
+
+/** The Stripe price ids to swap the live plan's price for another plan's. */
+async function planChangeIds(deps: PlanDeps, gateway: StripeGateway, live: WithId<Subscription>, toPriceId: string) {
+  const mode = stripeIdMode(gateway);
+  const [from, to] = await Promise.all([live.priceId, toPriceId].map((id) => deps.db.collection('prices').doc(id).get()));
+  const fromStripePriceId = (from.data() as Price | undefined)?.stripe?.[mode]?.priceId;
+  const toStripePriceId = (to.data() as Price | undefined)?.stripe?.[mode]?.priceId;
+  if (!fromStripePriceId) throw new ServiceUnavailableError("Your plan isn't set up for card payment in this mode", { code: 'PRICE_NOT_PUBLISHED' });
+  if (!toStripePriceId) throw new ServiceUnavailableError("This plan isn't set up for card payment yet", { code: 'PRICE_NOT_PUBLISHED' });
+  return { fromStripePriceId, toStripePriceId };
+}
+
+/**
+ * Change the family's plan (D6, D22). A plan costing the same or more applies now: Stripe invoices
+ * the pro-rated difference at once and this month's units become the new plan's, less what was
+ * used (D19). A cheaper plan applies at the renewal, through a Stripe subscription schedule; until
+ * then the plan shows the change waiting. Choosing the current plan drops a waiting change.
+ */
+export async function changePlan(deps: PlanDeps, user: VerifiedUser, input: { priceId: string }): Promise<PlansView> {
+  if (!(await deps.purchasingOn(user.uid))) throw new ForbiddenError('Plans are not open yet', { code: 'PURCHASING_OFF' });
+  const live = await livePlan(deps.db, user.uid);
+  if (!live) throw new ConflictError('Choose a plan first', { code: 'NO_PLAN' });
+  const gateway = await deps.stripe();
+  if (!gateway) throw new ServiceUnavailableError('Card payments are not set up yet', { code: 'STRIPE_NOT_CONFIGURED' });
+
+  if (input.priceId === live.priceId) {
+    if (!live.pendingChange) return getPlans(deps, user);
+    return applyAndView(deps, user, await gateway.releaseSchedule(live.id), live.id);
+  }
+  const [toSnap, fromSnap] = await Promise.all([input.priceId, live.priceId].map((id) => deps.db.collection('prices').doc(id).get()));
+  const to = toSnap.exists ? ({ id: toSnap.id, ...toSnap.data() } as Price) : null;
+  const product = to ? await productOf(deps.db, to.productId) : null;
+  if (!to || !product || !isPlanPrice(to) || !isPlan(product)) throw new NotFoundError('That plan is not for sale', { code: 'PRICE_NOT_FOUND' });
+  const ids = await planChangeIds(deps, gateway, live, to.id);
+  const fromAmount = (fromSnap.data() as Price | undefined)?.amountMinor ?? 0;
+
+  if (to.amountMinor < fromAmount) {
+    return applyAndView(deps, user, await gateway.schedulePriceChange({ subscriptionId: live.id, ...ids }), live.id);
+  }
+  let snapshot: SubscriptionSnapshot;
+  try {
+    snapshot = await gateway.changePriceNow({ subscriptionId: live.id, ...ids, idempotencyKey: `plan-change:${live.id}:${live.priceId}:${to.id}:${live.currentPeriodStart}` });
+  } catch (error) {
+    if ((error as { type?: string }).type === 'StripeCardError') {
+      throw new PaymentRequiredError('The card was declined. Check it on the billing page and try again.', { code: 'PAYMENT_FAILED', cause: error });
+    }
+    throw error;
+  }
+  return applyAndView(deps, user, snapshot, live.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -305,6 +367,19 @@ async function applySnapshotIn(
   }
   const planEntry = resolved.find((r) => r.product.set === 'plans');
   if (!planEntry) return { outcome: 'ignored_unknown_price', after: null };
+  // A plan change waiting for the renewal (a downgrade, D6): the next phase's plan price.
+  let pendingChange: Subscription['pendingChange'] = null;
+  for (const key of snapshot.nextPhase?.lookupKeys ?? []) {
+    const id = ourPriceId(key);
+    if (!id || id === planEntry.price.id) continue;
+    const priceSnap = await tx.get(deps.db.collection('prices').doc(id));
+    if (!priceSnap.exists) continue;
+    const productSnap = await tx.get(deps.db.collection('products').doc((priceSnap.data() as Price).productId));
+    if (productSnap.exists && (productSnap.data() as Product).set === 'plans') {
+      pendingChange = { priceId: id, productName: (productSnap.data() as Product).name, at: iso(snapshot.nextPhase!.at) };
+      break;
+    }
+  }
   const { item, product } = planEntry;
   const priceId = planEntry.price.id;
   const addOns = resolved.filter((r) => r !== planEntry && r.product.set === 'top_ups' && r.product.kind === 'subscription');
@@ -415,6 +490,7 @@ async function applySnapshotIn(
     currentPeriodEnd: iso(item.periodEnd),
     mode,
     addOns: addOns.map((a) => ({ productId: a.product.id, priceId: a.price.id, productName: a.product.name, quantity: a.item.quantity })),
+    pendingChange,
     endedAt: outcome === 'ended' ? iso(now) : (existing?.endedAt ?? null),
   };
   if (existing) await repo.updateIn(tx, subscriptionId, record);
