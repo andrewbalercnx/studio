@@ -573,6 +573,14 @@ live** (`/api/health` shows the new version; the fields do not exist before):
    everything again after switching `STRIPE_SECRET_KEY` from test to live**. A published price keeps
    its amount: to change it, add a new price, publish, and switch the old one off. See
    `docs/PRODUCTS.md` §"Stripe".
+7. **Plans (phase 3a)**, before anyone subscribes: in the Stripe dashboard add three events to the
+   webhook endpoint: `invoice.paid`, `customer.subscription.updated` and
+   `customer.subscription.deleted`. Turn on the **Customer portal** (Settings → Billing → Customer
+   portal: allow updating the payment method, viewing invoices and cancelling at the end of the
+   period), in test mode and again in live mode. Then make a product in the **Plans** set, kind
+   subscription, monthly, with its grants (monthly units as `per_period`; slots as `lifetime`, which
+   last while the plan runs, including 2 **Child slots**), give it a GBP monthly price and **Publish
+   to Stripe**.
 
 ## 15. MCP server for writers and admins
 

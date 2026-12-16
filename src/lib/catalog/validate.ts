@@ -27,6 +27,7 @@ export function validateProduct(p: ProductInput): string[] {
     // Each set's own rules.
     if (p.kind === 'free' && p.set !== 'plans') errors.push('the free plan belongs to the plans set');
     if (p.set === 'plans' && p.kind === 'one_time') errors.push('a plan is free or a subscription');
+    if (p.set === 'plans' && p.kind === 'subscription' && p.interval !== 'month') errors.push('plans are monthly (decision D20)');
     if ((p.set === 'prints') !== !!p.printProductId) errors.push('a printed-book product is in the prints set and links a print product');
     if ((p.set === 'gifts') !== (p.scope === 'gift')) errors.push("a gift has scope 'gift' and is in the gifts set");
   }
