@@ -18,6 +18,31 @@
 
 ### 2026-12-16
 
+#### `#154` - Stop stories adding characters and things they never set up
+
+**Type**: Fix (story engine)
+
+**Summary**: Two faults from the 15 December story type tests. The passes that re-word a finished
+story were handed the storyteller's rules, which say how to make up a character, so a lengthen pass
+on Pirate renamed "a little yellow creature" Cosmo and gave it new fur; they now get rewrite rules
+(no one new, renamed or redrawn), and lengthen and simplify drop a rewrite that uses a name from the
+story's list. The newcomer check on adventure endings looked only for people and animals, so Pirate's
+stomping boots were explained by a toy robot the story never showed; it now also catches things that
+answer a thread. The review now carries a missing idea with characters the story already has.
+
+**Changes**:
+- `src/server/creation/context.ts`: `storyRuleLines(ctx, 'write' | 'rewrite')`, `REWRITE_CAST_RULE`, `namesMadeUp`; `storyRules` builds on the lines.
+- `src/server/creation/engines/simplify.ts`: lengthen and simplify use the rewrite rules and drop a rewrite with a made-up name.
+- `src/server/creation/engines/adventure.ts`: the compile uses the rewrite rules.
+- `src/server/creation/engines/review.ts`: a missing idea uses existing characters where one fits; the revise brings in nobody its fixes do not name.
+- `src/server/creation/ledger.ts`: the newcomer check reads the ledger's things and open threads and counts things that answer a thread; the endings rule and retry rule say "nobody and nothing new".
+- Tests: `model-calls.test.ts`, `ledger.test.ts`. Docs: `SYSTEM_DESIGN.md` §13.
+
+**Checked**: replayed on the production test transcripts against Gemini (`gemini-3.8-flash`): the
+lengthen prompt named Cosmo 4 of 4 before, 0 of 4 after; the newcomer check names the toy robot 2 of
+2 and passes the endings of four other story types; the Midnight Mystery review proposed one new
+helper or an existing character instead of two (partial).
+
 #### `#152` - Top-ups: families buy one-time extras through Stripe Checkout (purchasing phase 2)
 
 **Type**: Feature (purchasing, behind `purchasing`)

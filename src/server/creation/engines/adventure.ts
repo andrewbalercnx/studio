@@ -29,7 +29,7 @@ import type { MessageData } from 'genkit';
 import type { ArcStep, StoryTypePromptConfig } from '@/lib/story-type-schema';
 import { compilePromptConfig } from '../../config/definitions';
 import { ConflictError } from '../../errors';
-import { castReference, displayText, formatStoryContext, normalizeText, storyRules, type StoryContext } from '../context';
+import { castReference, displayText, formatStoryContext, normalizeText, storyRuleLines, type StoryContext } from '../context';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import type { StoryTypeConfig } from '../story-types';
 import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, kindsOverLimit, overLimitRetryRule, ledgerBeatSection, ledgerCompileSection, ledgerEndingSection, ledgerOf, ledgerRecordPrompt, ledgerUpdateSchema, endingsWithNewcomers, newcomerCheckPrompt, newcomerCheckSchema, newcomerRetryRule, type LedgerUpdate, type StoryLedger } from '../ledger';
@@ -550,7 +550,7 @@ ${TOKEN_KEEP_RULE}
 - ${CHOSEN_ENDING_RULE}
 - ${PARAGRAPH_RULE}
 - LENGTH: about ${storyLength(ctx.childAge).words} words in all. Where the draft is shorter, write each part out more fully (what the characters see, say and feel) rather than adding events.
-${storyRules(ctx).split('\n').slice(1).join('\n')}
+${storyRuleLines(ctx, 'rewrite')}
 
 ${toCastTokenPrompt(ledgerCompileSection(ledgerOf(ctx.modeState)))}
 
