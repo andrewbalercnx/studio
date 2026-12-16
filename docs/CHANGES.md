@@ -18,6 +18,25 @@
 
 ### 2026-12-16
 
+#### `#151` - The printed pages preview opens again; pages load after a return from Stripe
+
+**Type**: Fix (print preview)
+
+**Summary**: "Preview the printed pages" opened an empty PDF in Safari, and the saved file (33 MB)
+wouldn't open anywhere. The preview carried every picture at print resolution, and Cloud Run sends at
+most 32 MB in one response, so the PDF was cut off. The preview now scales each picture to 1,800 px on
+its longest side and saves it as JPEG (`fetchPreviewImage`), which keeps a whole Book to a few MB. The
+print files sent with an order are unchanged.
+
+Also: coming back from Stripe Checkout, the order page said "Missing ID token". After a full page
+load Firebase restores the sign-in a moment later, and the first request went out without a token.
+`authFetch` and the API client now wait for `authStateReady()` (`signedInUser` in
+`src/lib/auth-fetch.ts`), which fixes this for every page that loads data on arrival.
+
+**Files**: `src/server/print/index.ts`, `src/app/api/books/[bookId]/preview/route.ts`,
+`src/server/print/__tests__/preview-image.test.ts`, `docs/API.md`, `src/lib/auth-fetch.ts`,
+`src/lib/api.ts`, `src/lib/__tests__/auth-fetch.test.ts`.
+
 #### `#150` - Stripe keys reach the server
 
 **Type**: Config

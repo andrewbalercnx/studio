@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('firebase/app', () => ({ getApps: () => [{}] }));
-vi.mock('firebase/auth', () => ({
-  getAuth: () => ({ currentUser: { getIdToken: async () => 'token-123' } }),
-}));
+// Like Firebase after a full page load: no currentUser until the saved session is restored.
+const auth: { currentUser: { getIdToken: () => Promise<string> } | null; authStateReady: () => Promise<void> } = {
+  currentUser: null,
+  authStateReady: async () => {
+    auth.currentUser = { getIdToken: async () => 'token-123' };
+  },
+};
+vi.mock('firebase/auth', () => ({ getAuth: () => auth }));
 
 import { authFetch } from '../auth-fetch';
 
@@ -23,6 +28,12 @@ describe('authFetch', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('waits for the restored sign-in before sending, as right after a page load', async () => {
+    auth.currentUser = null;
+    await authFetch('/api/orders/po_1');
+    expect(sentHeaders().get('Authorization')).toBe('Bearer token-123');
   });
 
   it('attaches the bearer token to a relative /api/ route', async () => {

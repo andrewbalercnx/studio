@@ -30,6 +30,26 @@ export async function fetchPrintImage(url: string): Promise<PrintImage | null> {
   }
 }
 
+/** Longest side of a picture in an on-screen preview: about 150 dpi on an A4 page. */
+export const PREVIEW_IMAGE_MAX_PX = 1800;
+
+/**
+ * A picture for the on-screen preview: the print copy scaled down and saved as
+ * JPEG. At print resolution a whole Book is over 32 MB, more than the server
+ * may send in one response (Cloud Run), and the browser gets a cut-off PDF.
+ */
+export async function fetchPreviewImage(url: string): Promise<PrintImage | null> {
+  const full = await fetchPrintImage(url);
+  if (!full) return null;
+  const sharp = (await import('sharp')).default;
+  const bytes = await sharp(full.bytes)
+    .resize({ width: PREVIEW_IMAGE_MAX_PX, height: PREVIEW_IMAGE_MAX_PX, fit: 'inside', withoutEnlargement: true })
+    .flatten({ background: '#ffffff' })
+    .jpeg({ quality: 80 })
+    .toBuffer();
+  return { bytes: new Uint8Array(bytes), type: 'jpeg' };
+}
+
 export async function defaultRenderJobDeps(): Promise<RenderJobDeps> {
   const { firebaseBlobStore } = await import('../books/media');
   return { blobs: firebaseBlobStore, fetchImage: fetchPrintImage };

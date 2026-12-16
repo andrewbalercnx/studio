@@ -5,8 +5,7 @@
  * the same calls and types the mobile app uses, with the signed-in user's
  * Firebase ID token. Same-origin, so the persona cookie travels too.
  */
-import { getApps } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { signedInUser } from '@/lib/auth-fetch';
 import { createStoryPicClient } from '@storypic/api-client';
 
 export * from '@storypic/api-client';
@@ -14,7 +13,7 @@ export * from '@storypic/api-client';
 export const api = createStoryPicClient({
   baseUrl: '/api',
   getToken: async () => {
-    const user = getApps().length > 0 ? getAuth().currentUser : null;
+    const user = await signedInUser();
     return user ? user.getIdToken() : null;
   },
 });
