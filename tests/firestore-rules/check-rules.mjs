@@ -63,22 +63,21 @@ await setDoc(doc(admin, 'stories', 's1'), { parentUid: 'p1', childId: 'c1', meta
 await setDoc(doc(admin, 'systemConfig', 'diagnostics'), { enableAnalytics: false });
 await setDoc(doc(admin, 'systemConfig', 'email'), { from: 'orders@example.com' });
 
-// users: roles and PIN state are server-owned.
-await check('signup creates default roles', 'allow', () => setDoc(doc(parent, 'users', 'p1'), {
-  email: 'p@example.com', roles: { isAdmin: false, isWriter: false, isParent: true }, createdAt: serverTimestamp(),
+// users: roles are custom claims (no doc field); PIN state is server-owned.
+await check('signup creates the profile', 'allow', () => setDoc(doc(parent, 'users', 'p1'), {
+  email: 'p@example.com', createdAt: serverTimestamp(),
 }));
-await check('signup with isAdmin', 'deny', () => setDoc(doc(parent, 'users', 'p1'), { roles: { isAdmin: true, isWriter: false, isParent: true } }));
+await check('signup with roles', 'deny', () => setDoc(doc(parent, 'users', 'p1'), { roles: { isAdmin: true } }));
 await check('signup with flat isAdmin', 'deny', () => setDoc(doc(parent, 'users', 'p1'), {
-  email: 'p@example.com', roles: { isAdmin: false, isWriter: false, isParent: true }, isAdmin: true, createdAt: serverTimestamp(),
+  email: 'p@example.com', isAdmin: true, createdAt: serverTimestamp(),
 }));
-await check('grant own role', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { 'roles.isWriter': true }));
+await check('write own roles field', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { roles: { isWriter: true } }));
 await check('grant own flat isAdmin', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { isAdmin: true }));
 await check('grant own flat isWriter', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { isWriter: true }));
 await check('turn on own wizard targets', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { canShowWizardTargets: true }));
 await check('replace own PIN hash', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { pinHash: 'x' }));
 await check('clear own PIN lockout', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { pinFailedAttempts: 0 }));
 await check('mark startup wizard complete', 'allow', () => updateDoc(doc(parent, 'users', 'p1'), { hasCompletedStartupWizard: true }));
-await check('admin grants a role', 'allow', () => updateDoc(doc(admin, 'users', 'p1'), { 'roles.isWriter': true }));
 await check('admin toggles wizard targets', 'allow', () => updateDoc(doc(admin, 'users', 'p1'), { canShowWizardTargets: true }));
 
 // children and characters: server-written; the owner reads by ownerUid only (slice 6.3).

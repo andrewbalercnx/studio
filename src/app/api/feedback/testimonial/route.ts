@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { getServerFirestore } from '@/lib/server-firestore';
 import { getStoryBucket } from '@/firebase/admin/storage';
@@ -40,7 +40,7 @@ function extensionFromMime(mimeType: string) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
     const body = await request.json();
 
     const validationError = validateTestimonialSubmission(body);

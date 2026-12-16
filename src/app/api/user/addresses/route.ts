@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { validateUKAddress } from '@/lib/mixam/address-validator';
 import type { SavedAddress, PrintOrderAddress } from '@/lib/types';
 
@@ -11,7 +11,7 @@ import type { SavedAddress, PrintOrderAddress } from '@/lib/types';
  */
 export async function GET(request: NextRequest) {
   try {
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     await initFirebaseAdminApp();
     const firestore = getFirestore();
@@ -111,7 +111,7 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
     const body = await request.json();
 
     // Validate required fields

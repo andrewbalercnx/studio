@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { clearGlobalPromptConfigCache } from '@/lib/global-prompt-config.server';
 import type { GlobalPromptConfig } from '@/lib/types';
@@ -15,7 +15,7 @@ const GLOBAL_PROMPT_DOC_PATH = 'systemConfig/prompts';
 export async function GET(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     if (!user.claims.isAdmin) {
       return NextResponse.json(
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     if (!user.claims.isAdmin) {
       return NextResponse.json(

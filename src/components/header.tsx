@@ -22,7 +22,7 @@ import { useRouter } from 'next/navigation';
 import { useAppContext } from '@/hooks/use-app-context';
 import { useAuth, useFirestore } from '@/firebase';
 import { Badge } from './ui/badge';
-import { Shield, Pen, User as UserIcon, HelpCircle, BookOpen, Target, Circle, CircleDot, Download, Users } from 'lucide-react';
+import { Shield, Pen, HelpCircle, BookOpen, Target, Circle, CircleDot, Download, Users } from 'lucide-react';
 import { useParentGuard } from '@/hooks/use-parent-guard';
 import { useWizardTargetDiagnosticsOptional } from '@/hooks/use-wizard-target-diagnostics';
 import { usePathRecordingOptional } from '@/hooks/use-path-recording';
@@ -38,7 +38,6 @@ import type { HelpWizard } from '@/lib/types';
 type RoleClaims = {
   isAdmin?: boolean;
   isWriter?: boolean;
-  isParent?: boolean;
 };
 
 export default function Header() {
@@ -166,13 +165,12 @@ export default function Header() {
 
   const renderRoleBadges = () => {
     if (!roleClaims) return null;
-    const { isAdmin, isWriter, isParent } = roleClaims;
+    const { isAdmin, isWriter } = roleClaims;
 
     return (
       <div className="flex items-center gap-2">
         {isAdmin && <Badge variant="destructive" className="gap-1"><Shield className="h-3 w-3" /> Admin</Badge>}
         {isWriter && <Badge variant="secondary" className="gap-1"><Pen className="h-3 w-3"/> Writer</Badge>}
-        {isParent && <Badge variant="outline" className="gap-1"><UserIcon className="h-3 w-3"/> Parent</Badge>}
       </div>
     );
   };

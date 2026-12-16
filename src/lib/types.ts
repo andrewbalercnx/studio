@@ -72,11 +72,6 @@ export const DEFAULT_SYSTEM_ADDRESS_CONFIG: SystemAddressConfig = {
 export type UserProfile = {
   id: string;
   email: string;
-  roles: {
-    isAdmin: boolean;
-    isWriter: boolean;
-    isParent: boolean;
-  };
   createdAt: any;
   pinHash?: string;
   pinSalt?: string;

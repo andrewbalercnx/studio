@@ -191,6 +191,27 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_ADMIN_AI_COSTS', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_ADMIN_USER_ROLES — anonymous 401; the admin's own admin role is in the
+  // claim-backed list; removing one's own admin role is refused (409), so nothing changes.
+  try {
+      const anonymous = await globalThis.fetch('/api/admin/users/roles', { cache: 'no-store' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const uid = auth?.currentUser?.uid;
+      if (!uid) throw new Error('Admin authentication required for roles test.');
+      const res = await authFetch('/api/admin/users/roles', { cache: 'no-store' });
+      const body = await res.json();
+      if (!res.ok || body?.data?.byUid?.[uid]?.isAdmin !== true) {
+          throw new Error(`expected own admin role in list, got ${res.status}: ${JSON.stringify(body).slice(0, 200)}`);
+      }
+      const selfDemote = await authFetch(`/api/admin/users/${encodeURIComponent(uid)}/roles`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'admin', grant: false }),
+      });
+      if (selfDemote.status !== 409) throw new Error(`self-demotion: expected 409, got ${selfDemote.status}`);
+      updateTestResult('API_ADMIN_USER_ROLES', { status: 'PASS', message: `${Object.keys(body.data.byUid).length} account(s) with a role; self-demotion refused.` });
+  } catch (e: any) {
+      updateTestResult('API_ADMIN_USER_ROLES', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_ADMIN_ALLOWANCES — anonymous 401; the admin reads their own family's
   // allowances (read-only: nothing is adjusted).
   try {

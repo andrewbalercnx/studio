@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
 const SEED_IMAGE_STYLES = [
@@ -69,7 +69,7 @@ const SEED_IMAGE_STYLES = [
 export async function POST(request: Request) {
     try {
         await initFirebaseAdminApp();
-        const user = await requireParentOrAdminUser(request);
+        const user = await requireAuthenticatedUser(request);
 
         if (!user.claims.isAdmin) {
             return NextResponse.json(

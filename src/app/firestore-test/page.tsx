@@ -214,13 +214,12 @@ export default function FirestoreTestPage() {
   const [isCleaning, setIsCleaning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [setupDiagnostics, setSetupDiagnostics] = useState<SetupDiagnosticStep[]>([]);
-  const [capturedRoles, setCapturedRoles] = useState<{ isAdmin: boolean; isWriter: boolean; isParent: boolean } | null>(null);
+  const [capturedRoles, setCapturedRoles] = useState<{ isAdmin: boolean; isWriter: boolean } | null>(null);
 
   const roles = useMemo(() => {
     return {
       isAdmin: !!idTokenResult?.claims.isAdmin,
       isWriter: !!idTokenResult?.claims.isWriter,
-      isParent: !!idTokenResult?.claims.isParent,
     };
   }, [idTokenResult]);
 
@@ -279,7 +278,6 @@ export default function FirestoreTestPage() {
     const initialRoles = {
       isAdmin: !!idTokenResult?.claims.isAdmin,
       isWriter: !!idTokenResult?.claims.isWriter,
-      isParent: !!idTokenResult?.claims.isParent,
     };
     setCapturedRoles(initialRoles);
 
@@ -551,7 +549,6 @@ export default function FirestoreTestPage() {
                     <div className="flex gap-2 text-sm">
                         {roles.isAdmin && <Badge>Admin</Badge>}
                         {roles.isWriter && <Badge>Writer</Badge>}
-                        {roles.isParent && <Badge>Parent</Badge>}
                         {!user && <Badge variant="outline">Unauthenticated</Badge>}
                     </div>
                 </div>

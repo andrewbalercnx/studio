@@ -3,7 +3,7 @@
 import { NextResponse } from 'next/server';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { randomBytes, createHash } from 'node:crypto';
 import { resolveEntitiesInText, replacePlaceholdersInText } from '@/lib/resolve-placeholders.server';
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
       return respondError(400, `Unsupported action "${action}"`);
     }
 
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
     const firestore = getFirestore();
 
     // Determine if this is the new model (storybookId provided) or legacy model

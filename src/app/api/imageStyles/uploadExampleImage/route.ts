@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { getStoryBucket } from '@/firebase/admin/storage';
 import type { ImageStyleExampleImage } from '@/lib/types';
@@ -68,7 +68,7 @@ async function fetchImageFromUrl(url: string): Promise<{ buffer: Buffer; mimeTyp
 export async function POST(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     // Only admins can upload example images
     if (!user.claims.isAdmin) {

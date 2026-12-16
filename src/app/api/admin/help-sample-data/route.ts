@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import helpSampleData from '@/data/help-sample-data.json';
@@ -20,7 +20,7 @@ import helpSampleData from '@/data/help-sample-data.json';
 export async function POST(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     // Require admin or writer role
     if (!user.claims.isAdmin && !user.claims.isWriter) {
@@ -139,7 +139,7 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     if (!user.claims.isAdmin && !user.claims.isWriter) {
       return NextResponse.json(

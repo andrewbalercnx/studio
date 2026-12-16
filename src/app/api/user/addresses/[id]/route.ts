@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { validateUKAddress } from '@/lib/mixam/address-validator';
 import type { PrintOrderAddress } from '@/lib/types';
 
@@ -15,7 +15,7 @@ type RouteContext = {
  */
 export async function PUT(request: NextRequest, context: RouteContext) {
   try {
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
     const { id: addressId } = await context.params;
     const body = await request.json();
 
@@ -134,7 +134,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
  */
 export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
     const { id: addressId } = await context.params;
 
     if (!addressId) {

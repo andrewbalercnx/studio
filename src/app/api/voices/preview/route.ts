@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { getSpeechDeps, previewVoice } from '@/server/speech';
 import { speechError } from '@/server/speech/http';
 
@@ -13,7 +13,7 @@ import { speechError } from '@/server/speech/http';
  */
 export async function POST(request: Request) {
   try {
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
     const body = (await request.json().catch(() => ({}))) as { voiceName?: unknown };
     const { audioData, mimeType } = await previewVoice(await getSpeechDeps(), user.uid, body.voiceName);
     return NextResponse.json({ ok: true, audioData, mimeType });

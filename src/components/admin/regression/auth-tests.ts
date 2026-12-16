@@ -9,7 +9,7 @@ import type { RegressionContext } from './context';
 export async function runAuthTests({ firestore, auth, updateTestResult }: RegressionContext): Promise<AuthSummary> {
     const user = auth?.currentUser;
     if (!user) {
-        const summary = { uid: null, email: null, isAdmin: false, isWriter: false, isParent: false };
+        const summary = { uid: null, email: null, isAdmin: false, isWriter: false };
         updateTestResult('DATA_AUTH_CLAIMS', { status: 'FAIL', message: "No authenticated user found." });
         updateTestResult('DATA_AUTH_ADMIN_FIRESTORE', { status: 'SKIP', message: "Requires authenticated user." });
         updateTestResult('DATA_AUTH_PARENT_CHILDREN', { status: 'SKIP', message: "Requires authenticated user." });
@@ -24,14 +24,13 @@ export async function runAuthTests({ firestore, auth, updateTestResult }: Regres
         email: user.email,
         isAdmin: !!claims.isAdmin,
         isWriter: !!claims.isWriter,
-        isParent: !!claims.isParent,
         rawClaims: { ...claims }
     };
 
     // Test: DATA_AUTH_CLAIMS
     updateTestResult('DATA_AUTH_CLAIMS', {
         status: 'PASS',
-        message: `Auth as ${summary.email}; roles: admin=${summary.isAdmin}, writer=${summary.isWriter}, parent=${summary.isParent}`,
+        message: `Auth as ${summary.email}; roles: admin=${summary.isAdmin}, writer=${summary.isWriter}`,
         details: { claims: summary.rawClaims }
     });
 
