@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Volume2, Loader2, Check, Star, Mic, MicOff, Trash2, Plus, User } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { speechRouteError, useOutOfCreditsToast } from '@/components/purchases/out-of-credits';
 import { useUser } from '@/firebase/auth/use-user';
 import type { ChildProfile, ParentVoice } from '@/lib/types';
 import { DEFAULT_VOICE_RECORDING_TEXT } from '@/lib/types';
@@ -23,6 +24,7 @@ type VoiceSelectorProps = {
 
 export function VoiceSelector({ child, onVoiceSelect, onAutoReadAloudChange }: VoiceSelectorProps) {
   const { toast } = useToast();
+  const outOfCredits = useOutOfCreditsToast();
   const { user } = useUser();
   const [selectedVoice, setSelectedVoice] = useState<string>(child.preferredVoiceId || DEFAULT_TTS_VOICE);
   const [autoReadAloud, setAutoReadAloud] = useState<boolean>(child.autoReadAloud ?? false);
@@ -139,7 +141,7 @@ export function VoiceSelector({ child, onVoiceSelect, onAutoReadAloudChange }: V
       const result = await response.json();
 
       if (!result.ok) {
-        throw new Error(result.errorMessage || 'Failed to generate preview');
+        throw speechRouteError(response, result, 'Failed to generate preview');
       }
 
       // Create audio from base64 data
@@ -175,13 +177,14 @@ export function VoiceSelector({ child, onVoiceSelect, onAutoReadAloudChange }: V
     } catch (error: any) {
       setLoadingPreview(null);
       setPreviewingVoice(null);
+      if (outOfCredits(error)) return;
       toast({
         title: 'Preview failed',
         description: error.message || 'Could not generate voice preview',
         variant: 'destructive',
       });
     }
-  }, [previewingVoice, stopPlayback, toast, user]);
+  }, [previewingVoice, stopPlayback, toast, user, outOfCredits]);
 
   const handleSave = useCallback(async () => {
     setSaving(true);
@@ -299,7 +302,7 @@ export function VoiceSelector({ child, onVoiceSelect, onAutoReadAloudChange }: V
       const result = await response.json();
 
       if (!result.ok) {
-        throw new Error(result.errorMessage || 'Failed to create voice');
+        throw speechRouteError(response, result, 'Failed to create voice');
       }
 
       // Add new voice to list
@@ -313,6 +316,7 @@ export function VoiceSelector({ child, onVoiceSelect, onAutoReadAloudChange }: V
         description: `"${newVoiceName}" is now available as a narrator voice.`,
       });
     } catch (error: any) {
+      if (outOfCredits(error)) return;
       toast({
         title: 'Failed to create voice',
         description: error.message || 'Please try again.',
@@ -321,7 +325,7 @@ export function VoiceSelector({ child, onVoiceSelect, onAutoReadAloudChange }: V
     } finally {
       setCreatingVoice(false);
     }
-  }, [user, recordedBlob, newVoiceName, toast]);
+  }, [user, recordedBlob, newVoiceName, toast, outOfCredits]);
 
   const handleDeleteVoice = useCallback(async (voiceId: string) => {
     if (!user) return;

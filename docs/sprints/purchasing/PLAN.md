@@ -68,7 +68,8 @@ Everything customer-facing is behind the flag `purchasing` (off by default).
   `purchasing`.
 - The Extra child add-on is monthly (D16), so it moves to phase 3.
 - 2c (open): consent to immediate supply at Checkout (D11, Terms wording for the solicitor) and Stripe
-  Tax (D10, waits for the accountant). A "get more" link on the AI credit limit (avatars, dances,
-  read-aloud) is follow-up work.
+  Tax (D10, waits for the accountant).
+- PR #156 (built): "Out of AI credits" toast with "Get more" on every parent screen that spends AI
+  credits (closes #153).
 ### Phase 3 – plans (Stripe Billing, Customer Portal)
 ### Phase 4 – gifts
