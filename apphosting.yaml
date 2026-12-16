@@ -41,6 +41,16 @@ env:
     availability:
       - RUNTIME
 
+  - variable: STRIPE_SECRET_KEY
+    secret: STRIPE_SECRET_KEY
+    availability:
+      - RUNTIME
+
+  - variable: STRIPE_WEBHOOK_SECRET
+    secret: STRIPE_WEBHOOK_SECRET
+    availability:
+      - RUNTIME
+
   - variable: MIXAM_USERNAME
     secret: MIXAM_USERNAME
     availability:
