@@ -242,6 +242,24 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_LIBRARY_SUMMARY', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_PURCHASES — top-ups: anonymous 401, offers and history shapes, an unknown
+  // purchase 404, a bad body 400. Starts no Checkout.
+  try {
+      const anonymous = await globalThis.fetch('/api/purchases/offers', { cache: 'no-store' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const offers = await (await authFetch('/api/purchases/offers', { cache: 'no-store' })).json();
+      if (typeof offers?.data?.enabled !== 'boolean' || !Array.isArray(offers?.data?.offers)) throw new Error(`offers: ${JSON.stringify(offers).slice(0, 200)}`);
+      const history = await (await authFetch('/api/purchases', { cache: 'no-store' })).json();
+      if (!Array.isArray(history?.data)) throw new Error(`history: ${JSON.stringify(history).slice(0, 200)}`);
+      const missing = await authFetch('/api/purchases/pu_regression_missing', { cache: 'no-store' });
+      if (missing.status !== 404) throw new Error(`unknown purchase: expected 404, got ${missing.status}`);
+      const bad = await authFetch('/api/purchases', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quantity: 0 }) });
+      if (bad.status !== 400) throw new Error(`bad body: expected 400, got ${bad.status}`);
+      updateTestResult('API_PURCHASES', { status: 'PASS', message: `${offers.data.enabled ? offers.data.offers.length : 'no'} top-ups on sale; ${history.data.length} bought.` });
+  } catch (e: any) {
+      updateTestResult('API_PURCHASES', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_ADMIN_TRACE — the Book/Story trace route: anonymous 401, no id
   // 400, an unknown Book 404. Read-only.
   try {

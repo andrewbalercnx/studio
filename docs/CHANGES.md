@@ -18,6 +18,34 @@
 
 ### 2026-12-16
 
+#### `#152` - Top-ups: families buy one-time extras through Stripe Checkout (purchasing phase 2)
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: A parent can buy a top-up (a one-time product in the Top-ups set, such as 3 more
+storybooks) on the new **Plan & top-ups** page. Checkout runs on Stripe; when the payment lands, the
+webhook adds the units to the family's ledger as `purchase` lots that never expire. A full refund in
+Stripe ends what is still unspent; a partial refund changes nothing. Each family now has one Stripe
+Customer per mode, used by print orders too, and every Checkout accepts promotion codes.
+
+**Changes**:
+- One webhook route for every kind of payment: `src/server/stripe/webhook.ts` verifies the event,
+  picks the handler by the session's `metadata.kind` (`order`, `purchase`) or the refund's payment
+  intent, and records it once in `stripeEvents` (`kind`, `targetId` replace `orderId`).
+  `orderStripeEvents` (orders) and `purchaseStripeEvents` (top-ups) are the handlers.
+- `src/server/stripe/customers.ts`: `billingAccounts/{uid}.stripe.{mode}.customerId`; the gateway gains
+  `createCustomer`, and Checkout takes `kind`, `ref`, `customerId`, `allowPromotionCodes`.
+- New `src/server/purchases` and `purchases` collection; routes `GET /api/purchases/offers`,
+  `POST /api/purchases`, `GET /api/purchases`, `GET /api/purchases/{id}`; shared types
+  `TopUpOffer`, `TopUpOffers`, `PurchaseView`; api-client `purchases`.
+- Parent page `/parent/plan` (balances, top-ups, history; after Checkout it waits for the payment);
+  console menu link shown only with `purchasing`; the overview card links to it at a limit; the story
+  and book choosers show "Grown-ups: get more" on `402 ENTITLEMENT_LIMIT` (the book chooser no longer
+  shows that as an error toast).
+- Regression test `API_PURCHASES`. Docs: SCHEMA, API, SYSTEM_DESIGN, PRODUCTS, purchasing PLAN.
+
+**Follow-up**: a "get more" link where AI credits run out (avatars, dances, read-aloud): #153.
+
 #### `#151` - The printed pages preview opens again; pages load after a return from Stripe
 
 **Type**: Fix (print preview)

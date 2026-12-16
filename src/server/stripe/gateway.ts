@@ -17,15 +17,25 @@ import type { BillingInterval } from '@/lib/types';
 export type StripeIdMode = 'test' | 'live';
 
 export type CheckoutRequest = {
-  orderId: string;
+  /** What it pays for (`metadata.kind`) and that record's id (`client_reference_id`, and `metadata.orderId` or `metadata.purchaseId`). */
+  kind: 'order' | 'purchase';
+  ref: string;
   /** The published Stripe Price (`prices/{id}.stripe.{mode}.priceId`). */
   stripePriceId: string;
   quantity: number;
-  customerEmail: string;
+  /** The family's Stripe Customer (`billingAccounts/{uid}`). */
+  customerId: string;
+  /** Offer the promotion code box (design decision D12). */
+  allowPromotionCodes: boolean;
   successUrl: string;
   cancelUrl: string;
   idempotencyKey: string;
 };
+
+/** The metadata a Checkout Session carries, so the webhook knows what was paid for. */
+export function checkoutMetadata(request: Pick<CheckoutRequest, 'kind' | 'ref'>): Record<string, string> {
+  return { kind: request.kind, [request.kind === 'order' ? 'orderId' : 'purchaseId']: request.ref };
+}
 
 /** What our product says to Stripe; `id` is the Stripe Product id (`sp_<product id>`). */
 export type StripeProductInput = {
@@ -57,6 +67,8 @@ export type StripeEvent = {
 export interface StripeGateway {
   readonly mode: 'test' | 'live' | 'fake';
   createCheckoutSession(request: CheckoutRequest): Promise<{ id: string; url: string }>;
+  /** A Stripe Customer for a family (`metadata.ownerUid`). */
+  createCustomer(input: { ownerUid: string; email: string | null; idempotencyKey: string }): Promise<{ id: string }>;
   refund(paymentIntentId: string, idempotencyKey: string): Promise<{ id: string }>;
   /** Make the Stripe Product, or bring it up to date. */
   saveProduct(input: StripeProductInput): Promise<{ id: string }>;
@@ -103,14 +115,16 @@ export async function createStripeGateway(env: Record<string, string | undefined
   return {
     mode,
     async createCheckoutSession(request) {
+      const metadata = checkoutMetadata(request);
       const session = await stripe.checkout.sessions.create(
         {
           mode: 'payment',
           line_items: [{ price: request.stripePriceId, quantity: request.quantity }],
-          client_reference_id: request.orderId,
-          metadata: { orderId: request.orderId },
-          payment_intent_data: { metadata: { orderId: request.orderId } },
-          customer_email: request.customerEmail,
+          client_reference_id: request.ref,
+          metadata,
+          payment_intent_data: { metadata },
+          customer: request.customerId,
+          allow_promotion_codes: request.allowPromotionCodes,
           success_url: request.successUrl,
           cancel_url: request.cancelUrl,
         },
@@ -118,6 +132,13 @@ export async function createStripeGateway(env: Record<string, string | undefined
       );
       if (!session.url) throw new Error('Stripe returned a Checkout Session without a URL');
       return { id: session.id, url: session.url };
+    },
+    async createCustomer(input) {
+      const customer = await stripe.customers.create(
+        { ...(input.email ? { email: input.email } : {}), metadata: { ownerUid: input.ownerUid } },
+        { idempotencyKey: input.idempotencyKey }
+      );
+      return { id: customer.id };
     },
     async refund(paymentIntentId, idempotencyKey) {
       const refund = await stripe.refunds.create({ payment_intent: paymentIntentId }, { idempotencyKey });
@@ -180,9 +201,11 @@ export class FakeStripeGateway implements StripeGateway {
   readonly products = new Map<string, StripeProductInput>();
   /** Keyed by lookup key. */
   readonly prices = new Map<string, FakePrice>();
+  readonly customers = new Map<string, { ownerUid: string; email: string | null }>();
   private readonly byIdempotencyKey = new Map<string, string>();
 
   async createCheckoutSession(request: CheckoutRequest) {
+    if (!this.customers.has(request.customerId)) throw new Error(`No such customer: ${request.customerId}`);
     if (![...this.prices.values()].some((p) => p.id === request.stripePriceId && p.active)) {
       throw new Error(`No such active price: ${request.stripePriceId}`);
     }
@@ -193,6 +216,15 @@ export class FakeStripeGateway implements StripeGateway {
       this.sessions.set(id, { ...request, paymentIntentId: `pi_fake_${randomUUID().slice(0, 8)}` });
     }
     return { id, url: `https://checkout.stripe.test/${id}` };
+  }
+
+  async createCustomer(input: { ownerUid: string; email: string | null; idempotencyKey: string }) {
+    const existing = this.byIdempotencyKey.get(input.idempotencyKey);
+    if (existing) return { id: existing };
+    const id = `cus_fake_${randomUUID().slice(0, 8)}`;
+    this.byIdempotencyKey.set(input.idempotencyKey, id);
+    this.customers.set(id, { ownerUid: input.ownerUid, email: input.email });
+    return { id };
   }
 
   async refund(paymentIntentId: string, idempotencyKey: string) {
@@ -238,8 +270,8 @@ export class FakeStripeGateway implements StripeGateway {
       data: {
         object: {
           id: sessionId,
-          client_reference_id: session.orderId,
-          metadata: { orderId: session.orderId },
+          client_reference_id: session.ref,
+          metadata: checkoutMetadata(session),
           payment_status: 'paid',
           payment_intent: session.paymentIntentId,
           amount_total: price.unitAmountMinor * session.quantity,

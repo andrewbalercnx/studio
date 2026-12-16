@@ -117,7 +117,9 @@ export type PrintOrderV2 = z.infer<typeof printOrderSchema>;
 /** `stripeEvents/{eventId}`: each Stripe event is applied once. */
 export const stripeEventSchema = z.object({
   type: z.string(),
-  orderId: z.string().nullable().default(null),
+  /** What the event was about: a print order or a top-up purchase; null when nothing here matched. */
+  kind: z.enum(['order', 'purchase']).nullable().default(null),
+  targetId: z.string().nullable().default(null),
   outcome: z.string(),
   ...stampFields,
 });

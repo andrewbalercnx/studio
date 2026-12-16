@@ -37,6 +37,8 @@ import type {
   PersonKind,
   PersonView,
   PrintOption,
+  PurchaseView,
+  TopUpOffers,
   RenderView,
   StoryOutputType,
   StoryStatus,
@@ -137,6 +139,17 @@ function ordersApi(t: Transport) {
       updateSettings: (patch: Partial<Pick<OrderSettings, 'requireAdminApproval' | 'notifyEmails'>>) =>
         t.call<OrderSettings>('PUT', '/admin/orders/settings', patch),
     },
+  };
+}
+
+function purchasesApi(t: Transport) {
+  return {
+    /** The top-ups for sale now; `enabled` false while buying is not open for this family. */
+    offers: () => t.call<TopUpOffers>('GET', '/purchases/offers'),
+    /** Start Stripe Checkout for a top-up: send the browser to `url`. */
+    start: (priceId: string, quantity = 1) => t.call<{ purchaseId: string; url: string }>('POST', '/purchases', { priceId, quantity }),
+    list: () => t.call<PurchaseView[]>('GET', '/purchases'),
+    get: (purchaseId: string) => t.call<PurchaseView>('GET', `/purchases/${seg(purchaseId)}`),
   };
 }
 
@@ -271,6 +284,7 @@ export function createStoryPicClient(config: StoryPicClientConfig) {
     stories: storiesApi(t),
     books: booksApi(t),
     orders: ordersApi(t),
+    purchases: purchasesApi(t),
     people: peopleApi(t),
     catalog: catalogApi(t),
     personalStyles: personalStylesApi(t),

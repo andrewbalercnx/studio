@@ -16,7 +16,8 @@ import { useCreateBook } from '@/hooks/use-books';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import { PrivatePicture } from '@/components/private-picture';
-import type { BookStyleChoice } from '@/lib/api';
+import { StoryPicApiError, type BookStyleChoice } from '@/lib/api';
+import { GetMoreLink } from '@/components/purchases/get-more-link';
 import { useBookCatalog, type FormOption } from './use-book-catalog';
 
 export type BookChooserProps = {
@@ -35,6 +36,7 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
   const { createBook, pending } = useCreateBook();
   const [form, setForm] = useState<FormOption | null>(null);
   const [chosenStyleId, setChosenStyleId] = useState<string | null>(null);
+  const [outOfBooks, setOutOfBooks] = useState<string | null>(null);
 
   const familyStyles = styles.slice(0, familyCount);
   const curatedStyles = styles.slice(familyCount);
@@ -49,12 +51,16 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
       onCreated(result.bookId);
     } catch (err) {
       console.error('[BookChooser] Could not create the book', err);
+      setChosenStyleId(null);
+      if (err instanceof StoryPicApiError && err.code === 'ENTITLEMENT_LIMIT') {
+        setOutOfBooks(err.message);
+        return;
+      }
       toast({
         title: 'Oops!',
         description: err instanceof Error ? err.message : 'We could not start your book. Please try again.',
         variant: 'destructive',
       });
-      setChosenStyleId(null);
     }
   };
 
@@ -62,6 +68,22 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+      </div>
+    );
+  }
+
+  if (outOfBooks) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 p-4 text-center">
+        <span className="text-5xl" role="img" aria-label="books">📚</span>
+        <h2 className="text-xl font-bold text-amber-900">No books left for now</h2>
+        <p className="text-amber-800">{outOfBooks}</p>
+        <div className="w-full max-w-xs space-y-2">
+          <GetMoreLink />
+          <Button variant="ghost" className="w-full" onClick={() => setOutOfBooks(null)}>
+            Back
+          </Button>
+        </div>
       </div>
     );
   }

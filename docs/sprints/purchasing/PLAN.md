@@ -57,5 +57,18 @@ Everything customer-facing is behind the flag `purchasing` (off by default).
   4. Stripe ids per mode and Publish to Stripe; `externalPriceId` removed; `docs/PRODUCTS.md` rewritten. Built: `src/server/stripe/` (gateway moved from orders, `publish.ts`), `POST /api/admin/products/{id}/stripe`; Stripe Product id `sp_{id}`, Price lookup key `sp_{id}`; published prices keep their amount.
 
 ### Phase 2 – one-time purchases
+
+- 2a + 2b (PR #152, built): one Stripe Customer per family and mode (`billingAccounts`), used by print
+  order and top-up Checkouts; one webhook route with a handler per kind (`src/server/stripe/webhook.ts`,
+  `stripeEvents.kind`/`targetId`); top-ups (`src/server/purchases`, `purchases` collection,
+  `/api/purchases/**`): Checkout for a published top-up price, the webhook adds `purchase` lots that
+  never expire, a full refund ends them, a partial refund changes nothing; promotion codes allowed on
+  every Checkout (D12). Parent Plan page `/parent/plan` (balances, top-ups, history, waits for the
+  payment after Checkout) and a "get more" link where a story or book limit stops a child. All behind
+  `purchasing`.
+- The Extra child add-on is monthly (D16), so it moves to phase 3.
+- 2c (open): consent to immediate supply at Checkout (D11, Terms wording for the solicitor) and Stripe
+  Tax (D10, waits for the accountant). A "get more" link on the AI credit limit (avatars, dances,
+  read-aloud) is follow-up work.
 ### Phase 3 – plans (Stripe Billing, Customer Portal)
 ### Phase 4 – gifts

@@ -13,7 +13,7 @@ import { chargeIn, checkAllowance, giveBackIn, readLedgerIn } from '../entitleme
 import type { ConfigService } from '../config/config-service';
 import { ordersConfig } from '../config/definitions';
 import { STYLE_SUSPENDED_MESSAGE, stylePrintRefusal } from '../catalog';
-import { books, printOrders, renders, stripeEvents } from '../data/repositories';
+import { books, printOrders, renders } from '../data/repositories';
 import type { WithId } from '../data/repository';
 import { addressSchema, type OrderAddress, type OrderStatus, type PrintOrderV2, type StatusEntry } from '../data/schemas/order';
 import { BadRequestError, ConflictError, PaymentRequiredError, ServiceUnavailableError } from '../errors';
@@ -24,7 +24,9 @@ import { approvalNeededEmail, paidEmail, shippedEmail, type SendEmail } from './
 import { submitSpec } from './jobs';
 import { canTransition, isForwardFulfilment, mixamStatusToOrder, PARENT_CANCELLABLE, transition } from './lifecycle';
 import type { MixamGateway } from './mixam';
-import { stripeIdMode, type StripeEvent, type StripeGateway } from '../stripe/gateway';
+import { customerFor } from '../stripe/customers';
+import { stripeIdMode, type StripeGateway } from '../stripe/gateway';
+import { metadataOf, str, type StripeEventHandler } from '../stripe/webhook';
 
 export type OrderDeps = {
   db: Firestore;
@@ -337,11 +339,14 @@ export async function checkout(deps: OrderDeps, user: VerifiedUser, orderId: str
   if (!stripePriceId) {
     throw new ServiceUnavailableError("This book's price isn't set up for card payment yet", { code: 'PRICE_NOT_PUBLISHED' });
   }
+  const customerId = await customerFor(deps.db, stripe, order.ownerUid, user.email ?? order.contactEmail);
   const session = await stripe.createCheckoutSession({
-    orderId,
+    kind: 'order',
+    ref: orderId,
     stripePriceId,
     quantity: order.quantity,
-    customerEmail: order.contactEmail,
+    customerId,
+    allowPromotionCodes: true,
     successUrl: `${deps.baseUrl}/orders/${encodeURIComponent(orderId)}?paid=1`,
     cancelUrl: `${deps.baseUrl}/orders/${encodeURIComponent(orderId)}`,
     idempotencyKey: `checkout:${orderId}:${order.amountMinor}`,
@@ -431,82 +436,65 @@ export async function cancelOrder(deps: OrderDeps, user: VerifiedUser, orderId: 
 // Stripe webhook
 // ---------------------------------------------------------------------------
 
-function str(value: unknown): string | null {
-  return typeof value === 'string' && value ? value : null;
-}
-
 /**
- * Apply one Stripe event, once (`stripeEvents/{eventId}` is written in the same
- * transaction). Throws on a bad signature (400) or when Stripe is not
- * configured (503); any other error is a 500, so Stripe retries.
+ * Stripe events for print orders (`src/server/stripe/webhook.ts` applies each once): a paid
+ * Checkout Session (`metadata.kind: 'order'`) marks the order paid, or refunds it if the parent
+ * cancelled meanwhile; `charge.refunded` for the order's payment intent marks it refunded.
  */
-export async function handleStripeEvent(deps: OrderDeps, rawBody: string, signature: string | null): Promise<{ eventId: string; outcome: string }> {
-  const stripe = await deps.stripe();
-  if (!stripe) throw new ServiceUnavailableError('Stripe is not configured', { code: 'STRIPE_NOT_CONFIGURED' });
-  let event: StripeEvent;
-  try {
-    event = stripe.constructEvent(rawBody, signature);
-  } catch (error) {
-    throw new BadRequestError('Invalid Stripe signature', { code: 'INVALID_SIGNATURE', cause: error });
-  }
-  const object = event.data?.object ?? {};
-  const eventRepo = stripeEvents.using(deps.db);
+export function orderStripeEvents(deps: OrderDeps): StripeEventHandler {
   const repo = printOrders.using(deps.db);
-
-  let orderId: string | null = null;
-  if (event.type === 'checkout.session.completed') {
-    orderId = str(object.client_reference_id) ?? str((object.metadata as Record<string, unknown> | undefined)?.orderId);
-  } else if (event.type === 'charge.refunded') {
-    const intent = str(object.payment_intent);
-    if (intent) {
-      const match = await deps.db.collection('printOrders').where('payment.paymentIntentId', '==', intent).limit(1).get();
-      orderId = match.empty ? null : match.docs[0].id;
-    }
-  }
-
-  const result = await deps.db.runTransaction(async (tx) => {
-    if (await eventRepo.getIn(tx, event.id)) return { outcome: 'duplicate', after: null as null | (() => Promise<void>) };
-    const order = orderId ? await repo.getIn(tx, orderId) : null;
-    let outcome = 'ignored';
-    let after: null | (() => Promise<void>) = null;
-
-    if (event.type === 'checkout.session.completed' && order) {
-      const paymentIntentId = str(object.payment_intent);
-      if (object.payment_status !== 'paid') {
-        outcome = 'unpaid';
-      } else if (order.status === 'awaiting_payment') {
-        const amount = typeof object.amount_total === 'number' ? object.amount_total : null;
-        const note = amount !== null && amount !== order.amountMinor ? `Stripe charged ${amount}, order is ${order.amountMinor}` : null;
-        const paid = await markPaidIn(tx, deps, order, { method: 'stripe', checkoutSessionId: str(object.id), paymentIntentId }, 'stripe', note);
-        outcome = 'paid';
-        after = async () => {
-          await paid.dispatch();
-          await sendAll(deps, paid.emails);
-        };
-      } else if (order.status === 'cancelled' && paymentIntentId && !order.payment.refundId) {
-        // Paid after the parent cancelled: give the money back.
-        await repo.updateIn(tx, order.id, { payment: { ...order.payment, method: 'stripe', paymentIntentId, checkoutSessionId: str(object.id) } });
-        outcome = 'refund_after_cancel';
-        after = () => refundAfterCommit(deps, order.id, paymentIntentId);
-      } else {
-        outcome = `ignored_${order.status}`;
+  return {
+    kind: 'order',
+    async resolve(event) {
+      const object = event.data?.object ?? {};
+      if (event.type === 'checkout.session.completed') {
+        const metadata = metadataOf(object);
+        return metadata.kind === 'order' ? (metadata.orderId ?? null) : null;
       }
-    } else if (event.type === 'charge.refunded' && order) {
+      if (event.type === 'charge.refunded') {
+        const intent = str(object.payment_intent);
+        if (!intent) return null;
+        const match = await deps.db.collection('printOrders').where('payment.paymentIntentId', '==', intent).limit(1).get();
+        return match.empty ? null : match.docs[0].id;
+      }
+      return null;
+    },
+    async applyIn(tx, event, orderId) {
+      const object = event.data?.object ?? {};
+      const order = await repo.getIn(tx, orderId);
+      if (!order) return { outcome: 'ignored_missing', after: null };
+      if (event.type === 'checkout.session.completed') {
+        const paymentIntentId = str(object.payment_intent);
+        if (object.payment_status !== 'paid') return { outcome: 'unpaid', after: null };
+        if (order.status === 'awaiting_payment') {
+          const amount = typeof object.amount_total === 'number' ? object.amount_total : null;
+          const note = amount !== null && amount !== order.amountMinor ? `Stripe charged ${amount}, order is ${order.amountMinor}` : null;
+          const paid = await markPaidIn(tx, deps, order, { method: 'stripe', checkoutSessionId: str(object.id), paymentIntentId }, 'stripe', note);
+          return {
+            outcome: 'paid',
+            after: async () => {
+              await paid.dispatch();
+              await sendAll(deps, paid.emails);
+            },
+          };
+        }
+        if (order.status === 'cancelled' && paymentIntentId && !order.payment.refundId) {
+          // Paid after the parent cancelled: give the money back.
+          await repo.updateIn(tx, order.id, { payment: { ...order.payment, method: 'stripe', paymentIntentId, checkoutSessionId: str(object.id) } });
+          return { outcome: 'refund_after_cancel', after: () => refundAfterCommit(deps, order.id, paymentIntentId) };
+        }
+        return { outcome: `ignored_${order.status}`, after: null };
+      }
       if (order.status !== 'refunded' && canTransition(order.status, 'refunded')) {
         await repo.updateIn(tx, order.id, {
           ...transition(order, 'refunded', 'stripe', deps.now()),
           payment: { ...order.payment, refundedAt: deps.now().toISOString() },
         });
-        outcome = 'refunded';
-      } else {
-        outcome = `ignored_${order.status}`;
+        return { outcome: 'refunded', after: null };
       }
-    }
-    await eventRepo.createIn(tx, { type: event.type, orderId: order?.id ?? orderId, outcome }, { id: event.id });
-    return { outcome, after };
-  });
-  if (result.after) await result.after();
-  return { eventId: event.id, outcome: result.outcome };
+      return { outcome: `ignored_${order.status}`, after: null };
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
