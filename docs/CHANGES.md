@@ -18,6 +18,33 @@
 
 ### 2026-12-16
 
+#### `#158` - Plans: monthly Stripe subscriptions (purchasing phase 3a)
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: A family can subscribe to a monthly plan from **Plan & top-ups**. Checkout runs on
+Stripe; card, invoices and cancelling are on Stripe's Customer Portal ("Manage plan, card and
+invoices"). Each billing month adds the plan's monthly units, which expire at the month's end (D4);
+slots last while the plan runs. The plan keeps working while Stripe retries a failed payment (D21),
+and when the subscription ends its units end while everything made stays (D7).
+
+**Changes**:
+- New `src/server/plans` (`getPlans`, `startPlan`, `billingPortal`, `planStripeEvents`) and the
+  `subscriptions` collection, a copy of Stripe's subscription rewritten from Stripe's own snapshot on
+  every event (`checkout.session.completed`, `invoice.paid`, `customer.subscription.updated` /
+  `.deleted`), then the ledger reconciled: lot ids carry the subscription and the billing month, so no
+  event order double-grants.
+- Gateway: subscription Checkout (`kind: 'subscription'`), `getSubscription`, `createPortalSession`,
+  `subscriptionSnapshot`; the fake gains subscription helpers for tests.
+- Routes `GET/POST /api/plans`, `POST /api/plans/portal`; shared types `PlansView`, `PlanView`,
+  `PlanOffer`; api-client `plans`; the Stripe webhook route adds the plan handler.
+- `validateProduct`: a plan must be monthly (D20).
+- `/parent/plan`: your plan (renewal or end date, a note while a payment is being retried, Manage
+  button) or the plans to choose; after Checkout it waits for the plan to arrive.
+- Shared helpers moved to `src/server/purchases/ledger-history.ts`.
+- Regression test `API_PLANS`. Docs: SCHEMA, API, SYSTEM_DESIGN, PRODUCTS, DEPLOYMENT §14 step 7
+  (webhook events and the Customer portal), purchasing PLAN (D19–D21).
+
 #### `#157` - Admin role switches set the claim; PIN errors say nothing about our code; child-mode cookies get their own key
 
 **Type**: Fix (security)

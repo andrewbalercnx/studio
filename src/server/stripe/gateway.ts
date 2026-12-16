@@ -17,8 +17,12 @@ import type { BillingInterval } from '@/lib/types';
 export type StripeIdMode = 'test' | 'live';
 
 export type CheckoutRequest = {
-  /** What it pays for (`metadata.kind`) and that record's id (`client_reference_id`, and `metadata.orderId` or `metadata.purchaseId`). */
-  kind: 'order' | 'purchase';
+  /**
+   * What it pays for (`metadata.kind`) and that record's id (`client_reference_id`, and
+   * `metadata.orderId`, `metadata.purchaseId`, or for a plan `metadata.ownerUid`). A
+   * `subscription` Checkout starts a Stripe Subscription carrying the same metadata.
+   */
+  kind: 'order' | 'purchase' | 'subscription';
   ref: string;
   /** The published Stripe Price (`prices/{id}.stripe.{mode}.priceId`). */
   stripePriceId: string;
@@ -34,7 +38,65 @@ export type CheckoutRequest = {
 
 /** The metadata a Checkout Session carries, so the webhook knows what was paid for. */
 export function checkoutMetadata(request: Pick<CheckoutRequest, 'kind' | 'ref'>): Record<string, string> {
-  return { kind: request.kind, [request.kind === 'order' ? 'orderId' : 'purchaseId']: request.ref };
+  const key = request.kind === 'order' ? 'orderId' : request.kind === 'purchase' ? 'purchaseId' : 'ownerUid';
+  return { kind: request.kind, [key]: request.ref };
+}
+
+/** One item of a Stripe Subscription: its price and current billing period. */
+export type SubscriptionItemSnapshot = {
+  stripePriceId: string;
+  /** `sp_<our price id>` for prices we published. */
+  lookupKey: string | null;
+  quantity: number;
+  periodStart: Date;
+  periodEnd: Date;
+};
+
+/** The parts of a Stripe Subscription the app reads (from an event or from the API). */
+export type SubscriptionSnapshot = {
+  id: string;
+  customerId: string | null;
+  /** Stripe's status: `incomplete`, `active`, `past_due`, `canceled`, `unpaid`, … */
+  status: string;
+  cancelAtPeriodEnd: boolean;
+  metadata: Record<string, string>;
+  items: SubscriptionItemSnapshot[];
+};
+
+function seconds(value: unknown): Date | null {
+  return typeof value === 'number' ? new Date(value * 1000) : null;
+}
+
+/** A Stripe Subscription object (API or event payload) as a snapshot; null when it isn't one. */
+export function subscriptionSnapshot(raw: Record<string, unknown> | null | undefined): SubscriptionSnapshot | null {
+  if (!raw || raw.object !== 'subscription' || typeof raw.id !== 'string') return null;
+  const metadata = Object.fromEntries(
+    Object.entries((raw.metadata as Record<string, unknown> | undefined) ?? {}).filter(([, v]) => typeof v === 'string')
+  ) as Record<string, string>;
+  const data = ((raw.items as { data?: unknown[] } | undefined)?.data ?? []) as Array<Record<string, unknown>>;
+  const items: SubscriptionItemSnapshot[] = [];
+  for (const item of data) {
+    const price = (item.price as Record<string, unknown> | undefined) ?? {};
+    const periodStart = seconds(item.current_period_start);
+    const periodEnd = seconds(item.current_period_end);
+    if (typeof price.id !== 'string' || !periodStart || !periodEnd) continue;
+    items.push({
+      stripePriceId: price.id,
+      lookupKey: typeof price.lookup_key === 'string' ? price.lookup_key : null,
+      quantity: typeof item.quantity === 'number' ? item.quantity : 1,
+      periodStart,
+      periodEnd,
+    });
+  }
+  const customer = raw.customer;
+  return {
+    id: raw.id,
+    customerId: typeof customer === 'string' ? customer : typeof (customer as { id?: unknown })?.id === 'string' ? (customer as { id: string }).id : null,
+    status: typeof raw.status === 'string' ? raw.status : 'unknown',
+    cancelAtPeriodEnd: raw.cancel_at_period_end === true,
+    metadata,
+    items,
+  };
 }
 
 /** What our product says to Stripe; `id` is the Stripe Product id (`sp_<product id>`). */
@@ -70,6 +132,10 @@ export interface StripeGateway {
   /** A Stripe Customer for a family (`metadata.ownerUid`). */
   createCustomer(input: { ownerUid: string; email: string | null; idempotencyKey: string }): Promise<{ id: string }>;
   refund(paymentIntentId: string, idempotencyKey: string): Promise<{ id: string }>;
+  /** The subscription as Stripe has it now; null when Stripe has no such subscription. */
+  getSubscription(subscriptionId: string): Promise<SubscriptionSnapshot | null>;
+  /** A Stripe Customer Portal session (card, invoices, cancel, plan changes); returns its URL. */
+  createPortalSession(input: { customerId: string; returnUrl: string }): Promise<{ url: string }>;
   /** Make the Stripe Product, or bring it up to date. */
   saveProduct(input: StripeProductInput): Promise<{ id: string }>;
   /** Find the Stripe Price by lookup key, or make it; then set `active`. Throws if Stripe's amount differs. */
@@ -116,13 +182,14 @@ export async function createStripeGateway(env: Record<string, string | undefined
     mode,
     async createCheckoutSession(request) {
       const metadata = checkoutMetadata(request);
+      const subscription = request.kind === 'subscription';
       const session = await stripe.checkout.sessions.create(
         {
-          mode: 'payment',
+          mode: subscription ? 'subscription' : 'payment',
           line_items: [{ price: request.stripePriceId, quantity: request.quantity }],
           client_reference_id: request.ref,
           metadata,
-          payment_intent_data: { metadata },
+          ...(subscription ? { subscription_data: { metadata } } : { payment_intent_data: { metadata } }),
           customer: request.customerId,
           allow_promotion_codes: request.allowPromotionCodes,
           success_url: request.successUrl,
@@ -143,6 +210,19 @@ export async function createStripeGateway(env: Record<string, string | undefined
     async refund(paymentIntentId, idempotencyKey) {
       const refund = await stripe.refunds.create({ payment_intent: paymentIntentId }, { idempotencyKey });
       return { id: refund.id };
+    },
+    async getSubscription(subscriptionId) {
+      try {
+        const found = await stripe.subscriptions.retrieve(subscriptionId);
+        return subscriptionSnapshot(found as unknown as Record<string, unknown>);
+      } catch (e) {
+        if ((e as { code?: string }).code === 'resource_missing') return null;
+        throw e;
+      }
+    },
+    async createPortalSession(input) {
+      const session = await stripe.billingPortal.sessions.create({ customer: input.customerId, return_url: input.returnUrl });
+      return { url: session.url };
     },
     async saveProduct(input) {
       const fields = { name: input.name, active: input.active, metadata: input.metadata };
@@ -202,6 +282,9 @@ export class FakeStripeGateway implements StripeGateway {
   /** Keyed by lookup key. */
   readonly prices = new Map<string, FakePrice>();
   readonly customers = new Map<string, { ownerUid: string; email: string | null }>();
+  /** Raw Stripe-shaped subscription objects, by id. */
+  readonly subscriptions = new Map<string, Record<string, unknown>>();
+  readonly portalSessions: Array<{ customerId: string; returnUrl: string }> = [];
   private readonly byIdempotencyKey = new Map<string, string>();
 
   async createCheckoutSession(request: CheckoutRequest) {
@@ -233,6 +316,16 @@ export class FakeStripeGateway implements StripeGateway {
     const refund = { id: `re_fake_${randomUUID().slice(0, 8)}`, paymentIntentId, idempotencyKey };
     this.refunds.push(refund);
     return { id: refund.id };
+  }
+
+  async getSubscription(subscriptionId: string) {
+    return subscriptionSnapshot(this.subscriptions.get(subscriptionId));
+  }
+
+  async createPortalSession(input: { customerId: string; returnUrl: string }) {
+    if (!this.customers.has(input.customerId)) throw new Error(`No such customer: ${input.customerId}`);
+    this.portalSessions.push(input);
+    return { url: `https://billing.stripe.test/${input.customerId}` };
   }
 
   async saveProduct(input: StripeProductInput) {
@@ -281,8 +374,103 @@ export class FakeStripeGateway implements StripeGateway {
     };
   }
 
+  /**
+   * Pay a subscription Checkout: makes the Stripe Subscription (active, one month from `start`)
+   * and returns the events Stripe would send, in the order it usually sends them.
+   */
+  completeSubscription(sessionId: string, start: Date): { subscriptionId: string; events: StripeEvent[] } {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.kind !== 'subscription') throw new Error(`No fake subscription session ${sessionId}`);
+    const price = [...this.prices.values()].find((p) => p.id === session.stripePriceId)!;
+    const subscriptionId = `sub_fake_${randomUUID().slice(0, 8)}`;
+    this.subscriptions.set(subscriptionId, {
+      object: 'subscription',
+      id: subscriptionId,
+      customer: session.customerId,
+      status: 'active',
+      cancel_at_period_end: false,
+      metadata: checkoutMetadata(session),
+      items: { data: [this.item(price, session.quantity, start)] },
+    });
+    const completed: StripeEvent = {
+      id: `evt_${randomUUID().slice(0, 8)}`,
+      type: 'checkout.session.completed',
+      data: { object: { id: sessionId, mode: 'subscription', client_reference_id: session.ref, metadata: checkoutMetadata(session), payment_status: 'paid', subscription: subscriptionId } },
+    };
+    return { subscriptionId, events: [completed, this.invoicePaidEvent(subscriptionId, 'subscription_create')] };
+  }
+
+  /** Move a subscription to its next month (as Stripe does at renewal) with `status`; returns `customer.subscription.updated`. */
+  renewSubscription(subscriptionId: string, status = 'active'): StripeEvent {
+    const sub = this.requireSubscription(subscriptionId);
+    const items = (sub.items as { data: Array<Record<string, unknown>> }).data;
+    for (const item of items) {
+      const end = item.current_period_end as number;
+      item.current_period_start = end;
+      item.current_period_end = Math.floor(addMonth(new Date(end * 1000)).getTime() / 1000);
+    }
+    sub.status = status;
+    return this.subscriptionEvent('customer.subscription.updated', subscriptionId);
+  }
+
+  /** `cancel_at_period_end` set (as the Customer Portal does); returns `customer.subscription.updated`. */
+  scheduleCancel(subscriptionId: string): StripeEvent {
+    this.requireSubscription(subscriptionId).cancel_at_period_end = true;
+    return this.subscriptionEvent('customer.subscription.updated', subscriptionId);
+  }
+
+  /** The subscription ended (cancelled, or Stripe gave up retrying); returns `customer.subscription.deleted`. */
+  endSubscription(subscriptionId: string): StripeEvent {
+    this.requireSubscription(subscriptionId).status = 'canceled';
+    return this.subscriptionEvent('customer.subscription.deleted', subscriptionId);
+  }
+
+  /** `invoice.paid` for the subscription's current period. */
+  invoicePaidEvent(subscriptionId: string, billingReason = 'subscription_cycle'): StripeEvent {
+    const sub = this.requireSubscription(subscriptionId);
+    const item = (sub.items as { data: Array<Record<string, unknown>> }).data[0];
+    return {
+      id: `evt_${randomUUID().slice(0, 8)}`,
+      type: 'invoice.paid',
+      data: {
+        object: {
+          object: 'invoice',
+          id: `in_fake_${randomUUID().slice(0, 8)}`,
+          billing_reason: billingReason,
+          parent: { type: 'subscription_details', subscription_details: { subscription: subscriptionId, metadata: sub.metadata } },
+          lines: { data: [{ period: { start: item.current_period_start, end: item.current_period_end } }] },
+        },
+      },
+    };
+  }
+
+  private item(price: FakePrice, quantity: number, start: Date): Record<string, unknown> {
+    return {
+      price: { id: price.id, lookup_key: price.lookupKey },
+      quantity,
+      current_period_start: Math.floor(start.getTime() / 1000),
+      current_period_end: Math.floor(addMonth(start).getTime() / 1000),
+    };
+  }
+
+  private requireSubscription(subscriptionId: string): Record<string, unknown> {
+    const sub = this.subscriptions.get(subscriptionId);
+    if (!sub) throw new Error(`No fake subscription ${subscriptionId}`);
+    return sub;
+  }
+
+  private subscriptionEvent(type: string, subscriptionId: string): StripeEvent {
+    return { id: `evt_${randomUUID().slice(0, 8)}`, type, data: { object: structuredClone(this.requireSubscription(subscriptionId)) } };
+  }
+
   /** The event Stripe sends once a refund has gone through. */
   refundedEvent(paymentIntentId: string, eventId = `evt_${randomUUID().slice(0, 8)}`): StripeEvent {
     return { id: eventId, type: 'charge.refunded', data: { object: { id: `ch_fake`, payment_intent: paymentIntentId, refunded: true } } };
   }
+}
+
+function addMonth(date: Date): Date {
+  const next = new Date(date);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return next;
 }

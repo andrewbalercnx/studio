@@ -1,11 +1,11 @@
 # Products, prices, entitlements and Stripe
 
-> **Last Updated**: 2026-12-16 (purchasing phase 2: top-ups) · Build plan and decisions:
+> **Last Updated**: 2026-12-16 (purchasing phase 3a: plans) · Build plan and decisions:
 > `docs/sprints/purchasing/PLAN.md`.
 
 What Storypic sells, what each thing gives a family, how the app spends it, and how products reach
-Stripe. Families can buy top-ups (one-time extras) while the `purchasing` flag is on for them, and
-printed books by card or with print credits. Plans come in phase 3.
+Stripe. Families can subscribe to a monthly plan and buy top-ups (one-time extras) while the
+`purchasing` flag is on for them, and printed books by card or with print credits.
 
 ## Three layers
 
@@ -95,9 +95,20 @@ Customer (`billingAccounts`) and accepts promotion codes made in the Stripe dash
 3. It shows on the parent's **Plan & top-ups** page (`/parent/plan`) for families with `purchasing` on.
    Units bought never expire. To take them back, refund the payment in full in Stripe.
 
+## Selling a plan
+
+1. Stripe dashboard (once per mode): add `invoice.paid`, `customer.subscription.updated` and
+   `customer.subscription.deleted` to the webhook, and turn on the Customer portal (payment method,
+   invoices, cancel at period end). See `docs/DEPLOYMENT.md` §14 step 7.
+2. Admin → Products: a product in the **Plans** set, kind **subscription**, interval **month**. Monthly
+   units are `per_period` grants (they expire at the end of each month); slots and other lasting
+   things are `lifetime` grants, which last as long as the plan. Give it a GBP monthly price and
+   **Publish to Stripe**.
+3. Families see it on **Plan & top-ups**, subscribe through Checkout, and manage it from "Manage plan,
+   card and invoices". If the plan ends, its lots end; everything made stays.
+
 ## What's next
 
 1. Phase 2c: consent to immediate supply at Checkout (D11) and Stripe Tax (D10).
-2. Phase 3: plans as Stripe subscriptions, the Extra child add-on, the Customer Portal, renewals
-   giving `per_period` lots.
+2. Phase 3b–d: plan upgrades and downgrades, the Extra child add-on, premium features.
 3. Phase 4: gifts.

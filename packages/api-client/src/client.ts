@@ -37,6 +37,7 @@ import type {
   PersonKind,
   PersonView,
   PrintOption,
+  PlansView,
   PurchaseView,
   TopUpOffers,
   RenderView,
@@ -150,6 +151,17 @@ function purchasesApi(t: Transport) {
     start: (priceId: string, quantity = 1) => t.call<{ purchaseId: string; url: string }>('POST', '/purchases', { priceId, quantity }),
     list: () => t.call<PurchaseView[]>('GET', '/purchases'),
     get: (purchaseId: string) => t.call<PurchaseView>('GET', `/purchases/${seg(purchaseId)}`),
+  };
+}
+
+function plansApi(t: Transport) {
+  return {
+    /** The family's plan and the plans for sale; `enabled` false while plans are not open for this family. */
+    get: () => t.call<PlansView>('GET', '/plans'),
+    /** Subscribe through Stripe Checkout: send the browser to `url`. 409 PLAN_EXISTS. */
+    start: (priceId: string) => t.call<{ url: string }>('POST', '/plans', { priceId }),
+    /** Stripe's billing page for the family (card, invoices, cancel). */
+    portal: () => t.call<{ url: string }>('POST', '/plans/portal'),
   };
 }
 
@@ -285,6 +297,7 @@ export function createStoryPicClient(config: StoryPicClientConfig) {
     books: booksApi(t),
     orders: ordersApi(t),
     purchases: purchasesApi(t),
+    plans: plansApi(t),
     people: peopleApi(t),
     catalog: catalogApi(t),
     personalStyles: personalStylesApi(t),
