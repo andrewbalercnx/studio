@@ -37,7 +37,7 @@ export async function verifyParentPin(
         Authorization: `Bearer ${idToken}`,
       },
       cache: 'no-store',
-      body: JSON.stringify({ pin, idToken }),
+      body: JSON.stringify({ pin }),
     });
     const result = await response.json().catch(() => ({}));
     if (response.ok && result?.ok) {

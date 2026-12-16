@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { seedDiagnosticsConfig } from '@/lib/seed-system-config';
 
@@ -11,7 +11,7 @@ import { seedDiagnosticsConfig } from '@/lib/seed-system-config';
 export async function POST(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     if (!user.claims.isAdmin) {
       return NextResponse.json(

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { mixamClient } from '@/lib/mixam/client';
 import type { MixamProductMapping } from '@/lib/types';
 
@@ -18,7 +18,7 @@ type ValidationResult = {
  */
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     if (!user.claims.isAdmin) {
       return NextResponse.json(

@@ -104,6 +104,13 @@ env:
     availability:
       - RUNTIME
 
+  # HMAC key for child-mode (persona) cookies; used for nothing else.
+  # Generate with: openssl rand -hex 32
+  - variable: PERSONA_COOKIE_SECRET
+    secret: PERSONA_COOKIE_SECRET
+    availability:
+      - RUNTIME
+
   # fal.ai API key for Kling image-to-video animation
   - variable: FAL_KEY
     secret: FAL_KEY

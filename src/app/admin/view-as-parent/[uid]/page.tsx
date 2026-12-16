@@ -510,11 +510,6 @@ export default function ViewAsParentPage() {
             <span className="mx-2">·</span>
             UID: <span className="font-mono text-xs">{targetUid}</span>
           </CardDescription>
-          <div className="flex gap-2 mt-2">
-            {parentProfile.roles?.isAdmin && <Badge>Admin</Badge>}
-            {parentProfile.roles?.isWriter && <Badge variant="secondary">Writer</Badge>}
-            {parentProfile.roles?.isParent && <Badge variant="outline">Parent</Badge>}
-          </div>
         </CardHeader>
       </Card>
 

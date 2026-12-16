@@ -64,8 +64,8 @@ const env = {
   // (env override, the highest flag layer; e2e/personal-styles.spec.ts).
   FLAG_PERSONAL_STYLES: 'true',
 
-  // Persona cookie signing key (prod uses PERSONA_COOKIE_SECRET or the
-  // Secret Manager INTERNAL_API_SECRET). A fixed value here lets the funnel
+  // Persona cookie signing key (prod: the PERSONA_COOKIE_SECRET secret in
+  // Secret Manager). A fixed value here lets the funnel
   // exercise the real set-cookie + chokepoint-enforcement path.
   PERSONA_COOKIE_SECRET: process.env.PERSONA_COOKIE_SECRET || 'e2e-persona-cookie-secret',
 

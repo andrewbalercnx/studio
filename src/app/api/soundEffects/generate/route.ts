@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getStoryBucket } from '@/firebase/admin/storage';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { randomUUID } from 'crypto';
 import type { AnswerAnimation } from '@/lib/types';
 
@@ -23,7 +23,7 @@ type SoundEffectGenerateRequest = {
 export async function POST(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     // Require admin or writer role
     if (!user.claims.isAdmin && !user.claims.isWriter) {
