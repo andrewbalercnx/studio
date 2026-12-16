@@ -362,6 +362,19 @@ type RulesContext = Pick<StoryContext, 'storyId' | 'hero' | 'roster' | 'childAge
 export const REWRITE_CAST_RULE =
   'Nobody and nothing new: every person, animal, creature and named thing in the story is one it already has, with the name, kind and look the story gives it. Do not give a name to anyone the story leaves unnamed, and do not rename or redraw anyone.';
 
+/** Children younger than this get the choking rule below. */
+const TODDLER_UNDER = 4;
+
+/**
+ * Under 4s copy what they hear. On 2026-12-16 a two-year-old typed "sweeties"
+ * and "grapes" into Christmas With My Family; the storyteller gave banana
+ * slices instead, and the review then put "juicy cut grapes" and "sweeties"
+ * back as missing ideas. The rule rides with every write and rewrite, so the
+ * review and its revision read it too.
+ */
+export const TODDLER_FOOD_RULE =
+  'The main child is under 4: never give them, or show them eating or holding, anything small enough to choke on: sweets, nuts, popcorn, whole grapes, berries, cherry tomatoes, coins, beads, buttons, button batteries or small toy parts. If the child asks for one, a grown-up gives something soft instead (banana slices, a big soft toy) and the small thing is not named again.';
+
 /**
  * The story rules as lines, for a prompt that gives its own heading.
  * `write`: a storyteller, who may make up characters (franchise stand-ins, the
@@ -385,6 +398,7 @@ export function storyRuleLines(ctx: RulesContext, rulesFor: 'write' | 'rewrite')
     '- Never write an address, phone number, email, school or any other personal detail into the story. If the child gives one, leave it out without comment.',
     '- Nobody is eaten, killed or badly hurt, even a baddie. If the child asks for that, keep the fun of the idea and make it gentle: the baddies are chased off, tricked, stuck in something silly or become friends.'
   );
+  if (ctx.childAge !== null && ctx.childAge < TODDLER_UNDER) lines.push(`- ${TODDLER_FOOD_RULE}`);
   if (rulesFor === 'write') {
     lines.push(
       `- A new character you make up takes one of these names: ${madeUpNames(ctx).join(', ')}. Use each name once; a word for who they are may go before it (Captain, Baker, Granny). A name the child gives a character is kept as the child wrote it.`

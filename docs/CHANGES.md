@@ -18,6 +18,23 @@
 
 ### 2026-12-16
 
+#### `#155` - Keep the finishing review from putting back what a toddler must not eat
+
+**Type**: Fix (story engine, child safety)
+
+**Summary**: Testing the new Christmas With My Family story type for a two-year-old, the child typed
+"sweeties" and "grapes". The beats gave banana slices instead, as the story type asks, but the
+finishing review (`creation.review`) did not read the story type's rules, marked both ideas missing,
+and the revision wrote "yummy sweeties" and "juicy cut grapes" back into the finished story. The
+reviewer and revision now read the story type's rules, a safe swap counts as in the story, and a
+forbidden idea is never put back. Every write and rewrite for a child under 4 also carries a choking
+rule.
+
+**Changes**:
+- `src/server/creation/context.ts`: `TODDLER_FOOD_RULE` in `storyRuleLines` for a child under 4.
+- `src/server/creation/engines/review.ts`: `storyTypeRules`; the review prompt carries them and counts a safe swap as in the story; the revise prompt carries the story type's behavior rules.
+- Tests: `toddler-safety.test.ts`. Docs: `SYSTEM_DESIGN.md` §13.
+
 #### `#154` - Stop stories adding characters and things they never set up
 
 **Type**: Fix (story engine)
