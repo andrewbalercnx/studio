@@ -1,7 +1,19 @@
 'use client';
 
 import { getApps } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, type User } from 'firebase/auth';
+
+/**
+ * The signed-in user, once Firebase has restored the session. Right after a full page load
+ * (coming back from Stripe Checkout, a reload) `currentUser` is null for a moment even when
+ * someone is signed in, so a request sent then would go out without a token and get a 401.
+ */
+export async function signedInUser(): Promise<User | null> {
+  if (getApps().length === 0) return null;
+  const auth = getAuth();
+  await auth.authStateReady();
+  return auth.currentUser;
+}
 
 function isOwnApiRoute(input: RequestInfo | URL): boolean {
   const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -26,7 +38,7 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
   }
   const headers = new Headers(init.headers);
   if (!headers.has('Authorization')) {
-    const user = getApps().length > 0 ? getAuth().currentUser : null;
+    const user = await signedInUser();
     if (user) {
       headers.set('Authorization', `Bearer ${await user.getIdToken()}`);
     }
