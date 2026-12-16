@@ -18,6 +18,21 @@
 
 ### 2026-12-16
 
+#### `#156` - "Get more" where AI credits run out
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: When a parent's action is refused because the family's AI credits ran out (new avatar,
+dance, likeness refresh, photo change, new character, pronunciation test, voice preview or clone), the
+screen now says "Out of AI credits" with a **Get more** button to the Plan page, instead of a generic
+"That did not work". Fixes #153.
+
+**Changes**:
+- New `src/components/purchases/out-of-credits.tsx`: `useOutOfCreditsToast`, `isOutOfCredits`, and
+  `speechRouteError` (the speech routes' `{ ok: false, code }` answer as a `StoryPicApiError`).
+- Used in `LikenessPanel`, `EntityEditor` (save and pronunciation test) and `VoiceSelector` (preview,
+  clone). Docs: SYSTEM_DESIGN, purchasing PLAN.
+
 #### `#154` - Stop stories adding characters and things they never set up
 
 **Type**: Fix (story engine)
