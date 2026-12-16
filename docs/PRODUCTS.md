@@ -99,19 +99,29 @@ Customer (`billingAccounts`) and accepts promotion codes made in the Stripe dash
 
 1. Stripe dashboard (once per mode): add `invoice.paid`, `customer.subscription.updated` and
    `customer.subscription.deleted` to the webhook, and turn on the Customer portal (payment method,
-   invoices, cancel at period end, switch between the plan products, downgrades at period end). See
+   invoices, cancel at period end; switching plans and quantities stay off). See
    `docs/DEPLOYMENT.md` §14 step 7.
 2. Admin → Products: a product in the **Plans** set, kind **subscription**, interval **month**. Monthly
    units are `per_period` grants (they expire at the end of each month); slots and other lasting
    things are `lifetime` grants, which last as long as the plan. Give it a GBP monthly price and
    **Publish to Stripe**.
-3. Families see it on **Plan & top-ups**, subscribe through Checkout, and change or cancel it from
-   "Change plan, card or invoices". An upgrade applies now: this month's units become the new plan's,
-   less what was already used. A downgrade applies at the next renewal. If the plan ends, its lots
-   end; everything made stays.
+3. Families see it on **Plan & top-ups** and subscribe through Checkout. They change plan on the
+   same page: an upgrade applies now (Stripe charges the difference for the rest of the month, and
+   this month's units become the new plan's, less what was already used); a downgrade applies at the
+   next renewal and shows as waiting until then. Card, invoices and cancelling are on "Card,
+   invoices or cancel" (Stripe's billing page). If the plan ends, its lots end; everything made stays.
+
+## Selling the Extra child add-on
+
+1. Admin → Products: a product in the **Top-ups** set, kind **subscription**, interval **month**,
+   with 1 **Child slot** (`lifetime`, lasts while it is on the plan) and the child's monthly
+   allowance (`per_period`). Give it a GBP monthly price and **Publish to Stripe**.
+2. Families on a plan see it on **Plan & top-ups** with "Add one" and "Take one off". Adding charges
+   the card now for the rest of the month; taking one off credits the unused part to the next bill.
+   It is billed with the plan, on the same subscription.
 
 ## What's next
 
 1. Phase 2c: consent to immediate supply at Checkout (D11) and Stripe Tax (D10).
-2. Phase 3c–d: the Extra child add-on, premium features.
+2. Phase 3d: premium features.
 3. Phase 4: gifts.

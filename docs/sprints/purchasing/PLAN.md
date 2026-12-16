@@ -75,7 +75,8 @@ Everything customer-facing is behind the flag `purchasing` (off by default).
 
 Decisions (2026-12-16): D19 an upgrade mid-month gives the new plan's monthly amount minus what was
 already used this month; D20 plans are monthly only at launch; D21 a plan keeps working while Stripe
-retries a failed payment and ends only when the subscription is cancelled.
+retries a failed payment and ends only when the subscription is cancelled; D22 plan changes and
+add-ons happen on our Plan page, and Stripe's portal keeps card, invoices and cancel.
 
 - 3a (PR #158): subscriptions. `src/server/plans`, `subscriptions` collection, `/api/plans`,
   `/api/plans/portal`; the webhook reconciles from Stripe's subscription snapshot (lots per billing
@@ -84,6 +85,10 @@ retries a failed payment and ends only when the subscription is cancelled.
   monthly (`validateProduct`).
 - 3b (PR #159): upgrades and downgrades (D6, D19) through the portal. The reconcile makes the
   current month's plan lots match the plan now: new quantity, spent kept; components the plan lacks end.
-- 3c: the Extra child add-on (D16, D17).
+- 3c (PR #160): the Extra child add-on (D16, D17) as more items on the plan's subscription,
+  `PUT /api/plans/add-ons`. Stripe's portal cannot change a subscription with two products, so plan
+  changes moved to our Plan page too (D22, `POST /api/plans/change`): upgrade now, downgrade at the
+  renewal through a subscription schedule (`subscriptions.pendingChange`). The portal keeps card,
+  invoices and cancel.
 - 3d: premium features (needs the owner's list).
 ### Phase 4 – gifts

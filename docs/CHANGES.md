@@ -18,6 +18,36 @@
 
 ### 2026-12-16
 
+#### `#160` - Plans: Extra child add-on, and plan changes on the Plan page (purchasing phase 3c)
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: Families on a plan add or take off an Extra child on the Plan page: a monthly add-on
+billed on the plan's subscription, bringing a child slot and the child's own monthly allowance
+(D16, D17). Stripe's billing page cannot change a subscription with two products, so plan changes
+moved to the Plan page too (D22): an upgrade applies now and is charged the pro-rated difference; a
+downgrade waits for the renewal through a Stripe subscription schedule and can be dropped. Stripe's
+billing page keeps card, invoices and cancel.
+
+**Changes**:
+- `src/server/plans/service.ts`: `setAddOn` (quantity; more invoiced now, fewer credited),
+  `changePlan` (same or dearer now, cheaper at renewal, current price drops a waiting change);
+  the reconcile makes add-on lots (`plan:{sub}:addon:{productId}:…`) and reads a waiting change from
+  the schedule's next phase into `pendingChange`; an add-on change keeps a waiting downgrade.
+- `src/server/stripe/gateway.ts`: `setSubscriptionItemQuantity`, `changePriceNow`,
+  `schedulePriceChange`, `releaseSchedule`; snapshots carry `scheduleId` and `nextPhase` (reads expand
+  the schedule); the fake applies a schedule at renewal; the portal-style fake `changePrice` is gone.
+- `src/lib/catalog/validate.ts`: every subscription product is monthly (D20), plans and add-ons.
+- `subscriptions` gains `addOns` and `pendingChange`; `PlanView` gains `priceId`, `addOns`,
+  `pendingChange`; `PlansView` gains `addOnOffers`.
+- New routes `POST /api/plans/change`, `PUT /api/plans/add-ons`; api-client `plans.change`,
+  `plans.setAddOn`; regression `API_PLANS` covers both bodies.
+- `/parent/plan`: add-ons with "Add one" / "Take one off", other plans with "Change to this", a
+  waiting change with "Keep …"; the portal button is "Card, invoices or cancel". The children page's
+  child count links to the Plan page.
+- Docs: SCHEMA, API, SYSTEM_DESIGN, PRODUCTS, DEPLOYMENT §14 (portal: switching plans and quantities
+  off; step 8 Extra child product), PLAN (3c, D22).
+
 #### `#159` - Plans: upgrades and downgrades (purchasing phase 3b)
 
 **Type**: Feature (purchasing, behind `purchasing`)
