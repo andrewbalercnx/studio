@@ -5,7 +5,7 @@ import { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { Home, Users, CreditCard, Settings, Smile, BookOpen, Palette } from 'lucide-react';
+import { Home, Users, CreditCard, Settings, Smile, BookOpen, Palette, ShoppingBag } from 'lucide-react';
 import { ParentGuard } from '@/components/parent/parent-guard';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 
@@ -16,14 +16,16 @@ const NAV_LINKS = [
   { href: '/parent/storybooks', label: 'Storybooks', icon: BookOpen },
   // Personal Styles: shown only while the `personal_styles` flag is on for this family.
   { href: '/parent/styles', label: 'Picture Styles', icon: Palette, flag: 'personal_styles' as const },
+  // Plan and top-ups: shown only while the `purchasing` flag is on for this family.
+  { href: '/parent/plan', label: 'Plan & top-ups', icon: ShoppingBag, flag: 'purchasing' as const },
   { href: '/parent/orders', label: 'Orders', icon: CreditCard },
   { href: '/parent/settings', label: 'Settings', icon: Settings },
 ];
 
 export default function ParentLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const personalStyles = useFeatureFlag('personal_styles');
-  const links = NAV_LINKS.filter((link) => !('flag' in link) || personalStyles.enabled);
+  const flags = { personal_styles: useFeatureFlag('personal_styles').enabled, purchasing: useFeatureFlag('purchasing').enabled };
+  const links = NAV_LINKS.filter((link) => !('flag' in link) || !link.flag || flags[link.flag]);
 
   const layoutContent = (
     <div className="container mx-auto flex flex-col gap-6 px-4 py-8 lg:flex-row">

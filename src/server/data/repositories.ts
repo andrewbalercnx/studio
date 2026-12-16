@@ -11,6 +11,7 @@ import { bookPageSchema, bookSchema, castSheetSchema, renderSchema } from './sch
 import { jobSchema } from './schemas/job';
 import { manuscriptPageSchema, manuscriptSchema } from './schemas/manuscript';
 import { printOrderSchema, stripeEventSchema } from './schemas/order';
+import { purchaseSchema } from './schemas/purchase';
 import { storySchema, turnSchema } from './schemas/story';
 
 export const jobs = defineRepository({ path: 'jobs', schema: jobSchema, label: 'Job' });
@@ -44,3 +45,4 @@ export const renders = defineSubRepository({
 
 export const printOrders = defineRepository({ path: 'printOrders', schema: printOrderSchema, label: 'Order' });
 export const stripeEvents = defineRepository({ path: 'stripeEvents', schema: stripeEventSchema, label: 'Stripe event' });
+export const purchases = defineRepository({ path: 'purchases', schema: purchaseSchema, label: 'Purchase' });

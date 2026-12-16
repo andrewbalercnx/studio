@@ -22,10 +22,10 @@ import {
   createOrder,
   getOrder,
   getOrderSettings,
-  handleStripeEvent,
   listAdminOrders,
   listOrders,
   markOrderPaid,
+  orderStripeEvents,
   payWithCredits,
   refreshFromMixam,
   retrySubmit,
@@ -34,6 +34,7 @@ import {
 } from '../service';
 import { FakeStripeGateway, type StripeEvent } from '../../stripe/gateway';
 import { publishProductToStripe } from '../../stripe/publish';
+import { handleStripeWebhook } from '../../stripe/webhook';
 import { ledgerWith } from '../../testing/free-plan';
 
 const p1 = { ...user('p1'), email: 'p1@test.local' };
@@ -112,10 +113,15 @@ async function payableOrder(quantity = 1, key = 'order-key-1') {
 
 async function payByCard(orderId: string): Promise<StripeEvent> {
   await checkout(deps, p1, orderId);
-  const session = [...stripe.sessions.entries()].find(([, s]) => s.orderId === orderId)![0];
+  const session = [...stripe.sessions.entries()].find(([, s]) => s.ref === orderId)![0];
   const event = stripe.completedEvent(session);
   await handleStripeEvent(deps, JSON.stringify(event), 'fake');
   return event;
+}
+
+/** The webhook route with only the order handler. */
+function handleStripeEvent(d: OrderDeps, rawBody: string, signature: string | null) {
+  return handleStripeWebhook({ db: d.db, stripe: d.stripe }, [orderStripeEvents(d)], rawBody, signature);
 }
 
 async function status(orderId: string): Promise<OrderStatus> {
@@ -235,7 +241,7 @@ describe('paying by card (Stripe)', () => {
     const { url } = await checkout(deps, p1, orderId);
     expect(url).toMatch(/^https:\/\/checkout\.stripe\.test\//);
     const session = [...stripe.sessions.values()][0];
-    expect(session).toMatchObject({ orderId, stripePriceId: stripe.prices.get('sp_gbp')!.id, quantity: 1, successUrl: `https://app.test/orders/${orderId}?paid=1` });
+    expect(session).toMatchObject({ kind: 'order', ref: orderId, customerId: expect.stringMatching(/^cus_/), allowPromotionCodes: true, stripePriceId: stripe.prices.get('sp_gbp')!.id, quantity: 1, successUrl: `https://app.test/orders/${orderId}?paid=1` });
 
     const event = stripe.completedEvent([...stripe.sessions.keys()][0]);
     expect(await handleStripeEvent(deps, JSON.stringify(event), 'fake')).toMatchObject({ outcome: 'paid' });

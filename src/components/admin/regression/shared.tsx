@@ -165,6 +165,7 @@ export const initialTests: TestResult[] = [
   { id: 'API_ADMIN_ALLOWANCES', name: 'API: /api/admin/allowances (admin only, read own family)', status: 'PENDING', message: '' },
   { id: 'API_ANSWER_ANIMATIONS', name: 'API: /api/answer-animations (auth + shape)', status: 'PENDING', message: '' },
   { id: 'API_LIBRARY_SUMMARY', name: 'API: /api/library/summary (auth + shape)', status: 'PENDING', message: '' },
+  { id: 'API_PURCHASES', name: 'API: /api/purchases, …/offers, …/{id} (auth, shape, 404; buys nothing)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_TRACE', name: 'API: /api/admin/trace (admin only, id required, 404)', status: 'PENDING', message: '' },
   { id: 'API_CREATION_EVAL', name: 'API: /api/internal/creation-eval (admin or secret, catalog, body validation)', status: 'PENDING', message: '' },
   { id: 'API_STORY_TYPES_ADMIN', name: 'API: /api/admin/story-types (document validation)', status: 'PENDING', message: '' },

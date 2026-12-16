@@ -6,6 +6,8 @@ import { createStripeGateway, FakeStripeGateway, type StripeGateway } from './ga
 
 export * from './gateway';
 export * from './publish';
+export * from './customers';
+export * from './webhook';
 
 let stripeGateway: Promise<StripeGateway | null> | null = null;
 const fakeStripe = new FakeStripeGateway();

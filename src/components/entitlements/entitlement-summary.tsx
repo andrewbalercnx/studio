@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
 import { BookOpen, Sparkles } from 'lucide-react';
 import { plural, useLibrarySummary } from '@/hooks/use-library-summary';
+import { useFeatureFlag } from '@/hooks/use-feature-flag';
 
 type SummaryState = {
   summary: EntitlementSummary | null;
@@ -77,6 +78,7 @@ export function useEntitlementSummary(childId?: string, refreshKey?: unknown): S
 export function EntitlementSummaryCard({ className }: { className?: string }) {
   const { summary, loading, error } = useEntitlementSummary();
   const { summary: library } = useLibrarySummary();
+  const purchasing = useFeatureFlag('purchasing');
 
   // Stay quiet on error/while loading — this is supplementary info, never a blocker.
   if (loading || error || !summary) return null;
@@ -123,8 +125,14 @@ export function EntitlementSummaryCard({ className }: { className?: string }) {
         )}
         {(summary.story.remaining === 0 || summary.storybook.remaining === 0) && (
           <p className="mt-4 text-sm text-muted-foreground">
-            You&apos;ve used your free {summary.story.remaining === 0 ? 'stories' : 'storybooks'}.
-            More plans are coming soon.
+            You&apos;ve used your free {summary.story.remaining === 0 ? 'stories' : 'storybooks'}.{' '}
+            {purchasing.enabled ? (
+              <Link href="/parent/plan" className="font-medium text-primary underline">
+                Get more →
+              </Link>
+            ) : (
+              'More plans are coming soon.'
+            )}
           </p>
         )}
       </CardContent>

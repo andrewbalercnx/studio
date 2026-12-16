@@ -16,3 +16,4 @@ export * from './orders';
 export * from './people';
 export * from './library';
 export * from './tts';
+export * from './purchases';

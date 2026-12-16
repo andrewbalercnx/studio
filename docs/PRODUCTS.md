@@ -1,11 +1,11 @@
 # Products, prices, entitlements and Stripe
 
-> **Last Updated**: 2026-12-15 (purchasing phase 1c-4) · Build plan and decisions:
+> **Last Updated**: 2026-12-16 (purchasing phase 2: top-ups) · Build plan and decisions:
 > `docs/sprints/purchasing/PLAN.md`.
 
 What Storypic sells, what each thing gives a family, how the app spends it, and how products reach
-Stripe. Families can't buy plans or top-ups yet (phases 2 and 3); printed books can be paid for by
-card or with print credits today.
+Stripe. Families can buy top-ups (one-time extras) while the `purchasing` flag is on for them, and
+printed books by card or with print credits. Plans come in phase 3.
 
 ## Three layers
 
@@ -83,12 +83,21 @@ in the mode of the server's `STRIPE_SECRET_KEY`:
   the accountant's answers on VAT registration.
 
 Webhooks (`/api/webhooks/stripe`, `STRIPE_WEBHOOK_SECRET`) are recorded once each in `stripeEvents`.
-Today they mark print orders paid or refunded; purchases of plans and top-ups follow in phases 2
-and 3.
+They mark print orders paid or refunded, and top-ups paid (adding their lots) or refunded (a full
+refund ends the lots; a partial refund changes nothing). Every Checkout is for the family's one Stripe
+Customer (`billingAccounts`) and accepts promotion codes made in the Stripe dashboard.
+
+## Selling a top-up
+
+1. Admin → Products: a product in the **Top-ups** set, kind **one-time**, scope **family**, with its
+   grants (for example 3 storybook allowance, lifetime) and an active GBP one-off price.
+2. **Publish to Stripe** (and again once the live key is in).
+3. It shows on the parent's **Plan & top-ups** page (`/parent/plan`) for families with `purchasing` on.
+   Units bought never expire. To take them back, refund the payment in full in Stripe.
 
 ## What's next
 
-1. Phase 2: one-time purchases (top-ups, Extra child) through Checkout, granting lots on payment,
-   and the "buy more" offer when an allowance runs out.
-2. Phase 3: plans as Stripe subscriptions, the Customer Portal, renewals giving `per_period` lots.
+1. Phase 2c: consent to immediate supply at Checkout (D11) and Stripe Tax (D10).
+2. Phase 3: plans as Stripe subscriptions, the Extra child add-on, the Customer Portal, renewals
+   giving `per_period` lots.
 3. Phase 4: gifts.
