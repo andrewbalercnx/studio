@@ -560,7 +560,13 @@ live** (`/api/health` shows the new version; the fields do not exist before):
    pronunciation, preview or clone a voice. Credit prices and the safety cap (default 60 AI actions an
    hour, 300 a day per family) are on Admin → AI costs. The flag also turns on the safety cap, which
    counts story turns.
-5. **As soon as the 1c-4 release is live** (Stripe ids): click **Publish to Stripe** on every
+5. **Stripe keys** (needed for card payment and for the Publish to Stripe button, which shows only
+   when the server has a key): in the Stripe dashboard (test mode first) copy the secret key, and add a
+   webhook endpoint `https://storypic.rcnx.io/api/webhooks/stripe` for `checkout.session.completed`
+   and `charge.refunded` and copy its signing secret. Store both with
+   `firebase apphosting:secrets:set STRIPE_SECRET_KEY` and `… STRIPE_WEBHOOK_SECRET` (say yes to
+   granting the backend access) **before** the release that lists them in `apphosting.yaml` deploys.
+6. **As soon as the 1c-4 release is live** (Stripe ids): click **Publish to Stripe** on every
    product sold by card, at least each printed-book product. Card payment for a print order now uses
    the price's published Stripe Price and answers "isn't set up for card payment yet" until it is
    published; paying with print credits is unaffected. Ids are kept per Stripe mode, so **publish

@@ -16,6 +16,19 @@
 
 ## Changes
 
+### 2026-12-16
+
+#### `#150` - Stripe keys reach the server
+
+**Type**: Config
+
+**Summary**: `apphosting.yaml` gives the server `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` from
+Secret Manager. Neither was configured, so card payment answered "not set up" and Admin → Products
+hid Publish to Stripe. The secrets must exist (and the backend have access) before this deploys;
+DEPLOYMENT §14 step 5.
+
+**Files**: `apphosting.yaml`, `docs/DEPLOYMENT.md`.
+
 ### 2026-12-15
 
 #### `#149` - Refuse untested live story types; save-time warnings; family check; 12-year-old test child
