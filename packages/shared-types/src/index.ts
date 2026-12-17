@@ -17,3 +17,4 @@ export * from './people';
 export * from './library';
 export * from './tts';
 export * from './purchases';
+export * from './parent-home';

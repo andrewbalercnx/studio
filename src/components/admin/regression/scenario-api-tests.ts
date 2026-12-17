@@ -263,6 +263,27 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_LIBRARY_SUMMARY', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_PARENT_HOME — the parent home: anonymous 401, the view's shape; dismiss refuses a bad
+  // kind (400) and a child that is not the caller's (404). Dismisses nothing real.
+  try {
+      const anonymous = await globalThis.fetch('/api/parent/home', { cache: 'no-store' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const res = await authFetch('/api/parent/home', { cache: 'no-store' });
+      const body = await res.json();
+      const data = body?.data;
+      if (!res.ok || !Array.isArray(data?.waiting) || !Array.isArray(data?.children) || !Array.isArray(data?.books) || typeof data?.plan?.text !== 'string') {
+          throw new Error(`unexpected response ${res.status}: ${JSON.stringify(body).slice(0, 200)}`);
+      }
+      const post = (payload: unknown) => authFetch('/api/parent/home/dismiss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const bad = await post({ childId: 'x', kind: 'not_a_step' });
+      if (bad.status !== 400) throw new Error(`bad kind: expected 400, got ${bad.status}`);
+      const missing = await post({ childId: 'regression_missing_child', kind: 'add_age' });
+      if (missing.status !== 404) throw new Error(`unknown child: expected 404, got ${missing.status}`);
+      updateTestResult('API_PARENT_HOME', { status: 'PASS', message: `${data.children.length} children, ${data.books.length} books, ${data.waiting.length} waiting; plan: ${data.plan.text}.` });
+  } catch (e: any) {
+      updateTestResult('API_PARENT_HOME', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_PLANS — plans: anonymous 401, the view's shape, a bad body 400. Starts no Checkout.
   try {
       const anonymous = await globalThis.fetch('/api/plans', { cache: 'no-store' });
