@@ -18,6 +18,23 @@
 
 ### 2026-12-17
 
+#### `#161` - Parent home view on the server (parent journey, PR 1 of 7)
+
+**Type**: Feature (API)
+
+**Summary**: The first step of simplifying the parent area. A new route answers everything the coming
+parent home shows, decided on the server: what is waiting for the parent, each child with one
+suggested setup step (age, photo, likes, a friend, a description, a family voice), the newest six
+Books in a parent's words with their next action, and the plan line. "Not now" on a suggestion is
+remembered per child. No page uses it yet; the home page that replaces the Overview comes in PR 3.
+
+**Changes**:
+- New `src/server/parent-home/home.ts`; routes `GET /api/parent/home`, `POST /api/parent/home/dismiss`.
+- `@storypic/shared-types`: `ParentHome` and its parts; api-client `parent.home`, `parent.dismissSuggestion`.
+- Schema: `users.homeDismissed`.
+- Tests: `src/server/parent-home/__tests__/home.test.ts`; regression `API_PARENT_HOME`.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §16.
+
 #### `#155` - Keep the finishing review from putting back what a toddler must not eat
 
 **Type**: Fix (story engine, child safety)

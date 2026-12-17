@@ -5,6 +5,8 @@
  */
 import type {
   AdminOrderView,
+  ParentHome,
+  ParentHomeSuggestionKind,
   AvatarSource,
   BookListItem,
   BookReadView,
@@ -165,6 +167,15 @@ function plansApi(t: Transport) {
   };
 }
 
+function parentApi(t: Transport) {
+  return {
+    /** The parent home: what is waiting, each child with one suggestion, the newest Books, the plan line. */
+    home: () => t.call<ParentHome>('GET', '/parent/home'),
+    /** "Not now" on a child's suggestion: the home view moves on to the next step for that child. */
+    dismissSuggestion: (childId: string, kind: ParentHomeSuggestionKind) => t.call<ParentHome>('POST', '/parent/home/dismiss', { childId, kind }),
+  };
+}
+
 function peopleApi(t: Transport) {
   const item = (kind: PersonKind, id: string, rest = '') => `${PEOPLE[kind]}/${seg(id)}${rest}`;
   return {
@@ -298,6 +309,7 @@ export function createStoryPicClient(config: StoryPicClientConfig) {
     orders: ordersApi(t),
     purchases: purchasesApi(t),
     plans: plansApi(t),
+    parent: parentApi(t),
     people: peopleApi(t),
     catalog: catalogApi(t),
     personalStyles: personalStylesApi(t),
