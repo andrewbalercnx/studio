@@ -10,6 +10,7 @@ import { registerCreationJobs } from '../creation/finish';
 import { registerPrintJobs } from '../print/jobs';
 import { registerOrderJobs } from '../orders/jobs';
 import { defaultPersonalStyleJobDeps, registerPersonalStyleJobs } from '../personal-styles/jobs';
+import { defaultWaitingAnimationJobDeps, registerWaitingAnimationJobs } from '../waiting-animations/jobs';
 import type { JobRegistry } from './registry';
 
 export function registerJobKinds(registry: JobRegistry): JobRegistry {
@@ -18,5 +19,6 @@ export function registerJobKinds(registry: JobRegistry): JobRegistry {
   registerPrintJobs(registry, async () => (await import('../print')).defaultRenderJobDeps());
   registerOrderJobs(registry, async () => (await import('../orders')).defaultSubmitJobDeps());
   registerPersonalStyleJobs(registry, defaultPersonalStyleJobDeps);
+  registerWaitingAnimationJobs(registry, defaultWaitingAnimationJobDeps);
   return registerCreationJobs(registry, defaultFinishDeps);
 }

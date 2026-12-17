@@ -30,10 +30,19 @@ export type WaitingAnimations = {
 export type WaitingAnimationAdminView = {
   id: string;
   name: string;
-  url: string;
+  /** The file; null until a generated one is ready. */
+  url: string | null;
   contentType: string | null;
   isDefault: boolean;
   active: boolean;
   order: number;
   source: 'upload' | 'generated';
+  /** Uploads are always ready; a generated one is `generating` until its video is stored, or `failed`. */
+  status: 'ready' | 'generating' | 'failed';
+  /** What the admin described (generated only). */
+  prompt: string | null;
+  /** The drawn character the video starts from (generated only). */
+  stillUrl: string | null;
+  /** Why it could not be made (failed only). */
+  error: string | null;
 };

@@ -96,4 +96,7 @@ add-ons happen on our Plan page, and Stripe's portal keeps card, invoices and ca
   Styles stay on slots. Andrew (14:55): free families need ready-made animations instead, picked by
   the parent with a default, so the "dancing avatar" became the **waiting animation**: a library at
   `/admin/waiting-animations`, a picker on each child's page, the server decides what plays.
+- 3d generate (PR #171): Andrew chose "Generate them in Admin" (17:53). **Generate one** on the admin
+  page: describe a character, it is drawn and then animated with the dance video model
+  (`waitingAnimation.make` / `.check` jobs). Uploads stay.
 ### Phase 4 – gifts

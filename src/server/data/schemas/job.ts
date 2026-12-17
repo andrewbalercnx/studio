@@ -27,6 +27,9 @@ export const JOB_KINDS = [
   /** Personal Styles: check each uploaded picture, then describe the look and draw a checked sample. */
   'personalStyle.check',
   'personalStyle.make',
+  /** Waiting animations made in Admin: draw the character, start the video, then check it until ready. */
+  'waitingAnimation.make',
+  'waitingAnimation.check',
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 

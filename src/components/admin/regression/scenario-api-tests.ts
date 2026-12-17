@@ -315,7 +315,7 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
   }
 
   // Test: API_WAITING_ANIMATIONS — anonymous 401, an unknown child 404, a bad pick body 400, the
-  // admin library's shape and a bad upload 400. Changes nothing.
+  // admin library's shape, a bad upload 400 and a generate request with no description 400. Changes nothing.
   try {
       const anonymous = await globalThis.fetch('/api/children/regression_missing_child/waiting-animations', { cache: 'no-store' });
       if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
@@ -328,6 +328,8 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       if (!Array.isArray(library?.data)) throw new Error(`library: ${JSON.stringify(library).slice(0, 200)}`);
       const badUpload = await authFetch('/api/admin/waiting-animations', { method: 'POST', headers: json, body: JSON.stringify({ name: 'x', dataUrl: 'data:text/plain;base64,aGk=' }) });
       if (badUpload.status !== 400) throw new Error(`bad upload: expected 400, got ${badUpload.status}`);
+      const badGenerate = await authFetch('/api/admin/waiting-animations/generate', { method: 'POST', headers: json, body: JSON.stringify({ name: 'x' }) });
+      if (badGenerate.status !== 400) throw new Error(`generate without a description: expected 400, got ${badGenerate.status}`);
       updateTestResult('API_WAITING_ANIMATIONS', { status: 'PASS', message: `${library.data.length} ready-made animations; ${library.data.filter((i: { isDefault: boolean }) => i.isDefault).length} default.` });
   } catch (e: any) {
       updateTestResult('API_WAITING_ANIMATIONS', { status: 'ERROR', message: e.message });

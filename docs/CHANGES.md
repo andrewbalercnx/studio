@@ -18,6 +18,35 @@
 
 ### 2026-12-17
 
+#### `#171` - Generate waiting animations in Admin (purchasing phase 3d)
+
+**Type**: Feature (admin)
+
+**Summary**: Andrew chose to make the starter waiting animations in Admin. **Generate one** on
+Admin → Waiting animations takes a name and a description of a character. The character is drawn as
+a picture-book character, then made to dance with the same video model and prompt as a child's own
+dance. It shows as "Being made" (the page refreshes every 15 s), then joins the parents' choices,
+becoming the default if there is none. A failed render shows its reason and can be deleted. Uploads
+are unchanged.
+
+**Changes**:
+- `src/server/waiting-animations/jobs.ts` (new): `waitingAnimation.make` (draw the still once, start
+  the render) and `waitingAnimation.check` (every 30 s, up to 30 checks; store the video or mark it
+  failed); TEST_MODE stores the fixture picture. Registered in `src/server/jobs/kinds.ts`, listed in
+  `JOB_KINDS`.
+- `src/server/waiting-animations/generate.ts` (new): `generateForLibrary` adds a `generating`
+  document and queues the job. `POST /api/admin/waiting-animations/generate`.
+- `src/server/waiting-animations/service.ts`: documents carry `status`; parents see only ready ones;
+  the admin view lists all with `status`, `prompt`, `stillUrl`, `error` (`url` null until ready);
+  a not-ready one can't be made the default or switched on (409 `ANIMATION_NOT_READY`); delete also
+  removes the still; `readyPlacement` decides default and order for uploads and generated ones alike.
+- `packages/shared-types` `WaitingAnimationAdminView`; api-client `waitingAnimationLibrary.generate`.
+- `src/app/admin/waiting-animations/page.tsx`: the Generate card, status badges, the still while it
+  is being made, polling.
+- Tests: 3 new in `waiting-animations.test.ts` (draw, animate and default; failure; TEST_MODE).
+  Regression `API_WAITING_ANIMATIONS` adds a 400 for a generate request with no description.
+- Docs: API, SCHEMA, SYSTEM_DESIGN, DEPLOYMENT §14 step 9, purchasing PLAN.
+
 #### `#170` - Premium features and waiting animations (purchasing phase 3d)
 
 **Type**: Feature (purchasing, behind `purchasing`)
