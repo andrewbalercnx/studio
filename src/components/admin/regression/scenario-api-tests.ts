@@ -526,6 +526,31 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_CHARACTERS_KEEP', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_BOOKS_CHECK_SHARE — the parent's book routes refuse anonymous callers (401) and an unknown
+  // Book (404); words need a body (400). The public share read answers 404 for an unknown link. Nothing is written.
+  try {
+      const routes: Array<[string, string, string | undefined]> = [
+          ['PUT', '/api/books/regression-none/pages/2/words', JSON.stringify({ text: 'Hello' })],
+          ['POST', '/api/books/regression-none/check', undefined],
+          ['POST', '/api/books/regression-none/share', undefined],
+          ['DELETE', '/api/books/regression-none/share', undefined],
+      ];
+      for (const [method, url, body] of routes) {
+          const anonymous = await globalThis.fetch(url, { method, body, headers: body ? { 'Content-Type': 'application/json' } : undefined });
+          if (anonymous.status !== 401) throw new Error(`${method} ${url} anonymous: expected 401, got ${anonymous.status}`);
+          const missing = await authFetch(url, { method, body, headers: body ? { 'Content-Type': 'application/json' } : undefined });
+          if (missing.status !== 404) throw new Error(`${method} ${url} unknown book: expected 404, got ${missing.status}`);
+      }
+      const noWords = await authFetch('/api/books/regression-none/pages/2/words', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+      if (noWords.status !== 400) throw new Error(`words without text: expected 400, got ${noWords.status}`);
+      const share = await globalThis.fetch('/api/shares/regression-unknown-link-0000');
+      const shareBody = await share.json().catch(() => null);
+      if (share.status !== 404 || shareBody?.error?.code !== 'SHARE_NOT_FOUND') throw new Error(`unknown link: expected 404 SHARE_NOT_FOUND, got ${share.status} ${shareBody?.error?.code}`);
+      updateTestResult('API_BOOKS_CHECK_SHARE', { status: 'PASS', message: 'Anonymous 401; unknown book 404; words body 400; unknown share link 404.' });
+  } catch (e: any) {
+      updateTestResult('API_BOOKS_CHECK_SHARE', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_USER_TIPS — an unknown tip is refused (400) before anything is written; anonymous 401.
   try {
       const anonymous = await globalThis.fetch('/api/user/tips/storyCreation', { method: 'POST' });

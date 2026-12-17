@@ -17,7 +17,7 @@ import { PostHogAnalyticsProvider } from '@/components/analytics/posthog-provide
 import { ConsentBanner } from '@/components/analytics/consent-banner';
 
 // Routes that should not show the standard header/chrome
-const PUBLIC_ROUTES = ['/storybook/share/'];
+const PUBLIC_ROUTES = ['/share/'];
 
 function isPublicRoute(pathname: string | null): boolean {
   if (!pathname) return false;

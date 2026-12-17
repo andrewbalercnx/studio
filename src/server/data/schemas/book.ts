@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { jobSummarySchema, lotTakeSchema, ownerFields, stampFields } from './common';
+import { jobSummarySchema, lotTakeSchema, ownerFields, stampFields, timestampSchema } from './common';
 import { castMemberSchema } from './story';
 
 /** Book lifecycle (pipeline.md). `partial` is an outcome, not an error (ADR-0003). */
@@ -54,6 +54,17 @@ export const bookSchema = z.object({
       done: z.number().int().nonnegative(),
       failed: z.number().int().nonnegative(),
     })
+    .nullable()
+    .default(null),
+  /** When the parent read the finished Book and said "Looks good" (`POST /api/books/{id}/check`). Opens Share. */
+  checkedAt: timestampSchema.nullable().default(null),
+  checkedBy: z.string().nullable().default(null),
+  /**
+   * The Book's private share link (`/share/{id}`), made by the parent once the Book is checked and
+   * turned off by deleting it. `id` is 128 random bits; anyone with the link can read the Book.
+   */
+  share: z
+    .object({ id: z.string().min(16), createdAt: timestampSchema })
     .nullable()
     .default(null),
   ...stampFields,

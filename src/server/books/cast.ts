@@ -105,6 +105,20 @@ export function narrationText(text: string, cast: Cast): string {
   );
 }
 
+/**
+ * What the narrator reads for words a parent typed (names already written out, no tokens): each
+ * cast member's name, as a whole word, read as pronounced.
+ */
+export function spokenNames(text: string, cast: Cast): string {
+  let spoken = text;
+  for (const member of cast.members) {
+    if (!member.namePronunciation || member.namePronunciation === member.displayName) continue;
+    const name = member.displayName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    spoken = spoken.replace(new RegExp(`(?<![\\p{L}\\p{N}])${name}(?![\\p{L}\\p{N}])`, 'gu'), () => member.namePronunciation!);
+  }
+  return tidy(spoken);
+}
+
 export function castFor(cast: Cast, tokenId: string): CastEntry | undefined {
   const castId = cast.tokenMap.get(tokenId) ?? tokenId;
   return cast.byId.get(castId);

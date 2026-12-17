@@ -245,12 +245,6 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // ========== SHARE LINKS ==========
-    // Server-only collection - all operations use Firebase Admin SDK
-    match /shareLinks/{shareId} {
-      allow read, write: if false;
-    }
-
     // ========== FEEDBACK (Sprint W3-C) ==========
     // Ratings/NPS/testimonials. Written server-side via POST /api/feedback
     // (Admin SDK). Client rules are defence in depth: read-own plus
