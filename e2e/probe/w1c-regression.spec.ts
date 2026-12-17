@@ -15,9 +15,7 @@ import {
 import { currentRunId, writeFragment } from './artifacts';
 import {
   removeJargonGenerator,
-  removeStartupTour,
   seedJargonGenerator,
-  seedStartupTour,
 } from './seeds';
 import type { Finding, FindingSeverity, RunFragment } from './types';
 
@@ -44,32 +42,18 @@ type CheckDef = {
 };
 
 const CHECKS: Record<string, CheckDef> = {
-  'W1C-1': {
-    id: 'W1C-1',
-    title: '"End Tour" returns to home, not the signup page',
-    severity: 'high',
-    surface: '/ (welcome tour)',
-    category: 'navigation',
-    reproSteps: [
-      'Sign up a new account (a live default-startup tour exists)',
-      'Wait for the welcome tour dialog to auto-open',
-      'Click "End Tour"',
-      'Observe where the app navigates',
-    ],
-    suggestedFix: 'End Tour must route to "/" (Who is playing?), never back to /signup or /login.',
-  },
   'W1C-2': {
     id: 'W1C-2',
-    title: 'Manage Children offers "Play as <child>" to start acting for a child',
+    title: 'Each child card offers "Hand over to <child>" to start acting for a child',
     severity: 'high',
-    surface: '/parent/children',
+    surface: '/parent',
     category: 'discoverability',
     reproSteps: [
       'Sign up and create a child "Ezra Probe"',
-      'On /parent/children, look at the child card actions',
-      'Click "Play as Ezra Probe"',
+      'On the parent home (/parent), look at the child card actions',
+      'Click "Hand over to Ezra Probe"',
     ],
-    suggestedFix: 'Each child card needs a primary "Play as <name>" action that enters child mode.',
+    suggestedFix: 'Each child card needs a primary "Hand over to <name>" action that enters child mode.',
   },
   'W1C-3': {
     id: 'W1C-3',
@@ -78,7 +62,7 @@ const CHECKS: Record<string, CheckDef> = {
     surface: 'header (child mode)',
     category: 'navigation',
     reproSteps: [
-      'Enter child mode via "Play as <child>"',
+      'Enter child mode via "Hand over to <child>"',
       'Look for a way to switch children in the header',
       'Click "Switch child"',
     ],
@@ -115,7 +99,7 @@ const CHECKS: Record<string, CheckDef> = {
     id: 'W1C-6',
     title: 'No redundant PIN re-entry immediately after signup (fresh-PIN grace)',
     severity: 'low',
-    surface: '/parent/children (post-signup)',
+    surface: '/parent/setup (post-signup)',
     category: 'feedback',
     reproSteps: [
       'Sign up (choosing and confirming a PIN)',
@@ -191,49 +175,21 @@ test.describe('W1-C probe-finding regression checks @probe', () => {
     }
   });
 
-  test('W1C-1: End Tour returns home', async ({ page }, testInfo) => {
-    await seedStartupTour();
-    try {
-      account = await signUpNewParent(page, 'probe-w1c1');
-      // The startup trigger checks once per mount and may have run before the
-      // users doc existed; a reload guarantees a fresh check with the doc
-      // present (deterministic tour launch).
-      await page.reload();
-      const endTour = page.getByRole('button', { name: 'End Tour' });
-      await expect(endTour).toBeVisible({ timeout: 30_000 });
-      await endTour.click();
-
-      // Verdict: we must land on the home/"Who is playing?" screen, NOT /signup.
-      let pass = true;
-      let detail = '';
-      try {
-        await expect(page.getByText('Who is playing?')).toBeVisible({ timeout: 15_000 });
-        await expect(page).not.toHaveURL(/\/(signup|login)(\?|$)/);
-      } catch {
-        pass = false;
-        detail = `ended on ${new URL(page.url()).pathname} without the "Who is playing?" screen`;
-      }
-      emitVerdict(testInfo, CHECKS['W1C-1'], pass, detail);
-    } finally {
-      await removeStartupTour();
-    }
-  });
-
   test('W1C-2 + W1C-3: Play-as affordance and Switch-child nav', async ({ page }, testInfo) => {
     account = await signUpNewParent(page, 'probe-w1c23');
     await createChildViaParentUI(page, account, 'Ezra Probe');
 
-    // W1C-2: the child card exposes a "Play as" action that enters child mode.
+    // W1C-2: the child card exposes a "Hand over" action that enters child mode.
     let pass2 = true;
     let detail2 = '';
-    const playAs = page.getByRole('button', { name: 'Play as Ezra Probe' });
+    const playAs = page.getByRole('button', { name: 'Hand over to Ezra Probe' });
     try {
       await expect(playAs).toBeVisible({ timeout: 10_000 });
       await playAs.click();
       await expect(page.getByText('Welcome back')).toBeVisible({ timeout: 15_000 });
     } catch {
       pass2 = false;
-      detail2 = 'no working "Play as <child>" action on the child card';
+      detail2 = 'no working "Hand over to <child>" action on the child card';
     }
     emitVerdict(testInfo, CHECKS['W1C-2'], pass2, detail2);
 
@@ -326,7 +282,7 @@ test.describe('W1-C probe-finding regression checks @probe', () => {
     let pass = true;
     let detail = '';
     try {
-      await expect(page.getByRole('button', { name: /add new child/i })).toBeVisible({
+      await expect(page.getByLabel('Their name')).toBeVisible({
         timeout: 15_000,
       });
       if (await page.getByText('Enter Parent PIN').isVisible().catch(() => false)) {
@@ -347,7 +303,7 @@ test.describe('W1-C probe-finding regression checks @probe', () => {
     // window"), so a re-prompt here is an app bug worth a standing finding —
     // it affects every unlocked parent session, not just post-signup.
     const extraFindings: Finding[] = [];
-    await page.goto('/parent/children');
+    await page.goto('/parent');
     const reloadPrompted = await page
       .getByText('Enter Parent PIN')
       .waitFor({ state: 'visible', timeout: 10_000 })
@@ -363,7 +319,7 @@ test.describe('W1-C probe-finding regression checks @probe', () => {
           'PIN guard re-prompts on a full page reload even though the persisted grace timestamp is present and unexpired',
         reproSteps: [
           'Sign up (PIN is set; guard grace begins) — or unlock any parent page with the PIN',
-          'Hard-reload /parent/children (sessionStorage still holds an unexpired storypic.parentGuard.lastValidatedAt:<uid>)',
+          'Hard-reload /parent (sessionStorage still holds an unexpired storypic.parentGuard.lastValidatedAt:<uid>)',
           'The "Enter Parent PIN" dialog appears anyway',
         ],
         suggestedFix:

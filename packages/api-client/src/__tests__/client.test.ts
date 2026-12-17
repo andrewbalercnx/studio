@@ -95,8 +95,13 @@ describe('the areas call their routes', () => {
     await client.books.create({ storyId: 's1', formId: 'picture_book', styleId: 'watercolour', idempotencyKey: 'abcdefgh-1' });
     await client.books.list({ childId: 'c1' });
     await client.books.retryPage('bk_1', 3);
-    await client.books.lock('bk_1');
-    await client.books.unlock('bk_1');
+    await client.books.changeWords('bk_1', 4, 'New words');
+    await client.books.check('bk_1');
+    await client.books.share('bk_1');
+    await client.books.unshare('bk_1');
+    await client.books.shared('abcdefghijklmnop');
+    await client.asks.create('c1', 'books');
+    await client.asks.decline('p1_c1_books');
     await client.books.printOptions('bk_1');
     await client.books.startRender('bk_1', 'lay_1', 'key-render-1');
     await client.books.getRender('bk_1', 'r_1');
@@ -104,13 +109,19 @@ describe('the areas call their routes', () => {
       'POST /books',
       'GET /books?childId=c1',
       'POST /books/bk_1/pages/3/retry',
-      'POST /books/bk_1/lock',
-      'POST /books/bk_1/unlock',
+      'PUT /books/bk_1/pages/4/words',
+      'POST /books/bk_1/check',
+      'POST /books/bk_1/share',
+      'DELETE /books/bk_1/share',
+      'GET /shares/abcdefghijklmnop',
+      'POST /asks',
+      'POST /asks/p1_c1_books/decline',
       'GET /books/bk_1/print-options',
       'POST /books/bk_1/renders',
       'GET /books/bk_1/renders/r_1',
     ]);
-    expect(calls[6].body).toEqual({ layoutId: 'lay_1', idempotencyKey: 'key-render-1' });
+    expect(calls[3].body).toEqual({ text: 'New words' });
+    expect(calls[11].body).toEqual({ layoutId: 'lay_1', idempotencyKey: 'key-render-1' });
   });
 
   it('orders, parent and admin', async () => {
@@ -167,9 +178,9 @@ describe('the areas call their routes', () => {
     await expect(client.verifyPin('0000')).rejects.toMatchObject({ code: 'PIN_LOCKED', status: 429 });
   });
 
-  it('speak answers the audio URL and fails without one', async () => {
-    const { client } = setup({ body: { ok: true, audioUrl: 'https://a/x.mp3' } }, { body: { ok: true } });
-    expect(await client.speak('hello')).toBe('https://a/x.mp3');
+  it('speak answers the route\'s audio as a data URL and fails without it', async () => {
+    const { client } = setup({ body: { ok: true, audioData: 'QUJD', mimeType: 'audio/mpeg' } }, { body: { ok: true } });
+    expect(await client.speak('hello')).toBe('data:audio/mpeg;base64,QUJD');
     await expect(client.speak('hello')).rejects.toMatchObject({ code: 'TTS_FAILED' });
   });
 });

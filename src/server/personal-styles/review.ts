@@ -26,7 +26,9 @@ import {
 import { BadRequestError, ConflictError, NotFoundError } from '../errors';
 import type { VerifiedUser } from '../http/auth';
 import type { JobRunner } from '../jobs/runner';
+import type { ParentMailer } from '../parent-email/mailer';
 import { makeSpec } from './jobs';
+import { notifyStyleOutcome } from './notify';
 import { holdStageOf, personalStyleView, type PersonalStyleView, type PrivateFileStore } from './service';
 
 export type PersonalStyleReviewDeps = {
@@ -34,6 +36,8 @@ export type PersonalStyleReviewDeps = {
   files: PrivateFileStore;
   runner: Pick<JobRunner, 'enqueueInTransaction'>;
   now: () => Date;
+  /** Tells the family the outcome (ready, or needs a change). Omitted in tests that don't email. */
+  mailer?: ParentMailer;
 };
 
 type Raw = Record<string, unknown>;
@@ -249,5 +253,6 @@ export async function reviewPersonalStyle(
 
   if (result.pending) await result.pending.dispatch();
   if (result.unused) await deps.files.delete(result.unused).catch((error) => console.warn('[personal-styles] Could not delete a sample', (error as Error)?.message));
+  await notifyStyleOutcome(deps.db, deps.mailer, styleId, result.raw);
   return { style: personalStyleView(styleId, result.raw), outcome: result.outcome };
 }

@@ -44,12 +44,16 @@ const API_ROUTES = {
     { method: 'POST', path: '/api/stories/[storyId]/finish', description: 'Retry finishing a failed Story' },
   ],
   storybook: [
-    { method: 'POST', path: '/api/storyBook/share', description: 'Create/manage share link' },
     { method: 'POST', path: '/api/manuscripts', description: 'Create or reuse a Manuscript (story in a Form, paginated by a job)' },
     { method: 'POST', path: '/api/books', description: 'Create a Book (Form + Style, idempotencyKey required); the server makes it' },
     { method: 'POST', path: '/api/books/[bookId]/pages/[pageNumber]/retry', description: 'Draw a failed page again' },
-    { method: 'POST', path: '/api/books/[bookId]/lock', description: 'Lock a finished Book' },
-    { method: 'POST', path: '/api/books/[bookId]/unlock', description: 'Unlock a Book' },
+    { method: 'PUT', path: '/api/books/[bookId]/pages/[pageNumber]/words', description: "Parent: change a page's words (narration made again)" },
+    { method: 'POST', path: '/api/books/[bookId]/check', description: 'Parent: "Looks good" (opens Share and Print)' },
+    { method: 'POST', path: '/api/books/[bookId]/share', description: "Parent: the checked Book's private link" },
+    { method: 'DELETE', path: '/api/books/[bookId]/share', description: 'Parent: turn the link off' },
+    { method: 'GET', path: '/api/shares/[shareId]', description: 'A shared Book, read-only (public)' },
+    { method: 'POST', path: '/api/asks', description: '"Ask a grown-up": a child out of stories or books asks for more' },
+    { method: 'POST', path: '/api/asks/[askId]/decline', description: 'Parent: "Not now" on a child\'s ask' },
   ],
   print: [
     { method: 'GET', path: '/api/books/[bookId]/print-options', description: 'Print formats this Book fits, with pages and price' },
@@ -69,6 +73,8 @@ const API_ROUTES = {
   user: [
     { method: 'GET', path: '/api/user/shipping-address', description: 'Get saved shipping address' },
     { method: 'PUT', path: '/api/user/shipping-address', description: 'Save shipping address' },
+    { method: 'GET', path: '/api/user/email-prefs', description: 'Parent: the email switches (asks, daily books, weekly summary)' },
+    { method: 'PUT', path: '/api/user/email-prefs', description: 'Parent: turn an email on or off' },
   ],
   admin: [
     { method: 'POST', path: '/api/admin/catalog/[collection]', description: 'Create authored config (writer/admin)', admin: true },
@@ -102,6 +108,7 @@ const API_ROUTES = {
   ],
   webhook: [
     { method: 'POST', path: '/api/webhooks/mixam', description: 'Mixam order status webhook', webhook: true },
+    { method: 'POST', path: '/api/internal/parent-emails/digest', description: 'Cloud Scheduler: the daily books email or the weekly summary', webhook: true },
   ],
 };
 

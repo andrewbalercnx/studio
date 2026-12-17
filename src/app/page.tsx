@@ -12,7 +12,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useRouter } from 'next/navigation';
 import { useAppContext } from '@/hooks/use-app-context';
-import { OnboardingChecklist } from '@/components/onboarding/onboarding-checklist';
 import { WelcomeLanding } from '@/components/welcome/welcome-landing';
 
 function ChildIcon({ profile }: { profile: ChildView }) {
@@ -90,7 +89,7 @@ export default function HomePage() {
             Create a profile for your child to start making personalised stories starring them.
           </p>
           <Button asChild>
-            <Link href="/parent/children">
+            <Link href="/parent/setup">
               <Plus className="mr-2 h-4 w-4" />
               Add your first child
             </Link>
@@ -136,8 +135,6 @@ export default function HomePage() {
         </CardContent>
       </Card>
 
-      {/* First-run guide: renders only while a new parent's first book is incomplete. */}
-      <OnboardingChecklist className="max-w-2xl mx-auto mt-6" />
     </div>
   );
 }

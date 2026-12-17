@@ -1,6 +1,6 @@
 # API Documentation
 
-> **Last Updated**: 2026-12-16 (plans: new `POST /api/plans/change` and `PUT /api/plans/add-ons`; `GET /api/plans` gains `addOnOffers`, `current.priceId`, `current.addOns` and `current.pendingChange`; api-client `plans.change`, `plans.setAddOn`). 2026-12-16 (plans, behind `purchasing`: new `GET /api/plans`, `POST /api/plans`, `POST /api/plans/portal`; `POST /api/webhooks/stripe` also handles `invoice.paid`, `customer.subscription.updated` and `.deleted`; api-client `plans`). 2026-12-16 (new `GET /api/admin/users/roles` and `PUT /api/admin/users/{uid}/roles`: admin and writer roles read from and set on the custom claim; parent-or-admin routes now need only a signed-in account (there is no parent role); `POST /api/parent/set-pin` and `/verify-pin` take the ID token from the `Authorization` header only and answer a 500 with `{ ok: false, code: 'INTERNAL', message }`, no stack or error detail; `POST /api/persona` 503 when `PERSONA_COOKIE_SECRET` is unset, no fallback). 2026-12-16 (top-ups, behind `purchasing`: new `GET /api/purchases/offers`, `POST /api/purchases`, `GET /api/purchases`, `GET /api/purchases/{purchaseId}`; `POST /api/webhooks/stripe` also handles top-ups (`metadata.kind`); print order Checkout uses the family's Stripe Customer and accepts promotion codes; api-client `purchases`). 2026-12-16 (`GET /api/books/{bookId}/preview`: pictures scaled down for the screen, so a whole Book's PDF fits in one response). 2026-12-15 (every write that leaves a story type live needs a judged test of that exact content: MCP `update_story_type`, `restore_story_type_version`, `set_story_type_status` and admin `PUT`/`PATCH /api/admin/story-types/{id}` answer `NOT_TESTED` (409) otherwise; `untested` is gone; story type summaries gain `warnings`; test child preset `zara-12`). 2026-12-15 (MCP `list_story_types` gains `judgedTests` and `untested`; `update_story_type` and `restore_story_type_version` previews list `judgedTestsOfThisContent`; a draft tested inline with the same content counts for going live). 2026-12-15 (`POST /api/internal/creation-eval/judge` and MCP `judge_story_test`: adventure verdicts gain `scores.storyTypeFit` and `arcSteps`, judged against the story type played). 2026-12-15 (Stripe ids per mode: new `POST /api/admin/products/{productId}/stripe` publishes a product and its prices to Stripe; `/api/admin/prices` loses `externalPriceId`, refuses changing or deleting a published price, `/api/admin/products` `DELETE` refuses a published product; `POST /api/orders/{id}/checkout` uses the published Stripe Price, 503 `PRICE_NOT_PUBLISHED`). 2026-12-15 (`POST /api/internal/creation-eval/judge`: the verdict lists each typed idea (`ideas`) and stand-in look-alike (`lookalikes`), and its scores are capped by them). 2026-12-15 (removed `GET/POST/PUT/DELETE /api/admin/dev-todos` and `POST /api/internal/dev-todos`: the dev todo list is retired, follow-up work is GitHub Issues). 2026-12-15 (AI credits and the safety cap, behind `purchasing`: photo add/remove, likeness refresh, new avatar, dance, new character, `POST /api/tts`, `POST /api/voices/preview` and `POST /api/voices/clone` add 402 `ENTITLEMENT_LIMIT` (`ai_credit`) and 429 `AI_SAFETY_CAP`; `POST /api/stories`, `…/turns`, `POST /api/books` and page retry add 429 `AI_SAFETY_CAP`; new `GET/PUT /api/admin/ai-credits`; `GET /api/entitlements/summary` gains `aiCredits`; `/api/tts` and `/api/voices/preview` documented as they answer (base64 audio), run on the AI harness with the `narration` model). 2026-12-15 (story type documents: ledger thread kinds take `exactly` and `seeds`). 2026-12-15 (MCP: `preview_story_type_prompt`; story type fields carry descriptions in the tool schemas; server instructions describe the authoring workflow). 2026-12-15 (MCP story type and story test tools in §"MCP and OAuth Routes"; `/api/internal/story-types` removed, story types are written from the admin page or MCP). 2026-12-15 (child slots, behind `purchasing`: `POST /api/children`, `PATCH /api/children/{id}` `{ paused: false }` and `POST /api/children/{id}/restore` add 409 `CHILD_LIMIT`; `PATCH /api/children/{id}` takes `paused`; `POST /api/stories` adds 409 `CHILD_PAUSED` / `CHILD_LIMIT`; `GET /api/library/summary` gains `childSlots`). 2026-12-15 (MCP for writers and admins: `POST /api/mcp`, OAuth at `/.well-known/oauth-*`, `/oauth/authorize`, `/api/oauth/authorize[/check]`, `/api/oauth/token`, `/api/oauth/revoke`; admin `/api/admin/mcp/grants`). 2026-12-15 (story types: one schema and one write path — new `PUT`/`PATCH /api/admin/story-types/{id}`, `storyTypes` leaves `/api/admin/catalog/**`, `POST /api/music/generate` composes from the saved prompt only, internal story type list returns `hasMusic`/`lastWrittenBy`/`updatedAt`, `ifUpdatedAt` guard). 2026-12-15 (`/api/admin/products` takes and validates `set`; `GET /api/personal-styles` `maxStyles` and the `STYLE_LIMIT` on `POST` come from the family's `personal_style_slots`). 2026-12-14 (`POST /api/entitlements/check` removed (no callers); `/api/admin/allowances` rows show live lots (`lots[]`) instead of `meter`/`reset`, and adjustments add or cut lots; `/api/admin/products` refuses a second active free product; `/api/entitlements/summary` counts lots). 2026-12-14 (new `GET /api/admin/ai-costs?days=` and `GET/PUT /api/admin/ai-costs/pricing`: what AI calls cost us, from the logs and an admin price table). 2026-12-14 (`GET/DELETE /api/admin/cleanup`: old AI logs means older than 90 days, from `src/lib/legal.ts`, not 30). 2026-12-13 (`POST /api/imageStyles/generateSample` also takes `X-Internal-Secret`, answers the `withRoute` envelope and draws the fixed sample scene; `POST /api/internal/image-styles` no longer takes `sampleDescription`). 2026-12-13 (takedown and moderation of personal Styles: new public `POST /api/content-reports`; admin `GET /api/admin/content-reports`, `POST …/{reportId}/close`, `GET /api/admin/personal-styles/find?q=`, `POST /api/admin/personal-styles/{id}/suspend`, `…/unsuspend`, `…/remove`, `POST /api/admin/personal-styles/purge`; `PUT /api/books/{id}/layout`, `POST /api/orders`, `…/checkout` and `…/pay-with-credits` add 409 `STYLE_SUSPENDED`; api-client `personalStyles.report` and `personalStyles.admin.{find,suspend,unsuspend,remove,purgeFamily,reports,closeReport}`). 2026-12-13 (new `GET /api/book-styles?childId=` and `GET /api/book-styles/{styleId}/sample`: the Styles a child can choose when making a Book, the family's ready personal Styles first, filtered by age on the server; api-client `catalog.bookStyles` replaces `catalog.imageStyles`; `PersonalStyleView` gains `books`; `GET /api/library/summary` gains `personalStyles`). 2026-12-13 (personal Styles are checked and made: new `POST /api/personal-styles/{id}/submit` and `GET …/{id}/sample`; `PersonalStyleView` gains `canSubmit`, `samplePath` and each picture's `check`; new admin review routes `GET /api/admin/personal-styles`, `POST …/{id}/review`, `GET …/{id}/images/{imageId}`, `GET …/{id}/sample`; api-client `personalStyles.submit`, `personalStyles.admin`). 2026-12-13 (new `/api/personal-styles/**`: a parent makes a private picture Style from up to five of their own pictures, each with where it came from and the ticked upload statement; parent only, dark behind `personal_styles`; api-client `personalStyles`). 2026-12-13 (`POST /api/books` and `POST /api/books/[bookId]/pages/[n]/retry` accept personal Style ids (`ps_…`) for the Book's own family: 404 `STYLE_NOT_FOUND` for another family's, 409 `STYLE_NOT_READY` / `STYLE_SUSPENDED` / `STYLE_DELETED`). 2026-12-12 (`POST /api/internal/image-styles` images take `imageData` as an alternative to `imageUrl`). 2026-12-12 (new internal `POST /api/internal/image-styles`: create a Style from up to five sourced reference images and generate its sample; admin or `X-Internal-Secret`). 2026-12-12 (`POST /api/imageStyles/uploadExampleImage` takes and returns `source`; new `GET /api/imageStyles/provenance` and `POST /api/imageStyles/updateExampleImageSource`: where each Style reference image came from). 2026-12-12 (`GET /api/stories/[storyId]/music` falls back to a default track, `source: "default"`, when the StoryType and mode have none). 2026-12-12 (new `GET /api/books/{bookId}/preview`: the print PDFs for the chosen template, without locking the Book). 2026-12-12 (`POST /api/manuscripts` and `POST /api/books`: length and density not given follow the child's age, else the Form's default). 2026-12-11 (new `POST /api/children/{id}/likeness/animate`: make the dance from the current avatar again; api-client `people.animateAvatar`). 2026-12-11 (new `GET /api/answer-animations`: the choice animations for the play view). 2026-12-11 (Story turns gain `introducedCast`, the characters a turn created; `GET /api/stories[/{id}]` cast entries gain `description`). 2026-12-11 (new `GET /api/stories/[storyId]/music`: the background track to loop while a Story is made and the child's `musicEnabled`; `PATCH /api/children/{id}` takes `musicEnabled`; api-client `stories.music`). 2026-12-10 (creation-eval judge `summary.ledger`; story types accept `promptConfig.ledger`). 2026-12-10 (new `GET /api/internal/story-types`, `GET/PUT/PATCH …/{id}`: story types written whole by an automated caller or an admin). 2026-12-10 (creation-eval `start` takes `storyType`, a draft story type played inline). 2026-12-10 (turns gain `acceptsText`: the child may type their own answer besides the options; wizard questions, friends' adventure and story steps, and adventure's beats and endings now accept `text` input, as freeplay and guided did; creation-eval `turn.acceptsText`). 2026-12-10 (`GET /api/creation-modes?childId=`: the list for that child's age – modes outside their offered ages left out, the mode recommended for the age first; api-client `stories.listModes(childId)`). 2026-12-10 (`GET /api/creation-modes`: each mode gains `guide { about, howTo }`, advice for the child; `PATCH /api/admin/catalog/storyGenerators/{id}` is open to writers for `childGuide` fields only). 2026-12-10 (`POST /api/stories/[storyId]/turns`: personal details in typed text are redacted before the mode and the stored turn; creation-eval judge summary gains `checks`; presets `noah-7`, `ruby-10`). 2026-12-10 (creation evaluation: `start` and `turn` return `calls`, every model call of the step with its full prompt). 2026-12-09 (new internal `GET /api/internal/creation-eval`, `POST …/start`, `…/turn`, `…/judge`: synthetic children play the creation modes through the real engines with nothing stored, and a judge scores them; admin or `X-Internal-Secret`). 2026-11-11 (`POST /api/books/[bookId]/unlock` adds 409 `ORDER_RENDERING`). 2026-11-11 (print copies: `PUT /api/books/[bookId]/layout` no longer redraws the Book; it makes print copies of the pictures at the template's shape and answers `{ print, started }`; `print-options` gains `orderable`; `POST /api/orders` adds 409 `PRINT_NOT_READY`). 2026-11-11 (new `PUT /api/books/[bookId]/layout`: the parent ties a print template to a finished Book, which redraws its pictures at the template's shape, free; api-client `books.setLayout`. `POST /api/orders` orders only in the Book's own template: 409 `LAYOUT_NOT_SET` / `LAYOUT_MISMATCH`. New `GET /api/admin/stories?ownerUid=`: one family's Stories for view-as-parent; api-client `stories.adminList`). 2026-11-09 (new internal `POST /api/internal/books/reillustrate`: secret-protected, clears a Book's page art + cast sheets and re-runs the illustration pipeline with a fresh run nonce so pictures redraw from the current likeness and aspect ratio; acts as the system, no user auth; refuses a locked Book). 2026-11-08 (new internal `POST /api/internal/likeness/backfill`: secret-protected, enqueues `likeness.describe`+`likeness.portrait` for profiles with photos but no generated appearance/portrait; acts as the system, no user auth). 2026-11-06 (old people fields removed, slice 6.3: `GET /api/children[/{id}]` and the people routes read `ownerUid` only and return the bare shape without the old field names (`avatarUrl`/`imageDescription`/`canonicalImageUrl`/…, now under `likeness.*`); no route added or removed; mobile reads `likeness.avatar`/`likeness.avatarAnimation`). 2026-11-05 (config writes, slice 6.4a: new `POST/PUT/PATCH/DELETE /api/admin/catalog/{collection}[/{id}]` and `POST …/batch`; api-client `catalog.admin`). 2026-11-05 (people reads, slice 6.2: new `GET /api/admin/{children,characters}?ownerUid=`; `help-*` samples readable through the GET routes; api-client `people.listOf`). 2026-11-05 (one API client, slice 6.1: `@storypic/api-client` rewritten as the client of every route family, used by web, kids PWA and mobile; no route changes). 2026-11-05 (children and characters clients, slice 5.7b: `GET /api/children[/{id}]?view=person` answers `PersonView`; `GET /api/characters?includeHelp=1`; removed `POST /api/children/photos`, `POST /api/characters/photos`, `POST /api/regenerate-image-description`, `POST /api/generateAvatar`, `POST /api/generateAvatar/animation`, `POST /api/generateCharacterAvatar`, `GET/DELETE /api/admin/cleanup-exemplars`). 2026-11-05 (children and characters, slice 5.7a: `GET /api/children[/{id}]` on `withRoute` (shape kept); new `POST /api/children`, `GET/POST /api/characters`, `GET/PATCH/DELETE …/{id}`, `…/restore`, `…/photos`, `…/photos/{photoId}`, `…/likeness/refresh`, `…/avatar`, `PATCH /api/admin/{children,characters}/{id}`). 2026-11-05 (legacy print removed, slice 5.6b: `GET /api/storyBook/[bookId]`, `POST /api/storyBook/printable`, `/api/printOrders/**`, `/api/printStoryBooks/**` and `/api/admin/print-orders/**` deleted; the order routes replace them). 2026-11-05 (print clients, slice 5.6: new `GET/PUT /api/admin/orders/settings`; `OrderView` gains `actions.canPayWithCredits` and `creditsAvailable`). 2026-11-05 (print orders, slice 5.5b: new `POST/GET /api/orders`, `GET /api/orders/[orderId]`, `POST /api/orders/[orderId]/{checkout,pay-with-credits,cancel}`, `POST /api/webhooks/stripe`, `GET /api/admin/orders[/[orderId]]`, `POST /api/admin/orders/[orderId]/{approve,cancel,mark-paid,retry,refresh}`; `POST /api/webhooks/mixam` rewritten for v2 orders, forward only). 2026-11-04 (print render, slice 5.5a: new `GET /api/books/[bookId]/print-options`, `POST`/`GET /api/books/[bookId]/renders`, `GET /api/books/[bookId]/renders/[renderId]`; `GET /api/books/[bookId]` pages gain `inReader`). 2026-11-04 (new `GET /api/books` (list) and `GET /api/books/[bookId]` (read, with pages, words and server-computed progress) so the mobile app can list and read Books without Firestore; api-client `getBooks`/`getBook`; shared-types `BookListItem`/`BookReadView`). 2026-11-03 (new `GET /api/admin/allowances/summary`). 2026-11-02 (new `GET/POST /api/admin/allowances`; new `GET /api/library/summary`; new `POST /api/auth/password-reset`). 2026-11-01 (new `GET /api/admin/trace`). 2026-10-30 (`POST /api/stories/[storyId]/finish` re-dispatches a lost finish job). 2026-10-29 (Phase 5.4: every client creates Stories with the creation routes; new `GET /api/creation-modes`; `GET /api/stories?childId` and `GET /api/stories/[storyId]` rewritten for Stories (names resolved on the server; the latter also returns the turns); removed `POST /api/storyWizard`, `/api/gemini3`, `/api/gemini4`, `/api/storyFriends`, `/api/storyBeat`, `/api/storyEnding`, `/api/storyCompile`, `/api/storySession`, `/api/warmupReply`, `/api/ai-warmup`, `/api/storyArc`, `/api/characterTraits`, `/api/characters/create`, `/api/storyBook/audio`, `/api/storyBook/actorAvatar`, `GET /api/kids-flows`, `GET /api/kids-generators`, `GET/PUT /api/admin/system-config/kids-flows`, `GET /api/admin/sessions`, `GET /api/parent/storybooks`, `POST /api/parent/storybooks/thumbnails`, `GET /api/stories/[storyId]/storybooks` and its `pages` route; api-client: `listCreationModes`, `createStory`, `sendTurn`, `abandonStory`, `retryFinish`. Phase 5.3: new `POST /api/stories`, `POST /api/stories/[storyId]/turns`, `POST /api/stories/[storyId]/abandon`, `POST /api/stories/[storyId]/finish` — Story creation in five modes on the server, not yet used by the UI; `POST /api/manuscripts` and `POST /api/books` also accept Stories made by these routes once `complete`. Phase 5.2: the web app and kids PWA create Books with `POST /api/books` and read them from Firestore; removed `POST /api/storybookV2/{create,pages,images,finalize,pageEdit}`, `POST /api/storyPagination` and `POST /api/storyBook/pageAudio`; api-client `createBook` replaces `createStorybook`/`generatePages`/`generateImages`; `POST /api/internal/system-test` runs the Book pipeline. Phase 5.1: new `POST /api/manuscripts`, `POST /api/books`, `POST /api/books/[bookId]/pages/[pageNumber]/retry`, `POST /api/books/[bookId]/lock`, `POST /api/books/[bookId]/unlock` — the server-side Book pipeline, not yet used by the UI; the job route now runs the pipeline's job kinds. Phase 4: new internal `POST /api/internal/jobs/run`, Cloud Tasks OIDC only, no job kinds registered yet; Phase 3: header-only tokens; Mixam webhook order-id match, final-state guard and 500 on internal errors; `my-orders` returns an allowlist; `GET /api/children*` documented and exclude soft-deleted children; persona scope on `storyFriends`). 2026-10-28 (Phase 0 route auth: session/story/print ownership required on the story-flow, avatar, audio, pagination, print-layout and `storyBook/[bookId]` routes; `characters/create` and gemini4 `createCharacter` take owner and child from the session; `postcode/lookup` and `ai-warmup` require sign-in; Mixam webhook requires a signature; `healthz` logs admin-only; removed orphaned `POST /api/storybookV2/exemplars` and the undocumented-but-nonexistent `PATCH /api/storyBook/[bookId]`. Earlier: 2026-06-11 W4-A: new `POST/DELETE /api/persona` signed child-persona cookie; persona-scope enforcement (403 `PERSONA_SCOPE_MISMATCH`) on `storySession`, `storyWizard`, `storyCompile`, and `storybookV2` create/pages/images/finalize/pageEdit/exemplars; `POST /api/parent/verify-pin` brute-force lockout (429 `PIN_LOCKED`) + `dryRun`; Security: `POST /api/storybookV2/pages` and `POST /api/storybookV2/images` now require authentication + `story.parentUid` ownership; W3-A: new `GET /api/admin/ops/metrics`, `POST /api/admin/ops/health-check`, `GET /api/admin/sessions`; `adminNextAction`/`failureSummary` on `GET /api/admin/print-orders` and the Mixam webhook; W3-B: new `GET /api/health` canary/rollback probe, `GET /api/flags` server-evaluated feature flags; W3-C: new `POST /api/feedback`, `GET /api/feedback/eligibility`, `POST /api/feedback/testimonial`, `GET /api/tickets`; `POST /api/report-issue` creates a tracked ticket; `GET /api/printOrders/my-orders` returns server-derived `timeline` + `estimatedTurnaround`; W2-C: new `POST /api/storybookV2/pageEdit`; degraded-order gate + `saveAddress` on `POST /api/printOrders/mixam`; `artStatus` rollup on `GET /api/parent/storybooks` and `GET /api/storyBook/[bookId]`; W2-B: `/api/user/onboarding` — server-derived first-run checklist + time-to-first-book instrumentation)
+> **Last Updated**: 2026-12-17 (plans: new `POST /api/plans/change` and `PUT /api/plans/add-ons`; `GET /api/plans` gains `addOnOffers`, `current.priceId`, `current.addOns` and `current.pendingChange`; api-client `plans.change`, `plans.setAddOn`). 2026-12-17 (parent emails: new `GET`/`PUT /api/user/email-prefs` (the family's switches: asks on, the daily books email and the weekly summary off by default; 400 `UNKNOWN_EMAIL_PREF`) and internal `POST /api/internal/parent-emails/digest` (Cloud Scheduler, job invoker OIDC); `POST /api/asks` emails the parent when an ask opens; admin cancel and a Stripe refund email the order's contact; personal Style review and checks email the family when a Style is ready or needs a change; api-client `emailPrefs`, `setEmailPrefs`). 2026-12-17 (asks and print: new `POST /api/asks` and `POST /api/asks/{askId}/decline` ("Ask a grown-up" replaces the child's "Get more"); `GET /api/parent/home` `waiting[]` gains `child_ask`; `POST /api/orders` adds 409 `BOOK_NOT_CHECKED`; removed `POST /api/books/{id}/lock` and `/unlock` (ordering locks the Book; cancelling the order frees it); api-client `asks.create`, `asks.decline`, `books.lock`/`unlock` removed). 2026-12-17 (check and share: new `PUT /api/books/{id}/pages/{n}/words` (the parent changes a page's words; its narration is made again), `POST /api/books/{id}/check` ("Looks good"), `POST`/`DELETE /api/books/{id}/share` (a private link, on and off) and public `GET /api/shares/{shareId}`; `GET /api/books[/{id}]` gain `checked`; `GET /api/parent/home` Books gain status `to_check` and action `check`; removed `GET`/`POST /api/storyBook/share` with the old share page; api-client `books.changeWords`, `check`, `share`, `unshare`, `shared`). 2026-12-17 (new `POST /api/characters/{id}/keep`: the child keeps a story-made character, in child mode; `GET /api/stories/{id}` `story.newFriends`; `GET /api/characters` lists story-made characters only once kept; character views gain `keep`; api-client `people.keepFriend`). 2026-12-17 (removed `GET`/`POST /api/user/onboarding` with the first-book checklist; new `POST /api/user/tips/{tipId}`: an in-context tip shows once per account, recorded in `users.tipsSeen`; api-client `claimTip`). 2026-12-17 (a child's age is required: `POST /api/children` and `PATCH /api/children/{id}` answer 400 `AGE_REQUIRED` without `dateOfBirth` and `INVALID_AGE` for a future date or over 18; `POST /api/characters/{id}/photos` needs `consent: true`, 400 `CONSENT_REQUIRED`, recorded in `photoConsent`; api-client `people.addPhoto(kind, id, dataUrl, consent?)`, and `speak` answers a `data:` URL from the route's base64 audio). 2026-12-17 (new `GET /api/parent/home` and `POST /api/parent/home/dismiss`: the parent home decided on the server; api-client `parent.home`, `parent.dismissSuggestion`). 2026-12-16 (plans, behind `purchasing`: new `GET /api/plans`, `POST /api/plans`, `POST /api/plans/portal`; `POST /api/webhooks/stripe` also handles `invoice.paid`, `customer.subscription.updated` and `.deleted`; api-client `plans`). 2026-12-16 (new `GET /api/admin/users/roles` and `PUT /api/admin/users/{uid}/roles`: admin and writer roles read from and set on the custom claim; parent-or-admin routes now need only a signed-in account (there is no parent role); `POST /api/parent/set-pin` and `/verify-pin` take the ID token from the `Authorization` header only and answer a 500 with `{ ok: false, code: 'INTERNAL', message }`, no stack or error detail; `POST /api/persona` 503 when `PERSONA_COOKIE_SECRET` is unset, no fallback). 2026-12-16 (top-ups, behind `purchasing`: new `GET /api/purchases/offers`, `POST /api/purchases`, `GET /api/purchases`, `GET /api/purchases/{purchaseId}`; `POST /api/webhooks/stripe` also handles top-ups (`metadata.kind`); print order Checkout uses the family's Stripe Customer and accepts promotion codes; api-client `purchases`). 2026-12-16 (`GET /api/books/{bookId}/preview`: pictures scaled down for the screen, so a whole Book's PDF fits in one response). 2026-12-15 (every write that leaves a story type live needs a judged test of that exact content: MCP `update_story_type`, `restore_story_type_version`, `set_story_type_status` and admin `PUT`/`PATCH /api/admin/story-types/{id}` answer `NOT_TESTED` (409) otherwise; `untested` is gone; story type summaries gain `warnings`; test child preset `zara-12`). 2026-12-15 (MCP `list_story_types` gains `judgedTests` and `untested`; `update_story_type` and `restore_story_type_version` previews list `judgedTestsOfThisContent`; a draft tested inline with the same content counts for going live). 2026-12-15 (`POST /api/internal/creation-eval/judge` and MCP `judge_story_test`: adventure verdicts gain `scores.storyTypeFit` and `arcSteps`, judged against the story type played). 2026-12-15 (Stripe ids per mode: new `POST /api/admin/products/{productId}/stripe` publishes a product and its prices to Stripe; `/api/admin/prices` loses `externalPriceId`, refuses changing or deleting a published price, `/api/admin/products` `DELETE` refuses a published product; `POST /api/orders/{id}/checkout` uses the published Stripe Price, 503 `PRICE_NOT_PUBLISHED`). 2026-12-15 (`POST /api/internal/creation-eval/judge`: the verdict lists each typed idea (`ideas`) and stand-in look-alike (`lookalikes`), and its scores are capped by them). 2026-12-15 (removed `GET/POST/PUT/DELETE /api/admin/dev-todos` and `POST /api/internal/dev-todos`: the dev todo list is retired, follow-up work is GitHub Issues). 2026-12-15 (AI credits and the safety cap, behind `purchasing`: photo add/remove, likeness refresh, new avatar, dance, new character, `POST /api/tts`, `POST /api/voices/preview` and `POST /api/voices/clone` add 402 `ENTITLEMENT_LIMIT` (`ai_credit`) and 429 `AI_SAFETY_CAP`; `POST /api/stories`, `…/turns`, `POST /api/books` and page retry add 429 `AI_SAFETY_CAP`; new `GET/PUT /api/admin/ai-credits`; `GET /api/entitlements/summary` gains `aiCredits`; `/api/tts` and `/api/voices/preview` documented as they answer (base64 audio), run on the AI harness with the `narration` model). 2026-12-15 (story type documents: ledger thread kinds take `exactly` and `seeds`). 2026-12-15 (MCP: `preview_story_type_prompt`; story type fields carry descriptions in the tool schemas; server instructions describe the authoring workflow). 2026-12-15 (MCP story type and story test tools in §"MCP and OAuth Routes"; `/api/internal/story-types` removed, story types are written from the admin page or MCP). 2026-12-15 (child slots, behind `purchasing`: `POST /api/children`, `PATCH /api/children/{id}` `{ paused: false }` and `POST /api/children/{id}/restore` add 409 `CHILD_LIMIT`; `PATCH /api/children/{id}` takes `paused`; `POST /api/stories` adds 409 `CHILD_PAUSED` / `CHILD_LIMIT`; `GET /api/library/summary` gains `childSlots`). 2026-12-15 (MCP for writers and admins: `POST /api/mcp`, OAuth at `/.well-known/oauth-*`, `/oauth/authorize`, `/api/oauth/authorize[/check]`, `/api/oauth/token`, `/api/oauth/revoke`; admin `/api/admin/mcp/grants`). 2026-12-15 (story types: one schema and one write path — new `PUT`/`PATCH /api/admin/story-types/{id}`, `storyTypes` leaves `/api/admin/catalog/**`, `POST /api/music/generate` composes from the saved prompt only, internal story type list returns `hasMusic`/`lastWrittenBy`/`updatedAt`, `ifUpdatedAt` guard). 2026-12-15 (`/api/admin/products` takes and validates `set`; `GET /api/personal-styles` `maxStyles` and the `STYLE_LIMIT` on `POST` come from the family's `personal_style_slots`). 2026-12-14 (`POST /api/entitlements/check` removed (no callers); `/api/admin/allowances` rows show live lots (`lots[]`) instead of `meter`/`reset`, and adjustments add or cut lots; `/api/admin/products` refuses a second active free product; `/api/entitlements/summary` counts lots). 2026-12-14 (new `GET /api/admin/ai-costs?days=` and `GET/PUT /api/admin/ai-costs/pricing`: what AI calls cost us, from the logs and an admin price table). 2026-12-14 (`GET/DELETE /api/admin/cleanup`: old AI logs means older than 90 days, from `src/lib/legal.ts`, not 30). 2026-12-13 (`POST /api/imageStyles/generateSample` also takes `X-Internal-Secret`, answers the `withRoute` envelope and draws the fixed sample scene; `POST /api/internal/image-styles` no longer takes `sampleDescription`). 2026-12-13 (takedown and moderation of personal Styles: new public `POST /api/content-reports`; admin `GET /api/admin/content-reports`, `POST …/{reportId}/close`, `GET /api/admin/personal-styles/find?q=`, `POST /api/admin/personal-styles/{id}/suspend`, `…/unsuspend`, `…/remove`, `POST /api/admin/personal-styles/purge`; `PUT /api/books/{id}/layout`, `POST /api/orders`, `…/checkout` and `…/pay-with-credits` add 409 `STYLE_SUSPENDED`; api-client `personalStyles.report` and `personalStyles.admin.{find,suspend,unsuspend,remove,purgeFamily,reports,closeReport}`). 2026-12-13 (new `GET /api/book-styles?childId=` and `GET /api/book-styles/{styleId}/sample`: the Styles a child can choose when making a Book, the family's ready personal Styles first, filtered by age on the server; api-client `catalog.bookStyles` replaces `catalog.imageStyles`; `PersonalStyleView` gains `books`; `GET /api/library/summary` gains `personalStyles`). 2026-12-13 (personal Styles are checked and made: new `POST /api/personal-styles/{id}/submit` and `GET …/{id}/sample`; `PersonalStyleView` gains `canSubmit`, `samplePath` and each picture's `check`; new admin review routes `GET /api/admin/personal-styles`, `POST …/{id}/review`, `GET …/{id}/images/{imageId}`, `GET …/{id}/sample`; api-client `personalStyles.submit`, `personalStyles.admin`). 2026-12-13 (new `/api/personal-styles/**`: a parent makes a private picture Style from up to five of their own pictures, each with where it came from and the ticked upload statement; parent only, dark behind `personal_styles`; api-client `personalStyles`). 2026-12-13 (`POST /api/books` and `POST /api/books/[bookId]/pages/[n]/retry` accept personal Style ids (`ps_…`) for the Book's own family: 404 `STYLE_NOT_FOUND` for another family's, 409 `STYLE_NOT_READY` / `STYLE_SUSPENDED` / `STYLE_DELETED`). 2026-12-12 (`POST /api/internal/image-styles` images take `imageData` as an alternative to `imageUrl`). 2026-12-12 (new internal `POST /api/internal/image-styles`: create a Style from up to five sourced reference images and generate its sample; admin or `X-Internal-Secret`). 2026-12-12 (`POST /api/imageStyles/uploadExampleImage` takes and returns `source`; new `GET /api/imageStyles/provenance` and `POST /api/imageStyles/updateExampleImageSource`: where each Style reference image came from). 2026-12-12 (`GET /api/stories/[storyId]/music` falls back to a default track, `source: "default"`, when the StoryType and mode have none). 2026-12-12 (new `GET /api/books/{bookId}/preview`: the print PDFs for the chosen template, without locking the Book). 2026-12-12 (`POST /api/manuscripts` and `POST /api/books`: length and density not given follow the child's age, else the Form's default). 2026-12-11 (new `POST /api/children/{id}/likeness/animate`: make the dance from the current avatar again; api-client `people.animateAvatar`). 2026-12-11 (new `GET /api/answer-animations`: the choice animations for the play view). 2026-12-11 (Story turns gain `introducedCast`, the characters a turn created; `GET /api/stories[/{id}]` cast entries gain `description`). 2026-12-11 (new `GET /api/stories/[storyId]/music`: the background track to loop while a Story is made and the child's `musicEnabled`; `PATCH /api/children/{id}` takes `musicEnabled`; api-client `stories.music`). 2026-12-10 (creation-eval judge `summary.ledger`; story types accept `promptConfig.ledger`). 2026-12-10 (new `GET /api/internal/story-types`, `GET/PUT/PATCH …/{id}`: story types written whole by an automated caller or an admin). 2026-12-10 (creation-eval `start` takes `storyType`, a draft story type played inline). 2026-12-10 (turns gain `acceptsText`: the child may type their own answer besides the options; wizard questions, friends' adventure and story steps, and adventure's beats and endings now accept `text` input, as freeplay and guided did; creation-eval `turn.acceptsText`). 2026-12-10 (`GET /api/creation-modes?childId=`: the list for that child's age – modes outside their offered ages left out, the mode recommended for the age first; api-client `stories.listModes(childId)`). 2026-12-10 (`GET /api/creation-modes`: each mode gains `guide { about, howTo }`, advice for the child; `PATCH /api/admin/catalog/storyGenerators/{id}` is open to writers for `childGuide` fields only). 2026-12-10 (`POST /api/stories/[storyId]/turns`: personal details in typed text are redacted before the mode and the stored turn; creation-eval judge summary gains `checks`; presets `noah-7`, `ruby-10`). 2026-12-10 (creation evaluation: `start` and `turn` return `calls`, every model call of the step with its full prompt). 2026-12-09 (new internal `GET /api/internal/creation-eval`, `POST …/start`, `…/turn`, `…/judge`: synthetic children play the creation modes through the real engines with nothing stored, and a judge scores them; admin or `X-Internal-Secret`). 2026-11-11 (`POST /api/books/[bookId]/unlock` adds 409 `ORDER_RENDERING`). 2026-11-11 (print copies: `PUT /api/books/[bookId]/layout` no longer redraws the Book; it makes print copies of the pictures at the template's shape and answers `{ print, started }`; `print-options` gains `orderable`; `POST /api/orders` adds 409 `PRINT_NOT_READY`). 2026-11-11 (new `PUT /api/books/[bookId]/layout`: the parent ties a print template to a finished Book, which redraws its pictures at the template's shape, free; api-client `books.setLayout`. `POST /api/orders` orders only in the Book's own template: 409 `LAYOUT_NOT_SET` / `LAYOUT_MISMATCH`. New `GET /api/admin/stories?ownerUid=`: one family's Stories for view-as-parent; api-client `stories.adminList`). 2026-11-09 (new internal `POST /api/internal/books/reillustrate`: secret-protected, clears a Book's page art + cast sheets and re-runs the illustration pipeline with a fresh run nonce so pictures redraw from the current likeness and aspect ratio; acts as the system, no user auth; refuses a locked Book). 2026-11-08 (new internal `POST /api/internal/likeness/backfill`: secret-protected, enqueues `likeness.describe`+`likeness.portrait` for profiles with photos but no generated appearance/portrait; acts as the system, no user auth). 2026-11-06 (old people fields removed, slice 6.3: `GET /api/children[/{id}]` and the people routes read `ownerUid` only and return the bare shape without the old field names (`avatarUrl`/`imageDescription`/`canonicalImageUrl`/…, now under `likeness.*`); no route added or removed; mobile reads `likeness.avatar`/`likeness.avatarAnimation`). 2026-11-05 (config writes, slice 6.4a: new `POST/PUT/PATCH/DELETE /api/admin/catalog/{collection}[/{id}]` and `POST …/batch`; api-client `catalog.admin`). 2026-11-05 (people reads, slice 6.2: new `GET /api/admin/{children,characters}?ownerUid=`; `help-*` samples readable through the GET routes; api-client `people.listOf`). 2026-11-05 (one API client, slice 6.1: `@storypic/api-client` rewritten as the client of every route family, used by web, kids PWA and mobile; no route changes). 2026-11-05 (children and characters clients, slice 5.7b: `GET /api/children[/{id}]?view=person` answers `PersonView`; `GET /api/characters?includeHelp=1`; removed `POST /api/children/photos`, `POST /api/characters/photos`, `POST /api/regenerate-image-description`, `POST /api/generateAvatar`, `POST /api/generateAvatar/animation`, `POST /api/generateCharacterAvatar`, `GET/DELETE /api/admin/cleanup-exemplars`). 2026-11-05 (children and characters, slice 5.7a: `GET /api/children[/{id}]` on `withRoute` (shape kept); new `POST /api/children`, `GET/POST /api/characters`, `GET/PATCH/DELETE …/{id}`, `…/restore`, `…/photos`, `…/photos/{photoId}`, `…/likeness/refresh`, `…/avatar`, `PATCH /api/admin/{children,characters}/{id}`). 2026-11-05 (legacy print removed, slice 5.6b: `GET /api/storyBook/[bookId]`, `POST /api/storyBook/printable`, `/api/printOrders/**`, `/api/printStoryBooks/**` and `/api/admin/print-orders/**` deleted; the order routes replace them). 2026-11-05 (print clients, slice 5.6: new `GET/PUT /api/admin/orders/settings`; `OrderView` gains `actions.canPayWithCredits` and `creditsAvailable`). 2026-11-05 (print orders, slice 5.5b: new `POST/GET /api/orders`, `GET /api/orders/[orderId]`, `POST /api/orders/[orderId]/{checkout,pay-with-credits,cancel}`, `POST /api/webhooks/stripe`, `GET /api/admin/orders[/[orderId]]`, `POST /api/admin/orders/[orderId]/{approve,cancel,mark-paid,retry,refresh}`; `POST /api/webhooks/mixam` rewritten for v2 orders, forward only). 2026-11-04 (print render, slice 5.5a: new `GET /api/books/[bookId]/print-options`, `POST`/`GET /api/books/[bookId]/renders`, `GET /api/books/[bookId]/renders/[renderId]`; `GET /api/books/[bookId]` pages gain `inReader`). 2026-11-04 (new `GET /api/books` (list) and `GET /api/books/[bookId]` (read, with pages, words and server-computed progress) so the mobile app can list and read Books without Firestore; api-client `getBooks`/`getBook`; shared-types `BookListItem`/`BookReadView`). 2026-11-03 (new `GET /api/admin/allowances/summary`). 2026-11-02 (new `GET/POST /api/admin/allowances`; new `GET /api/library/summary`; new `POST /api/auth/password-reset`). 2026-11-01 (new `GET /api/admin/trace`). 2026-10-30 (`POST /api/stories/[storyId]/finish` re-dispatches a lost finish job). 2026-10-29 (Phase 5.4: every client creates Stories with the creation routes; new `GET /api/creation-modes`; `GET /api/stories?childId` and `GET /api/stories/[storyId]` rewritten for Stories (names resolved on the server; the latter also returns the turns); removed `POST /api/storyWizard`, `/api/gemini3`, `/api/gemini4`, `/api/storyFriends`, `/api/storyBeat`, `/api/storyEnding`, `/api/storyCompile`, `/api/storySession`, `/api/warmupReply`, `/api/ai-warmup`, `/api/storyArc`, `/api/characterTraits`, `/api/characters/create`, `/api/storyBook/audio`, `/api/storyBook/actorAvatar`, `GET /api/kids-flows`, `GET /api/kids-generators`, `GET/PUT /api/admin/system-config/kids-flows`, `GET /api/admin/sessions`, `GET /api/parent/storybooks`, `POST /api/parent/storybooks/thumbnails`, `GET /api/stories/[storyId]/storybooks` and its `pages` route; api-client: `listCreationModes`, `createStory`, `sendTurn`, `abandonStory`, `retryFinish`. Phase 5.3: new `POST /api/stories`, `POST /api/stories/[storyId]/turns`, `POST /api/stories/[storyId]/abandon`, `POST /api/stories/[storyId]/finish` — Story creation in five modes on the server, not yet used by the UI; `POST /api/manuscripts` and `POST /api/books` also accept Stories made by these routes once `complete`. Phase 5.2: the web app and kids PWA create Books with `POST /api/books` and read them from Firestore; removed `POST /api/storybookV2/{create,pages,images,finalize,pageEdit}`, `POST /api/storyPagination` and `POST /api/storyBook/pageAudio`; api-client `createBook` replaces `createStorybook`/`generatePages`/`generateImages`; `POST /api/internal/system-test` runs the Book pipeline. Phase 5.1: new `POST /api/manuscripts`, `POST /api/books`, `POST /api/books/[bookId]/pages/[pageNumber]/retry`, `POST /api/books/[bookId]/lock`, `POST /api/books/[bookId]/unlock` — the server-side Book pipeline, not yet used by the UI; the job route now runs the pipeline's job kinds. Phase 4: new internal `POST /api/internal/jobs/run`, Cloud Tasks OIDC only, no job kinds registered yet; Phase 3: header-only tokens; Mixam webhook order-id match, final-state guard and 500 on internal errors; `my-orders` returns an allowlist; `GET /api/children*` documented and exclude soft-deleted children; persona scope on `storyFriends`). 2026-10-28 (Phase 0 route auth: session/story/print ownership required on the story-flow, avatar, audio, pagination, print-layout and `storyBook/[bookId]` routes; `characters/create` and gemini4 `createCharacter` take owner and child from the session; `postcode/lookup` and `ai-warmup` require sign-in; Mixam webhook requires a signature; `healthz` logs admin-only; removed orphaned `POST /api/storybookV2/exemplars` and the undocumented-but-nonexistent `PATCH /api/storyBook/[bookId]`. Earlier: 2026-06-11 W4-A: new `POST/DELETE /api/persona` signed child-persona cookie; persona-scope enforcement (403 `PERSONA_SCOPE_MISMATCH`) on `storySession`, `storyWizard`, `storyCompile`, and `storybookV2` create/pages/images/finalize/pageEdit/exemplars; `POST /api/parent/verify-pin` brute-force lockout (429 `PIN_LOCKED`) + `dryRun`; Security: `POST /api/storybookV2/pages` and `POST /api/storybookV2/images` now require authentication + `story.parentUid` ownership; W3-A: new `GET /api/admin/ops/metrics`, `POST /api/admin/ops/health-check`, `GET /api/admin/sessions`; `adminNextAction`/`failureSummary` on `GET /api/admin/print-orders` and the Mixam webhook; W3-B: new `GET /api/health` canary/rollback probe, `GET /api/flags` server-evaluated feature flags; W3-C: new `POST /api/feedback`, `GET /api/feedback/eligibility`, `POST /api/feedback/testimonial`, `GET /api/tickets`; `POST /api/report-issue` creates a tracked ticket; `GET /api/printOrders/my-orders` returns server-derived `timeline` + `estimatedTurnaround`; W2-C: new `POST /api/storybookV2/pageEdit`; degraded-order gate + `saveAddress` on `POST /api/printOrders/mixam`; `artStatus` rollup on `GET /api/parent/storybooks` and `GET /api/storyBook/[bookId]`; W2-B: `/api/user/onboarding` — server-derived first-run checklist + time-to-first-book instrumentation)
 >
 > **IMPORTANT**: This document must be updated whenever API routes change.
 > See [CLAUDE.md](../CLAUDE.md) for standing rules on documentation maintenance.
@@ -37,9 +37,10 @@ Every failed call throws `StoryPicApiError` with the server's `code`, user-safe 
 | Area | Calls |
 |------|-------|
 | `api.stories` | `listModes`, `create`, `sendTurn`, `abandon`, `retryFinish`, `list(childId)`, `get`, `music` |
-| `api.books` | `create`, `list({ childId?, storyId? })`, `get`, `retryPage`, `lock`, `unlock`, `printOptions`, `startRender`, `getRender`, `listRenders` |
+| `api.books` | `create`, `list({ childId?, storyId? })`, `get`, `retryPage`, `changeWords`, `check`, `share`, `unshare`, `shared`, `printOptions`, `startRender`, `getRender`, `listRenders` |
+| `api.asks` | `create(childId, kind)`, `decline(askId)` |
 | `api.orders` | `create`, `list`, `get`, `checkout`, `payWithCredits`, `cancel`; `api.orders.admin`: `list`, `get`, `approve`, `cancel`, `markPaid`, `retrySubmit`, `refresh`, `getSettings`, `updateSettings` |
-| `api.people` | `listChildren`, `listCharacters({ childId?, includeHelp? })`, `get`, `create`, `update`, `remove`, `restore`, `addPhoto`, `removePhoto`, `refreshLikeness`, `setAvatar`, `listOf` and `reassignOwner` (admin); `childRecords`, `childRecord` (the bare mobile shape) |
+| `api.people` | `listChildren`, `listCharacters({ childId?, includeHelp? })`, `get`, `create`, `update`, `remove`, `restore`, `keepFriend(characterId, keep)`, `addPhoto`, `removePhoto`, `refreshLikeness`, `setAvatar`, `listOf` and `reassignOwner` (admin); `childRecords`, `childRecord` (the bare mobile shape) |
 | `api.catalog` | `outputTypes`, `bookStyles(childId?)`; `admin.create`, `admin.set`, `admin.update`, `admin.remove`, `admin.batch` (writers and admins) |
 | top level | `librarySummary`, `speak(text, voiceId?, childId?)`, `verifyPin(pin)` (true, false for a wrong PIN, throws when locked) |
 
@@ -54,7 +55,8 @@ Firestore and reads `api.books.get` and `api.stories.get`.
 - [Parent Routes](#parent-routes)
 - [Children Routes](#children-routes)
 - [Characters Routes](#characters-routes)
-- [Storybook Routes](#storybook-routes)
+- [Ask Routes](#ask-routes)
+- [Share Routes](#share-routes)
 - [Story Creation Routes](#story-creation-routes)
 - [Manuscript and Book Routes](#manuscript-and-book-routes)
 - [Entitlement Routes](#entitlement-routes)
@@ -70,7 +72,7 @@ Firestore and reads `api.books.get` and `api.stories.get`.
 - [Feedback Routes](#feedback-routes)
 - [Internal Routes](#internal-routes)
 - [Webhook Routes](#webhook-routes)
-- [User Onboarding Routes](#user-onboarding-routes)
+- [User Tip Routes](#user-tip-routes)
 - [Address Routes](#address-routes)
 - [Postcode Routes](#postcode-routes)
 - [Sound Effects Routes](#sound-effects-routes)
@@ -237,21 +239,23 @@ Responses (except the two bare children GETs above) are `{ ok: true, data: Perso
 dateOfBirth, likeness: { photos, appearance, portrait, avatar, avatarSource, avatarAnimation, likenessJob },
 avatarImagined, likenessStatus: { describe, portrait, avatar, animate } ('idle' | 'working' | 'failed'),
 photoIds: [{ id, url }] }` plus `preferredVoiceId, autoReadAloud, musicEnabled` (children) or `type, relationship,
-childId, origin, originStoryId, usageCount` (characters).
+childId, origin, originStoryId, keep, usageCount` (characters). `keep` is a story-made character's
+"Keep as a friend?" answer (`'kept' | 'declined' | null`).
 
 | Route | What it does |
 |-------|--------------|
-| `GET /api/characters[?childId=][&includeHelp=1]` | The family's characters by name; with `childId`, the family-wide ones and that child's; with `includeHelp=1`, the help-tour sample `help-character` is appended (the help wizards point at it) |
-| `POST /api/children`, `POST /api/characters` | Create (`displayName`, optional profile fields, `idempotencyKey`). With no photos an "imagined" avatar is drawn from the description (`likeness.avatar`). 201. While `purchasing` is on, a new child (not added `paused`) needs a free child slot (the family's `child_slots`), else 409 `CHILD_LIMIT` |
+| `GET /api/characters[?childId=][&includeHelp=1]` | The family's characters by name (story-made ones only once the child kept them); with `childId`, the family-wide ones and that child's; with `includeHelp=1`, the help-tour sample `help-character` is appended (the help wizards point at it) |
+| `POST /api/children`, `POST /api/characters` | Create (`displayName`, optional profile fields, `idempotencyKey`). A child needs `dateOfBirth` (the guided setup asks month and year and sends the 1st of the month): 400 `AGE_REQUIRED` without it, 400 `INVALID_AGE` for a date in the future or more than 18 years ago. With no photos an "imagined" avatar is drawn from the description (`likeness.avatar`). 201. While `purchasing` is on, a new child (not added `paused`) needs a free child slot (the family's `child_slots`), else 409 `CHILD_LIMIT` |
 | `GET /api/characters/{id}` | One character. `GET` of a `help-*` tour sample (child or character) works for any signed-in user; it can never be changed |
-| `PATCH /api/{children\|characters}/{id}` | Edit profile fields (zod allowlist: name, pronunciation, pronouns, description, likes, dislikes, dateOfBirth `YYYY-MM-DD`, plus `preferredVoiceId`/`autoReadAloud`/`musicEnabled`/`paused` or `type`/`relationship`/`childId`). Likeness fields are never client-written. A changed description redraws an "imagined" avatar. While `purchasing` is on, resuming a paused child (`paused: false`) needs a free child slot, else 409 `CHILD_LIMIT` (`details.limit`, `details.active`) |
+| `PATCH /api/{children\|characters}/{id}` | Edit profile fields (zod allowlist: name, pronunciation, pronouns, description, likes, dislikes, dateOfBirth `YYYY-MM-DD`, plus `preferredVoiceId`/`autoReadAloud`/`musicEnabled`/`paused` or `type`/`relationship`/`childId`). Likeness fields are never client-written. A child's `dateOfBirth` cannot be cleared (400 `AGE_REQUIRED`) or set outside 0–18 years (400 `INVALID_AGE`). A changed description redraws an "imagined" avatar. While `purchasing` is on, resuming a paused child (`paused: false`) needs a free child slot, else 409 `CHILD_LIMIT` (`details.limit`, `details.active`) |
 | `DELETE …/{id}`, `POST …/{id}/restore` | Soft delete and undo. While `purchasing` is on, restoring a child who was not paused needs a free child slot, else 409 `CHILD_LIMIT` |
-| `POST …/{id}/photos` | `{ dataUrl }` (image/*, ≤ 8 MB, ≤ 10 photos): stores the file and updates `photos` in one step; queues `likeness.describe` and `likeness.portrait`. 400 `INVALID_PHOTO` / `PHOTO_TOO_LARGE`, 409 `TOO_MANY_PHOTOS` |
+| `POST …/{id}/photos` | `{ dataUrl, consent? }` (image/*, ≤ 8 MB, ≤ 10 photos): stores the file and updates `photos` in one step; queues `likeness.describe` and `likeness.portrait`. A character's photo is of someone else, so it needs `consent: true` (the parent has their OK), else 400 `CONSENT_REQUIRED`; who ticked it and when is stored in `photoConsent.{photoId}` and removed with the photo. 400 `INVALID_PHOTO` / `PHOTO_TOO_LARGE`, 409 `TOO_MANY_PHOTOS` |
 | `DELETE …/{id}/photos/{photoId}` | Removes the photo and deletes its file; the appearance and portrait are redone from the rest (cleared when none are left). 404 `PHOTO_NOT_FOUND` |
 | `POST …/{id}/likeness/refresh` | Run the appearance and portrait again from the current photos |
 
 While `purchasing` is on, these cost AI credits (`config/aiCredits`): adding or removing a photo (`photo_change`), a likeness refresh (`likeness_refresh`), a drawn avatar (`avatar_redraw`; a photo used as it is costs nothing), the dance (`dance`) and a new character (`character_create`; a repeat of the same key is not charged). While `purchasing` is on for the family: 402 `ENTITLEMENT_LIMIT` (`details.component: 'ai_credit'`, `remaining`, `needed`) without enough AI credits, 429 `AI_SAFETY_CAP` (`details.window`, `limit`) past the family's safety cap.
 
+| `POST /api/characters/{id}/keep` | `{ keep: boolean }`: the child's answer to "Keep {name} as a friend?" at the end of the story that made the character. Allowed in child mode for that story's child (403 `PERSONA_SCOPE_MISMATCH` otherwise). Kept: the character comes back in that child's stories; declined or never answered: it stays in that story only. Answers once; a later call returns the first answer `{ id, keep }`. 409 `NOT_FROM_A_STORY`, `STORY_NOT_COMPLETE`; 404 `CHARACTER_NOT_FOUND` |
 | `POST /api/children/{id}/likeness/animate` | Make the dance (`likeness.animate`) again from the current avatar, which is kept. Children only. 409 `NO_AVATAR` |
 | `POST …/{id}/avatar` | `{ source: 'portrait' \| 'description' \| 'photo', photoId? }`: a new avatar (UI only). 409 `NO_PORTRAIT` |
 | `PATCH /api/admin/{children\|characters}/{id}` | `{ ownerUid }`: move to another family (admin) |
@@ -264,110 +268,54 @@ described in `SYSTEM_DESIGN.md` §5. The old photo, avatar and description route
 
 ---
 
-## Storybook Routes
+## Ask Routes
 
-### POST `/api/storyBook/share`
+A child who has run out of stories or books asks a grown-up for more (`src/server/asks/asks.ts`). The
+child never sees a price. Asks are stored in `asks/{ownerUid}_{childId}_{kind}` (server only).
 
-Create or revoke share link for a finalized storybook.
+### POST `/api/asks`
 
-**Authentication**: Required (parent or admin)
+**Auth**: `user`. In child mode only for the active child (403 `PERSONA_SCOPE_MISMATCH`).
 
-**Request Body**:
-```json
-{
-  "bookId": "story-id",
-  "storybookId": "storybook-id",  // For new model only
-  "action": "create",             // "create" or "revoke"
-  "expiresInDays": 14,            // 1-90, default 14
-  "protectWithCode": true,        // Whether to require passcode
-  "passcode": "optional-passcode" // 4+ chars, or auto-generated 6-digit
-}
-```
+**Request Body**: `{ "childId": "…", "kind": "stories" | "books" }`
 
-**Response (create)**: `200 OK`
-```json
-{
-  "ok": true,
-  "action": "create",
-  "bookId": "story-id",
-  "storybookId": "storybook-id",
-  "shareId": "abc12345",
-  "shareLink": "/storybook/share/abc12345",
-  "requiresPasscode": true,
-  "passcode": "123456",
-  "expiresAt": "2025-01-17T00:00:00.000Z"
-}
-```
+**Response** (200 OK): `{ "ok": true, "data": AskView }`, `{ kind, status, left }`: `status` is `open` (a
+grown-up has been asked; asking again changes nothing), `declined` (the parent said "Not now" less than a day
+ago: "Maybe another day") or `not_needed` (`left` > 0; nothing is stored). After a day a declined ask opens again.
 
-**Response (revoke)**: `200 OK`
-```json
-{
-  "ok": true,
-  "action": "revoke",
-  "bookId": "story-id",
-  "storybookId": "storybook-id"
-}
-```
+When an ask opens (not when the child taps again while it is open) the parent gets one email, unless they
+switched `asks` off (`GET`/`PUT /api/user/email-prefs`).
+
+**Errors**: 400 body; 404 `CHILD_NOT_FOUND`.
+
+### POST `/api/asks/[askId]/decline`
+
+"Not now" from the parent home. **Auth**: `user`, owner only; refused in child mode (403 `PARENT_ONLY`).
+
+**Response** (200 OK): `{ "ok": true, "data": { "askId": "…", "status": "declined" } }`
+
+**Errors**: 404 `ASK_NOT_FOUND`.
 
 ---
 
-### GET `/api/storyBook/share`
+## Share Routes
 
-View a shared storybook (public endpoint - no authentication required).
+### GET `/api/shares/[shareId]`
 
-**Query Parameters**:
-- `shareId` (required): The share link ID
-- `token` (optional): Passcode if the share is protected
+A Book the parent shared with a link (`/share/{shareId}`), read-only. **Auth**: `public` (no sign-in).
+The link lives on the Book (`books.share.id`, made by `POST /api/books/[bookId]/share`); turning it off
+clears it, and the link then answers 404.
 
-**Response (success)**: `200 OK`
+**Response** (200 OK): `{ "ok": true, "data": SharedBookView }`:
 ```json
-{
-  "ok": true,
-  "storyId": "story-id",
-  "storybookId": "storybook-id",
-  "bookId": "story-id",
-  "shareId": "abc12345",
-  "finalizationVersion": 1,
-  "metadata": {
-    "bookTitle": "The Adventure",
-    "childName": "Emma"
-  },
-  "pages": [
-    {
-      "pageNumber": 1,
-      "kind": "cover_front",
-      "title": "The Adventure",
-      "bodyText": null,
-      "displayText": null,
-      "imageUrl": "https://storage.googleapis.com/...",
-      "audioUrl": "https://storage.googleapis.com/..."
-    }
-  ],
-  "share": {
-    "expiresAt": "2025-01-17T00:00:00.000Z",
-    "requiresPasscode": true,
-    "passcodeHint": "56"
-  }
-}
+{ "title": "The Gate",
+  "pages": [ { "pageNumber": 1, "kind": "cover", "storyPage": null, "artUrl": "https://…", "text": null, "narrationUrl": null },
+             { "pageNumber": 3, "kind": "story", "storyPage": 1, "artUrl": "https://…", "text": "Once upon a time…", "narrationUrl": "https://…" } ] }
 ```
+Only the covers and story pages, in page order. Nothing about the family (no child, owner or ids
+beyond the page numbers).
 
-**Response (passcode required)**: `401 Unauthorized`
-```json
-{
-  "ok": false,
-  "errorMessage": "Passcode required",
-  "requiresToken": true,
-  "passcodeHint": "56"
-}
-```
-
-**Response (expired/revoked)**: `410 Gone`
-```json
-{
-  "ok": false,
-  "errorMessage": "This share link has expired"
-}
-```
+**Errors**: 404 `SHARE_NOT_FOUND` (malformed, unknown or turned-off link).
 
 ---
 
@@ -646,6 +594,10 @@ display words, never the token text.
 } }
 ```
 
+`story.newFriends` lists the characters this story made that the child has not answered "Keep as a
+friend?" for: `[{ id, displayName, avatarUrl }]`, at most three, in the order they joined, and empty
+until the Story is `complete`. The play screens ask about each, then go on to the book.
+
 **Renaming**: there is no rename route; a Story's title comes from its mode or `story.finish`.
 
 ---
@@ -666,9 +618,10 @@ the web app and the kids PWA call `POST /api/books`; the mobile app does not mak
 2. It then only watches Firestore (`src/hooks/use-books.ts`): `books/{bookId}` for `status` and the
    `art` rollup, `manuscripts/{manuscriptId}` for pagination, and the pages of both for the reader.
    List queries filter on `ownerUid == uid` (the rules require it). Closing the page changes nothing.
-3. A parent (PIN guard) retries a failed picture with `POST …/pages/{n}/retry` and locks or unlocks
-   with `POST …/lock` / `…/unlock`, picks the Book's print template with `PUT …/layout` (the
-   pictures are redrawn to fit) and then orders it with `POST /api/orders`.
+3. A parent (PIN guard) retries a failed picture with `POST …/pages/{n}/retry`, changes words with
+   `PUT …/pages/{n}/words`, says "Looks good" with `POST …/check`, then may share it (`POST …/share`)
+   and print it: `PUT …/layout` (print copies of the pictures) and `POST /api/orders`, which locks the
+   Book. Cancelling the order frees it again when no other order stands on it.
 
 Common to all five:
 
@@ -760,9 +713,10 @@ ownership guard.
 ```json
 { "id": "bk_…", "storyId": "st_…", "childId": "ch_…", "styleId": "watercolour", "status": "illustrating",
   "title": "The Gate", "art": { "total": 25, "done": 12, "failed": 0 }, "isReady": false,
-  "createdAt": "2026-11-04T…Z", "updatedAt": "2026-11-04T…Z" }
+  "checked": false, "createdAt": "2026-11-04T…Z", "updatedAt": "2026-11-04T…Z" }
 ```
-`title` comes from the Book's Manuscript; `isReady` is true for `ready`/`partial`/`locked`.
+`title` comes from the Book's Manuscript; `isReady` is true for `ready`/`partial`/`locked`; `checked` is
+true once the parent said "Looks good" (`POST /api/books/{id}/check`).
 
 ### GET `/api/books/[bookId]`
 
@@ -774,7 +728,7 @@ the Book does not exist. The mobile app lists with `GET /api/books` and reads on
 ```json
 { "id": "bk_…", "storyId": "st_…", "childId": "ch_…", "styleId": "watercolour", "layoutId": null,
   "status": "illustrating", "title": "The Gate", "art": { "total": 25, "done": 12, "failed": 0 },
-  "isReady": false,
+  "isReady": false, "checked": false,
   "pages": [ { "pageNumber": 1, "kind": "cover", "artUrl": "https://…", "text": null, "narrationUrl": null },
              { "pageNumber": 2, "kind": "story", "artUrl": null, "text": "Once upon a time…", "narrationUrl": "https://…" } ],
   "progress": { "stage": "characters", "done": 1, "total": 3, "percent": 15 },
@@ -802,24 +756,45 @@ returns to `illustrating` and is rolled up again when the page finishes.
 without art); 409 `PAGE_NOT_FAILED` (the page has art or is still being drawn); 409 `BOOK_LOCKED`;
 409 `STYLE_NOT_READY` / `STYLE_SUSPENDED` / `STYLE_DELETED` (the Book's personal Style can no longer be drawn from).
 
-### POST `/api/books/[bookId]/lock`
+### PUT `/api/books/[bookId]/pages/[pageNumber]/words`
 
-Freeze a finished Book (`ready` or `partial`) before printing or sharing. Idempotent.
+The parent changes the words on one story page (`pageNumber` is the Book's page number, as
+`GET /api/books/[bookId]` lists it). The words belong to the Manuscript, so every Book made from it
+shows them. The page's narration is cleared and a new `manuscript.narrate` job reads the new words,
+with the cast's names read as pronounced. **Auth**: `user`, owner only; refused in child mode.
 
-**Response** (200 OK): `{ "ok": true, "data": { "bookId": "…", "status": "locked" } }`
+**Request Body**: `{ "text": "Emma and Rex dance in the rain." }` (trimmed; at most 1,200 characters).
 
-**Errors**: 409 `BOOK_NOT_FINISHED` (still `illustrating`, or `failed`).
+**Response** (200 OK): `{ "ok": true, "data": { "bookId": "…", "pageNumber": 4, "text": "Emma and Rex dance in the rain." } }`
 
-### POST `/api/books/[bookId]/unlock`
+**Errors**: 400 `INVALID_PAGE`, `WORDS_REQUIRED`, `WORDS_TOO_LONG`; 403 `PARENT_ONLY` (child mode);
+404 `PAGE_NOT_FOUND` (not a story page); 409 `BOOK_NOT_FINISHED`; 409 `BOOK_LOCKED` (this Book or
+another made from the same Manuscript is locked for print).
 
-Allow changes again; the Book returns to `ready` or `partial` from its art. Share links will be revoked
-here (a later slice registers the revocation in `bookUnlockHooks`). Idempotent: unlocking a Book that
-is not locked returns its status.
+### POST `/api/books/[bookId]/check`
 
-**Response** (200 OK): `{ "ok": true, "data": { "bookId": "…", "status": "ready" } }`
+"Looks good": the parent has read the finished Book. Sets `books.checkedAt` and `checkedBy` once
+(idempotent), which opens Share. **Auth**: `user`, owner only; refused in child mode.
 
-**Errors**: 409 `ORDER_RENDERING` while an order's print files are being made from the Book
-(`details.orderId`): the render needs the Book locked, so unlocking then would leave the order stuck.
+**Response** (200 OK): `{ "ok": true, "data": { "bookId": "…", "checked": true } }`
+
+**Errors**: 403 `PARENT_ONLY`; 409 `BOOK_NOT_FINISHED` (not `ready`, `partial` or `locked`).
+
+### POST `/api/books/[bookId]/share`
+
+The checked Book's private, read-only link. Made once; the same link comes back until it is turned
+off. **Auth**: `user`, owner only; refused in child mode.
+
+**Response** (200 OK): `{ "ok": true, "data": { "bookId": "…", "shareId": "…", "path": "/share/…" } }`
+
+**Errors**: 403 `PARENT_ONLY`; 409 `BOOK_NOT_CHECKED`.
+
+### DELETE `/api/books/[bookId]/share`
+
+Turn the link off (`books.share` cleared): it stops working for everyone. Sharing again makes a new
+link. **Auth**: `user`, owner only; refused in child mode.
+
+**Response** (200 OK): `{ "ok": true, "data": { "bookId": "…", "shared": false } }`
 
 Every `GET /api/books/[bookId]` page also carries `inReader` (true for the covers and story pages;
 the `title` and `end` pages are typeset for print and not shown on screen).
@@ -848,7 +823,7 @@ not stop printing: the Book's own pictures are all print uses).
 ```
 
 **Errors**: 404 `LAYOUT_NOT_FOUND`; 400 `LAYOUT_NOT_PRINT` (a screen template); 409
-`LAYOUT_UNSUPPORTED` (the Book's length does not fit); 409 `BOOK_LOCKED` (unlock it first); 409
+`LAYOUT_UNSUPPORTED` (the Book's length does not fit); 409 `BOOK_LOCKED` (an order stands on it); 409
 `BOOK_NOT_FINISHED` (not `ready`: still `illustrating`, `partial` or `failed`; every picture is needed).
 
 **Client**: `api.books.setLayout(bookId, layoutId)`.
@@ -938,7 +913,7 @@ Order printed copies of a Book in its own template (`books.layoutId`, chosen wit
 
 **Response** 201: `OrderView`. Same key → the same order.
 
-**Errors**: 400 `INVALID_ADDRESS` (UK address check), `INVALID_QUANTITY`, `INVALID_EMAIL`; 404 Book; 409 `LAYOUT_NOT_SET` (no template chosen for the Book), `LAYOUT_MISMATCH` (another template; `details.layoutId` is the Book's), `PRINT_NOT_READY` (the print copies of the pictures are still being made, or failed; `details.status`), `LAYOUT_UNSUPPORTED`, `NO_PRICE`, `BOOK_HAS_MISSING_ART`, `BOOK_NOT_FINISHED`, `STYLE_SUSPENDED` (the Book's personal Style is paused after a report).
+**Errors**: 400 `INVALID_ADDRESS` (UK address check), `INVALID_QUANTITY`, `INVALID_EMAIL`; 404 Book; 409 `BOOK_NOT_CHECKED` (the parent has not said "Looks good", `POST /api/books/[bookId]/check`); 409 `LAYOUT_NOT_SET` (no template chosen for the Book), `LAYOUT_MISMATCH` (another template; `details.layoutId` is the Book's), `PRINT_NOT_READY` (the print copies of the pictures are still being made, or failed; `details.status`), `LAYOUT_UNSUPPORTED`, `NO_PRICE`, `BOOK_HAS_MISSING_ART`, `BOOK_NOT_FINISHED`, `STYLE_SUSPENDED` (the Book's personal Style is paused after a report).
 
 ### GET `/api/orders`, GET `/api/orders/[orderId]`
 
@@ -967,7 +942,7 @@ Admin only. `AdminOrderView` = `OrderView` + `ownerUid`, `renderId`, `approval`,
 | GET `/api/admin/orders[?status=]` | Every v2 order, newest first |
 | GET `/api/admin/orders/[orderId]` | One order |
 | POST `/api/admin/orders/[orderId]/approve` | Approve a paid order waiting for approval; enqueues `order.submit` |
-| POST `/api/admin/orders/[orderId]/cancel` | Body `{ note? }`. Any order not yet shipped; cancels at Mixam first when submitted (409 `MIXAM_CANCEL_FAILED`), then refunds / returns credits |
+| POST `/api/admin/orders/[orderId]/cancel` | Body `{ note? }`. Any order not yet shipped; cancels at Mixam first when submitted (409 `MIXAM_CANCEL_FAILED`), then refunds / returns credits and emails the order's contact ("We had to cancel your order") |
 | POST `/api/admin/orders/[orderId]/mark-paid` | Body `{ note }` (required, kept on the order). Audited mark-paid of an order awaiting payment |
 | POST `/api/admin/orders/[orderId]/retry` | Body `{ force? }`. A new `order.submit`; `force` skips the Mixam lookup after an uncertain attempt (check Mixam first). 409 `ALREADY_SUBMITTED` |
 | POST `/api/admin/orders/[orderId]/refresh` | Ask Mixam for the status and apply it, forward only |
@@ -1736,6 +1711,38 @@ that link to those lists. **Auth**: signed-in user (their own family).
 deleted, as `/parent/styles` lists them; `null` while `personal_styles` is off for the family.
 `childSlots` is `{ limit, active }`: the family's `child_slots` and its children that are neither paused
 nor deleted; `null` while `purchasing` is off for the family.
+
+### GET `/api/parent/home`
+
+The parent home, decided on the server (`src/server/parent-home/home.ts`). **Auth**: signed-in user
+(their own family).
+
+**Response** (200 OK): `{ "ok": true, "data": ParentHome }` (`@storypic/shared-types`):
+- `waiting[]`: only what the parent must act on. `{ kind: "choose_active_children", limit, active, text }`
+  when more children are active than the plan's `child_slots` (only while `purchasing` is on), then each open
+  "Ask a grown-up", oldest first: `{ kind: "child_ask", askId, childId, want: "stories" | "books", canGetMore,
+  text }`, shown only while that child is still out of what they asked for (a top-up answers it) and is not
+  paused. `canGetMore` is the `purchasing` flag ("Get more" to the Plan page); "Not now" is
+  `POST /api/asks/{askId}/decline`.
+- `children[]` (by name): `{ id, displayName, age, avatar, paused, stories, books, suggestion }`. `suggestion`
+  is `{ kind, text, action }`, the first step not done and not put off, in this order: `add_age` (no date of
+  birth), `add_photo`, `add_likes` (fewer than 3), `add_friend` (no family-made character for this child or the
+  whole family), `add_description`, `record_voice` (no family voice and at least one Book). Null for a paused
+  child or when nothing is left.
+- `books[]`: the newest six Books, `{ id, title, childId, childName, status, statusText, failedPictures, action,
+  orderId, createdAt }`. `status` is `being_drawn`, `to_check` ("Ready to check": finished, no pictures to
+  draw again, not yet checked), `ready`, `failed`, `printing`, `on_its_way` or `delivered` (an order that is
+  not cancelled or refunded wins over the Book's own state); `action` is `read`, `fix_pictures`, `check`,
+  `print` or `order_details`.
+- `plan`: `{ storiesLeft, booksLeft, text, canGetMore }`: the family's stories and books left;
+  `canGetMore` is the `purchasing` flag.
+
+### POST `/api/parent/home/dismiss`
+
+"Not now" on a child's suggestion. **Auth**: signed-in user. **Body**: `{ "childId": string, "kind": <suggestion kind> }`.
+Remembers the step in `users/{uid}.homeDismissed` and answers the home (as `GET /api/parent/home`) with the
+next step in its place. **Errors**: 400 for an unknown `kind`; 404 `CHILD_NOT_FOUND` for a child that is not
+the caller's.
 
 ---
 
@@ -2891,6 +2898,26 @@ with the most untraced images come first; within a Style, images are ordered `mi
 
 ## User Routes
 
+### GET `/api/user/email-prefs` and PUT `/api/user/email-prefs`
+
+The family's email switches (`users/{uid}.emailPrefs`, `src/server/parent-email/mailer.ts`), shown under
+"Emails" on `/parent/settings`. **Auth**: `user`; refused in child mode (403 `PARENT_ONLY`).
+
+| Switch | Default | Email |
+|---|---|---|
+| `asks` | on | A child asked for more (one per ask) |
+| `dailyBooks` | off | New books ready to check, at most once a day, only when there is a new one |
+| `weeklySummary` | off | Each child's week, books to check and what the plan has left; nothing in a quiet week |
+
+Order emails (paid, shipped, cancelled by us, refunded) and picture-style emails (ready, needs a change,
+paused) are always sent and have no switch.
+
+**PUT body**: any of the three, as booleans: `{ "weeklySummary": true }`.
+
+**Response** (200 OK, both): `{ "ok": true, "data": { "asks": true, "dailyBooks": false, "weeklySummary": true } }`
+
+**Errors**: 400 `UNKNOWN_EMAIL_PREF` (any other key), 400 body (a value that is not a boolean).
+
 ### GET `/api/user/shipping-address`
 
 Get user's saved shipping address.
@@ -3003,6 +3030,21 @@ Server-evaluated feature flags for clients (server-first rule: clients never eva
 ## Internal Routes
 
 Internal APIs for automated tools and the job queue. They do not accept user tokens.
+
+### POST `/api/internal/parent-emails/digest`
+
+Sends the opt-in parent emails (`src/server/parent-email/digest.ts`) to every family that switched them on.
+Called by Cloud Scheduler: `daily` once a day, `weekly` once a week (DEPLOYMENT.md §16).
+
+**Authentication**: as `/api/internal/jobs/run`: an OIDC token for `JOBS_INVOKER_SERVICE_ACCOUNT` with
+audience `JOBS_OIDC_AUDIENCE` (default `JOBS_RUN_URL`).
+
+**Request Body**: `{ "period": "daily" | "weekly" }`
+
+**Response** (200 OK): `{ "ok": true, "data": { "period": "daily", "families": 4, "sent": 1, "skipped": 3 } }`.
+A family is skipped when it has nothing new (daily: no book became ready to check since the last email;
+weekly: nothing made and nothing to check) or was already sent this period's email (a repeated call within
+20 hours, or 6 days for weekly), so a retried call never emails twice.
 
 ### POST `/api/internal/jobs/run`
 
@@ -3234,7 +3276,7 @@ Mixam status updates for print orders (slice 5.5b).
 Stripe events for print orders (ADR-0012) and top-ups. Verifies `Stripe-Signature` on the raw body with `STRIPE_WEBHOOK_SECRET`. The Checkout Session's `metadata.kind` (`order` or `purchase`), or for a refund the payment intent, picks the handler (`src/server/stripe/webhook.ts`).
 
 - Each event id is applied once (`stripeEvents/{eventId}`, written in the same transaction as the change); a repeat answers `outcome: "duplicate"`.
-- Orders: `checkout.session.completed` (paid) → the order becomes `paid`, then `awaiting_approval` (approval on) or gets an `order.submit` job (approval off); the parent gets a confirmation email, the `notifyEmails` an approval request. Paid after the parent cancelled → refunded automatically. `charge.refunded` → the order with that payment intent becomes `refunded`.
+- Orders: `checkout.session.completed` (paid) → the order becomes `paid`, then `awaiting_approval` (approval on) or gets an `order.submit` job (approval off); the parent gets a confirmation email, the `notifyEmails` an approval request. Paid after the parent cancelled → refunded automatically. `charge.refunded` → the order with that payment intent becomes `refunded`; unless the order was already cancelled, the contact gets a "Your order was refunded" email.
 - Top-ups: `checkout.session.completed` (paid) → the purchase becomes `paid` and its lots are added, with a history record. `charge.refunded` with `refunded: true` (a full refund) → the purchase becomes `refunded` and its lots are ended (units already spent stay spent); a partial refund changes nothing (`outcome: "partial_refund"`).
 - Plans: `checkout.session.completed` (`metadata.kind: "subscription"`), `invoice.paid` and `customer.subscription.updated` / `.deleted` bring `subscriptions/{id}` up to date from Stripe's state (the subscription is fetched for Checkout and invoice events). While the plan is live (`active`, `trialing`, `past_due`) the current month's lots are added if missing (`outcome: "granted"`, else `"synced"`); when it ends, its lots end (`"ended"`).
 - Other event types, and events no handler claims, are recorded (`outcome: "ignored"`).
@@ -3296,59 +3338,15 @@ Rate-limited responses return status `429` with:
 
 ---
 
-## User Onboarding Routes
+## User Tip Routes
 
-### GET `/api/user/onboarding`
+### POST `/api/user/tips/{tipId}`
 
-First-run "create your first book" checklist for the authenticated parent. Step completion is **derived server-side** from real account state (children, Stories and Books with their server status) and the snapshot is persisted to `users/{uid}.onboardingState`, including the `signupAtMs`/`firstBookAtMs` time-to-first-book pair. Once the state is `dismissed` or complete the route short-circuits on the cached state (no Firestore fan-out).
-
-**Authentication**: Required
-
-**Response**: `200 OK`
-```json
-{
-  "ok": true,
-  "steps": [
-    { "id": "createChild", "title": "Create a profile for your child", "description": "...", "href": "/parent/children", "complete": true },
-    { "id": "addPhoto", "title": "Add a photo of your child", "description": "...", "href": "/parent/children", "complete": false },
-    { "id": "createStory", "title": "Make up a story together", "description": "...", "href": "/", "complete": false },
-    { "id": "generateArt", "title": "Turn the story into a picture book", "description": "...", "href": "/", "complete": false },
-    { "id": "previewBook", "title": "Preview the finished book", "description": "...", "href": "/parent/storybooks", "complete": false }
-  ],
-  "complete": false,
-  "dismissed": false,
-  "newlyCompletedStepIds": ["createChild"],
-  "firstBookJustReady": false,
-  "signupAtMs": 1750000000000,
-  "firstBookAtMs": null,
-  "timeToFirstBookMs": null,
-  "tipsSeen": { "storyCreation": true }
-}
-```
-
-**Notes**:
-- `newlyCompletedStepIds` lists steps that flipped to complete since the previous derivation — clients emit one `onboarding.step_completed` analytics event per id.
-- `firstBookJustReady` is `true` exactly once (the call that first observes a viewable book); clients emit `onboarding.first_book_ready` with `timeToFirstBookMs`.
-- Step derivation logic lives in `src/lib/onboarding.ts` (pure, unit-tested).
-
-### POST `/api/user/onboarding`
-
-Record a user choice on the onboarding state.
-
-**Authentication**: Required
-
-**Request Body**:
-```json
-{ "action": "dismiss" }
-```
-or `{ "action": "restore" }` or `{ "action": "tipSeen", "tipId": "storyCreation" | "artGeneration" }`
-
-**Response**: `200 OK`
-```json
-{ "ok": true }
-```
-
-**Errors**: `400` for an unknown `action` or `tipId`.
+The family reached a surface with an in-context tip (`storyCreation`: the story mode chooser;
+`artGeneration`: making a Book). **Auth**: signed-in user. No body. Marks the tip seen in
+`users/{uid}.tipsSeen` and answers `{ "show": true }` only the first time, `{ "show": false }` after,
+in one transaction, so a tip shows once per account across devices and tabs. The client starts the
+tip's help wizard only when `show` is true. **Errors**: 400 `UNKNOWN_TIP` for any other `tipId`.
 
 ---
 

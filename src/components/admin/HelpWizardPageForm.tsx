@@ -16,7 +16,7 @@ import { PositionSelector } from '@/components/ui/position-selector';
 const pageSchema = z.object({
   title: z.string().min(1, "Title is required"),
   description: z.string().min(1, "Description is required"),
-  route: z.string().min(1, "Route is required (e.g., /parent/children)"),
+  route: z.string().min(1, "Route is required (e.g., /parent/setup)"),
   wizardTargetId: z.string().optional(),
   highlightSelector: z.string().optional(),
 });

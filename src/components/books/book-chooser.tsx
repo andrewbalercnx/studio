@@ -17,7 +17,7 @@ import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import { PrivatePicture } from '@/components/private-picture';
 import { StoryPicApiError, type BookStyleChoice } from '@/lib/api';
-import { GetMoreLink } from '@/components/purchases/get-more-link';
+import { AskGrownUp } from '@/components/asks/ask-grown-up';
 import { useBookCatalog, type FormOption } from './use-book-catalog';
 
 export type BookChooserProps = {
@@ -79,7 +79,7 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
         <h2 className="text-xl font-bold text-amber-900">No books left for now</h2>
         <p className="text-amber-800">{outOfBooks}</p>
         <div className="w-full max-w-xs space-y-2">
-          <GetMoreLink />
+          {childId && <AskGrownUp childId={childId} kind="books" />}
           <Button variant="ghost" className="w-full" onClick={() => setOutOfBooks(null)}>
             Back
           </Button>

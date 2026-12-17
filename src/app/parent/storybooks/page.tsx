@@ -45,7 +45,7 @@ export default function ParentStorybooksPage() {
               </p>
             </div>
             <Button asChild>
-              <Link href="/parent/children">
+              <Link href="/parent/setup">
                 <Plus className="mr-2 h-4 w-4" />
                 Add a child
               </Link>

@@ -16,7 +16,7 @@ import { COLLECTION_FOR, editableCharacterSchema, editableChildSchema, type Pers
 import { BadRequestError, ConflictError, NotFoundError } from '../errors';
 import { assertOwner, isPrivileged, type VerifiedUser } from '../http';
 import type { JobRunner, JobSpec } from '../jobs';
-import { likenessWrite, listOwnedPeople, normalize, ownerOf, personaChildId, photoIdOf, readLikeness, type Person } from './entities';
+import { inFamily, likenessWrite, listOwnedPeople, normalize, ownerOf, personaChildId, photoIdOf, readLikeness, type Person } from './entities';
 import { animateSpec, avatarSpec, likenessSpecs } from './likeness-jobs';
 import { assertFreeChildSlot, childSlotsIn } from '../entitlements/child-slots';
 import { withMeter } from '../entitlements/ai-meter';
@@ -113,7 +113,8 @@ export async function listPeople(
   const collection = db.collection(COLLECTION_FOR[kind]);
   const owned = await listOwnedPeople(db, kind, user.uid);
   const byId = new Map(owned.map((p) => [p.id, p] as const));
-  let people = [...byId.values()];
+  // A story-made character the child did not keep is not part of the family's world.
+  let people = [...byId.values()].filter((p) => p.kind !== 'character' || inFamily(p));
   if (kind === 'character' && filter.childId) people = people.filter((p) => p.kind === 'character' && (!p.childId || p.childId === filter.childId));
   people.sort((a, b) => a.displayName.localeCompare(b.displayName));
   if (filter.includeHelp) {
@@ -158,6 +159,17 @@ function sha(text: string): string {
 
 export function personIdFor(kind: PersonKind, ownerUid: string, idempotencyKey: string): string {
   return `${kind === 'child' ? 'ch' : 'chr'}_${sha(`${kind}|${ownerUid}|${idempotencyKey}`)}`;
+}
+
+/**
+ * A child's age is required (month and year; the client sends the 1st of the month): it pitches
+ * the words and decides the under-4 rule. Not in the future, and no older than 18.
+ */
+function assertBirthDate(value: string | null | undefined, now: Date): void {
+  if (!value) throw new BadRequestError("A child's age is needed", { code: 'AGE_REQUIRED' });
+  const born = new Date(`${value}T00:00:00Z`);
+  const oldest = new Date(Date.UTC(now.getUTCFullYear() - 18, now.getUTCMonth(), 1));
+  if (Number.isNaN(born.getTime()) || born > now || born < oldest) throw new BadRequestError('That birthday is not a child\'s', { code: 'INVALID_AGE' });
 }
 
 function profileWrite(input: Partial<ChildInput & CharacterInput>): Raw {
@@ -210,6 +222,7 @@ export async function createPerson(
   const { idempotencyKey, ...fields } = body;
   const parsed = (kind === 'child' ? editableChildSchema : editableCharacterSchema).partial().parse(fields);
   if (!parsed.displayName) throw new BadRequestError('A name is needed', { code: 'NAME_REQUIRED' });
+  if (kind === 'child') assertBirthDate(parsed.dateOfBirth, deps.now());
   const id = personIdFor(kind, user.uid, idempotencyKey);
   const ref = deps.db.collection(COLLECTION_FOR[kind]).doc(id);
   if (kind === 'character' && (parsed as CharacterInput).childId) {
@@ -244,6 +257,7 @@ export async function createPerson(
 export async function updatePerson(deps: PeopleDeps, user: VerifiedUser, kind: PersonKind, id: string, patch: Partial<ChildInput & CharacterInput>): Promise<PersonView> {
   const parsed = (kind === 'child' ? editableChildSchema : editableCharacterSchema).partial().parse(patch);
   if (Object.keys(parsed).length === 0) throw new BadRequestError('Nothing to change', { code: 'EMPTY_PATCH' });
+  if (kind === 'child' && 'dateOfBirth' in parsed) assertBirthDate(parsed.dateOfBirth, deps.now());
   const { person } = await loadOwnedRaw(deps.db, user, kind, id);
   if (kind === 'character' && (parsed as CharacterInput).childId) await loadOwnedRaw(deps.db, user, 'child', (parsed as CharacterInput).childId!);
   const ref = deps.db.collection(COLLECTION_FOR[kind]).doc(id);
@@ -296,7 +310,9 @@ function parseDataUrl(dataUrl: string): { contentType: string; data: Buffer } {
 const EXTENSIONS: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'image/gif': 'gif' };
 
 /** Add an original photo and update `photos` in one step; the appearance and portrait are redone from the new set. */
-export async function addPhoto(deps: PeopleDeps, user: VerifiedUser, kind: PersonKind, id: string, body: { dataUrl: string }): Promise<PersonView> {
+export async function addPhoto(deps: PeopleDeps, user: VerifiedUser, kind: PersonKind, id: string, body: { dataUrl: string; consent?: boolean }): Promise<PersonView> {
+  // A character's photo is of someone else (a grandparent, a friend): the parent ticks that they have their OK.
+  if (kind === 'character' && body.consent !== true) throw new BadRequestError('Tick that you have their OK to use this photo', { code: 'CONSENT_REQUIRED' });
   const { person } = await loadOwnedRaw(deps.db, user, kind, id);
   if (person.likeness.photos.length >= MAX_PHOTOS) throw new ConflictError(`At most ${MAX_PHOTOS} photos`, { code: 'TOO_MANY_PHOTOS' });
   const { contentType, data } = parseDataUrl(body.dataUrl);
@@ -317,7 +333,11 @@ async function storePhoto(deps: PeopleDeps, user: VerifiedUser, kind: PersonKind
     const photos = [...current.likeness.photos, stored.url];
     return {
       specs: likenessSpecs({ kind, id, ownerUid: current.ownerUid }, photos),
-      apply: () => tx.update(ref, likenessWrite({ photos }) as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>),
+      apply: () => tx.update(ref, {
+        ...likenessWrite({ photos }),
+        // Who gave the OK for a character's photo, and when; kept while the photo is.
+        ...(kind === 'character' ? { [`photoConsent.${photoIdOf(stored.url)}`]: { by: user.uid, at: FieldValue.serverTimestamp() } } : {}),
+      } as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>),
     };
   });
   return getPerson(deps.db, user, kind, id);
@@ -339,7 +359,10 @@ export async function removePhoto(deps: PeopleDeps, user: VerifiedUser, kind: Pe
     const owner = { kind, id, ownerUid: current.ownerUid };
     return {
       specs: [...likenessSpecs(owner, photos), ...(usedAsAvatar && photos.length === 0 ? [avatarSpec(owner, 'description', current.description)] : [])],
-      apply: () => tx.update(ref, likenessWrite({ photos, ...(usedAsAvatar ? { avatar: null, avatarSource: null } : {}) }) as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>),
+      apply: () => tx.update(ref, {
+        ...likenessWrite({ photos, ...(usedAsAvatar ? { avatar: null, avatarSource: null } : {}) }),
+        ...(kind === 'character' ? { [`photoConsent.${photoId}`]: FieldValue.delete() } : {}),
+      } as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>),
     };
   }));
   const path = removed ? storagePathOfUrl(removed) : null;

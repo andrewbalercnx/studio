@@ -13,12 +13,11 @@ import { WizardTargetDiagnosticsProvider } from '@/hooks/use-wizard-target-diagn
 import { PathRecordingProvider } from '@/hooks/use-path-recording';
 import { HelpWizard } from '@/components/help-wizard';
 import { WizardTargetOverlay } from '@/components/wizard-target-overlay';
-import { StartupWizardTrigger } from '@/components/startup-wizard-trigger';
 import { PostHogAnalyticsProvider } from '@/components/analytics/posthog-provider';
 import { ConsentBanner } from '@/components/analytics/consent-banner';
 
 // Routes that should not show the standard header/chrome
-const PUBLIC_ROUTES = ['/storybook/share/'];
+const PUBLIC_ROUTES = ['/share/'];
 
 function isPublicRoute(pathname: string | null): boolean {
   if (!pathname) return false;
@@ -55,7 +54,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
               <FirebaseErrorListener />
               <HelpWizard />
               <WizardTargetOverlay />
-              <StartupWizardTrigger />
               <ConsentBanner />
             </ParentGuardProvider>
             </PathRecordingProvider>

@@ -18,7 +18,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
 } from './ui/dropdown-menu';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { useAppContext } from '@/hooks/use-app-context';
 import { useAuth, useFirestore } from '@/firebase';
 import { Badge } from './ui/badge';
@@ -44,6 +45,10 @@ export default function Header() {
   const auth = useAuth();
   const firestore = useFirestore();
   const router = useRouter();
+  const pathname = usePathname() ?? '';
+  const inParentArea = pathname === '/parent' || pathname.startsWith('/parent/');
+  const purchasing = useFeatureFlag('purchasing').enabled;
+  const personalStyles = useFeatureFlag('personal_styles').enabled;
   const { user, idTokenResult } = useUser();
   const { roleMode, switchToParentMode, setActiveChildId, activeChildId, startWizard } = useAppContext();
   const { showPinModal, isParentGuardValidated } = useParentGuard();
@@ -181,7 +186,7 @@ export default function Header() {
       <div className="container flex h-14 max-w-screen-2xl items-center justify-between">
         <div className="flex items-center gap-4">
           <Link
-            href={roleMode === 'child' && activeChildId ? `/child/${activeChildId}` : '/'}
+            href={roleMode === 'child' && activeChildId ? `/child/${activeChildId}` : inParentArea ? '/parent' : '/'}
             className="flex items-center space-x-2"
             data-wiz-target="header-logo"
           >
@@ -197,12 +202,12 @@ export default function Header() {
                 Switch child
               </Button>
               <Button asChild variant="ghost" data-wiz-target="nav-return-to-parent">
-                <Link href="/parent/children">Return to Parent</Link>
+                <Link href="/parent">Return to Parent</Link>
               </Button>
             </>
           )}
-          {/* Show "Switch to Parent" for parent mode */}
-          {roleMode === 'parent' && (
+          {/* "Switch to Parent" outside the parent area; inside it, the logo leads home */}
+          {roleMode === 'parent' && !inParentArea && (
             <Button asChild variant="ghost" data-wiz-target="nav-switch-to-parent">
               <Link href="/parent">Switch to Parent</Link>
             </Button>
@@ -246,8 +251,25 @@ export default function Header() {
                     Writer Dashboard
                     </DropdownMenuItem>
                 )}
+                {/* The Account menu: everything in the parent area that is not one of the home's jobs */}
+                <DropdownMenuItem onClick={() => router.push('/parent')}>
+                  Parent home
+                </DropdownMenuItem>
+                {purchasing && (
+                  <DropdownMenuItem onClick={() => router.push('/parent/plan')}>
+                    Plan
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={() => router.push('/parent/orders')}>
+                  Orders
+                </DropdownMenuItem>
+                {personalStyles && (
+                  <DropdownMenuItem onClick={() => router.push('/parent/styles')}>
+                    Your own picture styles
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={() => router.push('/parent/settings')}>
-                  Settings
+                  PIN, addresses and emails
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push('/install')}>
                   <Download className="mr-2 h-4 w-4" />

@@ -2,13 +2,15 @@
 
 /**
  * One Book, live: progress while the server makes it, then the reader.
- * Parent controls (retry a failed picture, lock / unlock) are shown only when
- * `parent` is given; each action asks for the parent PIN first through the
- * caller's guard (`useParentGuard` on the web).
+ * Parent controls (change a page's words, retry a failed picture, "Looks good",
+ * then the share link and printing) are shown only when `parent` is given;
+ * each action asks for the parent PIN first through the caller's guard
+ * (`useParentGuard` on the web). Share and Print open once the Book is checked.
+ * There is no lock button: ordering locks the Book, and a cancelled order frees it.
  */
 import { useState } from 'react';
 import Link from 'next/link';
-import { Lock, LoaderCircle, Printer, Unlock } from 'lucide-react';
+import { CheckCircle2, Copy, Link2, Link2Off, LoaderCircle, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
@@ -38,11 +40,9 @@ function printBlocker(book: BookDoc): string | null {
   if (book.status === 'failed') return 'This book could not be finished, so it cannot be printed.';
   if (book.status !== 'ready' && !locked) return 'You can order a printed copy once the pictures are finished.';
   const print = book.print?.layoutId === book.layoutId ? book.print : null;
-  if (!book.layoutId || !print) {
-    return locked ? 'Unlock the book to choose a print template.' : 'Choose a print template below to order a printed copy.';
-  }
+  if (!book.layoutId || !print) return 'Choose a size below to order a printed copy.';
   if (print.status === 'preparing') return `Preparing the pictures for print (${print.done} of ${print.total})…`;
-  if (print.status !== 'ready') return locked ? 'Unlock the book to prepare the pictures for print again.' : 'Some pictures could not be prepared for print. Try again below.';
+  if (print.status !== 'ready') return 'Some pictures could not be prepared for print. Try again below.';
   return null;
 }
 
@@ -92,6 +92,29 @@ export function BookView({ bookId, parent, admin = false }: { bookId: string; pa
     }
   };
 
+  // Word changes report their own error in the reader, so they don't go through `run`'s toast.
+  const saveWords = parent
+    ? async (pageNumber: number, text: string) => {
+        if (!parent.requireGuard()) throw new Error('Enter your PIN first, then save again.');
+        await api.books.changeWords(bookId, pageNumber, text);
+        toast({ title: 'Words saved', description: 'This page is being read aloud again.' });
+      }
+    : undefined;
+
+  const finished = book.status === 'ready' || book.status === 'partial' || locked;
+  const checked = Boolean(book.checkedAt);
+  const shareUrl = book.share && typeof window !== 'undefined' ? `${window.location.origin}/share/${book.share.id}` : null;
+
+  const copyLink = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast({ title: 'Link copied' });
+    } catch {
+      toast({ title: 'Copy the link from the box', variant: 'destructive' });
+    }
+  };
+
   const retryPage = parent
     ? async (pageNumber: number) => {
         await run(() => api.books.retryPage(bookId, pageNumber), 'Drawing that picture again');
@@ -104,7 +127,7 @@ export function BookView({ bookId, parent, admin = false }: { bookId: string; pa
   } else if (book.status === 'failed' && !parent) {
     body = <BookFailed manuscriptFailed={false} />;
   } else if (isReadableStatus(book.status) || (book.status === 'failed' && parent)) {
-    body = <BookReader title={title} pages={pages} words={words} onRetryPage={retryPage} locked={locked} />;
+    body = <BookReader title={title} pages={pages} words={words} onRetryPage={retryPage} onSaveWords={saveWords} locked={locked} />;
   } else {
     body = <BookProgress manuscript={manuscript} pages={pages} castSheets={castSheets} />;
   }
@@ -112,24 +135,79 @@ export function BookView({ bookId, parent, admin = false }: { bookId: string; pa
   return (
     <div className="w-full space-y-4">
       {body}
-      {parent && (
-        <Card className="max-w-2xl mx-auto">
-          <CardContent className="flex flex-wrap items-center gap-3 p-4">
-            {locked ? (
-              <Button variant="outline" disabled={busy} onClick={() => run(() => api.books.unlock(bookId), 'Book unlocked')}>
-                <Unlock className="mr-2 h-4 w-4" />
-                Unlock book
-              </Button>
+      {parent && finished && (
+        <Card className="max-w-2xl mx-auto" data-testid="book-check-share">
+          <CardContent className="flex flex-col gap-3 p-4">
+            {!checked ? (
+              <>
+                <p className="font-medium" data-testid="book-ready-to-check">Ready to check</p>
+                <p className="text-sm text-muted-foreground">
+                  Read it through and change any words you want. When you&apos;re happy, you can share it and print it.
+                </p>
+                <div>
+                  <Button disabled={busy} onClick={() => run(() => api.books.check(bookId), 'Book checked')} data-testid="book-looks-good">
+                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                    Looks good
+                  </Button>
+                </div>
+              </>
             ) : (
-              <Button
-                variant="outline"
-                disabled={busy || !(book.status === 'ready' || book.status === 'partial')}
-                onClick={() => run(() => api.books.lock(bookId), 'Book locked')}
-              >
-                <Lock className="mr-2 h-4 w-4" />
-                Lock book
-              </Button>
+              <>
+                <p className="flex items-center gap-2 font-medium" data-testid="book-checked">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  Checked
+                </p>
+                {shareUrl ? (
+                  <div className="flex flex-col gap-2" data-testid="book-share-on">
+                    <p className="text-sm text-muted-foreground">
+                      Anyone with this link can read and listen to the book. They can&apos;t change anything.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        readOnly
+                        value={shareUrl}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="min-w-0 flex-1 rounded-md border px-3 py-2 text-sm"
+                        aria-label="Share link"
+                        data-testid="book-share-link"
+                      />
+                      <Button variant="outline" onClick={copyLink}>
+                        <Copy className="mr-2 h-4 w-4" />
+                        Copy
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => run(() => api.books.unshare(bookId), 'Link turned off')}
+                        data-testid="book-share-off"
+                      >
+                        <Link2Off className="mr-2 h-4 w-4" />
+                        Turn off link
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => run(() => api.books.share(bookId), 'Share link made')}
+                      data-testid="book-share"
+                    >
+                      <Link2 className="mr-2 h-4 w-4" />
+                      Share with a link
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
+          </CardContent>
+        </Card>
+      )}
+      {parent && finished && checked && (
+        <Card className="max-w-2xl mx-auto" data-testid="book-print">
+          <CardContent className="flex flex-wrap items-center gap-3 p-4">
+            <p className="basis-full font-medium">Print this book</p>
             {printBlocker(book) === null ? (
               <>
                 <PrintPreviewButton bookId={bookId} requireGuard={parent.requireGuard} />

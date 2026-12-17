@@ -5,6 +5,11 @@
  */
 import type {
   AdminOrderView,
+  AskKind,
+  AskView,
+  EmailPrefs,
+  ParentHome,
+  ParentHomeSuggestionKind,
   AvatarSource,
   BookListItem,
   BookReadView,
@@ -26,6 +31,7 @@ import type {
   OrderStatus,
   OrderView,
   BookStyleList,
+  SharedBookView,
   ContentReportInput,
   ContentReportView,
   HeldPersonalStyleView,
@@ -99,8 +105,20 @@ function booksApi(t: Transport) {
     get: (bookId: string) => t.call<BookReadView>('GET', `/books/${seg(bookId)}`),
     retryPage: (bookId: string, pageNumber: number) =>
       t.call<{ bookId: string; pageNumber: number; status: BookStatus }>('POST', `/books/${seg(bookId)}/pages/${seg(pageNumber)}/retry`),
-    lock: (bookId: string) => t.call<{ bookId: string; status: BookStatus }>('POST', `/books/${seg(bookId)}/lock`),
-    unlock: (bookId: string) => t.call<{ bookId: string; status: BookStatus }>('POST', `/books/${seg(bookId)}/unlock`),
+    /**
+     * Parent: change a story page's words (Book page number). Its narration is read again. Refused
+     * while the Book (or another made from the same story) is locked.
+     */
+    changeWords: (bookId: string, pageNumber: number, text: string) =>
+      t.call<{ bookId: string; pageNumber: number; text: string }>('PUT', `/books/${seg(bookId)}/pages/${seg(pageNumber)}/words`, { text }),
+    /** Parent: "Looks good". Marks the finished Book checked, which opens Share. */
+    check: (bookId: string) => t.call<{ bookId: string; checked: true }>('POST', `/books/${seg(bookId)}/check`),
+    /** Parent: the checked Book's private link (`/share/{shareId}`), the same link until turned off. */
+    share: (bookId: string) => t.call<{ bookId: string; shareId: string; path: string }>('POST', `/books/${seg(bookId)}/share`),
+    /** Parent: turn the link off. */
+    unshare: (bookId: string) => t.call<{ bookId: string; shared: false }>('DELETE', `/books/${seg(bookId)}/share`),
+    /** Anyone with the link: the shared Book, read-only. */
+    shared: (shareId: string) => t.call<SharedBookView>('GET', `/shares/${seg(shareId)}`),
     printOptions: (bookId: string) => t.call<PrintOption[]>('GET', `/books/${seg(bookId)}/print-options`),
     /**
      * Tie a print template to a finished Book (null: screen only). The Book's pictures stay as they
@@ -168,6 +186,24 @@ function plansApi(t: Transport) {
   };
 }
 
+function asksApi(t: Transport) {
+  return {
+    /** "Ask a grown-up": the child is out of stories or books. `open`, `declined` ("Maybe another day") or `not_needed`. */
+    create: (childId: string, kind: AskKind) => t.call<AskView>('POST', '/asks', { childId, kind }),
+    /** Parent: "Not now" on a child's ask. */
+    decline: (askId: string) => t.call<{ askId: string; status: 'declined' }>('POST', `/asks/${seg(askId)}/decline`),
+  };
+}
+
+function parentApi(t: Transport) {
+  return {
+    /** The parent home: what is waiting, each child with one suggestion, the newest Books, the plan line. */
+    home: () => t.call<ParentHome>('GET', '/parent/home'),
+    /** "Not now" on a child's suggestion: the home view moves on to the next step for that child. */
+    dismissSuggestion: (childId: string, kind: ParentHomeSuggestionKind) => t.call<ParentHome>('POST', '/parent/home/dismiss', { childId, kind }),
+  };
+}
+
 function peopleApi(t: Transport) {
   const item = (kind: PersonKind, id: string, rest = '') => `${PEOPLE[kind]}/${seg(id)}${rest}`;
   return {
@@ -181,8 +217,15 @@ function peopleApi(t: Transport) {
     update: <K extends PersonKind>(kind: K, id: string, patch: Partial<InputOf<K>>) => t.call<ViewOf<K>>('PATCH', item(kind, id), patch),
     remove: (kind: PersonKind, id: string) => t.call<{ id: string; deleted: true }>('DELETE', item(kind, id)),
     restore: (kind: PersonKind, id: string) => t.call<PersonView>('POST', item(kind, id, '/restore')),
-    /** A data URL (image/*, ≤ 8 MB, ≤ 10 photos); the appearance and portrait are redone. */
-    addPhoto: (kind: PersonKind, id: string, dataUrl: string) => t.call<PersonView>('POST', item(kind, id, '/photos'), { dataUrl }),
+    /**
+     * A data URL (image/*, ≤ 8 MB, ≤ 10 photos); the appearance and portrait are redone. A
+     * character's photo needs `consent`: the parent has that person's OK.
+     */
+    addPhoto: (kind: PersonKind, id: string, dataUrl: string, consent?: boolean) =>
+      t.call<PersonView>('POST', item(kind, id, '/photos'), consent === undefined ? { dataUrl } : { dataUrl, consent }),
+    /** The child's answer to "Keep {name} as a friend?" at the end of the story that made the character. Answers once. */
+    keepFriend: (characterId: string, keep: boolean) =>
+      t.call<{ id: string; keep: 'kept' | 'declined' }>('POST', item('character', characterId, '/keep'), { keep }),
     removePhoto: (kind: PersonKind, id: string, photoId: string) => t.call<PersonView>('DELETE', item(kind, id, `/photos/${seg(photoId)}`)),
     refreshLikeness: (kind: PersonKind, id: string) => t.call<PersonView>('POST', item(kind, id, '/likeness/refresh')),
     /** Make the child's dance from the current avatar again (children only). */
@@ -301,17 +344,24 @@ export function createStoryPicClient(config: StoryPicClientConfig) {
     orders: ordersApi(t),
     purchases: purchasesApi(t),
     plans: plansApi(t),
+    parent: parentApi(t),
+    asks: asksApi(t),
     people: peopleApi(t),
     catalog: catalogApi(t),
     personalStyles: personalStylesApi(t),
+    /** The family's email switches (parent only). Order and style emails have none: they are always sent. */
+    emailPrefs: () => t.call<EmailPrefs>('GET', '/user/email-prefs'),
+    setEmailPrefs: (change: Partial<EmailPrefs>) => t.call<EmailPrefs>('PUT', '/user/email-prefs', change),
+    /** An in-context tip: `show` is true only the first time this account reaches it. */
+    claimTip: (tipId: 'storyCreation' | 'artGeneration') => t.call<{ show: boolean }>('POST', `/user/tips/${seg(tipId)}`),
     /** The family's Story and Book counts, in total and per child. */
     librarySummary: () => t.call<LibrarySummary>('GET', '/library/summary'),
-    /** Text to speech; answers the audio URL. */
-    speak: async (text: string, voiceId?: string, childId?: string): Promise<string> => {
-      const body: TTSRequest = { text, voiceId, childId };
+    /** Text to speech (the parent's name check); answers a playable `data:` URL. */
+    speak: async (text: string, voiceId?: string): Promise<string> => {
+      const body: TTSRequest = { text, voiceId };
       const response = await t.raw<TTSResponse>('POST', '/tts', body);
-      if (!response.ok || !response.audioUrl) throw new StoryPicApiError(response.errorMessage || 'Could not make the audio', 'TTS_FAILED', 500);
-      return response.audioUrl;
+      if (!response.ok || !response.audioData) throw new StoryPicApiError(response.errorMessage || 'Could not make the audio', 'TTS_FAILED', 500);
+      return `data:${response.mimeType ?? 'audio/mpeg'};base64,${response.audioData}`;
     },
     /**
      * The parent PIN check: true when it matches, false for a wrong PIN. Throws for anything else

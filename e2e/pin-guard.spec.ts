@@ -39,8 +39,8 @@ test.describe('PIN guard grace + persona cookie', () => {
     // Reach a guarded page in a validated state (passing the PIN if the
     // fresh-signup grace has somehow lapsed — that validation also restarts
     // the window, so the reload below is always inside it).
-    await page.goto('/parent/children');
-    const ready = page.getByRole('button', { name: /add new child/i });
+    await page.goto('/parent/setup');
+    const ready = page.getByLabel('Their name');
     await passParentPinGuardIfPresent(page, account.pin, ready);
 
     await page.reload();
@@ -80,8 +80,8 @@ test.describe('PIN guard grace + persona cookie', () => {
       (await context.cookies()).find((c) => c.name === PERSONA_COOKIE_NAME)?.value ?? '';
     await expect.poll(personaCookie, { timeout: 15_000 }).not.toBe('');
 
-    await page.goto('/parent/children');
-    await passParentPinGuardIfPresent(page, account.pin, page.getByRole('button', { name: /add new child/i }));
+    await page.goto('/parent');
+    await passParentPinGuardIfPresent(page, account.pin, page.getByRole('link', { name: 'Add a child' }));
     await expect.poll(personaCookie, { timeout: 15_000 }).toBe('');
 
     await page.goto('/kids');

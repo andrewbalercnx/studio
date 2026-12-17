@@ -8,7 +8,7 @@ vi.mock('@/lib/persona.server', () => ({
 import { TEST_MODE_AUDIO_DATA_URL, TEST_MODE_IMAGE_DATA_URL } from '@/lib/test-mode';
 import { NoImageReturnedError } from '../../ai/harness';
 import { bookPages, books, castSheets, jobs, manuscriptPages, manuscripts } from '../../data/repositories';
-import { createBook, createManuscript, lockBook, reillustrateBook, retryPage, setBookLayout, unlockBook, type BookUnlockHook } from '../service';
+import { createBook, createManuscript, reillustrateBook, retryPage, setBookLayout } from '../service';
 import { createBench, seed, user, type Bench } from './helpers';
 import { ledgerSpent } from '../../testing/free-plan';
 
@@ -28,6 +28,11 @@ beforeEach(async () => {
 
 async function ledgerUsed(uid = 'p1'): Promise<number> {
   return ledgerSpent(bench.db, uid, 'storybook_allowance');
+}
+
+/** An order locks its Book (print/service.ts); tests lock one directly. */
+async function lock(bookId: string) {
+  await books.using(bench.db).update(bookId, { status: 'locked' });
 }
 
 async function jobsOfKind(kind: string) {
@@ -244,8 +249,6 @@ describe('ownership and persona', () => {
     await expect(createBook(bench.services, p2, { storyId: 's1', formId: 'picture', styleId: 'water' })).rejects.toMatchObject({ status: 403 });
     await expect(createBook(bench.services, p2, { manuscriptId: mine.manuscriptId, styleId: 'water' })).rejects.toMatchObject({ status: 403 });
     await expect(retryPage(bench.services, p2, mine.bookId, 2)).rejects.toMatchObject({ status: 403 });
-    await expect(lockBook(bench.services, p2, mine.bookId)).rejects.toMatchObject({ status: 403 });
-    await expect(unlockBook(bench.services, p2, mine.bookId)).rejects.toMatchObject({ status: 403 });
     expect(await ledgerUsed('p2')).toBe(0);
   });
 
@@ -256,7 +259,6 @@ describe('ownership and persona', () => {
     await expect(createManuscript(bench.services, p1, { storyId: 's1', formId: 'picture' })).rejects.toMatchObject(persona);
     await expect(createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'water' })).rejects.toMatchObject(persona);
     await expect(retryPage(bench.services, p1, mine.bookId, 2)).rejects.toMatchObject(persona);
-    await expect(lockBook(bench.services, p1, mine.bookId)).rejects.toMatchObject(persona);
     expect(enforcePersonaScope).toHaveBeenCalledWith(expect.objectContaining({ expectedUid: 'p1', effectiveChildId: 'c1' }));
   });
 
@@ -377,28 +379,6 @@ describe('manuscript failure', () => {
   });
 });
 
-describe('lock and unlock', () => {
-  it('locks a finished book and unlocks it through the unlock hooks', async () => {
-    const result = await makeBook();
-    expect(await lockBook(bench.services, p1, result.bookId)).toEqual({ bookId: result.bookId, status: 'locked' });
-    expect(await lockBook(bench.services, p1, result.bookId)).toEqual({ bookId: result.bookId, status: 'locked' });
-    await expect(retryPage(bench.services, p1, result.bookId, 2)).rejects.toMatchObject({ code: 'BOOK_LOCKED' });
-
-    const revoked: string[] = [];
-    const hook: BookUnlockHook = async (_tx, book) => () => {
-      revoked.push(book.id);
-    };
-    expect(await unlockBook(bench.services, p1, result.bookId, [hook])).toEqual({ bookId: result.bookId, status: 'ready' });
-    expect(revoked).toEqual([result.bookId]);
-  });
-
-  it('refuses to lock a book still being illustrated', async () => {
-    const result = await createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'water' });
-    await expect(lockBook(bench.services, p1, result.bookId)).rejects.toMatchObject({ status: 409, code: 'BOOK_NOT_FINISHED' });
-    await bench.drain();
-  });
-});
-
 describe('reillustrate (system, no user)', () => {
   it('clears the art and cast sheets and redraws the whole book from fresh jobs', async () => {
     const result = await makeBook();
@@ -435,7 +415,7 @@ describe('reillustrate (system, no user)', () => {
 
   it('refuses a locked book and reports an unknown one', async () => {
     const result = await makeBook();
-    await lockBook(bench.services, p1, result.bookId);
+    await lock(result.bookId);
     await expect(reillustrateBook(bench.services, result.bookId)).rejects.toMatchObject({ status: 409, code: 'BOOK_LOCKED' });
     await expect(reillustrateBook(bench.services, 'bk_nope')).rejects.toMatchObject({ status: 404, code: 'BOOK_NOT_FOUND' });
   });
@@ -566,7 +546,7 @@ describe('print copies for a template (setBookLayout → book.preparePrint → b
     await expect(setBookLayout(bench.services, p1, result.bookId, 'square')).rejects.toMatchObject({ status: 409, code: 'BOOK_NOT_FINISHED' });
     await bench.drain();
     await expect(setBookLayout(bench.services, p2, result.bookId, 'square')).rejects.toMatchObject({ status: 403 });
-    await lockBook(bench.services, p1, result.bookId);
+    await lock(result.bookId);
     await expect(setBookLayout(bench.services, p1, result.bookId, 'square')).rejects.toMatchObject({ status: 409, code: 'BOOK_LOCKED' });
   });
 });

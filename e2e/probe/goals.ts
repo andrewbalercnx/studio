@@ -95,25 +95,27 @@ export const REACH_FINISHED_BOOK: GoalDef = {
     await drv.click(
       'find where to add a child',
       { role: 'link', name: 'Add your first child' },
-      { role: 'link', name: /switch to parent|manage children/i },
+      { role: 'link', name: /switch to parent|add a child/i },
     );
     // The PIN guard may interpose (it should NOT right after signup — the
     // fresh-PIN grace). If it does, the persona knows the PIN it just chose.
     const which = await drv.seeEither(
-      'reach the children manager',
-      { role: 'button', name: /add new child/i },
+      'reach the guided setup',
+      { label: 'Their name' },
       { text: 'Enter Parent PIN' },
     );
     if (which === 2) {
       await drv.fill('re-enter the PIN chosen seconds ago', E2E_PIN, { placeholder: '****' });
       await drv.click('unlock the parent area', { role: 'button', name: 'Unlock' });
-      await drv.see('reach the children manager', { role: 'button', name: /add new child/i });
+      await drv.see('reach the guided setup', { label: 'Their name' });
     }
-    await drv.click('start adding a child', { role: 'button', name: /add new child/i });
-    await drv.see('see the new-child form', { text: 'Create New Child Profile' });
-    await drv.fill("enter the child's name", CHILD_NAME, { placeholder: 'Child name' });
-    await drv.click('create the child', { role: 'button', name: /^create$/i });
-    await drv.see('see the child in the list', { text: CHILD_NAME });
+    await drv.fill("enter the child's name", CHILD_NAME, { label: 'Their name' });
+    await drv.click('open the birthday month', { role: 'combobox', name: 'Birthday month' });
+    await drv.click('pick a month', { role: 'option', name: 'May' });
+    await drv.click('open the birthday year', { role: 'combobox', name: 'Birthday year' });
+    await drv.click('pick a year', { role: 'option', name: String(new Date().getFullYear() - 5) });
+    await drv.click('make the child', { role: 'button', name: 'Next' });
+    await drv.see('reach the photo step', { text: `Add a photo of ${CHILD_NAME}` });
     rec.markFunnelStep(ANALYTICS_EVENTS.childCreated);
 
     // ── Enter the kids surface as that child ──

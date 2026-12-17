@@ -1,5 +1,5 @@
 import { test, expect } from 'playwright/test';
-import { SEED, WIZARD_FIXTURE, cleanupFunnelAccount, seedCatalog } from './helpers/emulator';
+import { SEED, WIZARD_FIXTURE, cleanupFunnelAccount, emulatorFirestore, seedCatalog } from './helpers/emulator';
 import {
   createChildViaParentUI,
   lockKidsModeToChild,
@@ -51,11 +51,9 @@ test.describe('parent activation funnel @funnel', () => {
 
     // ── 1. Signup (creates account + PIN, lands on selector) ──
     // No placeholder child is seeded any more (W1-C); a fresh account sees the
-    // first-run prompts: the "Add your first child" empty state and the
-    // "Make your first book" onboarding checklist (W2-B).
+    // one first-run prompt: the "Add your first child" empty state.
     account = await signUpNewParent(page, 'funnel');
     await expect(page.getByRole('link', { name: 'Add your first child' })).toBeVisible();
-    await expect(page.getByText('Make your first book')).toBeVisible({ timeout: 15_000 });
 
     // ── 2. Parent creates a child (PIN guard if shown + create dialog) ──
     await createChildViaParentUI(page, account, CHILD_NAME);
@@ -75,6 +73,7 @@ test.describe('parent activation funnel @funnel', () => {
 
     // ── 5. Play: POST /api/stories made the Story; each answer is a turn ──
     await page.waitForURL(/\/kids\/create\/st_[0-9a-f]+$/, { timeout: 30_000 });
+    const storyId = new URL(page.url()).pathname.split('/').pop()!;
     for (let q = 0; q < WIZARD_FIXTURE.questions.length; q++) {
       await expect(page.getByTestId('story-prompt')).toHaveText(WIZARD_FIXTURE.questions[q], { timeout: 30_000 });
       await expect(page.getByTestId('story-progress')).toHaveText(`Step ${q + 1} of ${WIZARD_FIXTURE.questions.length}`);
@@ -91,6 +90,17 @@ test.describe('parent activation funnel @funnel', () => {
     await expect(page.getByRole('heading', { name: 'Choose Your Book Type' })).toBeVisible({
       timeout: 60_000,
     });
+
+    // ── 6b. "Keep Captain Pickle as a friend?" before the book, for each character the story made.
+    // The test-mode wizard makes no one up, so stand in for one the storyteller made, then come back.
+    await addStoryMadeCharacter(storyId, account.uid, 'Captain Pickle');
+    await page.goto(`/kids/create/${storyId}`);
+    await expect(page.getByTestId('keep-friend-question')).toHaveText('Keep Captain Pickle as a friend?', { timeout: 60_000 });
+    await page.getByTestId('keep-friend-yes').click();
+    await expect
+      .poll(async () => (await emulatorFirestore().collection('characters').doc(`${storyId}-pickle`).get()).data()?.keep, { timeout: 15_000 })
+      .toBe('kept');
+    await expect(page.getByRole('heading', { name: 'Choose Your Book Type' })).toBeVisible({ timeout: 60_000 });
     await page.waitForURL(/\/kids\/create\/st_[0-9a-f]+\/style$/);
     await page.getByText(SEED.outputTypeLabel).click();
 
@@ -134,3 +144,13 @@ test.describe('parent activation funnel @funnel', () => {
     await expect(page.getByTestId('story-text')).not.toContainText('[[cast:');
   });
 });
+
+/** A character as the storyteller makes one: in `characters` (`origin: 'story'`) and in the Story's cast. */
+async function addStoryMadeCharacter(storyId: string, ownerUid: string, displayName: string): Promise<void> {
+  const db = emulatorFirestore();
+  const id = `${storyId}-pickle`;
+  const story = db.collection('stories').doc(storyId);
+  const data = (await story.get()).data();
+  await db.collection('characters').doc(id).set({ ownerUid, displayName, type: 'Other', childId: data?.childId, origin: 'story', originStoryId: storyId, likeness: { photos: [] } });
+  await story.update({ cast: [...(data?.cast ?? []), { castId: id, ref: { kind: 'character', id }, role: 'supporting', addedBy: 'ai' }] });
+}

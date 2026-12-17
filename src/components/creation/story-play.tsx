@@ -20,7 +20,7 @@
  * Then `finishing` (title and synopsis on the server) → `complete`, when the
  * caller moves on to "make a book".
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check, LoaderCircle, Music, Send, VolumeX, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -44,6 +44,8 @@ import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import { ChildAvatarAnimation } from '@/components/child/child-avatar-animation';
 import { CharacterIntroduction } from './character-introduction';
+import { KeepFriend } from './keep-friend';
+import type { StoryNewFriend } from '@storypic/shared-types';
 import { api, kidSafeMessage, StoryPicApiError, type ChildInput } from '@/lib/api';
 import { useBackgroundMusic } from '@/hooks/use-background-music';
 
@@ -103,6 +105,8 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
   // Characters the child has already met on this screen (each is introduced once).
   const [met, setMet] = useState<ReadonlySet<string>>(() => new Set());
   const completedRef = useRef(false);
+  // At the end: the characters this story made that the child is asked to keep (from the server).
+  const [newFriends, setNewFriends] = useState<StoryNewFriend[] | null>(null);
   // The prompt on screen while the choice animation plays (it stays up even once the answer is sent).
   const [animatingTurn, setAnimatingTurn] = useState<TurnDoc | null>(null);
   const choiceAnimation = useChoiceAnimation();
@@ -117,9 +121,16 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       completedRef.current = true;
       // Funnel: narrative complete (ids/enums only — never the story text).
       track(ANALYTICS_EVENTS.storyCompleted, { sessionId: storyId, storyTypeId: story?.modeId, beats: story?.turnCount });
-      onComplete(storyId);
+      // "Keep X as a friend?" comes before the book; without an answer list, go straight on.
+      api.stories
+        .get(storyId)
+        .then(({ story: view }) => view.newFriends)
+        .catch(() => [] as StoryNewFriend[])
+        .then((friends) => (friends.length > 0 ? setNewFriends(friends) : onComplete(storyId)));
     }
   }, [status, storyId, story?.modeId, story?.turnCount, onComplete]);
+
+  const friendsAnswered = useCallback(() => onComplete(storyId), [onComplete, storyId]);
 
   // Finishing normally takes seconds. If it is still going after a while, nudge the
   // server: it re-sends the finish job if that job never reached the queue.
@@ -226,6 +237,7 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
     }
 
     if (status === 'complete') {
+      if (newFriends) return <KeepFriend friends={newFriends} onDone={friendsAnswered} />;
       return <Thinking child={child} title="Your story is ready!" detail="Let's make it into a book…" />;
     }
 

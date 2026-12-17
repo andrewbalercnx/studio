@@ -7,8 +7,9 @@
  * failed shows a placeholder and, for a parent, a retry button.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ImageOff, LoaderCircle, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ImageOff, LoaderCircle, Pencil, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { pageArtState, type BookPageDoc, type ManuscriptPageDoc } from '@/lib/books/types';
 import { cssAspectRatio } from '@/lib/books/format';
 
@@ -18,13 +19,21 @@ export type BookReaderProps = {
   words: ManuscriptPageDoc[];
   /** Parent only: draw a failed page again. Omitted for children. */
   onRetryPage?: (pageNumber: number) => Promise<void>;
-  /** True while the Book is locked (no retries). */
+  /**
+   * Parent only: change a story page's words (the Book page number and the new words). The page's
+   * narration is read again. Omitted for children and shared links.
+   */
+  onSaveWords?: (pageNumber: number, text: string) => Promise<void>;
+  /** True while the Book is locked (no retries, no word changes). */
   locked?: boolean;
 };
 
-export function BookReader({ title, pages, words, onRetryPage, locked }: BookReaderProps) {
+export function BookReader({ title, pages, words, onRetryPage, onSaveWords, locked }: BookReaderProps) {
   const [index, setIndex] = useState(0);
   const [retrying, setRetrying] = useState<number | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -35,8 +44,10 @@ export function BookReader({ title, pages, words, onRetryPage, locked }: BookRea
   const page = shown[Math.min(index, Math.max(shown.length - 1, 0))];
   const pageWords = page?.manuscriptPage ? wordsByPage.get(page.manuscriptPage) : undefined;
 
-  // Stop narration when the page changes or the reader closes.
+  // Stop narration when the page changes or the reader closes; an unsaved word change is dropped.
   useEffect(() => {
+    setDraft(null);
+    setSaveError(null);
     return () => {
       audioRef.current?.pause();
       audioRef.current = null;
@@ -79,6 +90,20 @@ export function BookReader({ title, pages, words, onRetryPage, locked }: BookRea
     }
   };
 
+  const saveWords = async () => {
+    if (!onSaveWords || draft === null) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onSaveWords(page.pageNumber, draft);
+      setDraft(null);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Those words could not be saved.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="flex flex-col items-center gap-4 w-full max-w-2xl mx-auto px-4 pb-8" data-testid="book-reader">
       <div className="relative w-full rounded-2xl overflow-hidden bg-amber-50 border-4 border-amber-200 shadow-lg" style={{ aspectRatio: cssAspectRatio() }}>
@@ -113,11 +138,46 @@ export function BookReader({ title, pages, words, onRetryPage, locked }: BookRea
         )}
       </div>
 
-      {!isCover && (
+      {!isCover && draft !== null && (
+        <div className="w-full flex flex-col gap-2" data-testid="book-words-editor">
+          <Textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={5}
+            className="text-lg"
+            aria-label={`Words for page ${page.manuscriptPage}`}
+            data-testid="book-words-input"
+          />
+          <p className="text-sm text-muted-foreground">Saving reads this page aloud again with the new words.</p>
+          {saveError && <p className="text-sm text-destructive">{saveError}</p>}
+          <div className="flex gap-2">
+            <Button onClick={saveWords} disabled={saving || draft.trim() === ''} data-testid="book-words-save">
+              {saving && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
+              Save
+            </Button>
+            <Button variant="outline" onClick={() => setDraft(null)} disabled={saving}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!isCover && draft === null && (
         <div className="w-full flex items-start gap-3">
           <p className="flex-1 text-lg sm:text-xl leading-relaxed text-gray-900" data-testid="book-page-text">
             {pageWords?.text ?? ''}
           </p>
+          {onSaveWords && !locked && pageWords && (
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setDraft(pageWords.text)}
+              aria-label="Change the words"
+              data-testid="book-words-edit"
+            >
+              <Pencil className="h-5 w-5" />
+            </Button>
+          )}
           {pageWords?.narrationUrl && (
             <Button
               variant="outline"

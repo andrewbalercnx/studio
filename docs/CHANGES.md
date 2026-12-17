@@ -16,7 +16,7 @@
 
 ## Changes
 
-### 2026-12-16
+### 2026-12-17
 
 #### `#160` - Plans: Extra child add-on, and plan changes on the Plan page (purchasing phase 3c)
 
@@ -43,10 +43,190 @@ billing page keeps card, invoices and cancel.
 - New routes `POST /api/plans/change`, `PUT /api/plans/add-ons`; api-client `plans.change`,
   `plans.setAddOn`; regression `API_PLANS` covers both bodies.
 - `/parent/plan`: add-ons with "Add one" / "Take one off", other plans with "Change to this", a
-  waiting change with "Keep …"; the portal button is "Card, invoices or cancel". The children page's
-  child count links to the Plan page.
+  waiting change with "Keep …"; the portal button is "Card, invoices or cancel".
 - Docs: SCHEMA, API, SYSTEM_DESIGN, PRODUCTS, DEPLOYMENT §14 (portal: switching plans and quantities
   off; step 8 Extra child product), PLAN (3c, D22).
+
+#### `#168` - Parent emails (parent journey, PR 7 of 7)
+
+**Type**: Feature (email, API, schema, parent UI)
+
+**Summary**: Parents are emailed only when they need to act or when something they paid for or submitted
+changes. A child's ask sends one email (switch on by default); picture-style ready / needs a change, and an
+order we cancelled or that was refunded, are always sent. The daily "new books to check" email and the weekly
+summary are off until the parent turns them on under Account → "PIN, addresses and emails".
+
+**Changes**:
+- New `src/server/parent-email/` (`mailer.ts`, `templates.ts`, `digest.ts`, `testing.ts`): one mailer and page
+  layout; `emailParent` checks the switch and never fails the action.
+- `askGrownUp` emails when an ask opens; `personal-styles/notify.ts` emails after the checks, the make job, the
+  final failed attempt and an admin review; moderation's suspend notice uses the shared mailer
+  (`ModerationDeps` loses `sendEmail`, `emailOf`, `baseUrl`).
+- Orders: `cancelledEmail` on admin cancel, `refundedEmail` on a Stripe refund of an order not already
+  cancelled; order emails use the shared layout.
+- New `GET`/`PUT /api/user/email-prefs` and internal `POST /api/internal/parent-emails/digest` (job invoker
+  OIDC); api-client `emailPrefs`, `setEmailPrefs`; shared-types `EmailPrefs`.
+- `users.emailPrefs` and `users.emailDigest`, server-written (rules refuse both from the browser).
+- `librarySummary` takes `since` for the weekly counts.
+- `/parent/settings` gains the Emails card (`EmailSwitches`); the Account item is "PIN, addresses and emails".
+- Tests: `parent-email.test.ts`; ask, style, order and moderation tests assert their emails; rules checks;
+  e2e `emails.spec.ts`; regression `API_USER_EMAIL_PREFS`.
+- Docs: API, SCHEMA, SYSTEM_DESIGN §20, DEPLOYMENT §16 (owner step: the two Cloud Scheduler jobs).
+
+#### `#167` - Ask a grown-up, and print a checked Book (parent journey, PR 6 of 7)
+
+**Type**: Feature (child and parent UI, API, schema); removal of Lock and Unlock
+
+**Summary**: At the story or book limit the child sees "Ask a grown-up" instead of a link to buy, and
+the parent gets the ask on the home with "Get more" and "Not now". Printing opens only after "Looks
+good", with the one fitting size chosen for the parent. The Lock and Unlock buttons and routes are gone:
+ordering locks the Book and cancelling the order releases it.
+
+**Changes**:
+- New `src/server/asks/asks.ts`; routes `POST /api/asks`, `POST /api/asks/{askId}/decline`; new `asks`
+  collection (server only); parent home `waiting[]` gains `child_ask`, shown only while the child is still out.
+- Web: `src/components/asks/ask-grown-up.tsx` in the mode and book choosers (replaces `GetMoreLink`, removed);
+  the home's "Waiting for you" shows asks; api-client `asks.create`, `asks.decline`.
+- `POST /api/orders` 409 `BOOK_NOT_CHECKED`; `BookView` print card only after checking; `PrintTemplate`
+  preselects the only orderable size.
+- Removed `POST /api/books/{id}/lock` and `/unlock`, `lockBook`, `unlockBook`, api-client `books.lock`/`unlock`;
+  new `releaseBookIn` in the order cancel transaction.
+- Tests: `asks.test.ts`, orders tests; e2e `asks.spec.ts`, `order.spec.ts` updated; regression `API_ASKS`.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §18 and §19.
+- Follow-up: #166 (mobile "Ask a grown-up").
+
+#### `#165` - Check and share a Book (parent journey, PR 5 of 7)
+
+**Type**: Feature (parent UI, API, schema); removal of the old share page
+
+**Summary**: A finished Book is the parent's to check. They can change a page's words (its narration
+is read again), say "Looks good", and then share the Book with a private read-only link they can turn
+off. The parent home shows a finished, unchecked Book as "Ready to check".
+
+**Changes**:
+- New `src/server/books/check-share.ts`; routes `PUT /api/books/{id}/pages/{n}/words`,
+  `POST /api/books/{id}/check`, `POST`/`DELETE /api/books/{id}/share`, public `GET /api/shares/{shareId}`;
+  all parent routes refuse child mode (`PARENT_ONLY`). `spokenNames` in `cast.ts` reads names as pronounced.
+- `books.checkedAt`, `checkedBy`, `share`; `GET /api/books[/{id}]` gain `checked`; parent home status
+  `to_check` and action `check`; api-client `books.changeWords`, `check`, `share`, `unshare`, `shared`.
+- Web: "Change the words" in `BookReader`; "Looks good", Share and "Turn off link" in `BookView`; new
+  public page `/share/{shareId}`.
+- Removed: `/api/storyBook/share`, `/storybook/share/{id}`, `src/components/book-reader/`,
+  `resolve-placeholders.server.ts`, the `shareLinks` rules block, and the unused `bookUnlockHooks`.
+  New `scripts/drop-old-share-links.mjs` deletes `shareLinks` and `stories/*/shareTokens` documents (owner step).
+- Tests: `check-share.test.ts`, home and api-client tests; new e2e `share.spec.ts`; regression
+  `API_BOOKS_CHECK_SHARE`.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §18.
+
+#### `#164` - Keep a friend (parent journey, PR 4 of 7)
+
+**Type**: Feature (child UI, mobile, API)
+
+**Summary**: Whether a character a story made comes back is now the child's choice. At the end of a
+story the child is asked "Keep Captain Pickle as a friend?" for each new character, read aloud and
+answered with a heart or a wave. Only kept characters come back in that child's stories and show on
+the child page; sharing across the family and "Don't bring back" stay with the parent.
+
+**Changes**:
+- `GET /api/stories/{id}` `story.newFriends` (`src/server/creation/views.ts`); new
+  `POST /api/characters/{id}/keep` (`src/server/characters/keep.ts`), child mode for that story's child.
+- `characters.keep` / `keepAt`; `inFamily` in `entities.ts`; `loadFamilyRoster` takes the story's cast;
+  `GET /api/characters` lists story-made characters only once kept; character views gain `keep`.
+- Clients: `src/components/creation/keep-friend.tsx` in `StoryPlay`; the mobile play screen asks the
+  same before opening the story; api-client `people.keepFriend`; shared-types `StoryNewFriend`.
+- New `scripts/keep-story-characters.mjs` marks existing story-made characters kept (owner step).
+- Tests: `keep-friend.test.ts`, `keep-story-characters.test.ts`; e2e funnel answers the question;
+  regression `API_CHARACTERS_KEEP`.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §13 and §17.
+- Follow-up: the Android APK needs an EAS build (no Expo token in the cloud container).
+
+#### `#163` - Parent home page and Account menu (parent journey, PR 3 of 7)
+
+**Type**: Feature (parent UI, API)
+
+**Summary**: The parent area opens on one home page built around the parent's jobs: what is waiting,
+each child with one suggested next step and "Hand over", the newest Books with their next action, and
+the plan. It replaces the eight-item Parent Console sidebar, the Overview and the children list. Plan,
+Orders, picture styles and PIN move to the Account menu. The "Make your first book" checklist is
+removed: the home now says the same per child.
+
+**Changes**:
+- `src/app/parent/page.tsx` renders `GET /api/parent/home`; `src/app/parent/layout.tsx` loses the
+  sidebar; `src/app/parent/children/page.tsx` removed (deleting a child returns to the home with Undo).
+- Header: Account menu items; no "Switch to Parent" inside the parent area; the logo leads home there.
+- Removed: `GET/POST /api/user/onboarding`, `src/lib/onboarding.ts`, `OnboardingChecklist`,
+  `users.onboardingState` and the `OnboardingState` type, the analytics events
+  `onboarding.step_completed`, `.checklist_dismissed`, `.first_book_ready` (time to first book comes from
+  the funnel events), the unused `EntitlementSummaryCard` and `useDeleteWithUndo`.
+- New `POST /api/user/tips/{tipId}` (`src/server/users/tips.ts`): a tip shows once per account,
+  recorded in `users.tipsSeen`; api-client `claimTip`. New `scripts/drop-onboarding-state.mjs` moves
+  existing tip state and drops `onboardingState` (owner step after merge).
+- Tests: `tips.test.ts`, `drop-onboarding-state.test.ts`; e2e helper, pin-guard, funnel,
+  personal-styles and W1C probe follow the home; regression `API_USER_TIPS` replaces the onboarding
+  checks.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §9 and §16.
+
+#### `#162` - Guided setup and one page per child (parent journey, PR 2 of 7)
+
+**Type**: Feature (parent UI, API)
+
+**Summary**: A parent now sets each child up in a guided setup, one question per screen, and changes
+anything later on that child's own page, which replaces the child card's four dialogs and Manage
+Characters. A child's age is now required, because the reading level and the under-4 rule follow it.
+A photo of someone else (a grandparent, a friend) needs the parent's tick that they have that
+person's OK. The 26-step startup tour is removed: it walked the pages this PR removes.
+
+**Changes**:
+- New `/parent/setup` and `/parent/children/[childId]`; `/parent/children` is a list of cards linking to
+  each child's page. Shared parts in `src/components/parent/child/` (`parts.tsx`, `HowTheyLook.tsx`,
+  `FriendForm.tsx`, `NarratorPicker.tsx`).
+- Server: `createPerson`/`updatePerson` require a child's `dateOfBirth` (`AGE_REQUIRED`, `INVALID_AGE`);
+  `addPhoto` requires `consent` for characters (`CONSENT_REQUIRED`) and records `photoConsent`.
+- api-client: `people.addPhoto(kind, id, dataUrl, consent?)`; `speak()` reads the route's base64 audio.
+- Removed: `src/app/parent/characters`, `EntityEditor`, `LikenessPanel`, `ArrayInput`,
+  `startup-wizard-trigger`, `src/lib/startup-wizard.ts`, the `parent-complete-guide` seed, and the
+  `isDefaultStartup` / `hasCompletedStartupWizard` fields. New `scripts/drop-startup-tour.mjs` deletes the
+  tour document and drops those fields (owner step after merge).
+- Tests: age and consent in `likeness.test.ts`; `drop-startup-tour.test.ts`; e2e `characters` rewritten
+  for the child page with a consent test; the e2e helper, probe goal and W1C checks follow the setup
+  (W1C-1 retired with the tour); regression `API_PEOPLE_RULES`.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §9 and §17.
+
+#### `#161` - Parent home view on the server (parent journey, PR 1 of 7)
+
+**Type**: Feature (API)
+
+**Summary**: The first step of simplifying the parent area. A new route answers everything the coming
+parent home shows, decided on the server: what is waiting for the parent, each child with one
+suggested setup step (age, photo, likes, a friend, a description, a family voice), the newest six
+Books in a parent's words with their next action, and the plan line. "Not now" on a suggestion is
+remembered per child. No page uses it yet; the home page that replaces the Overview comes in PR 3.
+
+**Changes**:
+- New `src/server/parent-home/home.ts`; routes `GET /api/parent/home`, `POST /api/parent/home/dismiss`.
+- `@storypic/shared-types`: `ParentHome` and its parts; api-client `parent.home`, `parent.dismissSuggestion`.
+- Schema: `users.homeDismissed`.
+- Tests: `src/server/parent-home/__tests__/home.test.ts`; regression `API_PARENT_HOME`.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §16.
+
+#### `#155` - Keep the finishing review from putting back what a toddler must not eat
+
+**Type**: Fix (story engine, child safety)
+
+**Summary**: Testing the new Christmas With My Family story type for a two-year-old, the child typed
+"sweeties" and "grapes". The beats gave banana slices instead, as the story type asks, but the
+finishing review (`creation.review`) did not read the story type's rules, marked both ideas missing,
+and the revision wrote "yummy sweeties" and "juicy cut grapes" back into the finished story. The
+reviewer and revision now read the story type's rules, a safe swap counts as in the story, and a
+forbidden idea is never put back. Every write and rewrite for a child under 4 also carries a choking
+rule.
+
+**Changes**:
+- `src/server/creation/context.ts`: `TODDLER_FOOD_RULE` in `storyRuleLines` for a child under 4.
+- `src/server/creation/engines/review.ts`: `storyTypeRules`; the review prompt carries them and counts a safe swap as in the story; the revise prompt carries the story type's behavior rules.
+- Tests: `toddler-safety.test.ts`. Docs: `SYSTEM_DESIGN.md` §13.
+
+### 2026-12-16
 
 #### `#159` - Plans: upgrades and downgrades (purchasing phase 3b)
 
