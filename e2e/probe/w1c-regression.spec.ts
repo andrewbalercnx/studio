@@ -46,11 +46,11 @@ const CHECKS: Record<string, CheckDef> = {
     id: 'W1C-2',
     title: 'Each child card offers "Hand over to <child>" to start acting for a child',
     severity: 'high',
-    surface: '/parent/children',
+    surface: '/parent',
     category: 'discoverability',
     reproSteps: [
       'Sign up and create a child "Ezra Probe"',
-      'On /parent/children, look at the child card actions',
+      'On the parent home (/parent), look at the child card actions',
       'Click "Hand over to Ezra Probe"',
     ],
     suggestedFix: 'Each child card needs a primary "Hand over to <name>" action that enters child mode.',
@@ -303,7 +303,7 @@ test.describe('W1-C probe-finding regression checks @probe', () => {
     // window"), so a re-prompt here is an app bug worth a standing finding —
     // it affects every unlocked parent session, not just post-signup.
     const extraFindings: Finding[] = [];
-    await page.goto('/parent/children');
+    await page.goto('/parent');
     const reloadPrompted = await page
       .getByText('Enter Parent PIN')
       .waitFor({ state: 'visible', timeout: 10_000 })
@@ -319,7 +319,7 @@ test.describe('W1-C probe-finding regression checks @probe', () => {
           'PIN guard re-prompts on a full page reload even though the persisted grace timestamp is present and unexpired',
         reproSteps: [
           'Sign up (PIN is set; guard grace begins) — or unlock any parent page with the PIN',
-          'Hard-reload /parent/children (sessionStorage still holds an unexpired storypic.parentGuard.lastValidatedAt:<uid>)',
+          'Hard-reload /parent (sessionStorage still holds an unexpired storypic.parentGuard.lastValidatedAt:<uid>)',
           'The "Enter Parent PIN" dialog appears anyway',
         ],
         suggestedFix:

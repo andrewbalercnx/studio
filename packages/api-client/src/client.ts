@@ -317,6 +317,8 @@ export function createStoryPicClient(config: StoryPicClientConfig) {
     people: peopleApi(t),
     catalog: catalogApi(t),
     personalStyles: personalStylesApi(t),
+    /** An in-context tip: `show` is true only the first time this account reaches it. */
+    claimTip: (tipId: 'storyCreation' | 'artGeneration') => t.call<{ show: boolean }>('POST', `/user/tips/${seg(tipId)}`),
     /** The family's Story and Book counts, in total and per child. */
     librarySummary: () => t.call<LibrarySummary>('GET', '/library/summary'),
     /** Text to speech (the parent's name check); answers a playable `data:` URL. */

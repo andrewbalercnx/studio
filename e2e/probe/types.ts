@@ -74,7 +74,7 @@ export type Finding = {
   /** Stable id: `<source>-<slug>` — used for baseline (known vs new) diffing. */
   id: string;
   severity: FindingSeverity;
-  /** Page/feature where the friction sits, e.g. '/parent/children'. */
+  /** Page/feature where the friction sits, e.g. '/parent/setup'. */
   surface: string;
   /** navigation | discoverability | labelling | feedback | content | regression | harness */
   category: string;

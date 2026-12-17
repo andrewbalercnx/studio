@@ -80,7 +80,7 @@ test.describe('PIN guard grace + persona cookie', () => {
       (await context.cookies()).find((c) => c.name === PERSONA_COOKIE_NAME)?.value ?? '';
     await expect.poll(personaCookie, { timeout: 15_000 }).not.toBe('');
 
-    await page.goto('/parent/children');
+    await page.goto('/parent');
     await passParentPinGuardIfPresent(page, account.pin, page.getByRole('link', { name: 'Add a child' }));
     await expect.poll(personaCookie, { timeout: 15_000 }).toBe('');
 

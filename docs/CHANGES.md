@@ -18,6 +18,32 @@
 
 ### 2026-12-17
 
+#### `#163` - Parent home page and Account menu (parent journey, PR 3 of 7)
+
+**Type**: Feature (parent UI, API)
+
+**Summary**: The parent area opens on one home page built around the parent's jobs: what is waiting,
+each child with one suggested next step and "Hand over", the newest Books with their next action, and
+the plan. It replaces the eight-item Parent Console sidebar, the Overview and the children list. Plan,
+Orders, picture styles and PIN move to the Account menu. The "Make your first book" checklist is
+removed: the home now says the same per child.
+
+**Changes**:
+- `src/app/parent/page.tsx` renders `GET /api/parent/home`; `src/app/parent/layout.tsx` loses the
+  sidebar; `src/app/parent/children/page.tsx` removed (deleting a child returns to the home with Undo).
+- Header: Account menu items; no "Switch to Parent" inside the parent area; the logo leads home there.
+- Removed: `GET/POST /api/user/onboarding`, `src/lib/onboarding.ts`, `OnboardingChecklist`,
+  `users.onboardingState` and the `OnboardingState` type, the analytics events
+  `onboarding.step_completed`, `.checklist_dismissed`, `.first_book_ready` (time to first book comes from
+  the funnel events), the unused `EntitlementSummaryCard` and `useDeleteWithUndo`.
+- New `POST /api/user/tips/{tipId}` (`src/server/users/tips.ts`): a tip shows once per account,
+  recorded in `users.tipsSeen`; api-client `claimTip`. New `scripts/drop-onboarding-state.mjs` moves
+  existing tip state and drops `onboardingState` (owner step after merge).
+- Tests: `tips.test.ts`, `drop-onboarding-state.test.ts`; e2e helper, pin-guard, funnel,
+  personal-styles and W1C probe follow the home; regression `API_USER_TIPS` replaces the onboarding
+  checks.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §9 and §16.
+
 #### `#162` - Guided setup and one page per child (parent journey, PR 2 of 7)
 
 **Type**: Feature (parent UI, API)

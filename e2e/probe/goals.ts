@@ -95,7 +95,7 @@ export const REACH_FINISHED_BOOK: GoalDef = {
     await drv.click(
       'find where to add a child',
       { role: 'link', name: 'Add your first child' },
-      { role: 'link', name: /switch to parent|your children/i },
+      { role: 'link', name: /switch to parent|add a child/i },
     );
     // The PIN guard may interpose (it should NOT right after signup — the
     // fresh-PIN grace). If it does, the persona knows the PIN it just chose.

@@ -42,7 +42,7 @@ function aboutOf(child: ChildView): About {
 
 function Section({ title, description, children, testId }: { title: string; description?: string; children: React.ReactNode; testId: string }) {
   return (
-    <Card data-testid={testId}>
+    <Card id={testId} className="scroll-mt-20" data-testid={testId}>
       <CardHeader>
         <CardTitle className="text-xl">{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
@@ -81,7 +81,7 @@ export default function ChildPage() {
     return (
       <div className="py-12 text-center">
         <p className="mb-4 text-muted-foreground">{errorCode === 'CHILD_NOT_FOUND' ? 'This child is not in your family.' : 'Could not load this child.'}</p>
-        <Button asChild variant="outline"><Link href="/parent/children">Back to your children</Link></Button>
+        <Button asChild variant="outline"><Link href="/parent">Back to home</Link></Button>
       </div>
     );
   }
@@ -231,7 +231,7 @@ export default function ChildPage() {
           itemType="child"
           onDelete={async (id) => {
             await api.people.remove('child', id);
-            router.push(`/parent/children?removed=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`);
+            router.push(`/parent?removed=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`);
           }}
         />
       </div>
