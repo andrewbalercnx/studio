@@ -32,6 +32,7 @@ import { api, type CharacterView, type ChildProfileInput, type ChildView, type P
 import { VoiceSelector } from '@/components/parent/VoiceSelector';
 import { AboutBox, BirthdayPicker, birthdayText, KeepOutPicker, LikesPicker, NameCheck, PronounPicker, friendLabel } from '@/components/parent/child/parts';
 import { HowTheyLook } from '@/components/parent/child/HowTheyLook';
+import { WaitingAnimationPicker } from '@/components/parent/child/WaitingAnimationPicker';
 import { FriendForm } from '@/components/parent/child/FriendForm';
 
 type About = Pick<ChildView, 'displayName' | 'dateOfBirth' | 'pronouns' | 'likes' | 'dislikes' | 'description'>;
@@ -177,6 +178,10 @@ export default function ChildPage() {
 
       <Section title={`How ${name} looks`} description="Photos are only used to draw the pictures." testId="child-looks">
         <HowTheyLook person={child} onChange={replace} />
+      </Section>
+
+      <Section title="While the story is being written" testId="child-waiting-animation">
+        <WaitingAnimationPicker childId={child.id} name={name} />
       </Section>
 
       <World child={child} siblings={siblings} />

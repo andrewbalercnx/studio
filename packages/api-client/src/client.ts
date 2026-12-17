@@ -56,6 +56,8 @@ import type {
   StoryView,
   TTSRequest,
   TTSResponse,
+  WaitingAnimationAdminView,
+  WaitingAnimations,
 } from '@storypic/shared-types';
 import { createTransport, query, seg, StoryPicApiError, type StoryPicClientConfig, type Transport } from './http';
 
@@ -230,6 +232,18 @@ function peopleApi(t: Transport) {
     refreshLikeness: (kind: PersonKind, id: string) => t.call<PersonView>('POST', item(kind, id, '/likeness/refresh')),
     /** Make the child's dance from the current avatar again (children only). */
     animateAvatar: (childId: string) => t.call<PersonView>('POST', item('child', childId, '/likeness/animate')),
+    /** What plays while the next question is written: the choices, the pick, and what plays now. */
+    waitingAnimations: (childId: string) => t.call<WaitingAnimations>('GET', item('child', childId, '/waiting-animations')),
+    /** Pick the child's waiting animation: a library id, `own`, or null for the default. */
+    setWaitingAnimation: (childId: string, id: string | null) => t.call<WaitingAnimations>('PUT', item('child', childId, '/waiting-animations'), { id }),
+    /** Admin: the ready-made waiting animations. */
+    waitingAnimationLibrary: {
+      list: () => t.call<WaitingAnimationAdminView[]>('GET', '/admin/waiting-animations'),
+      add: (name: string, dataUrl: string) => t.call<WaitingAnimationAdminView[]>('POST', '/admin/waiting-animations', { name, dataUrl }),
+      update: (id: string, patch: { name?: string; active?: boolean; order?: number; isDefault?: true }) =>
+        t.call<WaitingAnimationAdminView[]>('PATCH', `/admin/waiting-animations/${seg(id)}`, patch),
+      remove: (id: string) => t.call<WaitingAnimationAdminView[]>('DELETE', `/admin/waiting-animations/${seg(id)}`),
+    },
     setAvatar: (kind: PersonKind, id: string, source: AvatarSource, photoId?: string) =>
       t.call<PersonView>('POST', item(kind, id, '/avatar'), photoId ? { source, photoId } : { source }),
     /** Admin: one family's children or characters. */

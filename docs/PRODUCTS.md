@@ -28,7 +28,8 @@ What a product can give. Each needs enforcement code, so the list is fixed in
 Quota and consumable units are spent; capacity is never spent, it caps how many may exist at once.
 A feature is on while any live lot of it exists (give 1, `lifetime`; on a plan it lasts while the plan
 runs). `ai_credit`, `child_slots` and the features are enforced only with the `purchasing` flag on.
-Free gives no features; each paid plan should give both.
+Free gives no features; each paid plan should give both. Without the dancing avatar a child still
+gets a waiting animation: one of the ready-made ones at Admin → Waiting animations.
 
 Each grant in a product says how it resets: `one_time` (given once when bought), `per_period`
 (given again each billing period; unused units end with the period) or `lifetime` (given once, never

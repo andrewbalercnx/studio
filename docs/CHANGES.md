@@ -18,14 +18,16 @@
 
 ### 2026-12-17
 
-#### `#169` - Premium features: narrator voice clone and dancing avatar on paid plans (purchasing phase 3d)
+#### `#170` - Premium features and waiting animations (purchasing phase 3d)
 
 **Type**: Feature (purchasing, behind `purchasing`)
 
 **Summary**: Andrew chose to lock both to paid plans. While `purchasing` is on, cloning a narrator
 voice needs `feature_voice_clone` and the dance needs `feature_dancing_avatar` on the family's ledger.
 Paid plans give them; Free does not. Without them the parent sees "Part of a paid plan" with "See
-plans", and a new avatar stays still.
+plans". What plays while the next question is written is now the child's **waiting animation**: the
+parent picks one of the ready-made animations (Admin → Waiting animations, one default), or the
+child's own dance on a paid plan.
 
 **Changes**:
 - `src/lib/types.ts`, `src/lib/catalog/entitlement-components.ts`: meter `feature` and the two
@@ -36,7 +38,15 @@ plans", and a new avatar stays still.
   `LikenessJobDeps.purchasingOn`.
 - `src/components/purchases/out-of-credits.tsx`: the toast also handles `PLAN_FEATURE`; the Plan page
   names feature grants instead of counting them.
-- Tests: the meter refuses both features; no dance job without the feature.
+- Waiting animations: `src/server/waiting-animations`, `waitingAnimations` collection,
+  `children.waitingAnimationId`; `GET`/`PUT /api/children/{id}/waiting-animations`; admin
+  `/api/admin/waiting-animations[/{id}]` and `/admin/waiting-animations`; picker on the child's page;
+  the play view shows the server's `playing` and no longer reads `likeness.avatarAnimation`;
+  api-client `people.waitingAnimations`, `setWaitingAnimation`, `waitingAnimationLibrary`; regression
+  `API_WAITING_ANIMATIONS`.
+- Tests: the meter refuses both features; no dance job without the feature; which animation plays,
+  the locked own dance, one default.
+- Follow-up: #169 (the mobile app still shows `likeness.avatarAnimation`).
 - Docs: SCHEMA, API, SYSTEM_DESIGN, PRODUCTS, DEPLOYMENT §14 step 9 (add both to every paid plan),
   PLAN 3d.
 

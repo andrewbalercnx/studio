@@ -589,7 +589,9 @@ live** (`/api/health` shows the new version; the fields do not exist before):
    Plan page only for families on a plan.
 9. **Premium features (phase 3d)**, before `purchasing` goes on for anyone else: add **Narrator voice
    clone** and **Dancing avatar** (1 each, `lifetime`) to every paid plan product. Leave them off
-   Free. A family without them cannot clone a voice, and a new avatar stays still.
+   Free. A family without them cannot clone a voice, and a new avatar stays still. Then add at least
+   one ready-made animation at **Admin → Waiting animations** (the first becomes the default); without
+   one, children without their own dance see their still picture while they wait.
 
 ## 15. MCP server for writers and admins
 
