@@ -18,6 +18,28 @@
 
 ### 2026-12-17
 
+#### `#164` - Keep a friend (parent journey, PR 4 of 7)
+
+**Type**: Feature (child UI, mobile, API)
+
+**Summary**: Whether a character a story made comes back is now the child's choice. At the end of a
+story the child is asked "Keep Captain Pickle as a friend?" for each new character, read aloud and
+answered with a heart or a wave. Only kept characters come back in that child's stories and show on
+the child page; sharing across the family and "Don't bring back" stay with the parent.
+
+**Changes**:
+- `GET /api/stories/{id}` `story.newFriends` (`src/server/creation/views.ts`); new
+  `POST /api/characters/{id}/keep` (`src/server/characters/keep.ts`), child mode for that story's child.
+- `characters.keep` / `keepAt`; `inFamily` in `entities.ts`; `loadFamilyRoster` takes the story's cast;
+  `GET /api/characters` lists story-made characters only once kept; character views gain `keep`.
+- Clients: `src/components/creation/keep-friend.tsx` in `StoryPlay`; the mobile play screen asks the
+  same before opening the story; api-client `people.keepFriend`; shared-types `StoryNewFriend`.
+- New `scripts/keep-story-characters.mjs` marks existing story-made characters kept (owner step).
+- Tests: `keep-friend.test.ts`, `keep-story-characters.test.ts`; e2e funnel answers the question;
+  regression `API_CHARACTERS_KEEP`.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §13 and §17.
+- Follow-up: the Android APK needs an EAS build (no Expo token in the cloud container).
+
 #### `#163` - Parent home page and Account menu (parent journey, PR 3 of 7)
 
 **Type**: Feature (parent UI, API)
