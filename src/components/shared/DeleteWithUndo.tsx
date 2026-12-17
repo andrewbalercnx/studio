@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -187,23 +187,4 @@ export function UndoBanner({
       </div>
     </div>
   );
-}
-
-// Hook for managing delete/undo state
-export function useDeleteWithUndo() {
-  const [deletedItem, setDeletedItem] = useState<DeletedItem | null>(null);
-
-  const markAsDeleted = useCallback((item: DeletedItem) => {
-    setDeletedItem(item);
-  }, []);
-
-  const clearDeletedItem = useCallback(() => {
-    setDeletedItem(null);
-  }, []);
-
-  return {
-    deletedItem,
-    markAsDeleted,
-    clearDeletedItem,
-  };
 }

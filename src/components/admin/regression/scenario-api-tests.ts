@@ -512,48 +512,16 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
 
   // --- API Tests ---
 
-  // Test: API_USER_ONBOARDING_GET — derived first-run checklist shape.
-  // Read-only for established accounts (state is cached once complete/dismissed).
+  // Test: API_USER_TIPS — an unknown tip is refused (400) before anything is written; anonymous 401.
   try {
-      const onboardingToken = await auth?.currentUser?.getIdToken?.();
-      if (!onboardingToken) throw new Error('Authentication required.');
-      const response = await authFetch('/api/user/onboarding', {
-          headers: { Authorization: `Bearer ${onboardingToken}` },
-      });
-      const result = await response.json();
-      if (response.status !== 200) {
-          throw new Error(`API returned status ${response.status}: ${result.error || 'Unknown error'}`);
-      }
-      if (result.ok !== true) throw new Error('API response missing ok:true.');
-      if (!Array.isArray(result.steps) || result.steps.length !== 5) {
-          throw new Error(`Expected 5 onboarding steps, got ${Array.isArray(result.steps) ? result.steps.length : typeof result.steps}.`);
-      }
-      const badStep = result.steps.find((s: any) => !s.id || typeof s.complete !== 'boolean' || !s.href);
-      if (badStep) throw new Error('A step is missing id/complete/href.');
-      if (typeof result.complete !== 'boolean' || typeof result.dismissed !== 'boolean') {
-          throw new Error('Response missing complete/dismissed booleans.');
-      }
-      updateTestResult('API_USER_ONBOARDING_GET', { status: 'PASS', message: `5 steps returned; complete=${result.complete}, dismissed=${result.dismissed}.` });
+      const anonymous = await globalThis.fetch('/api/user/tips/storyCreation', { method: 'POST' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const unknown = await authFetch('/api/user/tips/regression-unknown-tip', { method: 'POST' });
+      const body = await unknown.json().catch(() => null);
+      if (unknown.status !== 400 || body?.error?.code !== 'UNKNOWN_TIP') throw new Error(`unknown tip: expected 400 UNKNOWN_TIP, got ${unknown.status} ${body?.error?.code}`);
+      updateTestResult('API_USER_TIPS', { status: 'PASS', message: 'Anonymous 401; unknown tip 400.' });
   } catch (e: any) {
-      updateTestResult('API_USER_ONBOARDING_GET', { status: 'FAIL', message: e.message });
-  }
-
-  // Test: API_USER_ONBOARDING_POST — input validation only (no state mutation:
-  // an unknown action must be rejected with 400 before any write).
-  try {
-      const onboardingToken = await auth?.currentUser?.getIdToken?.();
-      if (!onboardingToken) throw new Error('Authentication required.');
-      const response = await authFetch('/api/user/onboarding', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${onboardingToken}` },
-          body: JSON.stringify({ action: 'regression-bogus-action' }),
-      });
-      if (response.status !== 400) {
-          throw new Error(`Expected 400 for unknown action, got ${response.status}.`);
-      }
-      updateTestResult('API_USER_ONBOARDING_POST', { status: 'PASS', message: 'Unknown action correctly rejected with 400.' });
-  } catch (e: any) {
-      updateTestResult('API_USER_ONBOARDING_POST', { status: 'FAIL', message: e.message });
+      updateTestResult('API_USER_TIPS', { status: 'ERROR', message: e.message });
   }
 
   // Test: API_ADMIN_OPS_METRICS — ops dashboard metrics shape (read-only).

@@ -210,7 +210,7 @@ export default function KidsSetupPage() {
                   A parent needs to create a child profile first.
                 </p>
                 <Button asChild>
-                  <Link href="/parent/children">Go to Parent Dashboard</Link>
+                  <Link href="/parent/setup">Add a child</Link>
                 </Button>
               </CardContent>
             </Card>

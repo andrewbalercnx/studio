@@ -106,8 +106,8 @@ export async function createChildViaParentUI(
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByText(`Add a photo of ${childName}`)).toBeVisible({ timeout: 15_000 });
 
-  await page.goto('/parent/children');
-  await expect(page.getByText(childName).first()).toBeVisible({ timeout: 15_000 });
+  await page.goto('/parent');
+  await expect(page.getByTestId('home-children').getByText(childName).first()).toBeVisible({ timeout: 15_000 });
 }
 
 /** Choose a birthday month and year in the guided setup or on a child's page. */
