@@ -19,9 +19,7 @@ vi.mock('@/server/books', async (importOriginal) => {
 
 import { UnauthenticatedError } from '../../errors';
 import { POST as createBookRoute } from '@/app/api/books/route';
-import { POST as lockRoute } from '@/app/api/books/[bookId]/lock/route';
 import { POST as retryRoute } from '@/app/api/books/[bookId]/pages/[pageNumber]/retry/route';
-import { POST as unlockRoute } from '@/app/api/books/[bookId]/unlock/route';
 import { POST as createManuscriptRoute } from '@/app/api/manuscripts/route';
 import { createBench, seed, user } from './helpers';
 
@@ -57,10 +55,8 @@ describe('book routes', () => {
       call(createManuscriptRoute(post('/api/manuscripts', { storyId: 's1', formId: 'picture' }))),
       call(createBookRoute(post('/api/books', { storyId: 's1', formId: 'picture', styleId: 'water', idempotencyKey: 'route-test-0001' }))),
       call(retryRoute(post('/api/books/b/pages/2/retry'), params({ bookId: 'b', pageNumber: '2' }))),
-      call(lockRoute(post('/api/books/b/lock'), params({ bookId: 'b' }))),
-      call(unlockRoute(post('/api/books/b/unlock'), params({ bookId: 'b' }))),
     ]);
-    expect(responses.map((r) => r.status)).toEqual([401, 401, 401, 401, 401]);
+    expect(responses.map((r) => r.status)).toEqual([401, 401, 401]);
   });
 
   it('create a manuscript and a book for the owner, and deny another family (403)', async () => {
@@ -81,20 +77,8 @@ describe('book routes', () => {
       call(createBookRoute(post('/api/books', { storyId: 's1', formId: 'picture', styleId: 'water', idempotencyKey: 'route-test-0003' }))),
       call(createBookRoute(post('/api/books', { manuscriptId: manuscript.body.data.manuscriptId, styleId: 'water', idempotencyKey: 'route-test-0004' }))),
       call(retryRoute(post(`/api/books/${bookId}/pages/2/retry`), params({ bookId, pageNumber: '2' }))),
-      call(lockRoute(post(`/api/books/${bookId}/lock`), params({ bookId }))),
-      call(unlockRoute(post(`/api/books/${bookId}/unlock`), params({ bookId }))),
     ]);
-    expect(denied.map((r) => r.status)).toEqual([403, 403, 403, 403, 403, 403]);
-
-    verifyUserToken.mockResolvedValue(user('p1'));
-    expect(await call(lockRoute(post(`/api/books/${bookId}/lock`), params({ bookId })))).toMatchObject({
-      status: 200,
-      body: { data: { status: 'locked' } },
-    });
-    expect(await call(unlockRoute(post(`/api/books/${bookId}/unlock`), params({ bookId })))).toMatchObject({
-      status: 200,
-      body: { data: { status: 'ready' } },
-    });
+    expect(denied.map((r) => r.status)).toEqual([403, 403, 403, 403]);
   });
 
   it('validate bodies and parameters (400) and report missing things (404)', async () => {
@@ -104,7 +88,7 @@ describe('book routes', () => {
     expect((await call(createBookRoute(post('/api/books', { storyId: 's1', formId: 'picture', styleId: 'water' })))).status).toBe(400);
     expect((await call(createManuscriptRoute(post('/api/manuscripts', { storyId: 's1' })))).status).toBe(400);
     expect((await call(retryRoute(post('/api/books/b/pages/x/retry'), params({ bookId: 'b', pageNumber: 'x' })))).body.error.code).toBe('INVALID_PAGE');
-    expect((await call(lockRoute(post('/api/books/missing/lock'), params({ bookId: 'missing' })))).status).toBe(404);
+    expect((await call(retryRoute(post('/api/books/missing/pages/2/retry'), params({ bookId: 'missing', pageNumber: '2' })))).status).toBe(404);
     expect((await call(createManuscriptRoute(post('/api/manuscripts', { storyId: 'nope', formId: 'picture' })))).status).toBe(404);
   });
 

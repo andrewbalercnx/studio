@@ -4,8 +4,9 @@
  * Server-first: what is waiting, which step to suggest for each child, which Books to show and
  * in what words, and the plan line are all decided here, so every client renders the same thing.
  *
- * - **Waiting**: only what the parent must act on. Today: choosing who stays active when more
- *   children are active than the plan has places (after a downgrade).
+ * - **Waiting**: only what the parent must act on: choosing who stays active when more children
+ *   are active than the plan has places (after a downgrade), and a child's open "Ask a grown-up"
+ *   while that child is still out of what they asked for (`../asks/asks.ts`).
  * - **Children**: each with one suggestion, the highest-value setup step not done and not put
  *   off with "Not now" (`users/{uid}.homeDismissed`). Order: age (reading level and safety rules
  *   follow it), photo, likes, a friend, a description, a family voice (only once a Book exists).
@@ -31,6 +32,7 @@ import { librarySummary } from '../library/summary';
 import { readLots } from '../entitlements/ledger';
 import { remaining } from '../entitlements/lots';
 import { readChildSlots } from '../entitlements/child-slots';
+import { openAskItems } from '../asks/asks';
 import type { VerifiedUser } from '../http';
 import { BadRequestError, NotFoundError } from '../errors';
 
@@ -162,6 +164,7 @@ export async function parentHome(db: Firestore, user: Pick<VerifiedUser, 'uid'>,
       text: `Your plan has ${plural(slots.limit, 'place', 'places')} for children. Choose who keeps making stories.`,
     });
   }
+  waiting.push(...(await openAskItems(db, uid, children, lots, options.now, options.purchasing)));
 
   const sortedChildren = [...children].sort((a, b) => a.displayName.localeCompare(b.displayName));
   const homeChildren: ParentHomeChild[] = sortedChildren.map((child) => {

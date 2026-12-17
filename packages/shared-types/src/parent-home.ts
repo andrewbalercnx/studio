@@ -4,14 +4,27 @@
  * plan line. Decided on the server; clients render it and do not filter, sort or count.
  */
 
+import type { AskKind } from './asks';
+
 /** Something only the parent can do, waiting on them. */
-export type ParentHomeWaiting = {
-  /** More children are active than the plan has places for: the parent chooses who keeps making stories. */
-  kind: 'choose_active_children';
-  limit: number;
-  active: number;
-  text: string;
-};
+export type ParentHomeWaiting =
+  | {
+      /** More children are active than the plan has places for: the parent chooses who keeps making stories. */
+      kind: 'choose_active_children';
+      limit: number;
+      active: number;
+      text: string;
+    }
+  | {
+      /** A child ran out of stories or books and asked for more ("Ask a grown-up"). */
+      kind: 'child_ask';
+      askId: string;
+      childId: string;
+      want: AskKind;
+      /** The `purchasing` flag: "Get more" goes to the Plan page. Without it the parent can only say "Not now". */
+      canGetMore: boolean;
+      text: string;
+    };
 
 /** The setup step that would most improve a child's stories, one at a time. */
 export type ParentHomeSuggestionKind = 'add_age' | 'add_photo' | 'add_likes' | 'add_friend' | 'add_description' | 'record_voice';

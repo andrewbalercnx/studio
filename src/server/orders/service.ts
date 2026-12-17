@@ -19,6 +19,7 @@ import { addressSchema, type OrderAddress, type OrderStatus, type PrintOrderV2, 
 import { BadRequestError, ConflictError, PaymentRequiredError, ServiceUnavailableError } from '../errors';
 import { loadOwned, type VerifiedUser } from '../http';
 import type { JobRunner, JobSpec } from '../jobs';
+import { releaseBookIn } from '../books/service';
 import { getRender, printOptions, startRender, type RenderView } from '../print/service';
 import { approvalNeededEmail, paidEmail, shippedEmail, type SendEmail } from './emails';
 import { submitSpec } from './jobs';
@@ -190,6 +191,8 @@ export async function createOrder(deps: OrderDeps, user: VerifiedUser, body: Cre
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) throw new BadRequestError('An email address is needed for the order', { code: 'INVALID_EMAIL' });
 
   const book = await loadOwned(user, books.using(db), body.bookId);
+  // A Book is printed only after the parent read it and said "Looks good" (POST /api/books/{id}/check).
+  if (!book.checkedAt) throw new ConflictError('Check the book before ordering a printed copy', { code: 'BOOK_NOT_CHECKED' });
   await assertStylePrintable(db, book.styleId);
   if (!book.layoutId) throw new ConflictError('Choose a print template for this book first', { code: 'LAYOUT_NOT_SET' });
   if (book.layoutId !== body.layoutId) {
@@ -390,10 +393,14 @@ export async function payWithCredits(deps: OrderDeps, user: VerifiedUser, orderI
 // Cancelling and refunds
 // ---------------------------------------------------------------------------
 
-/** The cancel writes; returns the Stripe payment to refund after the commit, if any. */
+/**
+ * The cancel writes; returns the Stripe payment to refund after the commit, if any. The Book the
+ * order locked is released when no other order stands on it, so the parent can change it again.
+ */
 async function cancelIn(tx: Transaction, deps: OrderDeps, order: WithId<PrintOrderV2>, by: string, note: string | null): Promise<string | null> {
   const repo = printOrders.using(deps.db);
   const now = deps.now();
+  const release = await releaseBookIn(tx, deps.db, order.bookId, order.id);
   const ledger = order.payment.credits && !order.payment.credits.returned ? await readLedgerIn(tx, deps.db, order.ownerUid, now) : null;
   const patch: Parameters<typeof repo.updateIn>[2] = transition(order, 'cancelled', by, now, note);
   if (ledger && order.payment.credits) {
@@ -401,6 +408,7 @@ async function cancelIn(tx: Transaction, deps: OrderDeps, order: WithId<PrintOrd
     patch.payment = { ...order.payment, credits: { ...order.payment.credits, returned: true } };
   }
   await repo.updateIn(tx, order.id, patch);
+  await release?.(tx);
   return order.payment.method === 'stripe' && order.payment.paymentIntentId && !order.payment.refundId ? order.payment.paymentIntentId : null;
 }
 
