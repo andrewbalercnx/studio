@@ -8,7 +8,7 @@ vi.mock('@/lib/persona.server', () => ({
 import { TEST_MODE_AUDIO_DATA_URL, TEST_MODE_IMAGE_DATA_URL } from '@/lib/test-mode';
 import { NoImageReturnedError } from '../../ai/harness';
 import { bookPages, books, castSheets, jobs, manuscriptPages, manuscripts } from '../../data/repositories';
-import { createBook, createManuscript, lockBook, reillustrateBook, retryPage, setBookLayout, unlockBook, type BookUnlockHook } from '../service';
+import { createBook, createManuscript, lockBook, reillustrateBook, retryPage, setBookLayout, unlockBook } from '../service';
 import { createBench, seed, user, type Bench } from './helpers';
 import { ledgerSpent } from '../../testing/free-plan';
 
@@ -378,18 +378,13 @@ describe('manuscript failure', () => {
 });
 
 describe('lock and unlock', () => {
-  it('locks a finished book and unlocks it through the unlock hooks', async () => {
+  it('locks a finished book and unlocks it', async () => {
     const result = await makeBook();
     expect(await lockBook(bench.services, p1, result.bookId)).toEqual({ bookId: result.bookId, status: 'locked' });
     expect(await lockBook(bench.services, p1, result.bookId)).toEqual({ bookId: result.bookId, status: 'locked' });
     await expect(retryPage(bench.services, p1, result.bookId, 2)).rejects.toMatchObject({ code: 'BOOK_LOCKED' });
 
-    const revoked: string[] = [];
-    const hook: BookUnlockHook = async (_tx, book) => () => {
-      revoked.push(book.id);
-    };
-    expect(await unlockBook(bench.services, p1, result.bookId, [hook])).toEqual({ bookId: result.bookId, status: 'ready' });
-    expect(revoked).toEqual([result.bookId]);
+    expect(await unlockBook(bench.services, p1, result.bookId)).toEqual({ bookId: result.bookId, status: 'ready' });
   });
 
   it('refuses to lock a book still being illustrated', async () => {

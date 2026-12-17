@@ -38,10 +38,10 @@ export type ParentHomeChild = {
 };
 
 /** A Book's state in a parent's words. */
-export type ParentHomeBookStatus = 'being_drawn' | 'ready' | 'failed' | 'printing' | 'on_its_way' | 'delivered';
+export type ParentHomeBookStatus = 'being_drawn' | 'to_check' | 'ready' | 'failed' | 'printing' | 'on_its_way' | 'delivered';
 
 /** What the Book card's button does. */
-export type ParentHomeBookAction = 'read' | 'fix_pictures' | 'print' | 'order_details';
+export type ParentHomeBookAction = 'read' | 'fix_pictures' | 'check' | 'print' | 'order_details';
 
 export type ParentHomeBook = {
   id: string;

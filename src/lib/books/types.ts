@@ -27,6 +27,10 @@ export type BookDoc = {
   art?: { total: number; done: number; failed: number };
   /** Print copies of the pictures for `layoutId` (server: `book.print`). */
   print?: BookPrintState | null;
+  /** The parent read it and said "Looks good" (opens Share). */
+  checkedAt?: Timestamp | null;
+  /** The private share link, while it is on. */
+  share?: { id: string; createdAt: Timestamp } | null;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 };

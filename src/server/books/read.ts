@@ -87,6 +87,7 @@ export async function listBooks(
       title: titles.get(book.manuscriptId) ?? null,
       art: artOf(book),
       isReady: isReadableStatus(book.status),
+      checked: book.checkedAt !== null,
       createdAt: iso(book.createdAt),
       updatedAt: iso(book.updatedAt),
     }))
@@ -143,6 +144,7 @@ export async function getBook(db: Firestore, user: VerifiedUser, bookId: string)
     title: manuscript?.title ?? null,
     art: artOf(book),
     isReady: isReadableStatus(book.status),
+    checked: book.checkedAt !== null,
     pages: readPages,
     progress,
     createdAt: iso(book.createdAt),

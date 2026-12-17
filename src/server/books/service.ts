@@ -515,19 +515,6 @@ export async function setBookLayout(deps: BookServiceDeps, user: VerifiedUser, b
 // POST /api/books/{bookId}/lock and /unlock
 // ---------------------------------------------------------------------------
 
-/**
- * Runs inside the unlock transaction. Share links (a later slice) register
- * here to be revoked when a Book is unlocked (pipeline.md "Book"). A hook does
- * its reads, then returns the writes to make once every hook has read.
- */
-export type BookUnlockHook = (
-  tx: Transaction,
-  book: WithId<Book>,
-  db: Firestore
-) => Promise<((tx: Transaction) => void | Promise<void>) | void>;
-
-export const bookUnlockHooks: BookUnlockHook[] = [];
-
 export async function lockBook(deps: BookServiceDeps, user: VerifiedUser, bookId: string): Promise<{ bookId: string; status: 'locked' }> {
   const bookRepo = books.using(deps.db);
   await loadOwned(user, bookRepo, bookId);
@@ -542,12 +529,7 @@ export async function lockBook(deps: BookServiceDeps, user: VerifiedUser, bookId
   return { bookId, status: 'locked' };
 }
 
-export async function unlockBook(
-  deps: BookServiceDeps,
-  user: VerifiedUser,
-  bookId: string,
-  hooks: BookUnlockHook[] = bookUnlockHooks
-): Promise<{ bookId: string; status: Book['status'] }> {
+export async function unlockBook(deps: BookServiceDeps, user: VerifiedUser, bookId: string): Promise<{ bookId: string; status: Book['status'] }> {
   const { db } = deps;
   const bookRepo = books.using(db);
   await loadOwned(user, bookRepo, bookId);
@@ -564,10 +546,7 @@ export async function unlockBook(
     }
     const pageSnapshot = await tx.get(await bookPages.using(db).of(bookId).collection());
     const pages = pageSnapshot.docs.map((doc) => bookPages.using(db).of(bookId).parse(doc));
-    const writes = [];
-    for (const hook of hooks) writes.push(await hook(tx, book, db));
     const status = statusFromArt(rollupArt(pages));
-    for (const write of writes) if (write) await write(tx);
     await bookRepo.updateIn(tx, bookId, { status });
     return { bookId, status };
   });

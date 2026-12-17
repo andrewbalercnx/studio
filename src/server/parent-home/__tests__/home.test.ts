@@ -73,12 +73,13 @@ describe('parentHome', () => {
   it("shows the newest Books in a parent's words, with the order's state over the Book's", async () => {
     const fake = new FakeFirestore();
     seed(fake);
-    const book = (id: string, status: string, createdAt: string, art = { total: 12, done: 6, failed: 0 }) =>
-      fake.store.set(`books/${id}`, { ownerUid: 'p1', childId: 'mia', storyId: 's', manuscriptId: 'm', styleId: 'st', status, art, createdAt: at(createdAt), updatedAt: at(createdAt) });
+    const book = (id: string, status: string, createdAt: string, art = { total: 12, done: 6, failed: 0 }, checkedAt: unknown = null) =>
+      fake.store.set(`books/${id}`, { ownerUid: 'p1', childId: 'mia', storyId: 's', manuscriptId: 'm', styleId: 'st', status, art, checkedAt, createdAt: at(createdAt), updatedAt: at(createdAt) });
     fake.store.set('manuscripts/m', manuscript('A Book'));
     book('drawing', 'illustrating', '2026-12-17T08:00:00Z');
     book('partial', 'partial', '2026-12-16T08:00:00Z', { total: 12, done: 10, failed: 2 });
-    book('ready', 'ready', '2026-12-15T08:00:00Z');
+    book('ready', 'ready', '2026-12-15T08:00:00Z', undefined, at('2026-12-15T10:00:00Z'));
+    book('unread', 'ready', '2026-12-15T07:00:00Z');
     book('printed', 'locked', '2026-12-14T08:00:00Z');
     fake.store.set('printOrders/o1', { ownerUid: 'p1', bookId: 'printed', status: 'shipped', createdAt: at('2026-12-15T09:00:00Z') });
     fake.store.set('printOrders/o0', { ownerUid: 'p1', bookId: 'ready', status: 'cancelled', createdAt: at('2026-12-15T09:00:00Z') });
@@ -87,6 +88,7 @@ describe('parentHome', () => {
       ['drawing', 'being_drawn', 'Being drawn · 6 of 12 pictures', 'read', null],
       ['partial', 'ready', 'Ready · 2 pictures to draw again', 'fix_pictures', null],
       ['ready', 'ready', 'Ready', 'print', null],
+      ['unread', 'to_check', 'Ready to check', 'check', null],
       ['printed', 'on_its_way', 'On its way', 'order_details', 'o1'],
     ]);
     expect(home.books[0].childName).toBe('Mia');

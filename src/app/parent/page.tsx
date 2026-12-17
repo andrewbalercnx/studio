@@ -34,6 +34,7 @@ const SUGGESTION_SECTION: Record<ParentHomeSuggestionKind, string> = {
 const BOOK_ACTION: Record<ParentHomeBook['action'], { label: string; href: (book: ParentHomeBook) => string }> = {
   read: { label: 'Open', href: (b) => `/parent/books/${b.id}` },
   fix_pictures: { label: 'Draw again', href: (b) => `/parent/books/${b.id}` },
+  check: { label: 'Read and check', href: (b) => `/parent/books/${b.id}` },
   print: { label: 'Print', href: (b) => `/books/${b.id}/order` },
   order_details: { label: 'Order', href: () => '/parent/orders' },
 };
@@ -153,7 +154,7 @@ function Home() {
                       {book.childName ? `${book.childName} · ` : ''}{book.statusText}
                     </p>
                   </div>
-                  <Button asChild size="sm" variant={book.action === 'print' ? 'default' : 'outline'}>
+                  <Button asChild size="sm" variant={book.action === 'print' || book.action === 'check' ? 'default' : 'outline'}>
                     <Link href={BOOK_ACTION[book.action].href(book)}>{BOOK_ACTION[book.action].label}</Link>
                   </Button>
                 </div>

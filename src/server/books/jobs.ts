@@ -94,12 +94,14 @@ export function paginateSpec(manuscript: { id: string; ownerUid: string }, retry
   };
 }
 
-export function narrateSpec(manuscript: { id: string; ownerUid: string }, pageNumber: number): JobSpec {
+/** `run` makes narration after the parent changed a page's words a fresh job. */
+export function narrateSpec(manuscript: { id: string; ownerUid: string }, pageNumber: number, run?: string): JobSpec {
   return {
     kind: BOOK_JOB_KINDS.narrate,
     ownerUid: manuscript.ownerUid,
     target: { collection: 'manuscripts', id: manuscript.id, subpath: `pages/${pageNumber}` },
     input: { manuscriptId: manuscript.id, pageNumber },
+    ...(run ? { idempotencyKey: `${BOOK_JOB_KINDS.narrate}:manuscripts/${manuscript.id}/pages/${pageNumber}:${run}` } : {}),
   };
 }
 

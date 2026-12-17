@@ -9,7 +9,9 @@
  * - **Children**: each with one suggestion, the highest-value setup step not done and not put
  *   off with "Not now" (`users/{uid}.homeDismissed`). Order: age (reading level and safety rules
  *   follow it), photo, likes, a friend, a description, a family voice (only once a Book exists).
- * - **Books**: the newest six across the family, in a parent's words, with the next action.
+ * - **Books**: the newest six across the family, in a parent's words, with the next action. A
+ *   finished Book the parent has not read yet is "Ready to check"; once checked it can be shared
+ *   and printed.
  * - **Plan**: the family's stories and books left, as the library card counts them.
  */
 import type { Firestore } from 'firebase-admin/firestore';
@@ -104,6 +106,9 @@ export function bookView(book: BookListItem, childName: string | null, order: { 
   }
   if (failedPictures > 0) {
     return { ...base, status: 'ready', statusText: `Ready · ${plural(failedPictures, 'picture', 'pictures')} to draw again`, action: 'fix_pictures' };
+  }
+  if (!book.checked) {
+    return { ...base, status: 'to_check', statusText: 'Ready to check', action: 'check' };
   }
   return { ...base, status: 'ready', statusText: 'Ready', action: 'print' };
 }

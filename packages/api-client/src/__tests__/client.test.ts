@@ -97,6 +97,11 @@ describe('the areas call their routes', () => {
     await client.books.retryPage('bk_1', 3);
     await client.books.lock('bk_1');
     await client.books.unlock('bk_1');
+    await client.books.changeWords('bk_1', 4, 'New words');
+    await client.books.check('bk_1');
+    await client.books.share('bk_1');
+    await client.books.unshare('bk_1');
+    await client.books.shared('abcdefghijklmnop');
     await client.books.printOptions('bk_1');
     await client.books.startRender('bk_1', 'lay_1', 'key-render-1');
     await client.books.getRender('bk_1', 'r_1');
@@ -106,11 +111,17 @@ describe('the areas call their routes', () => {
       'POST /books/bk_1/pages/3/retry',
       'POST /books/bk_1/lock',
       'POST /books/bk_1/unlock',
+      'PUT /books/bk_1/pages/4/words',
+      'POST /books/bk_1/check',
+      'POST /books/bk_1/share',
+      'DELETE /books/bk_1/share',
+      'GET /shares/abcdefghijklmnop',
       'GET /books/bk_1/print-options',
       'POST /books/bk_1/renders',
       'GET /books/bk_1/renders/r_1',
     ]);
-    expect(calls[6].body).toEqual({ layoutId: 'lay_1', idempotencyKey: 'key-render-1' });
+    expect(calls[5].body).toEqual({ text: 'New words' });
+    expect(calls[11].body).toEqual({ layoutId: 'lay_1', idempotencyKey: 'key-render-1' });
   });
 
   it('orders, parent and admin', async () => {

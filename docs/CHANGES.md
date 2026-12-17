@@ -18,6 +18,29 @@
 
 ### 2026-12-17
 
+#### `#165` - Check and share a Book (parent journey, PR 5 of 7)
+
+**Type**: Feature (parent UI, API, schema); removal of the old share page
+
+**Summary**: A finished Book is the parent's to check. They can change a page's words (its narration
+is read again), say "Looks good", and then share the Book with a private read-only link they can turn
+off. The parent home shows a finished, unchecked Book as "Ready to check".
+
+**Changes**:
+- New `src/server/books/check-share.ts`; routes `PUT /api/books/{id}/pages/{n}/words`,
+  `POST /api/books/{id}/check`, `POST`/`DELETE /api/books/{id}/share`, public `GET /api/shares/{shareId}`;
+  all parent routes refuse child mode (`PARENT_ONLY`). `spokenNames` in `cast.ts` reads names as pronounced.
+- `books.checkedAt`, `checkedBy`, `share`; `GET /api/books[/{id}]` gain `checked`; parent home status
+  `to_check` and action `check`; api-client `books.changeWords`, `check`, `share`, `unshare`, `shared`.
+- Web: "Change the words" in `BookReader`; "Looks good", Share and "Turn off link" in `BookView`; new
+  public page `/share/{shareId}`.
+- Removed: `/api/storyBook/share`, `/storybook/share/{id}`, `src/components/book-reader/`,
+  `resolve-placeholders.server.ts`, the `shareLinks` rules block, and the unused `bookUnlockHooks`.
+  New `scripts/drop-old-share-links.mjs` deletes `shareLinks` and `stories/*/shareTokens` documents (owner step).
+- Tests: `check-share.test.ts`, home and api-client tests; new e2e `share.spec.ts`; regression
+  `API_BOOKS_CHECK_SHARE`.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §18.
+
 #### `#164` - Keep a friend (parent journey, PR 4 of 7)
 
 **Type**: Feature (child UI, mobile, API)

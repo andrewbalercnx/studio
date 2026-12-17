@@ -15,6 +15,8 @@ export type BookListItem = {
   art: { total: number; done: number; failed: number };
   /** Server-derived: the Book can be opened in the reader. */
   isReady: boolean;
+  /** The parent said "Looks good" (`books.checkedAt` is set), which opens Share. */
+  checked: boolean;
   createdAt: string | null;
   updatedAt: string | null;
 };
@@ -49,10 +51,26 @@ export type BookReadView = {
   title: string | null;
   art: { total: number; done: number; failed: number };
   isReady: boolean;
+  /** The parent said "Looks good" (`books.checkedAt` is set), which opens Share. */
+  checked: boolean;
   pages: BookReadPage[];
   progress: BookProgressView;
   createdAt: string | null;
   updatedAt: string | null;
+};
+
+/** A Book opened from its share link (GET /api/shares/{shareId}): read-only, the reader's pages only. */
+export type SharedBookView = {
+  title: string;
+  pages: Array<{
+    pageNumber: number;
+    kind: 'cover' | 'story' | 'back';
+    /** The story page number (null for the covers). */
+    storyPage: number | null;
+    artUrl: string | null;
+    text: string | null;
+    narrationUrl: string | null;
+  }>;
 };
 
 /** POST /api/books. */

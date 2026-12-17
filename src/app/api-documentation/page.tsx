@@ -44,7 +44,6 @@ const API_ROUTES = {
     { method: 'POST', path: '/api/stories/[storyId]/finish', description: 'Retry finishing a failed Story' },
   ],
   storybook: [
-    { method: 'POST', path: '/api/storyBook/share', description: 'Create/manage share link' },
     { method: 'POST', path: '/api/manuscripts', description: 'Create or reuse a Manuscript (story in a Form, paginated by a job)' },
     { method: 'POST', path: '/api/books', description: 'Create a Book (Form + Style, idempotencyKey required); the server makes it' },
     { method: 'POST', path: '/api/books/[bookId]/pages/[pageNumber]/retry', description: 'Draw a failed page again' },

@@ -28,6 +28,7 @@ import type {
   OrderStatus,
   OrderView,
   BookStyleList,
+  SharedBookView,
   ContentReportInput,
   ContentReportView,
   HeldPersonalStyleView,
@@ -101,6 +102,20 @@ function booksApi(t: Transport) {
     get: (bookId: string) => t.call<BookReadView>('GET', `/books/${seg(bookId)}`),
     retryPage: (bookId: string, pageNumber: number) =>
       t.call<{ bookId: string; pageNumber: number; status: BookStatus }>('POST', `/books/${seg(bookId)}/pages/${seg(pageNumber)}/retry`),
+    /**
+     * Parent: change a story page's words (Book page number). Its narration is read again. Refused
+     * while the Book (or another made from the same story) is locked.
+     */
+    changeWords: (bookId: string, pageNumber: number, text: string) =>
+      t.call<{ bookId: string; pageNumber: number; text: string }>('PUT', `/books/${seg(bookId)}/pages/${seg(pageNumber)}/words`, { text }),
+    /** Parent: "Looks good". Marks the finished Book checked, which opens Share. */
+    check: (bookId: string) => t.call<{ bookId: string; checked: true }>('POST', `/books/${seg(bookId)}/check`),
+    /** Parent: the checked Book's private link (`/share/{shareId}`), the same link until turned off. */
+    share: (bookId: string) => t.call<{ bookId: string; shareId: string; path: string }>('POST', `/books/${seg(bookId)}/share`),
+    /** Parent: turn the link off. */
+    unshare: (bookId: string) => t.call<{ bookId: string; shared: false }>('DELETE', `/books/${seg(bookId)}/share`),
+    /** Anyone with the link: the shared Book, read-only. */
+    shared: (shareId: string) => t.call<SharedBookView>('GET', `/shares/${seg(shareId)}`),
     lock: (bookId: string) => t.call<{ bookId: string; status: BookStatus }>('POST', `/books/${seg(bookId)}/lock`),
     unlock: (bookId: string) => t.call<{ bookId: string; status: BookStatus }>('POST', `/books/${seg(bookId)}/unlock`),
     printOptions: (bookId: string) => t.call<PrintOption[]>('GET', `/books/${seg(bookId)}/print-options`),
