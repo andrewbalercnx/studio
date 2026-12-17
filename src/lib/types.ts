@@ -2210,6 +2210,13 @@ export type Product = {
   interval?: BillingInterval | null; // subscriptions only
   grants: ProductGrant[];
   printProductId?: string | null; // link to manufacturing spec for printed-book products
+  /**
+   * Gifts set only (purchasing phase 4). A plan-months gift names the Plans product it copies
+   * (a monthly subscription) and how many months it gives, and has no grants of its own; a story
+   * bundle leaves both null and carries its grants like a top-up.
+   */
+  giftOf?: string | null;
+  months?: number | null;
   active: boolean;
   sortOrder?: number;
   /** Where it is on Stripe, per mode; written only by Publish to Stripe (src/server/stripe/publish.ts). */

@@ -58,6 +58,9 @@ import type {
   TTSResponse,
   WaitingAnimationAdminView,
   WaitingAnimations,
+  GiftAdminView,
+  GiftOffers,
+  GiftView,
 } from '@storypic/shared-types';
 import { createTransport, query, seg, StoryPicApiError, type StoryPicClientConfig, type Transport } from './http';
 
@@ -171,6 +174,19 @@ function purchasesApi(t: Transport) {
     start: (priceId: string, quantity = 1) => t.call<{ purchaseId: string; url: string }>('POST', '/purchases', { priceId, quantity }),
     list: () => t.call<PurchaseView[]>('GET', '/purchases'),
     get: (purchaseId: string) => t.call<PurchaseView>('GET', `/purchases/${seg(purchaseId)}`),
+  };
+}
+
+function giftsApi(t: Transport) {
+  return {
+    /** The gifts for sale; open without signing in. `enabled` false while gifts are not on sale. */
+    offers: () => t.call<GiftOffers>('GET', '/gifts/offers'),
+    /** Buy a gift (no account needed): send the browser to `url`, Stripe Checkout. */
+    start: (priceId: string) => t.call<{ giftId: string; url: string }>('POST', '/gifts', { priceId }),
+    /** The gift for whoever Stripe Checkout returned, by its Checkout Session id: the code once paid. */
+    get: (giftId: string, sessionId: string) => t.call<GiftView>('GET', `/gifts/${seg(giftId)}${query({ session: sessionId })}`),
+    /** Admin: every gift paid for. */
+    adminList: () => t.call<GiftAdminView[]>('GET', '/admin/gifts'),
   };
 }
 
@@ -359,6 +375,7 @@ export function createStoryPicClient(config: StoryPicClientConfig) {
     books: booksApi(t),
     orders: ordersApi(t),
     purchases: purchasesApi(t),
+    gifts: giftsApi(t),
     plans: plansApi(t),
     parent: parentApi(t),
     asks: asksApi(t),

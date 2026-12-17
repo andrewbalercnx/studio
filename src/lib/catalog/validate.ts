@@ -11,6 +11,8 @@ const SCOPES: ProductScope[] = ['family', 'child', 'gift'];
 const INTERVALS: BillingInterval[] = ['month', 'year'];
 const RESETS: GrantReset[] = ['one_time', 'per_period', 'lifetime'];
 const CURRENCIES: Currency[] = ['GBP', 'USD', 'EUR'];
+/** The longest plan-months gift. */
+export const MAX_GIFT_MONTHS = 24;
 
 export type ProductInput = Partial<Product>;
 export type PriceInput = Partial<Price>;
@@ -29,6 +31,18 @@ export function validateProduct(p: ProductInput): string[] {
     if (p.set === 'plans' && p.kind === 'one_time') errors.push('a plan is free or a subscription');
     if ((p.set === 'prints') !== !!p.printProductId) errors.push('a printed-book product is in the prints set and links a print product');
     if ((p.set === 'gifts') !== (p.scope === 'gift')) errors.push("a gift has scope 'gift' and is in the gifts set");
+    if (p.set === 'gifts' && p.kind !== 'one_time') errors.push('a gift is bought once (kind one_time)');
+  }
+
+  // Gifts: plan months (giftOf + months, no grants of its own) or a bundle (grants only).
+  const planMonths = !!p.giftOf;
+  if (planMonths || p.months != null) {
+    if (p.set !== 'gifts') errors.push('only a gift can give plan months');
+    if (!planMonths) errors.push('months needs giftOf (the plan the gift copies)');
+    if (!Number.isInteger(p.months) || (p.months as number) < 1 || (p.months as number) > MAX_GIFT_MONTHS) {
+      errors.push(`months must be a whole number from 1 to ${MAX_GIFT_MONTHS}`);
+    }
+    if (Array.isArray(p.grants) && p.grants.length > 0) errors.push("a plan-months gift has no grants of its own: it copies its plan's");
   }
 
   // Subscriptions need a billing interval; non-subscriptions must not have one.
@@ -43,7 +57,9 @@ export function validateProduct(p: ProductInput): string[] {
   }
 
   // Grants
-  if (!Array.isArray(p.grants) || p.grants.length === 0) {
+  if (planMonths) {
+    // checked above
+  } else if (!Array.isArray(p.grants) || p.grants.length === 0) {
     errors.push('at least one grant is required');
   } else {
     p.grants.forEach((g, i) => {

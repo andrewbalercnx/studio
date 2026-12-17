@@ -19,5 +19,6 @@ export * from './tts';
 export * from './purchases';
 export * from './parent-home';
 export * from './asks';
+export * from './gifts';
 export * from './emails';
 export * from './waiting-animations';

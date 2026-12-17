@@ -37,6 +37,8 @@ const RESETS: GrantReset[] = ['one_time', 'per_period', 'lifetime'];
 const CURRENCIES: Currency[] = ['GBP', 'USD', 'EUR'];
 /** Select value for "no print product" (Radix Select items cannot have an empty value). */
 const NO_PRINT_PRODUCT = '__none__';
+/** Select value for "a story bundle" (a gift that copies no plan). */
+const NO_GIFT_PLAN = '__bundle__';
 
 type ProductWithPrices = Product & { prices: Price[] };
 
@@ -110,7 +112,15 @@ export default function ProductsAdminPage() {
   const saveProduct = async () => {
     setSaving(true);
     try {
-      const payload = { ...form, interval: form.kind === 'subscription' ? form.interval : null, printProductId: form.printProductId || null };
+      const giftOf = form.set === 'gifts' && form.giftOf ? form.giftOf : null;
+      const payload = {
+        ...form,
+        interval: form.kind === 'subscription' ? form.interval : null,
+        printProductId: form.printProductId || null,
+        giftOf,
+        months: giftOf ? form.months ?? null : null,
+        grants: giftOf ? [] : form.grants,
+      };
       const res = await authed('/api/admin/products', {
         method: editingId ? 'PUT' : 'POST',
         body: JSON.stringify(editingId ? { ...payload, productId: editingId } : payload),
@@ -262,6 +272,9 @@ export default function ProductsAdminPage() {
                     <div>
                       <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Grants</p>
                       <div className="flex flex-wrap gap-2">
+                        {p.giftOf && (
+                          <Badge variant="outline">{p.months} months of {products.find((x) => x.id === p.giftOf)?.name ?? p.giftOf}</Badge>
+                        )}
                         {p.grants.map((g, i) => (
                           <Badge key={i} variant="outline">{g.quantity} × {g.component} ({g.reset})</Badge>
                         ))}
@@ -316,7 +329,30 @@ export default function ProductsAdminPage() {
               </div>
             )}
 
-            <div>
+            {form.set === 'gifts' && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Gift gives</Label>
+                  <Select value={form.giftOf || NO_GIFT_PLAN} onValueChange={(v) => setForm({ ...form, giftOf: v === NO_GIFT_PLAN ? null : v, months: v === NO_GIFT_PLAN ? null : form.months ?? 3 })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_GIFT_PLAN}>A bundle (the grants below)</SelectItem>
+                      {products.filter((p) => p.set === 'plans' && p.kind === 'subscription').map((p) => (
+                        <SelectItem key={p.id} value={p.id}>Months of {p.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {form.giftOf && (
+                  <div>
+                    <Label>Months</Label>
+                    <Input type="number" min={1} max={24} value={form.months ?? ''} onChange={(e) => setForm({ ...form, months: e.target.value === '' ? null : Number(e.target.value) })} />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!(form.set === 'gifts' && form.giftOf) && (<div>
               <div className="mb-2 flex items-center justify-between">
                 <Label>Grants (components)</Label>
                 <Button type="button" variant="outline" size="sm" onClick={addGrant}><Plus className="mr-1 h-3 w-3" /> Add</Button>
@@ -338,7 +374,7 @@ export default function ProductsAdminPage() {
                   </div>
                 ))}
               </div>
-            </div>
+            </div>)}
 
             <div>
               <Label>Linked print product (for printed books)</Label>

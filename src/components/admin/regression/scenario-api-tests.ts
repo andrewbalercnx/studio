@@ -335,6 +335,22 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_WAITING_ANIMATIONS', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_GIFTS — gifts: public offers shape (no sign-in), an unknown gift 404, a bad body 400,
+  // the admin list's shape. Starts no Checkout.
+  try {
+      const offers = await (await globalThis.fetch('/api/gifts/offers', { cache: 'no-store' })).json();
+      if (typeof offers?.data?.enabled !== 'boolean' || !Array.isArray(offers?.data?.offers)) throw new Error(`offers: ${JSON.stringify(offers).slice(0, 200)}`);
+      const missing = await globalThis.fetch('/api/gifts/gf_regression_missing?session=cs_none', { cache: 'no-store' });
+      if (missing.status !== 404) throw new Error(`unknown gift: expected 404, got ${missing.status}`);
+      const badBody = await globalThis.fetch('/api/gifts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (badBody.status !== 400) throw new Error(`bad body: expected 400, got ${badBody.status}`);
+      const list = await (await authFetch('/api/admin/gifts', { cache: 'no-store' })).json();
+      if (!Array.isArray(list?.data)) throw new Error(`admin list: ${JSON.stringify(list).slice(0, 200)}`);
+      updateTestResult('API_GIFTS', { status: 'PASS', message: `${offers.data.offers.length} gifts on sale (enabled ${offers.data.enabled}); ${list.data.length} sold.` });
+  } catch (e: any) {
+      updateTestResult('API_GIFTS', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_PURCHASES — top-ups: anonymous 401, offers and history shapes, an unknown
   // purchase 404, a bad body 400. Starts no Checkout.
   try {

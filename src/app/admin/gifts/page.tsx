@@ -1,0 +1,71 @@
+'use client';
+
+/**
+ * Admin: every gift paid for (`GET /api/admin/gifts`), newest first: what was bought, by whom, its
+ * code and whether it has been redeemed or voided. See `src/server/gifts`.
+ */
+import { useEffect, useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { useAdminStatus } from '@/hooks/use-admin-status';
+import { Badge } from '@/components/ui/badge';
+import { api, formatMoney, type GiftAdminView } from '@/lib/api';
+
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+export default function GiftsAdminPage() {
+  const { isAuthenticated, isAdmin, loading } = useAdminStatus();
+  const [gifts, setGifts] = useState<GiftAdminView[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isAdmin) api.gifts.adminList().then(setGifts).catch((e) => setError(e instanceof Error ? e.message : 'Could not load gifts'));
+  }, [isAdmin]);
+
+  if (loading) return <LoaderCircle className="m-6 h-6 w-6 animate-spin" />;
+  if (!isAuthenticated || !isAdmin) return <p className="p-6">You must be an admin to view this page.</p>;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-4 p-6">
+      <div>
+        <h1 className="text-2xl font-bold">Gifts</h1>
+        <p className="text-muted-foreground">Gift codes bought at /gifts. A code works for 24 months; a full refund voids an unredeemed one.</p>
+      </div>
+      {error && <p className="text-red-700">{error}</p>}
+      {!gifts ? (
+        <LoaderCircle className="h-6 w-6 animate-spin" />
+      ) : gifts.length === 0 ? (
+        <p className="text-muted-foreground">No gifts bought yet.</p>
+      ) : (
+        <table className="w-full text-sm" data-testid="gifts-table">
+          <thead className="text-left text-muted-foreground">
+            <tr>
+              <th className="py-2">Paid</th>
+              <th>Gift</th>
+              <th>Code</th>
+              <th>Buyer</th>
+              <th>Amount</th>
+              <th>State</th>
+              <th>Expires</th>
+            </tr>
+          </thead>
+          <tbody>
+            {gifts.map((g) => (
+              <tr key={g.id} className="border-t">
+                <td className="py-2">{day(g.paidAt)}</td>
+                <td>{g.productName}</td>
+                <td className="font-mono">{g.code ?? ''}</td>
+                <td>{g.buyerEmail ?? g.buyerUid ?? ''}</td>
+                <td>{g.amountPaidMinor === null ? '' : formatMoney(g.amountPaidMinor, g.currency)}</td>
+                <td>
+                  <Badge variant={g.status === 'void' ? 'destructive' : g.status === 'redeemed' ? 'secondary' : 'outline'}>{g.status}</Badge>
+                  {g.mode !== 'live' && <span className="ml-1 text-xs text-muted-foreground">{g.mode}</span>}
+                </td>
+                <td>{g.status === 'paid' ? day(g.expiresAt) : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

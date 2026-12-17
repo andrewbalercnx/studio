@@ -594,6 +594,10 @@ live** (`/api/health` shows the new version; the fields do not exist before):
    **Generate one** (describe a character; it takes a few minutes and needs the video key the dance
    uses). The first ready one becomes the default; without
    one, children without their own dance see their still picture while they wait.
+10. **Gifts (phase 4a)**: in Admin → Products make the gift products (Gifts set; months of a plan,
+    or a bundle), add a GBP price and **Publish to Stripe**. The webhook already receives
+    `checkout.session.completed` and `charge.refunded`, so it needs no change. `/gifts` is open to
+    anyone once `purchasing` is on for everyone (signed-in visitors see their own flag).
 
 ## 15. MCP server for writers and admins
 
