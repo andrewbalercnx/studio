@@ -18,6 +18,32 @@
 
 ### 2026-12-17
 
+#### `#168` - Parent emails (parent journey, PR 7 of 7)
+
+**Type**: Feature (email, API, schema, parent UI)
+
+**Summary**: Parents are emailed only when they need to act or when something they paid for or submitted
+changes. A child's ask sends one email (switch on by default); picture-style ready / needs a change, and an
+order we cancelled or that was refunded, are always sent. The daily "new books to check" email and the weekly
+summary are off until the parent turns them on under Account → "PIN, addresses and emails".
+
+**Changes**:
+- New `src/server/parent-email/` (`mailer.ts`, `templates.ts`, `digest.ts`, `testing.ts`): one mailer and page
+  layout; `emailParent` checks the switch and never fails the action.
+- `askGrownUp` emails when an ask opens; `personal-styles/notify.ts` emails after the checks, the make job, the
+  final failed attempt and an admin review; moderation's suspend notice uses the shared mailer
+  (`ModerationDeps` loses `sendEmail`, `emailOf`, `baseUrl`).
+- Orders: `cancelledEmail` on admin cancel, `refundedEmail` on a Stripe refund of an order not already
+  cancelled; order emails use the shared layout.
+- New `GET`/`PUT /api/user/email-prefs` and internal `POST /api/internal/parent-emails/digest` (job invoker
+  OIDC); api-client `emailPrefs`, `setEmailPrefs`; shared-types `EmailPrefs`.
+- `users.emailPrefs` and `users.emailDigest`, server-written (rules refuse both from the browser).
+- `librarySummary` takes `since` for the weekly counts.
+- `/parent/settings` gains the Emails card (`EmailSwitches`); the Account item is "PIN, addresses and emails".
+- Tests: `parent-email.test.ts`; ask, style, order and moderation tests assert their emails; rules checks;
+  e2e `emails.spec.ts`; regression `API_USER_EMAIL_PREFS`.
+- Docs: API, SCHEMA, SYSTEM_DESIGN §20, DEPLOYMENT §16 (owner step: the two Cloud Scheduler jobs).
+
 #### `#167` - Ask a grown-up, and print a checked Book (parent journey, PR 6 of 7)
 
 **Type**: Feature (child and parent UI, API, schema); removal of Lock and Unlock
