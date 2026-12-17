@@ -120,8 +120,17 @@ export function normalizeCharacter(data: Raw): Character {
     childId: str(data.childId),
     origin: data.origin === 'story' ? 'story' : 'parent',
     originStoryId: str(data.originStoryId),
+    keep: data.keep === 'kept' || data.keep === 'declined' ? data.keep : null,
     usageCount: typeof data.usageCount === 'number' && data.usageCount >= 0 ? Math.floor(data.usageCount) : 0,
   });
+}
+
+/**
+ * Whether a character belongs to the family's world: everything the parent made, and story-made
+ * characters the child kept. Others stay only in the story that made them (and its Book).
+ */
+export function inFamily(data: { origin?: unknown; keep?: unknown }): boolean {
+  return data.origin !== 'story' || data.keep === 'kept';
 }
 
 export type Person = (Child & { kind: 'child'; id: string }) | (Character & { kind: 'character'; id: string });

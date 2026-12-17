@@ -174,6 +174,7 @@ export const initialTests: TestResult[] = [
   { id: 'API_STORY_TYPES_ADMIN', name: 'API: /api/admin/story-types (document validation)', status: 'PENDING', message: '' },
   { id: 'API_PERSONA', name: 'API: /api/persona (auth + childId validation)', status: 'PENDING', message: '' },
   { id: 'API_VERIFY_PIN_LOCKOUT', name: 'API: /api/parent/verify-pin (lockout policy dry-run)', status: 'PENDING', message: '' },
+  { id: 'API_CHARACTERS_KEEP', name: 'API: /api/characters/{id}/keep (auth, body check, unknown character 404; writes nothing)', status: 'PENDING', message: '' },
   { id: 'API_USER_TIPS', name: 'API: /api/user/tips/{tipId} (auth, unknown tip 400; writes nothing)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_OPS_METRICS', name: 'API: /api/admin/ops/metrics (GET shape)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_OPS_HEALTH_CHECK', name: 'API: /api/admin/ops/health-check (POST dry-run)', status: 'PENDING', message: '' },

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Audio } from 'expo-av';
 import { useChild } from '../../src/contexts/ChildContext';
 import {
   useApiClient,
@@ -59,6 +60,8 @@ export default function PlayScreen() {
   // Characters the child has already met on this screen (each is introduced once).
   const [met, setMet] = useState<Set<string>>(new Set());
   const [avatarWaitOver, setAvatarWaitOver] = useState(false);
+  // At the end: how many of the story's new characters the child has answered "Keep as a friend?" for.
+  const [friendsAnswered, setFriendsAnswered] = useState(0);
   const keys = useRef(new Map<string, string>());
   const inFlight = useRef<string | null>(null);
 
@@ -115,9 +118,42 @@ export default function PlayScreen() {
     return () => clearInterval(timer);
   }, [story?.status, load]);
 
+  // Complete: first "Keep X as a friend?" for each character the story made (from the server), then the story.
+  const newFriend = story?.status === 'complete' ? story.newFriends[friendsAnswered] ?? null : null;
   useEffect(() => {
-    if (story?.status === 'complete' && storyId) router.replace(`/story/${storyId}`);
-  }, [story?.status, storyId]);
+    if (story?.status === 'complete' && storyId && !newFriend) router.replace(`/story/${storyId}`);
+  }, [story?.status, storyId, newFriend]);
+
+  // The question is read aloud; the answers are pictures, so a child who cannot read can answer.
+  useEffect(() => {
+    if (!newFriend) return;
+    let sound: Audio.Sound | null = null;
+    let cancelled = false;
+    (async () => {
+      try {
+        const url = await apiClient.speak(`Keep ${newFriend.displayName} as a friend?`);
+        if (cancelled) return;
+        await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
+        sound = (await Audio.Sound.createAsync({ uri: url }, { shouldPlay: true })).sound;
+        if (cancelled) await sound.unloadAsync();
+      } catch {
+        // The question is on screen too; no sound is no problem.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      sound?.unloadAsync().catch(() => undefined);
+    };
+  }, [newFriend?.id]);
+
+  const answerFriend = async (keep: boolean) => {
+    if (!newFriend) return;
+    setSending(true);
+    // A failed answer is no answer: the character is simply not kept.
+    await apiClient.people.keepFriend(newFriend.id, keep).catch((e) => console.warn('Keep friend not saved', e));
+    setSending(false);
+    setFriendsAnswered((n) => n + 1);
+  };
 
   const send = async (promptIndex: number, input: ChildInput) => {
     if (!storyId) return;
@@ -211,6 +247,41 @@ export default function PlayScreen() {
           <Text style={styles.backLinkText}>Go Back</Text>
         </TouchableOpacity>
       </View>
+    );
+  }
+
+  if (newFriend) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <View style={styles.introContainer} testID="keep-friend">
+          {newFriend.avatarUrl ? (
+            <Image source={{ uri: newFriend.avatarUrl }} style={styles.loadingAvatar} />
+          ) : (
+            <View style={styles.loadingAvatarPlaceholder}>
+              <Text style={styles.loadingAvatarText}>{newFriend.displayName.charAt(0).toUpperCase()}</Text>
+            </View>
+          )}
+          <Text style={styles.introTitle}>Keep {newFriend.displayName} as a friend?</Text>
+          <View style={styles.keepRow}>
+            <TouchableOpacity
+              style={[styles.keepButton, styles.keepYes]}
+              disabled={sending}
+              onPress={() => answerFriend(true)}
+              accessibilityLabel={`Keep ${newFriend.displayName}`}
+            >
+              <Text style={styles.keepIcon}>❤️</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.keepButton, styles.keepNo]}
+              disabled={sending}
+              onPress={() => answerFriend(false)}
+              accessibilityLabel={`Wave goodbye to ${newFriend.displayName}`}
+            >
+              <Text style={styles.keepIcon}>👋</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </SafeAreaView>
     );
   }
 
@@ -397,6 +468,11 @@ export default function PlayScreen() {
 }
 
 const styles = StyleSheet.create({
+  keepRow: { flexDirection: 'row', gap: 32, marginTop: 24 },
+  keepButton: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
+  keepYes: { backgroundColor: '#fde2e7' },
+  keepNo: { backgroundColor: '#fff', borderWidth: 4, borderColor: '#e5ddff' },
+  keepIcon: { fontSize: 44 },
   container: {
     flex: 1,
     backgroundColor: '#f4f1fb',

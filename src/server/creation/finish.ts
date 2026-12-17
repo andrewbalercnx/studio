@@ -126,7 +126,13 @@ function finishHandler(getDeps: () => Promise<FinishDeps>): JobDefinition['run']
     let synopsis: string;
     try {
       if (!story.text?.trim()) throw new JobFailure('STORY_EMPTY', 'The story has no text', { retryable: false });
-      const family = await loadFamilyRoster(ctx.db, story.ownerUid, story.childId, deps.now()).catch((error) => {
+      const family = await loadFamilyRoster(
+        ctx.db,
+        story.ownerUid,
+        story.childId,
+        deps.now(),
+        story.cast.map((m) => m.castId)
+      ).catch((error) => {
         throw new JobFailure('CHILD_NOT_FOUND', (error as Error).message, { retryable: false });
       });
       const names = new Map(family.people.map((p) => [p.castId, p.displayName]));

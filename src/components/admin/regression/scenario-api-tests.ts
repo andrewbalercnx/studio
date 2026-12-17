@@ -512,6 +512,20 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
 
   // --- API Tests ---
 
+  // Test: API_CHARACTERS_KEEP — anonymous 401; a bad body 400; an unknown character 404. Nothing is written.
+  try {
+      const anonymous = await globalThis.fetch('/api/characters/regression-none/keep', { method: 'POST', body: JSON.stringify({ keep: true }) });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const bad = await authFetch('/api/characters/regression-none/keep', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keep: 'yes' }) });
+      if (bad.status !== 400) throw new Error(`bad body: expected 400, got ${bad.status}`);
+      const missing = await authFetch('/api/characters/regression-none/keep', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keep: true }) });
+      const body = await missing.json().catch(() => null);
+      if (missing.status !== 404 || body?.error?.code !== 'CHARACTER_NOT_FOUND') throw new Error(`unknown character: expected 404 CHARACTER_NOT_FOUND, got ${missing.status} ${body?.error?.code}`);
+      updateTestResult('API_CHARACTERS_KEEP', { status: 'PASS', message: 'Anonymous 401; bad body 400; unknown character 404.' });
+  } catch (e: any) {
+      updateTestResult('API_CHARACTERS_KEEP', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_USER_TIPS — an unknown tip is refused (400) before anything is written; anonymous 401.
   try {
       const anonymous = await globalThis.fetch('/api/user/tips/storyCreation', { method: 'POST' });

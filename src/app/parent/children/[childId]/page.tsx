@@ -300,7 +300,7 @@ function World({ child, siblings }: { child: ChildView; siblings: ChildView[] })
                     <p className="font-medium">{friend.displayName}</p>
                     <p className="text-sm text-muted-foreground">
                       {friendLabel(friend.type, friend.relationship)}
-                      {friend.origin === 'story' && ' · from a story'}
+                      {friend.origin === 'story' && (friend.childId === child.id ? ` · kept by ${child.displayName}` : ' · from a story')}
                     </p>
                   </div>
                   {siblings.length > 0 && (

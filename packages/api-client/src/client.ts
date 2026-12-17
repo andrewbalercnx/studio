@@ -195,6 +195,9 @@ function peopleApi(t: Transport) {
      */
     addPhoto: (kind: PersonKind, id: string, dataUrl: string, consent?: boolean) =>
       t.call<PersonView>('POST', item(kind, id, '/photos'), consent === undefined ? { dataUrl } : { dataUrl, consent }),
+    /** The child's answer to "Keep {name} as a friend?" at the end of the story that made the character. Answers once. */
+    keepFriend: (characterId: string, keep: boolean) =>
+      t.call<{ id: string; keep: 'kept' | 'declined' }>('POST', item('character', characterId, '/keep'), { keep }),
     removePhoto: (kind: PersonKind, id: string, photoId: string) => t.call<PersonView>('DELETE', item(kind, id, `/photos/${seg(photoId)}`)),
     refreshLikeness: (kind: PersonKind, id: string) => t.call<PersonView>('POST', item(kind, id, '/likeness/refresh')),
     /** Make the child's dance from the current avatar again (children only). */
