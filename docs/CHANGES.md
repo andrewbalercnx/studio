@@ -18,6 +18,28 @@
 
 ### 2026-12-17
 
+#### `#167` - Ask a grown-up, and print a checked Book (parent journey, PR 6 of 7)
+
+**Type**: Feature (child and parent UI, API, schema); removal of Lock and Unlock
+
+**Summary**: At the story or book limit the child sees "Ask a grown-up" instead of a link to buy, and
+the parent gets the ask on the home with "Get more" and "Not now". Printing opens only after "Looks
+good", with the one fitting size chosen for the parent. The Lock and Unlock buttons and routes are gone:
+ordering locks the Book and cancelling the order releases it.
+
+**Changes**:
+- New `src/server/asks/asks.ts`; routes `POST /api/asks`, `POST /api/asks/{askId}/decline`; new `asks`
+  collection (server only); parent home `waiting[]` gains `child_ask`, shown only while the child is still out.
+- Web: `src/components/asks/ask-grown-up.tsx` in the mode and book choosers (replaces `GetMoreLink`, removed);
+  the home's "Waiting for you" shows asks; api-client `asks.create`, `asks.decline`.
+- `POST /api/orders` 409 `BOOK_NOT_CHECKED`; `BookView` print card only after checking; `PrintTemplate`
+  preselects the only orderable size.
+- Removed `POST /api/books/{id}/lock` and `/unlock`, `lockBook`, `unlockBook`, api-client `books.lock`/`unlock`;
+  new `releaseBookIn` in the order cancel transaction.
+- Tests: `asks.test.ts`, orders tests; e2e `asks.spec.ts`, `order.spec.ts` updated; regression `API_ASKS`.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §18 and §19.
+- Follow-up: #166 (mobile "Ask a grown-up").
+
 #### `#165` - Check and share a Book (parent journey, PR 5 of 7)
 
 **Type**: Feature (parent UI, API, schema); removal of the old share page
