@@ -130,7 +130,7 @@ describe('formatPrice', () => {
 
 describe('entitlement components registry', () => {
   it('exposes the expected components', () => {
-    expect(Object.keys(ENTITLEMENT_COMPONENTS).sort()).toEqual(['ai_credit', 'child_slots', 'personal_style_slots', 'print_credit', 'story_allowance', 'storybook_allowance']);
+    expect(Object.keys(ENTITLEMENT_COMPONENTS).sort()).toEqual(['ai_credit', 'child_slots', 'feature_dancing_avatar', 'feature_voice_clone', 'personal_style_slots', 'print_credit', 'story_allowance', 'storybook_allowance']);
   });
   it('isEntitlementComponentKey guards correctly', () => {
     expect(isEntitlementComponentKey('print_credit')).toBe(true);

@@ -55,7 +55,7 @@ const EMOJIS = ['🌟', '🦄', '🏰', '🎭', '✨', '🐉', '🚀', '🌈'];
 
 export type StoryPlayProps = {
   storyId: string;
-  child?: { displayName?: string | null; likeness?: { avatar: string | null; avatarAnimation: string | null } | null } | null;
+  child?: { displayName?: string | null; likeness?: { avatar: string | null } | null } | null;
   /** Where "back" and "home" lead (the story stays and can be continued from the story list). */
   homeHref: string;
   /** Called once when the Story is `complete`; the caller opens the Form + Style chooser. */
@@ -66,14 +66,14 @@ function Centered({ children }: { children: React.ReactNode }) {
   return <div className="min-h-screen flex flex-col items-center justify-center p-4 gap-6 text-center">{children}</div>;
 }
 
-type ThinkingChild = StoryPlayProps['child'];
+/** What shows while the storyteller works: the child's waiting animation (chosen on the server) and their avatar. */
+type ThinkingChild = { avatar: string | null; animation: string | null } | null;
 
 function Thinking({ title, detail, writing, child }: { title: string; detail: string; writing?: boolean; child?: ThinkingChild }) {
   return (
     <Centered>
-      {child?.likeness?.avatarAnimation || child?.likeness?.avatar ? (
-        // The child's own avatar dancing while the storyteller works.
-        <ChildAvatarAnimation avatarAnimationUrl={child.likeness?.avatarAnimation} avatarUrl={child.likeness?.avatar} size="lg" />
+      {child?.animation || child?.avatar ? (
+        <ChildAvatarAnimation avatarAnimationUrl={child.animation} avatarUrl={child.avatar} size="lg" />
       ) : writing ? (
         <div className="w-24 h-24 rounded-full bg-gradient-to-br from-amber-200 to-orange-300 flex items-center justify-center animate-pulse">
           <span className="text-5xl" role="img" aria-label="writing">
@@ -161,6 +161,20 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
   }, [storyId]);
   useBackgroundMusic({ audioUrl: musicUrl, playing: musicOn && status === 'creating' });
   const childId = story?.childId;
+  // The waiting animation: the parent's pick, their own dance on a paid plan, or the default (decided on the server).
+  const [waitingUrl, setWaitingUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!childId) return;
+    let cancelled = false;
+    api.people
+      .waitingAnimations(childId)
+      .then((w) => !cancelled && setWaitingUrl(w.playing?.url ?? null))
+      .catch((err) => console.warn('[StoryPlay] No waiting animation', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [childId]);
+  const thinkingChild: ThinkingChild = { avatar: child?.likeness?.avatar ?? null, animation: waitingUrl };
   const toggleMusic = () => {
     const next = !musicOn;
     setMusicOn(next);
@@ -233,12 +247,12 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
     }
 
     if (status === 'finishing') {
-      return <Thinking writing child={child} title="Adding the finishing touches!" detail="Your story is getting its title. Just a moment…" />;
+      return <Thinking writing child={thinkingChild} title="Adding the finishing touches!" detail="Your story is getting its title. Just a moment…" />;
     }
 
     if (status === 'complete') {
       if (newFriends) return <KeepFriend friends={newFriends} onDone={friendsAnswered} />;
-      return <Thinking child={child} title="Your story is ready!" detail="Let's make it into a book…" />;
+      return <Thinking child={thinkingChild} title="Your story is ready!" detail="Let's make it into a book…" />;
     }
 
     if (status === 'failed') {
@@ -318,9 +332,9 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       const answeredTurn = turns.find((t) => t.index === answered);
       const last = !!answeredTurn?.progress?.of && answeredTurn.progress.step >= answeredTurn.progress.of;
       return last ? (
-        <Thinking writing child={child} title="The storyteller is writing your whole story!" detail="All your answers are turning into a real story. This is the big one — it can take a minute!" />
+        <Thinking writing child={thinkingChild} title="The storyteller is writing your whole story!" detail="All your answers are turning into a real story. This is the big one — it can take a minute!" />
       ) : (
-        <Thinking child={child} title="The storyteller is thinking..." detail="Dreaming up what happens next — just a few seconds!" />
+        <Thinking child={thinkingChild} title="The storyteller is thinking..." detail="Dreaming up what happens next — just a few seconds!" />
       );
     }
 

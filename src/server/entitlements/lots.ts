@@ -49,6 +49,11 @@ export function capacity(lots: EntitlementLot[], component: EntitlementComponent
   return lots.filter((lot) => lot.component === component && isLive(lot, now)).reduce((n, lot) => n + lot.quantity, 0);
 }
 
+/** A premium feature (meter `feature`): on while any live lot of it exists. */
+export function hasFeature(lots: EntitlementLot[], component: EntitlementComponentKey, now: Date): boolean {
+  return capacity(lots, component, now) > 0;
+}
+
 /** Units taken from each lot by one spend, so they can be given back to the same lots. */
 export type LotTake = { lotId: string; units: number };
 
@@ -59,7 +64,8 @@ export type SpendResult =
 /** Spend `amount` of `component` (child lots first, soonest expiry first). Pure. */
 export function spend(lots: EntitlementLot[], component: EntitlementComponentKey, childId: string | null, now: Date, amount = 1): SpendResult {
   if (!Number.isInteger(amount) || amount <= 0) return { allowed: false, remaining: 0, reason: 'amount must be a positive whole number' };
-  if (ENTITLEMENT_COMPONENTS[component].meter === 'capacity') return { allowed: false, remaining: 0, reason: `${component} is a capacity: it is never spent` };
+  const meter = ENTITLEMENT_COMPONENTS[component].meter;
+  if (meter === 'capacity' || meter === 'feature') return { allowed: false, remaining: 0, reason: `${component} is a ${meter}: it is never spent` };
   const order = spendableLots(lots, component, childId, now);
   const available = order.reduce((n, lot) => n + lotRemaining(lot), 0);
   if (available < amount) {

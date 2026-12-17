@@ -32,6 +32,12 @@ export const childSchema = z.object({
    * child keeps everything made but cannot start a new story. Only enforced while `purchasing` is on.
    */
   paused: z.boolean().default(false),
+  /**
+   * What plays while the storyteller writes the next question: a `waitingAnimations` id, `own` (the
+   * child's own dance, a paid-plan feature), or null for the default. Set through
+   * `PUT /api/children/{id}/waiting-animation`; which one plays is decided on the server.
+   */
+  waitingAnimationId: z.string().nullable().default(null),
 });
 export type Child = z.infer<typeof childSchema>;
 

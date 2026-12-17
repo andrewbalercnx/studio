@@ -18,6 +18,7 @@
  * The appearance and the portrait are both made from the photos and never from
  * each other or from the avatar: two independent signals (CLAUDE.md).
  */
+import { familyHasFeature } from '../entitlements/ai-meter';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { TEST_MODE_IMAGE_DATA_URL } from '@/lib/test-mode';
 import type { AIHarness } from '../ai/harness';
@@ -53,6 +54,8 @@ export type LikenessJobDeps = {
   fetchImage: FetchImage;
   testMode: () => boolean;
   video: VideoProvider;
+  /** Whether purchasing is on for the family (premium features gated); absent means off. */
+  purchasingOn?: (ownerUid: string) => Promise<boolean>;
 };
 
 type Target = { kind: PersonKind; id: string; ownerUid: string };
@@ -342,7 +345,8 @@ const avatar = (getDeps: () => Promise<LikenessJobDeps>) =>
       url = await storeImage(deps, ctx, input, 'avatar', mediaUrl);
     }
     const updated = await commit(ctx, 'avatar', input, { avatar: url, avatarSource: source });
-    if (updated && input.kind === 'child') {
+    // The dance is a premium feature (phase 3d): without it the child keeps the still avatar.
+    if (updated && input.kind === 'child' && (await familyHasFeature({ db: ctx.db, purchasingOn: deps.purchasingOn }, ctx.job.ownerUid, 'feature_dancing_avatar'))) {
       await ctx.enqueue([animateSpec({ kind: 'child', id: input.id, ownerUid: ctx.job.ownerUid }, url)]);
     }
   });
@@ -467,6 +471,7 @@ export async function defaultLikenessJobDeps(): Promise<LikenessJobDeps> {
     fetchImage: fetchImageAsDataUri,
     testMode: () => isTestMode(),
     video: videoProvider({ falKey: process.env.FAL_KEY?.trim() || undefined, geminiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || undefined }),
+    purchasingOn: async (ownerUid) => (await import('@/lib/feature-flags.server')).getFeatureFlag('purchasing', { uid: ownerUid }),
   };
   return defaults;
 }

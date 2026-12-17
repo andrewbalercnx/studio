@@ -22,9 +22,14 @@ What a product can give. Each needs enforcement code, so the list is fixed in
 | `ai_credit` | consumable | `src/server/entitlements/ai-meter.ts`, per AI action, priced in `config/aiCredits` |
 | `personal_style_slots` | capacity | `src/server/personal-styles/service.ts`, how many personal Styles may exist |
 | `child_slots` | capacity | `src/server/entitlements/child-slots.ts`, how many children may be active |
+| `feature_voice_clone` | feature | `src/server/entitlements/ai-meter.ts`, before a narrator voice is cloned |
+| `feature_dancing_avatar` | feature | `src/server/entitlements/ai-meter.ts` (the dance) and the avatar job (`familyHasFeature`) |
 
 Quota and consumable units are spent; capacity is never spent, it caps how many may exist at once.
-`ai_credit` and `child_slots` are enforced only with the `purchasing` flag on.
+A feature is on while any live lot of it exists (give 1, `lifetime`; on a plan it lasts while the plan
+runs). `ai_credit`, `child_slots` and the features are enforced only with the `purchasing` flag on.
+Free gives no features; each paid plan should give both. Without the dancing avatar a child still
+gets a waiting animation: one of the ready-made ones at Admin → Waiting animations.
 
 Each grant in a product says how it resets: `one_time` (given once when bought), `per_period`
 (given again each billing period; unused units end with the period) or `lifetime` (given once, never
@@ -123,5 +128,4 @@ Customer (`billingAccounts`) and accepts promotion codes made in the Stripe dash
 ## What's next
 
 1. Phase 2c: consent to immediate supply at Checkout (D11) and Stripe Tax (D10).
-2. Phase 3d: premium features.
-3. Phase 4: gifts.
+2. Phase 4: gifts.

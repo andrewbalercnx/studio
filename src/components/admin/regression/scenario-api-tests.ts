@@ -314,6 +314,25 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_PLANS', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_WAITING_ANIMATIONS — anonymous 401, an unknown child 404, a bad pick body 400, the
+  // admin library's shape and a bad upload 400. Changes nothing.
+  try {
+      const anonymous = await globalThis.fetch('/api/children/regression_missing_child/waiting-animations', { cache: 'no-store' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const missing = await authFetch('/api/children/regression_missing_child/waiting-animations', { cache: 'no-store' });
+      if (missing.status !== 404) throw new Error(`unknown child: expected 404, got ${missing.status}`);
+      const json = { 'Content-Type': 'application/json' };
+      const badPick = await authFetch('/api/children/regression_missing_child/waiting-animations', { method: 'PUT', headers: json, body: '{}' });
+      if (badPick.status !== 400) throw new Error(`bad pick: expected 400, got ${badPick.status}`);
+      const library = await (await authFetch('/api/admin/waiting-animations', { cache: 'no-store' })).json();
+      if (!Array.isArray(library?.data)) throw new Error(`library: ${JSON.stringify(library).slice(0, 200)}`);
+      const badUpload = await authFetch('/api/admin/waiting-animations', { method: 'POST', headers: json, body: JSON.stringify({ name: 'x', dataUrl: 'data:text/plain;base64,aGk=' }) });
+      if (badUpload.status !== 400) throw new Error(`bad upload: expected 400, got ${badUpload.status}`);
+      updateTestResult('API_WAITING_ANIMATIONS', { status: 'PASS', message: `${library.data.length} ready-made animations; ${library.data.filter((i: { isDefault: boolean }) => i.isDefault).length} default.` });
+  } catch (e: any) {
+      updateTestResult('API_WAITING_ANIMATIONS', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_PURCHASES — top-ups: anonymous 401, offers and history shapes, an unknown
   // purchase 404, a bad body 400. Starts no Checkout.
   try {

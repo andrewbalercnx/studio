@@ -2159,9 +2159,18 @@ export type GoogleAIModelInfo = {
 // ============================================================
 
 /** Code-defined entitlement components (the grantable building blocks). */
-export type EntitlementComponentKey = 'print_credit' | 'story_allowance' | 'storybook_allowance' | 'personal_style_slots' | 'child_slots' | 'ai_credit';
+export type EntitlementComponentKey =
+  | 'print_credit'
+  | 'story_allowance'
+  | 'storybook_allowance'
+  | 'personal_style_slots'
+  | 'child_slots'
+  | 'ai_credit'
+  | 'feature_voice_clone'
+  | 'feature_dancing_avatar';
 /** quota and consumable: units spent from lots. capacity: how many may exist at once (live lots' quantities summed; never spent). */
-export type EntitlementMeter = 'consumable' | 'quota' | 'capacity';
+/** `feature`: a premium feature that is on while any live lot of it exists (never spent). */
+export type EntitlementMeter = 'consumable' | 'quota' | 'capacity' | 'feature';
 export type EntitlementScope = 'family' | 'child';
 
 export type EntitlementComponentDef = {
