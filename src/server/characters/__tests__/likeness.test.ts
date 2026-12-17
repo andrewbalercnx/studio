@@ -23,6 +23,9 @@ const p1 = user('p1');
 const p2 = user('p2');
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 
+
+const START = Date.UTC(2026, 0, 1);
+const BORN = '2021-05-01';
 describe('reading either shape', () => {
   it('reads the likeness shape, ignores the old fields, and drops placeholders', () => {
     expect(
@@ -99,7 +102,8 @@ describe('people service and likeness jobs', () => {
   let ai: { generateText: ReturnType<typeof vi.fn>; generateImage: ReturnType<typeof vi.fn>; call: ReturnType<typeof vi.fn> };
   let deleted: string[];
   let video: { submit: ReturnType<typeof vi.fn>; check: ReturnType<typeof vi.fn> };
-  let clock = 1_000;
+  // Children need a birthday no later than the clock (AGE_REQUIRED).
+  let clock = START;
 
   beforeEach(() => {
     enforcePersonaScope.mockReset();
@@ -130,7 +134,7 @@ describe('people service and likeness jobs', () => {
     };
     const registry = registerLikenessJobs(new JobRegistry(), async () => jobDeps);
     const runner = new JobRunner({ registry, dispatcher, db, retryDelayMs: () => 0 });
-    clock = 1_000;
+    clock = START;
     deps = { db, runner, blobs, now: () => new Date(clock++) };
   });
 
@@ -190,7 +194,7 @@ describe('people service and likeness jobs', () => {
   });
 
   it('creates a child with an "imagined" avatar, then animates it', async () => {
-    const child = await createPerson(deps, p1, 'child', { displayName: 'Emma', description: 'Loves dinosaurs', idempotencyKey: 'create-emma-1' });
+    const child = await createPerson(deps, p1, 'child', { displayName: 'Emma', dateOfBirth: BORN, description: 'Loves dinosaurs', idempotencyKey: 'create-emma-1' });
     expect(child).toMatchObject({ kind: 'child', ownerUid: 'p1', displayName: 'Emma', likenessStatus: { avatar: 'working' } });
     await drain();
     const view = await getPerson(db, p1, 'child', child.id);
@@ -205,7 +209,7 @@ describe('people service and likeness jobs', () => {
     expect(stored.avatarUrl).toBeUndefined();
     expect(stored.ownerParentUid).toBeUndefined();
     // Same key → same child.
-    expect((await createPerson(deps, p1, 'child', { displayName: 'Emma', idempotencyKey: 'create-emma-1' })).id).toBe(child.id);
+    expect((await createPerson(deps, p1, 'child', { displayName: 'Emma', dateOfBirth: BORN, idempotencyKey: 'create-emma-1' })).id).toBe(child.id);
   });
 
   describe('dancing avatar', () => {
@@ -213,7 +217,7 @@ describe('people service and likeness jobs', () => {
 
     it('starts the render in one job and checks it in later jobs, never waiting inside one', async () => {
       video.check.mockResolvedValueOnce(pending).mockResolvedValueOnce(pending);
-      const child = await createPerson(deps, p1, 'child', { displayName: 'Ada', idempotencyKey: 'dance-1' });
+      const child = await createPerson(deps, p1, 'child', { displayName: 'Ada', dateOfBirth: BORN, idempotencyKey: 'dance-1' });
       await drain();
       expect(video.submit).toHaveBeenCalledTimes(1);
       expect(video.submit.mock.calls[0][0]).toMatchObject({ model: 'fal-ai/fake' });
@@ -228,7 +232,7 @@ describe('people service and likeness jobs', () => {
 
     it('draws a still dance pose when the render fails', async () => {
       video.check.mockResolvedValue({ state: 'failed', message: 'fal.ai job failed: "boom"' });
-      const child = await createPerson(deps, p1, 'child', { displayName: 'Bo', idempotencyKey: 'dance-2' });
+      const child = await createPerson(deps, p1, 'child', { displayName: 'Bo', dateOfBirth: BORN, idempotencyKey: 'dance-2' });
       await drain();
       expect(ai.generateImage.mock.calls.at(-1)![0]).toMatchObject({ flowName: 'likeness.animate.dancePose' });
       const view = await getPerson(db, p1, 'child', child.id);
@@ -238,7 +242,7 @@ describe('people service and likeness jobs', () => {
 
     it('gives up on a render that never finishes and draws a dance pose', async () => {
       video.check.mockResolvedValue(pending);
-      const child = await createPerson(deps, p1, 'child', { displayName: 'Cy', idempotencyKey: 'dance-3' });
+      const child = await createPerson(deps, p1, 'child', { displayName: 'Cy', dateOfBirth: BORN, idempotencyKey: 'dance-3' });
       await drain();
       expect(video.check).toHaveBeenCalledTimes(ANIMATE_MAX_CHECKS);
       expect(video.submit).toHaveBeenCalledTimes(1);
@@ -247,14 +251,14 @@ describe('people service and likeness jobs', () => {
 
     it('draws a dance pose when the render cannot start', async () => {
       video.submit.mockRejectedValue(new Error('Provider "video-gen" circuit is open — service unavailable, fast-failing without retry.'));
-      const child = await createPerson(deps, p1, 'child', { displayName: 'Di', idempotencyKey: 'dance-4' });
+      const child = await createPerson(deps, p1, 'child', { displayName: 'Di', dateOfBirth: BORN, idempotencyKey: 'dance-4' });
       await drain();
       expect(video.check).not.toHaveBeenCalled();
       expect((await getPerson(db, p1, 'child', child.id)).likeness.avatarAnimation).toEqual(expect.stringContaining('.png'));
     });
 
     it('makes the dance again from the same avatar', async () => {
-      const child = await createPerson(deps, p1, 'child', { displayName: 'Ed', idempotencyKey: 'dance-5' });
+      const child = await createPerson(deps, p1, 'child', { displayName: 'Ed', dateOfBirth: BORN, idempotencyKey: 'dance-5' });
       await drain();
       const before = await getPerson(db, p1, 'child', child.id);
       const again = await animateAvatar(deps, p1, child.id);
@@ -268,7 +272,7 @@ describe('people service and likeness jobs', () => {
   });
 
   it('adds a photo in one step and draws appearance and portrait from the photos only, then the avatar from the portrait', async () => {
-    const child = await createPerson(deps, p1, 'child', { displayName: 'Emma', idempotencyKey: 'create-emma-2' });
+    const child = await createPerson(deps, p1, 'child', { displayName: 'Emma', dateOfBirth: BORN, idempotencyKey: 'create-emma-2' });
     await drain();
     ai.generateImage.mockClear();
     const withPhoto = await addPhoto(deps, p1, 'child', child.id, { dataUrl: PNG });
@@ -289,7 +293,7 @@ describe('people service and likeness jobs', () => {
   });
 
   it('only the newest photo set writes the likeness', async () => {
-    const child = await createPerson(deps, p1, 'child', { displayName: 'Emma', idempotencyKey: 'create-emma-3' });
+    const child = await createPerson(deps, p1, 'child', { displayName: 'Emma', dateOfBirth: BORN, idempotencyKey: 'create-emma-3' });
     await addPhoto(deps, p1, 'child', child.id, { dataUrl: PNG });
     await addPhoto(deps, p1, 'child', child.id, { dataUrl: PNG });
     await drain();
@@ -299,8 +303,35 @@ describe('people service and likeness jobs', () => {
     expect(ai.generateText.mock.calls[0][0].prompt.filter((p: { media?: unknown }) => p.media)).toHaveLength(2);
   });
 
+  it("needs a child's age, month and year, when a child is made or edited", async () => {
+    await expect(createPerson(deps, p1, 'child', { displayName: 'Nell', idempotencyKey: 'age-1' })).rejects.toMatchObject({ code: 'AGE_REQUIRED' });
+    await expect(createPerson(deps, p1, 'child', { displayName: 'Nell', dateOfBirth: '2027-01-01', idempotencyKey: 'age-2' })).rejects.toMatchObject({ code: 'INVALID_AGE' });
+    await expect(createPerson(deps, p1, 'child', { displayName: 'Nell', dateOfBirth: '1990-01-01', idempotencyKey: 'age-3' })).rejects.toMatchObject({ code: 'INVALID_AGE' });
+    const child = await createPerson(deps, p1, 'child', { displayName: 'Nell', dateOfBirth: BORN, idempotencyKey: 'age-4' });
+    expect(child.dateOfBirth).toBe(BORN);
+    await expect(updatePerson(deps, p1, 'child', child.id, { dateOfBirth: null })).rejects.toMatchObject({ code: 'AGE_REQUIRED' });
+    expect((await updatePerson(deps, p1, 'child', child.id, { dateOfBirth: '2022-03-01' })).dateOfBirth).toBe('2022-03-01');
+    // A character's age stays optional.
+    const gran = await createPerson(deps, p1, 'character', { displayName: 'Gran', idempotencyKey: 'age-5' });
+    expect((await updatePerson(deps, p1, 'character', gran.id, { dateOfBirth: null })).dateOfBirth).toBeNull();
+  });
+
+  it("a character's photo needs the parent's tick, which is kept with the photo", async () => {
+    const gran = await createPerson(deps, p1, 'character', { displayName: 'Gran', idempotencyKey: 'consent-1' });
+    await expect(addPhoto(deps, p1, 'character', gran.id, { dataUrl: PNG })).rejects.toMatchObject({ code: 'CONSENT_REQUIRED' });
+    const withPhoto = await addPhoto(deps, p1, 'character', gran.id, { dataUrl: PNG, consent: true });
+    const photoId = withPhoto.photoIds[0].id;
+    expect((await raw('characters', gran.id)).photoConsent).toEqual({ [photoId]: { by: 'p1', at: expect.anything() } });
+    await removePhoto(deps, p1, 'character', gran.id, photoId);
+    expect((await raw('characters', gran.id)).photoConsent).toEqual({});
+    // A child's own photo needs no tick.
+    const child = await createPerson(deps, p1, 'child', { displayName: 'Nell', dateOfBirth: BORN, idempotencyKey: 'consent-2' });
+    expect((await addPhoto(deps, p1, 'child', child.id, { dataUrl: PNG })).photoIds).toHaveLength(1);
+    expect((await raw('children', child.id)).photoConsent).toBeUndefined();
+  });
+
   it('removing the last photo deletes the file and clears the appearance and portrait', async () => {
-    const child = await createPerson(deps, p1, 'child', { displayName: 'Emma', idempotencyKey: 'create-emma-4' });
+    const child = await createPerson(deps, p1, 'child', { displayName: 'Emma', dateOfBirth: BORN, idempotencyKey: 'create-emma-4' });
     const withPhoto = await addPhoto(deps, p1, 'child', child.id, { dataUrl: PNG });
     await drain();
     const photoId = withPhoto.photoIds[0].id;
@@ -315,7 +346,7 @@ describe('people service and likeness jobs', () => {
   });
 
   it('keeps a photo chosen as the avatar when a new portrait arrives', async () => {
-    const child = await createPerson(deps, p1, 'child', { displayName: 'Emma', idempotencyKey: 'create-emma-5' });
+    const child = await createPerson(deps, p1, 'child', { displayName: 'Emma', dateOfBirth: BORN, idempotencyKey: 'create-emma-5' });
     const withPhoto = await addPhoto(deps, p1, 'child', child.id, { dataUrl: PNG });
     await setAvatar(deps, p1, 'child', child.id, { source: 'photo', photoId: withPhoto.photoIds[0].id });
     await drain();

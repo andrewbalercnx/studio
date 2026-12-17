@@ -39,7 +39,7 @@ export const ONBOARDING_STEPS: readonly OnboardingStepDefinition[] = [
     id: 'createChild',
     title: 'Create a profile for your child',
     description: 'The star of every story. Takes under a minute.',
-    href: '/parent/children',
+    href: '/parent/setup',
   },
   {
     id: 'addPhoto',

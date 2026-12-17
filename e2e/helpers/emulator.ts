@@ -434,7 +434,6 @@ export async function createAdminUser(tag: string, password: string): Promise<{ 
   await emulatorFirestore().collection('users').doc(user.uid).set({
     email,
     roles: { isAdmin: true, isWriter: false, isParent: false },
-    hasCompletedStartupWizard: true,
     createdAt: FieldValue.serverTimestamp(),
   });
   return { email, uid: user.uid };

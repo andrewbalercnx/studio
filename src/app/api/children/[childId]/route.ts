@@ -15,7 +15,10 @@ export const GET = withRoute<'user', undefined, Params>({ auth: 'user', name: 'c
   return legacyChildrenResponse(deps.db, user, params.childId);
 });
 
-/** PATCH /api/children/{childId} — edit profile fields (allowlist); likeness fields are never client-written. */
+/**
+ * PATCH /api/children/{childId} — edit profile fields (allowlist); likeness fields are never client-written.
+ * `dateOfBirth` cannot be cleared (400 `AGE_REQUIRED`) or set in the future (400 `INVALID_AGE`).
+ */
 export const PATCH = withRoute<'user', typeof Patch, Params>({ auth: 'user', body: Patch, name: 'children.update' }, async ({ user, body, params }) =>
   updatePerson(await getPeopleDeps(), user, 'child', params.childId, body)
 );

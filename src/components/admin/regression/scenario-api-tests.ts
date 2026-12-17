@@ -284,6 +284,21 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_PARENT_HOME', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_PEOPLE_RULES — a child needs an age (400 AGE_REQUIRED) and a character's photo needs
+  // the consent tick (400 CONSENT_REQUIRED). Both are refused before anything is written.
+  try {
+      const json = { 'Content-Type': 'application/json' };
+      const child = await authFetch('/api/children', { method: 'POST', headers: json, body: JSON.stringify({ displayName: 'Regression No Age', idempotencyKey: 'regression-no-age-0001' }) });
+      const childBody = await child.json().catch(() => null);
+      if (child.status !== 400 || childBody?.error?.code !== 'AGE_REQUIRED') throw new Error(`child without an age: expected 400 AGE_REQUIRED, got ${child.status} ${childBody?.error?.code}`);
+      const photo = await authFetch('/api/characters/regression-missing-character/photos', { method: 'POST', headers: json, body: JSON.stringify({ dataUrl: 'data:image/png;base64,iVBORw0KGgo=' }) });
+      const photoBody = await photo.json().catch(() => null);
+      if (photo.status !== 400 || photoBody?.error?.code !== 'CONSENT_REQUIRED') throw new Error(`photo without the tick: expected 400 CONSENT_REQUIRED, got ${photo.status} ${photoBody?.error?.code}`);
+      updateTestResult('API_PEOPLE_RULES', { status: 'PASS', message: 'Age required for a child; consent required for a character photo.' });
+  } catch (e: any) {
+      updateTestResult('API_PEOPLE_RULES', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_PLANS — plans: anonymous 401, the view's shape, a bad body 400. Starts no Checkout.
   try {
       const anonymous = await globalThis.fetch('/api/plans', { cache: 'no-store' });

@@ -167,9 +167,9 @@ describe('the areas call their routes', () => {
     await expect(client.verifyPin('0000')).rejects.toMatchObject({ code: 'PIN_LOCKED', status: 429 });
   });
 
-  it('speak answers the audio URL and fails without one', async () => {
-    const { client } = setup({ body: { ok: true, audioUrl: 'https://a/x.mp3' } }, { body: { ok: true } });
-    expect(await client.speak('hello')).toBe('https://a/x.mp3');
+  it('speak answers the route\'s audio as a data URL and fails without it', async () => {
+    const { client } = setup({ body: { ok: true, audioData: 'QUJD', mimeType: 'audio/mpeg' } }, { body: { ok: true } });
+    expect(await client.speak('hello')).toBe('data:audio/mpeg;base64,QUJD');
     await expect(client.speak('hello')).rejects.toMatchObject({ code: 'TTS_FAILED' });
   });
 });

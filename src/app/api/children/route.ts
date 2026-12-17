@@ -18,7 +18,9 @@ export const GET = withRoute({ auth: 'user', name: 'children.list' }, async ({ u
 
 /**
  * POST /api/children — add a child. With no photos yet an "imagined" avatar is drawn from
- * the description (`likeness.avatar`). Same `idempotencyKey` → same child.
+ * the description (`likeness.avatar`). Same `idempotencyKey` → same child. `dateOfBirth` is
+ * required (400 `AGE_REQUIRED`; 400 `INVALID_AGE` in the future or over 18): the guided setup asks
+ * month and year and sends the 1st of the month.
  * Response 201: `{ ok: true, data: PersonView }`.
  */
 export const POST = withRoute({ auth: 'user', body: Body, name: 'children.create' }, async ({ user, body }) =>

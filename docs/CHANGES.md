@@ -18,6 +18,32 @@
 
 ### 2026-12-17
 
+#### `#162` - Guided setup and one page per child (parent journey, PR 2 of 7)
+
+**Type**: Feature (parent UI, API)
+
+**Summary**: A parent now sets each child up in a guided setup, one question per screen, and changes
+anything later on that child's own page, which replaces the child card's four dialogs and Manage
+Characters. A child's age is now required, because the reading level and the under-4 rule follow it.
+A photo of someone else (a grandparent, a friend) needs the parent's tick that they have that
+person's OK. The 26-step startup tour is removed: it walked the pages this PR removes.
+
+**Changes**:
+- New `/parent/setup` and `/parent/children/[childId]`; `/parent/children` is a list of cards linking to
+  each child's page. Shared parts in `src/components/parent/child/` (`parts.tsx`, `HowTheyLook.tsx`,
+  `FriendForm.tsx`, `NarratorPicker.tsx`).
+- Server: `createPerson`/`updatePerson` require a child's `dateOfBirth` (`AGE_REQUIRED`, `INVALID_AGE`);
+  `addPhoto` requires `consent` for characters (`CONSENT_REQUIRED`) and records `photoConsent`.
+- api-client: `people.addPhoto(kind, id, dataUrl, consent?)`; `speak()` reads the route's base64 audio.
+- Removed: `src/app/parent/characters`, `EntityEditor`, `LikenessPanel`, `ArrayInput`,
+  `startup-wizard-trigger`, `src/lib/startup-wizard.ts`, the `parent-complete-guide` seed, and the
+  `isDefaultStartup` / `hasCompletedStartupWizard` fields. New `scripts/drop-startup-tour.mjs` deletes the
+  tour document and drops those fields (owner step after merge).
+- Tests: age and consent in `likeness.test.ts`; `drop-startup-tour.test.ts`; e2e `characters` rewritten
+  for the child page with a consent test; the e2e helper, probe goal and W1C checks follow the setup
+  (W1C-1 retired with the tour); regression `API_PEOPLE_RULES`.
+- Docs: `API.md`, `SCHEMA.md`, `SYSTEM_DESIGN.md` §9 and §17.
+
 #### `#161` - Parent home view on the server (parent journey, PR 1 of 7)
 
 **Type**: Feature (API)

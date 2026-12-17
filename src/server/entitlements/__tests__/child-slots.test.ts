@@ -77,9 +77,9 @@ describe('child slots (family)', () => {
       now: () => NOW,
       purchasingOn: async () => true,
     } as unknown as PeopleDeps;
-    await expect(createPerson(people, p1, 'child', { displayName: 'Third', idempotencyKey: key() })).rejects.toMatchObject({ code: 'CHILD_LIMIT' });
+    await expect(createPerson(people, p1, 'child', { displayName: 'Third', dateOfBirth: '2021-05-01', idempotencyKey: key() })).rejects.toMatchObject({ code: 'CHILD_LIMIT' });
     // A child added paused takes no slot.
-    const third = await createPerson(people, p1, 'child', { displayName: 'Third', paused: true, idempotencyKey: key() });
+    const third = await createPerson(people, p1, 'child', { displayName: 'Third', dateOfBirth: '2021-05-01', paused: true, idempotencyKey: key() });
     expect(third).toMatchObject({ paused: true });
     await expect(updatePerson(people, p1, 'child', third.id, { paused: false })).rejects.toMatchObject({ code: 'CHILD_LIMIT' });
     await updatePerson(people, p1, 'child', 'c2', { paused: true });
