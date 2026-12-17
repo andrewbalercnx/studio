@@ -77,6 +77,8 @@ await check('grant own flat isWriter', 'deny', () => updateDoc(doc(parent, 'user
 await check('turn on own wizard targets', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { canShowWizardTargets: true }));
 await check('replace own PIN hash', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { pinHash: 'x' }));
 await check('clear own PIN lockout', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { pinFailedAttempts: 0 }));
+await check('turn own email switches on directly', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { emailPrefs: { weeklySummary: true } }));
+await check('rewrite own digest state', 'deny', () => updateDoc(doc(parent, 'users', 'p1'), { emailDigest: { dailyTold: [] } }));
 await check('mark startup wizard complete', 'allow', () => updateDoc(doc(parent, 'users', 'p1'), { hasCompletedStartupWizard: true }));
 await check('admin toggles wizard targets', 'allow', () => updateDoc(doc(admin, 'users', 'p1'), { canShowWizardTargets: true }));
 

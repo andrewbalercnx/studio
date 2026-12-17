@@ -20,7 +20,17 @@ function bump(byChild: Record<string, LibraryCounts>, childId: unknown, field: k
   (byChild[childId] ??= { stories: 0, books: 0 })[field] += 1;
 }
 
-export async function librarySummary(db: Firestore, ownerUid: string, options: { personalStyles: boolean; childSlots?: boolean } = { personalStyles: false }): Promise<LibrarySummary> {
+function millisOf(value: unknown): number {
+  return value && typeof (value as { toMillis?: unknown }).toMillis === 'function' ? (value as { toMillis(): number }).toMillis() : 0;
+}
+
+/** `since` counts only Stories and Books made at or after it (the weekly summary). */
+export async function librarySummary(
+  db: Firestore,
+  ownerUid: string,
+  options: { personalStyles: boolean; childSlots?: boolean; since?: Date } = { personalStyles: false }
+): Promise<LibrarySummary> {
+  const after = options.since?.getTime() ?? 0;
   const [storySnap, bookSnap, styleSnap, slots] = await Promise.all([
     db.collection('stories').where('ownerUid', '==', ownerUid).get(),
     db.collection('books').where('ownerUid', '==', ownerUid).get(),
@@ -31,12 +41,13 @@ export async function librarySummary(db: Firestore, ownerUid: string, options: {
   const totals: LibraryCounts = { stories: 0, books: 0 };
   for (const doc of storySnap.docs) {
     const data = doc.data();
-    if (!isTargetStory(data) || data.status === 'abandoned') continue;
+    if (!isTargetStory(data) || data.status === 'abandoned' || millisOf(data.createdAt) < after) continue;
     totals.stories += 1;
     bump(byChild, data.childId, 'stories');
   }
   for (const doc of bookSnap.docs) {
     const data = doc.data();
+    if (millisOf(data.createdAt) < after) continue;
     totals.books += 1;
     bump(byChild, data.childId, 'books');
   }

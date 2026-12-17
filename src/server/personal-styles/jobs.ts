@@ -23,6 +23,8 @@ import type { AIHarness } from '../ai/harness';
 import { decodeMedia, extensionFor } from '../books/media';
 import { PERSONAL_STYLES_COLLECTION, type PersonalImageCheck, type PersonalStyleImage } from '../catalog/personal-styles';
 import { JobFailure, type JobContext, type JobRegistry, type JobSpec } from '../jobs/registry';
+import type { ParentMailer } from '../parent-email/mailer';
+import { notifyStyleOutcome } from './notify';
 import type { PrivateFileStore } from './service';
 
 export const PERSONAL_STYLE_JOB_KINDS = {
@@ -35,6 +37,8 @@ export type PersonalStyleJobDeps = {
   files: PrivateFileStore;
   testMode: () => boolean;
   now: () => Date;
+  /** Tells the family the Style is ready or needs a change. Omitted in tests that don't email. */
+  mailer?: ParentMailer;
 };
 
 type Input = { styleId: string; submission: number };
@@ -171,14 +175,15 @@ async function loadCurrent(db: Firestore, input: Input, status: string): Promise
   return raw;
 }
 
-/** Write only if the Style is still in this submission and stage. */
-async function commit(db: Firestore, input: Input, expectStatus: string, update: (raw: Raw) => Raw): Promise<boolean> {
+/** Write only if the Style is still in this submission and stage. Returns the Style as written, or null. */
+async function commit(db: Firestore, input: Input, expectStatus: string, update: (raw: Raw) => Raw): Promise<Raw | null> {
   const ref = db.collection(PERSONAL_STYLES_COLLECTION).doc(input.styleId);
   return db.runTransaction(async (tx) => {
     const raw = (await tx.get(ref)).data();
-    if (!raw || raw.status !== expectStatus || raw.submission !== input.submission) return false;
-    tx.update(ref, update(raw) as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>);
-    return true;
+    if (!raw || raw.status !== expectStatus || raw.submission !== input.submission) return null;
+    const change = update(raw);
+    tx.update(ref, change as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>);
+    return { ...raw, ...change };
   });
 }
 
@@ -247,6 +252,7 @@ const runCheck = (getDeps: () => Promise<PersonalStyleJobDeps>) => async (ctx: J
     return { images: updated, updatedAt: now };
   });
   if (written && next === 'make') await ctx.enqueue([makeSpec(input.styleId, ctx.job.ownerUid, input.submission)]);
+  if (written) await notifyStyleOutcome(ctx.db, deps.mailer, input.styleId, written);
 };
 
 const runMake = (getDeps: () => Promise<PersonalStyleJobDeps>) => async (ctx: JobContext) => {
@@ -313,6 +319,7 @@ const runMake = (getDeps: () => Promise<PersonalStyleJobDeps>) => async (ctx: Jo
   // Only one sample file is kept: the loser of a race, or the one this replaced, goes.
   const unused = written ? replaced : stored.storagePath;
   if (unused) await deps.files.delete(unused).catch(() => undefined);
+  if (written) await notifyStyleOutcome(ctx.db, deps.mailer, input.styleId, written);
 };
 
 export const GAVE_UP_REASON = "We couldn't finish checking this style. Please submit it again.";
@@ -322,18 +329,20 @@ export const GAVE_UP_REASON = "We couldn't finish checking this style. Please su
  * own last attempt: the Style goes back to `draft` with a reason, rather than
  * showing "Being checked" for ever. Earlier attempts just rethrow and retry.
  */
-const finalAttemptReturnsToDraft = (run: (ctx: JobContext) => Promise<void>) => async (ctx: JobContext) => {
+const finalAttemptReturnsToDraft = (getDeps: () => Promise<PersonalStyleJobDeps>, run: (ctx: JobContext) => Promise<void>) => async (ctx: JobContext) => {
   try {
     await run(ctx);
   } catch (error) {
     const lastAttempt = ctx.job.attempt >= ctx.job.maxAttempts || (error instanceof JobFailure && !error.retryable);
     if (lastAttempt) {
-      await commit(ctx.db, ctx.job.input as Input, 'checking', () => ({
+      const input = ctx.job.input as Input;
+      const written = await commit(ctx.db, input, 'checking', () => ({
         status: 'draft',
         statusReason: GAVE_UP_REASON,
         holdStage: null,
         updatedAt: new Date(),
-      })).catch(() => undefined);
+      })).catch(() => null);
+      if (written) await notifyStyleOutcome(ctx.db, (await getDeps().catch(() => null))?.mailer, input.styleId, written);
     }
     throw error;
   }
@@ -341,19 +350,20 @@ const finalAttemptReturnsToDraft = (run: (ctx: JobContext) => Promise<void>) => 
 
 export function registerPersonalStyleJobs(registry: JobRegistry, getDeps: () => Promise<PersonalStyleJobDeps>): JobRegistry {
   return registry
-    .register({ kind: PERSONAL_STYLE_JOB_KINDS.check, queue: 'ai-text', maxAttempts: 3, run: finalAttemptReturnsToDraft(runCheck(getDeps)) })
-    .register({ kind: PERSONAL_STYLE_JOB_KINDS.make, queue: 'ai-image', maxAttempts: 3, run: finalAttemptReturnsToDraft(runMake(getDeps)) });
+    .register({ kind: PERSONAL_STYLE_JOB_KINDS.check, queue: 'ai-text', maxAttempts: 3, run: finalAttemptReturnsToDraft(getDeps, runCheck(getDeps)) })
+    .register({ kind: PERSONAL_STYLE_JOB_KINDS.make, queue: 'ai-image', maxAttempts: 3, run: finalAttemptReturnsToDraft(getDeps, runMake(getDeps)) });
 }
 
 let defaults: PersonalStyleJobDeps | null = null;
 
 export async function defaultPersonalStyleJobDeps(): Promise<PersonalStyleJobDeps> {
   if (defaults) return defaults;
-  const [{ getAIHarness }, { isTestMode }, { firebasePrivateFileStore }] = await Promise.all([
+  const [{ getAIHarness }, { isTestMode }, { firebasePrivateFileStore }, { defaultParentMailer }] = await Promise.all([
     import('../ai/harness'),
     import('@/lib/test-mode'),
     import('./files'),
+    import('../parent-email/mailer'),
   ]);
-  defaults = { ai: getAIHarness(), files: firebasePrivateFileStore, testMode: () => isTestMode(), now: () => new Date() };
+  defaults = { ai: getAIHarness(), files: firebasePrivateFileStore, testMode: () => isTestMode(), now: () => new Date(), mailer: await defaultParentMailer() };
   return defaults;
 }

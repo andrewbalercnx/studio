@@ -7,6 +7,7 @@ import type {
   AdminOrderView,
   AskKind,
   AskView,
+  EmailPrefs,
   ParentHome,
   ParentHomeSuggestionKind,
   AvatarSource,
@@ -345,6 +346,9 @@ export function createStoryPicClient(config: StoryPicClientConfig) {
     people: peopleApi(t),
     catalog: catalogApi(t),
     personalStyles: personalStylesApi(t),
+    /** The family's email switches (parent only). Order and style emails have none: they are always sent. */
+    emailPrefs: () => t.call<EmailPrefs>('GET', '/user/email-prefs'),
+    setEmailPrefs: (change: Partial<EmailPrefs>) => t.call<EmailPrefs>('PUT', '/user/email-prefs', change),
     /** An in-context tip: `show` is true only the first time this account reaches it. */
     claimTip: (tipId: 'storyCreation' | 'artGeneration') => t.call<{ show: boolean }>('POST', `/user/tips/${seg(tipId)}`),
     /** The family's Story and Book counts, in total and per child. */

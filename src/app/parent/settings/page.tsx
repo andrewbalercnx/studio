@@ -15,6 +15,7 @@ import { useEffect } from 'react';
 import type { UserProfile } from '@/lib/types';
 import { getAuth } from 'firebase/auth';
 import { AddressList } from '@/components/address';
+import { EmailSwitches } from '@/components/parent/email-switches';
 
 export default function ParentSettingsPage() {
   const { user, loading: userLoading } = useUser();
@@ -83,9 +84,11 @@ export default function ParentSettingsPage() {
         <Card className="max-w-2xl mx-auto" data-wiz-target="settings-card">
           <CardHeader>
             <CardTitle>Parent Settings</CardTitle>
-            <CardDescription>Manage your account settings and security.</CardDescription>
+            <CardDescription>Your PIN, addresses and emails.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            <EmailSwitches />
+
             {/* Shipping Addresses Section */}
             <div className="space-y-4 rounded-lg border p-4" data-wiz-target="settings-addresses-section">
               <div className="flex items-center gap-2">

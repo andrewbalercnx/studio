@@ -606,3 +606,31 @@ To connect from claude.ai: Settings → Connectors → Add custom connector, URL
 identity (CIMD). The account that allows it must have the writer or admin claim
 (`scripts/set-admin.mjs`). From Claude Code: `claude mcp add --transport http storypic https://storypic.rcnx.io/api/mcp`,
 then `/mcp` to sign in. Connections are listed and ended at Admin → MCP Connections.
+
+## 16. Parent emails: the daily and weekly runs (one-time, owner)
+
+The daily "new books to check" email and the weekly summary are sent by
+`POST /api/internal/parent-emails/digest`, which accepts the same OIDC token as the job runner
+(§9). Both emails are off until a family turns them on, so the jobs send nothing until then.
+Create two Cloud Scheduler jobs once (as a project owner):
+
+```bash
+PROJECT=studio-6508342045-13669
+SA=storypic-jobs-invoker@$PROJECT.iam.gserviceaccount.com
+URL=https://storypic.rcnx.io/api/internal/parent-emails/digest
+AUD=https://storypic.rcnx.io/api/internal/jobs/run   # JOBS_OIDC_AUDIENCE, default JOBS_RUN_URL
+
+gcloud services enable cloudscheduler.googleapis.com --project=$PROJECT
+gcloud scheduler jobs create http parent-emails-daily --project=$PROJECT --location=europe-west1 \
+  --schedule="0 7 * * *" --time-zone="Europe/London" --uri=$URL --http-method=POST \
+  --headers=Content-Type=application/json --message-body='{"period":"daily"}' \
+  --oidc-service-account-email=$SA --oidc-token-audience=$AUD
+gcloud scheduler jobs create http parent-emails-weekly --project=$PROJECT --location=europe-west1 \
+  --schedule="0 8 * * 0" --time-zone="Europe/London" --uri=$URL --http-method=POST \
+  --headers=Content-Type=application/json --message-body='{"period":"weekly"}' \
+  --oidc-service-account-email=$SA --oidc-token-audience=$AUD
+```
+
+Check one with `gcloud scheduler jobs run parent-emails-daily --location=europe-west1 --project=$PROJECT`:
+the request log shows `{ period, families, sent, skipped }`. A second run the same day sends nothing.
+The ask, order and picture-style emails need no setup: they go out when the change happens.

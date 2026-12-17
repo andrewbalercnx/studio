@@ -269,7 +269,7 @@ export default function Header() {
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onClick={() => router.push('/parent/settings')}>
-                  PIN and addresses
+                  PIN, addresses and emails
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push('/install')}>
                   <Download className="mr-2 h-4 w-4" />

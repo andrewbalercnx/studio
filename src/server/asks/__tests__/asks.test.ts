@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { recordingMailer } from '../../parent-email/testing';
 import { FakeFirestore } from '../../testing/fake-firestore';
 import type { VerifiedUser } from '../../http';
 import { parentHome } from '../../parent-home/home';
@@ -20,10 +21,12 @@ function bench(books: { quantity: number; used: number }) {
   });
   let now = new Date('2026-12-17T09:00:00Z');
   let persona: string | null = null;
-  const deps: AskDeps = { db: fake.asFirestore(), now: () => now, activeChildPersona: async () => persona };
+  const mailer = recordingMailer({ p1: 'parent@family.test' });
+  const deps: AskDeps = { db: fake.asFirestore(), now: () => now, activeChildPersona: async () => persona, mailer };
   return {
     fake,
     deps,
+    mailer,
     setNow: (d: Date) => (now = d),
     setPersona: (id: string | null) => (persona = id),
   };
@@ -39,6 +42,9 @@ describe('ask a grown-up', () => {
     out.setPersona('mia');
     expect(await askGrownUp(out.deps, p1, 'mia', 'books')).toEqual({ kind: 'books', status: 'open', left: 0 });
     expect(await askGrownUp(out.deps, p1, 'mia', 'books')).toMatchObject({ status: 'open' });
+    // One email for the ask, not one per tap.
+    expect(out.mailer.sent.map((m) => [m.to, m.subject])).toEqual([['parent@family.test', 'Mia would like more books']]);
+    expect(plenty.mailer.sent).toEqual([]);
 
     let home = await parentHome(out.deps.db, p1, { now: new Date('2026-12-17T09:00:00Z'), purchasing: false });
     expect(home.waiting).toEqual([
@@ -62,7 +68,10 @@ describe('ask a grown-up', () => {
     expect(home.waiting).toEqual([]);
     expect(await askGrownUp(out.deps, p1, 'noah', 'books')).toMatchObject({ status: 'declined' });
     out.setNow(new Date(Date.parse('2026-12-17T09:00:00Z') + DECLINE_HOLD_MS + 1));
+    // The parent switched the ask email off: the ask opens again without one.
+    out.fake.store.set('users/p1', { emailPrefs: { asks: false } });
     expect(await askGrownUp(out.deps, p1, 'noah', 'books')).toMatchObject({ status: 'open' });
+    expect(out.mailer.sent.map((m) => m.subject)).toEqual(['Noah would like more books']);
   });
 
   it("refuses another child's ask in child mode and a child that is not the family's", async () => {

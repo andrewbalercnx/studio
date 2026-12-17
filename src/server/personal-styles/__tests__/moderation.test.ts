@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { recordingMailer } from '../../parent-email/testing';
 import { FakeFirestore } from '../../testing/fake-firestore';
 import type { VerifiedUser } from '../../http/auth';
 import { checkStyle, stylePrintRefusal } from '../../catalog';
@@ -39,20 +40,18 @@ const style = (ownerUid: string, status: string, id = 'ps_a') => ({
 let fake: FakeFirestore;
 let deps: ModerationDeps;
 let deleted: string[];
-let sent: Array<{ to: string; subject: string; html: string }>;
+let mailer: ReturnType<typeof recordingMailer>;
 
 beforeEach(() => {
   fake = new FakeFirestore();
   deleted = [];
-  sent = [];
+  mailer = recordingMailer({ p1: 'parent@family.test' });
   deps = {
     db: fake.asFirestore(),
     files: { save: async () => ({ url: '', storagePath: '' }), read: async () => null, delete: async (path) => void deleted.push(path) },
     runner: { enqueueInTransaction: async () => ({ jobs: [], dispatch: async () => undefined }) },
     now: () => new Date('2026-12-14T09:00:00Z'),
-    sendEmail: async (message) => void sent.push(message),
-    emailOf: async (uid) => (uid === 'p1' ? 'parent@family.test' : null),
-    baseUrl: 'https://app.test',
+    mailer,
   };
   fake.store.set('personalStyles/ps_a', style('p1', 'ready'));
   fake.store.set('personalStyles/ps_b', style('p1', 'draft', 'ps_b'));
@@ -74,8 +73,8 @@ describe('suspending a Style (objective 4: a takedown stops use in one action)',
       expect.objectContaining({ action: 'suspend', by: 'admin1', role: 'admin', reason: 'Claim from Rights Co', reportId: 'r1' }),
     ]);
     expect(doc('contentReports/r1').styleIds).toEqual(['ps_a']);
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ to: 'parent@family.test', subject: `We've paused your picture style "Our crayons"` });
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0]).toMatchObject({ to: 'parent@family.test', subject: `We've paused your picture style "Our crayons"` });
 
     expect(await checkStyle(deps.db, 'ps_a', 'p1')).toEqual({ ok: false, code: 'STYLE_SUSPENDED' });
     expect(await stylePrintRefusal(deps.db, 'ps_a')).toBe('STYLE_SUSPENDED');
@@ -86,7 +85,7 @@ describe('suspending a Style (objective 4: a takedown stops use in one action)',
   it('refuses a Style that is already paused or deleted, and still suspends when no email can be sent', async () => {
     await suspendPersonalStyle(deps, admin, 'ps_a', { reason: 'check' });
     await expect(suspendPersonalStyle(deps, admin, 'ps_a', { reason: 'check' })).rejects.toMatchObject({ status: 409, code: 'STYLE_NOT_SUSPENDABLE' });
-    deps.sendEmail = async () => {
+    mailer.send = async () => {
       throw new Error('mail down');
     };
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

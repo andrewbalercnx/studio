@@ -19,3 +19,4 @@ export * from './tts';
 export * from './purchases';
 export * from './parent-home';
 export * from './asks';
+export * from './emails';
