@@ -52,7 +52,17 @@ export type StoryView = {
   createdAt: string | null;
   updatedAt: string | null;
   completedAt: string | null;
+  /**
+   * Characters this story made that the child has not answered "Keep as a friend?" for, at most
+   * `MAX_NEW_FRIENDS`, in the order they joined; empty until the Story is `complete`.
+   */
+  newFriends: StoryNewFriendView[];
 };
+
+export type StoryNewFriendView = { id: string; displayName: string; avatarUrl: string | null };
+
+/** The most characters a child is asked about at the end of one story. */
+export const MAX_NEW_FRIENDS = 3;
 
 export type StoryTurnReadView = {
   index: number;
@@ -87,7 +97,17 @@ export type CreationModeView = {
 // People (owner-scoped) and rendering
 // ---------------------------------------------------------------------------
 
-type Person = { id: string; kind: 'child' | 'character'; displayName: string; avatarUrl: string | null; description: string | null };
+type Person = {
+  id: string;
+  kind: 'child' | 'character';
+  displayName: string;
+  avatarUrl: string | null;
+  description: string | null;
+  /** Characters only: the story that made it, and whether the child has answered "Keep as a friend?". */
+  originStoryId: string | null;
+  keepAnswered: boolean;
+  deleted: boolean;
+};
 
 function str(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
@@ -102,11 +122,29 @@ async function loadPeople(db: Firestore, ownerUid: string): Promise<Map<string, 
   const people = new Map<string, Person>();
   for (const doc of children.docs) {
     const data = doc.data();
-    people.set(doc.id, { id: doc.id, kind: 'child', displayName: str(data.displayName) ?? 'the child', avatarUrl: readLikeness(data).avatar, description: null });
+    people.set(doc.id, {
+      id: doc.id,
+      kind: 'child',
+      displayName: str(data.displayName) ?? 'the child',
+      avatarUrl: readLikeness(data).avatar,
+      description: null,
+      originStoryId: null,
+      keepAnswered: false,
+      deleted: isDeleted(data),
+    });
   }
   for (const doc of characters.docs) {
     const data = doc.data();
-    people.set(doc.id, { id: doc.id, kind: 'character', displayName: str(data.displayName) ?? 'a friend', avatarUrl: readLikeness(data).avatar, description: str(data.description) });
+    people.set(doc.id, {
+      id: doc.id,
+      kind: 'character',
+      displayName: str(data.displayName) ?? 'a friend',
+      avatarUrl: readLikeness(data).avatar,
+      description: str(data.description),
+      originStoryId: data.origin === 'story' ? str(data.originStoryId) : null,
+      keepAnswered: data.keep === 'kept' || data.keep === 'declined',
+      deleted: isDeleted(data),
+    });
   }
   return people;
 }
@@ -129,6 +167,23 @@ export function renderForReader(text: string | null | undefined, people: Map<str
   return renderCastTokens(tokens, (id) => people.get(id)?.displayName ?? null)
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
+}
+
+function isDeleted(data: Record<string, unknown>): boolean {
+  return data.deletedAt !== undefined && data.deletedAt !== null;
+}
+
+/** Characters made by this story, still there and not yet answered for: the end-of-story question. */
+function newFriendsOf(story: WithId<Story>, people: Map<string, Person>): StoryNewFriendView[] {
+  if (story.status !== 'complete') return [];
+  const friends: StoryNewFriendView[] = [];
+  for (const member of story.cast) {
+    const person = people.get(member.castId);
+    if (!person || person.kind !== 'character' || person.originStoryId !== story.id || person.keepAnswered || person.deleted) continue;
+    friends.push({ id: person.id, displayName: person.displayName, avatarUrl: person.avatarUrl });
+    if (friends.length === MAX_NEW_FRIENDS) break;
+  }
+  return friends;
 }
 
 function iso(value: Timestamp | null | undefined): string | null {
@@ -162,6 +217,7 @@ export function toStoryView(story: WithId<Story>, people: Map<string, Person>): 
     createdAt: iso(story.createdAt),
     updatedAt: iso(story.updatedAt),
     completedAt: iso(story.completedAt),
+    newFriends: newFriendsOf(story, people),
   };
 }
 

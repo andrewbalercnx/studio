@@ -43,6 +43,11 @@ export const characterSchema = z.object({
   childId: z.string().nullable().default(null),
   origin: z.enum(['parent', 'story']).default('parent'),
   originStoryId: z.string().nullable().default(null),
+  /**
+   * A story-made character's answer to "Keep {name} as a friend?" at the end of its story: `kept`
+   * brings it back in that child's stories; `declined` and null (no answer) do not. Null for parent-made.
+   */
+  keep: z.enum(['kept', 'declined']).nullable().default(null),
   usageCount: z.number().int().nonnegative().default(0),
 });
 export type Character = z.infer<typeof characterSchema>;

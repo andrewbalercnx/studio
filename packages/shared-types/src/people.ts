@@ -50,6 +50,8 @@ export type CharacterView = PersonBase & {
   relationship: string | null;
   childId: string | null;
   origin: 'parent' | 'story';
+  /** A story-made character's "Keep as a friend?" answer; null for parent-made or unanswered. */
+  keep: 'kept' | 'declined' | null;
   usageCount: number;
 };
 export type PersonView = ChildView | CharacterView;

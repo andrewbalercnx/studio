@@ -50,7 +50,14 @@ export type StoryView = {
   createdAt: string | null;
   updatedAt: string | null;
   completedAt: string | null;
+  /**
+   * Characters this story made that the child has not answered "Keep as a friend?" for yet, at most
+   * three, in the order they appeared; empty until the Story is `complete`.
+   */
+  newFriends: StoryNewFriend[];
 };
+
+export type StoryNewFriend = { id: string; displayName: string; avatarUrl: string | null };
 
 export type TurnOptionView = { id: string; display: string; preselected?: boolean };
 

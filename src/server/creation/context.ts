@@ -12,7 +12,7 @@
  * Likeness summary = `likeness.appearance`, generated from the original photos
  * only (CLAUDE.md rule); this module never derives it from anything else.
  */
-import { ownerOf, readLikeness } from '../characters/entities';
+import { inFamily, ownerOf, readLikeness } from '../characters/entities';
 import type { Firestore } from 'firebase-admin/firestore';
 import { isPlaceholderChild } from '@/lib/placeholder-child';
 import type { ConfigService } from '../config/config-service';
@@ -156,9 +156,18 @@ export type FamilyRoster = { hero: CastPerson; childAge: number | null; heroData
 /**
  * The owner's family, scoped to one child: the hero, siblings (not
  * placeholders) and characters that are family-wide or scoped to this child.
+ * A story-made character is in it only once the child kept it, or while it is
+ * in `storyCast` (the story being made or finished, which may still name it).
  * Throws NotFound when the hero is not the owner's child.
  */
-export async function loadFamilyRoster(db: Firestore, ownerUid: string, childId: string, now: Date): Promise<FamilyRoster> {
+export async function loadFamilyRoster(
+  db: Firestore,
+  ownerUid: string,
+  childId: string,
+  now: Date,
+  storyCast: Iterable<string> = []
+): Promise<FamilyRoster> {
+  const inThisStory = new Set(storyCast);
   const heroSnap = await db.collection('children').doc(childId).get();
   const heroData = heroSnap.data();
   if (!heroSnap.exists || !notDeleted(heroData) || ownerOf(heroData) !== ownerUid) {
@@ -180,6 +189,7 @@ export async function loadFamilyRoster(db: Firestore, ownerUid: string, childId:
     if (!notDeleted(data)) continue;
     const scope = str(data.childId);
     if (scope && scope !== childId) continue;
+    if (!inFamily(data) && !inThisStory.has(doc.id)) continue;
     people.push(personFrom('character', doc.id, data, childId, now));
   }
   return { hero, childAge: hero.age, heroData, people };
@@ -213,7 +223,13 @@ export async function buildStoryContext(
 ): Promise<StoryContext> {
   const now = deps.now();
   const [family, turns, storyType, prefix] = await Promise.all([
-    loadFamilyRoster(db, input.ownerUid, input.childId, now),
+    loadFamilyRoster(
+      db,
+      input.ownerUid,
+      input.childId,
+      now,
+      input.cast.map((m) => m.castId)
+    ),
     options.turns ?? loadTurns(db, input.storyId),
     input.storyTypeId ? loadStoryType(db, input.storyTypeId) : Promise.resolve(null),
     deps.config.get(globalPromptConfig),

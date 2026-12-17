@@ -16,7 +16,7 @@ import { COLLECTION_FOR, editableCharacterSchema, editableChildSchema, type Pers
 import { BadRequestError, ConflictError, NotFoundError } from '../errors';
 import { assertOwner, isPrivileged, type VerifiedUser } from '../http';
 import type { JobRunner, JobSpec } from '../jobs';
-import { likenessWrite, listOwnedPeople, normalize, ownerOf, personaChildId, photoIdOf, readLikeness, type Person } from './entities';
+import { inFamily, likenessWrite, listOwnedPeople, normalize, ownerOf, personaChildId, photoIdOf, readLikeness, type Person } from './entities';
 import { animateSpec, avatarSpec, likenessSpecs } from './likeness-jobs';
 import { assertFreeChildSlot, childSlotsIn } from '../entitlements/child-slots';
 import { withMeter } from '../entitlements/ai-meter';
@@ -113,7 +113,8 @@ export async function listPeople(
   const collection = db.collection(COLLECTION_FOR[kind]);
   const owned = await listOwnedPeople(db, kind, user.uid);
   const byId = new Map(owned.map((p) => [p.id, p] as const));
-  let people = [...byId.values()];
+  // A story-made character the child did not keep is not part of the family's world.
+  let people = [...byId.values()].filter((p) => p.kind !== 'character' || inFamily(p));
   if (kind === 'character' && filter.childId) people = people.filter((p) => p.kind === 'character' && (!p.childId || p.childId === filter.childId));
   people.sort((a, b) => a.displayName.localeCompare(b.displayName));
   if (filter.includeHelp) {
