@@ -304,8 +304,22 @@ describe('paying by card (Stripe)', () => {
     expect((await books.using(bench.db).require(bookId)).status).toBe('ready');
     expect(stripe.refunds).toHaveLength(1);
     const intent = stripe.refunds[0].paymentIntentId;
+    sendEmail.mockClear();
     await handleStripeEvent(deps, JSON.stringify(stripe.refundedEvent(intent)), 'fake');
     expect(await status(orderId)).toBe('refunded');
+    // The parent cancelled it themselves: the refund is no news.
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('emails the parent when a paid order is refunded from Stripe', async () => {
+    ordersSettings.requireAdminApproval = true;
+    const { orderId } = await payableOrder();
+    await payByCard(orderId);
+    const intent = (await printOrders.using(bench.db).require(orderId)).payment.paymentIntentId!;
+    sendEmail.mockClear();
+    await handleStripeEvent(deps, JSON.stringify(stripe.refundedEvent(intent)), 'fake');
+    expect(await status(orderId)).toBe('refunded');
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'p1@test.local', subject: 'Your StoryPic book order was refunded' }));
   });
 });
 
@@ -421,8 +435,12 @@ describe('admin actions', () => {
     expect(paid.paymentDetail).toMatchObject({ method: 'admin', markedPaidBy: 'admin', note: 'Bank transfer 123' });
     await bench.drain();
     expect(await status(orderId)).toBe('submitted');
+    sendEmail.mockClear();
     const cancelled = await adminCancelOrder(deps, admin, orderId, 'Customer called');
     expect(cancelled.status).toBe('cancelled');
     expect(bench.mixam.cancelled).toEqual(['mx_1']);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail.mock.calls[0][0]).toMatchObject({ to: 'p1@test.local', subject: 'Your StoryPic book order was cancelled' });
+    expect(sendEmail.mock.calls[0][0].html).toContain('We will be in touch about your payment.');
   });
 });

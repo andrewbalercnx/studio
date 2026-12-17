@@ -567,6 +567,25 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_ASKS', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_USER_EMAIL_PREFS — the email switches: anonymous 401; GET answers the three switches;
+  // an unknown switch 400 before anything is written. Nothing is changed.
+  try {
+      const anonymous = await globalThis.fetch('/api/user/email-prefs');
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const read = await authFetch('/api/user/email-prefs');
+      const readBody = await read.json().catch(() => null);
+      const prefs = readBody?.data;
+      if (read.status !== 200 || !['asks', 'dailyBooks', 'weeklySummary'].every((k) => typeof prefs?.[k] === 'boolean')) {
+          throw new Error(`GET: expected 200 with asks, dailyBooks and weeklySummary, got ${read.status}`);
+      }
+      const unknown = await authFetch('/api/user/email-prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ regressionUnknown: true }) });
+      const unknownBody = await unknown.json().catch(() => null);
+      if (unknown.status !== 400 || unknownBody?.error?.code !== 'UNKNOWN_EMAIL_PREF') throw new Error(`unknown switch: expected 400 UNKNOWN_EMAIL_PREF, got ${unknown.status} ${unknownBody?.error?.code}`);
+      updateTestResult('API_USER_EMAIL_PREFS', { status: 'PASS', message: `Anonymous 401; switches read (asks ${prefs.asks}, daily ${prefs.dailyBooks}, weekly ${prefs.weeklySummary}); unknown switch 400.` });
+  } catch (e: any) {
+      updateTestResult('API_USER_EMAIL_PREFS', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_USER_TIPS — an unknown tip is refused (400) before anything is written; anonymous 401.
   try {
       const anonymous = await globalThis.fetch('/api/user/tips/storyCreation', { method: 'POST' });

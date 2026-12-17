@@ -73,6 +73,8 @@ const API_ROUTES = {
   user: [
     { method: 'GET', path: '/api/user/shipping-address', description: 'Get saved shipping address' },
     { method: 'PUT', path: '/api/user/shipping-address', description: 'Save shipping address' },
+    { method: 'GET', path: '/api/user/email-prefs', description: 'Parent: the email switches (asks, daily books, weekly summary)' },
+    { method: 'PUT', path: '/api/user/email-prefs', description: 'Parent: turn an email on or off' },
   ],
   admin: [
     { method: 'POST', path: '/api/admin/catalog/[collection]', description: 'Create authored config (writer/admin)', admin: true },
@@ -106,6 +108,7 @@ const API_ROUTES = {
   ],
   webhook: [
     { method: 'POST', path: '/api/webhooks/mixam', description: 'Mixam order status webhook', webhook: true },
+    { method: 'POST', path: '/api/internal/parent-emails/digest', description: 'Cloud Scheduler: the daily books email or the weekly summary', webhook: true },
   ],
 };
 

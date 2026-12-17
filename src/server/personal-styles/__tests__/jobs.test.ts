@@ -4,6 +4,7 @@ import { CURRENT_ATTESTATION_VERSION, checkStyle, type PersonalImageRightsInput 
 import { InProcessDispatcher } from '../../jobs/dispatcher';
 import { JobRegistry } from '../../jobs/registry';
 import { JobRunner } from '../../jobs/runner';
+import { recordingMailer } from '../../parent-email/testing';
 import { FakeFirestore } from '../../testing/fake-firestore';
 import type { VerifiedUser } from '../../http/auth';
 import { GAVE_UP_REASON, cleanDescription, registerPersonalStyleJobs, verdictOf, type CheckOutput, type PersonalStyleJobDeps } from '../jobs';
@@ -43,6 +44,7 @@ let reviewDeps: PersonalStyleReviewDeps;
 let ai: { generateText: ReturnType<typeof vi.fn>; generateImage: ReturnType<typeof vi.fn> };
 let sampleVerdict: 'clean' | 'possible';
 let describeText: string;
+let mailer: ReturnType<typeof recordingMailer>;
 
 function tagOf(prompt: unknown): number {
   const parts = prompt as Array<{ media?: { url: string }; text?: string }>;
@@ -79,11 +81,12 @@ beforeEach(async () => {
     }),
     generateImage: vi.fn(async () => ({ mediaUrl: SAMPLE_PNG, text: '', model: { model: 'fake-image' } })),
   };
-  const jobDeps: PersonalStyleJobDeps = { ai: ai as unknown as PersonalStyleJobDeps['ai'], files: store, testMode: () => false, now: () => new Date() };
+  mailer = recordingMailer({ p1: 'parent@family.test' });
+  const jobDeps: PersonalStyleJobDeps = { ai: ai as unknown as PersonalStyleJobDeps['ai'], files: store, testMode: () => false, now: () => new Date(), mailer };
   const registry = registerPersonalStyleJobs(new JobRegistry(), async () => jobDeps);
   const runner = new JobRunner({ registry, dispatcher, db, retryDelayMs: () => 0 });
   deps = { db, files: store, runner, now: () => new Date(), enabledFor: async () => true, activeChildPersona: async () => null };
-  reviewDeps = { db, files: store, runner, now: () => new Date() };
+  reviewDeps = { db, files: store, runner, now: () => new Date(), mailer };
 });
 
 async function styleWith(...tags: number[]) {
@@ -126,6 +129,7 @@ describe('submit', () => {
     expect(before.canSubmit).toBe(true);
     const style = await submitAndRun(styleId);
     expect(style.status).toBe('ready');
+    expect(mailer.sent.map((m) => m.subject)).toEqual(['Your picture style "Crayons" is ready']);
     expect(style.images.every((image) => image.check?.verdict === 'pass')).toBe(true);
     expect(style.samplePath).toBe(`/api/personal-styles/${styleId}/sample`);
     expect((await readPersonalStyleSample(deps, p1, styleId)).contentType).toBe('image/png');
@@ -203,9 +207,11 @@ describe('admin review', () => {
     await expect(reviewPersonalStyle(reviewDeps, admin, styleId, {})).rejects.toMatchObject({ code: 'DECISIONS_MISSING' });
     const result = await reviewPersonalStyle(reviewDeps, admin, styleId, { images: [{ imageId: heldPicture.imageId, decision: 'approve' }] });
     expect(result.outcome).toBe('making');
+    expect(mailer.sent).toEqual([]); // held, then making: nothing to tell yet
     await dispatcher.drain();
     const style = await getPersonalStyle(deps, p1, styleId);
     expect(style.status).toBe('ready');
+    expect(mailer.sent.map((m) => m.subject)).toEqual(['Your picture style "Crayons" is ready']);
     const raw = (await db.collection('personalStyles').doc(styleId).get()).data()!;
     expect(raw.reviews).toHaveLength(1);
     expect(raw.reviews[0]).toMatchObject({ stage: 'pictures', decision: 'approve', reviewedBy: 'admin1' });
@@ -222,6 +228,8 @@ describe('admin review', () => {
       reason: 'This is a character from a TV show.',
     });
     expect(result.outcome).toBe('draft');
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0]).toMatchObject({ to: 'parent@family.test', subject: 'Your picture style "Crayons" needs a change' });
     const style = await getPersonalStyle(deps, p1, styleId);
     expect(style.status).toBe('draft');
     expect(style.images[0].check).toMatchObject({ verdict: 'reject' });

@@ -21,6 +21,8 @@ import { readLots } from '../entitlements/ledger';
 import { remaining, type EntitlementLot } from '../entitlements/lots';
 import { ForbiddenError, NotFoundError } from '../errors';
 import type { VerifiedUser } from '../http';
+import { emailParent, type ParentMailer } from '../parent-email/mailer';
+import { askEmail } from '../parent-email/templates';
 
 export const ASKS = 'asks';
 export const ASK_KINDS: readonly AskKind[] = ['stories', 'books'];
@@ -47,6 +49,8 @@ export type AskDeps = {
   now: () => Date;
   /** The child persona active on this request for this account, if any (child mode). */
   activeChildPersona: (user: VerifiedUser) => Promise<string | null>;
+  /** Emails the parent when an ask opens (the `asks` switch). Omitted in tests that don't email. */
+  mailer?: ParentMailer;
 };
 
 export function askId(ownerUid: string, childId: string, kind: AskKind): string {
@@ -70,25 +74,30 @@ export async function askGrownUp(deps: AskDeps, user: VerifiedUser, childId: str
   const persona = await deps.activeChildPersona(user);
   if (persona && persona !== childId) throw new ForbiddenError('This is not your story', { code: 'PERSONA_SCOPE_MISMATCH' });
   const children = await listOwnedPeople(deps.db, 'child', user.uid);
-  if (!children.some((c) => c.id === childId)) throw new NotFoundError('Child not found', { code: 'CHILD_NOT_FOUND' });
+  const child = children.find((c) => c.id === childId);
+  if (!child) throw new NotFoundError('Child not found', { code: 'CHILD_NOT_FOUND' });
 
   const now = deps.now();
   const left = leftFor(await readLots(deps.db, user.uid, now), kind, childId, now);
   if (left > 0) return { kind, status: 'not_needed', left };
 
   const ref = deps.db.collection(ASKS).doc(askId(user.uid, childId, kind));
-  return deps.db.runTransaction(async (tx) => {
+  const { view, opened } = await deps.db.runTransaction(async (tx) => {
     const current = (await tx.get(ref)).data() as AskDoc | undefined;
     const answeredAt = toDate(current?.answeredAt);
     if (current?.status === 'declined' && answeredAt && now.getTime() - answeredAt.getTime() < DECLINE_HOLD_MS) {
-      return { kind, status: 'declined' as const, left };
+      return { view: { kind, status: 'declined' as const, left }, opened: false };
     }
-    if (current?.status !== 'open') {
+    const opening = current?.status !== 'open';
+    if (opening) {
       const doc: AskDoc = { ownerUid: user.uid, childId, kind, status: 'open', askedAt: Timestamp.fromDate(now), answeredAt: null, answeredBy: null };
       tx.set(ref, doc);
     }
-    return { kind, status: 'open' as const, left };
+    return { view: { kind, status: 'open' as const, left }, opened: opening };
   });
+  // One email per ask: asking again while it is open sends nothing.
+  if (opened && deps.mailer) await emailParent(deps.db, deps.mailer, user.uid, askEmail(child.displayName, kind), 'asks');
+  return view;
 }
 
 /** "Not now": the parent turns an open ask down; the child is told "Maybe another day". Parent only. */

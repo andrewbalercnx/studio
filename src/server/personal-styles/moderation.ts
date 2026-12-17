@@ -25,17 +25,14 @@ import {
 } from '../catalog/personal-styles';
 import { ConflictError, NotFoundError } from '../errors';
 import type { VerifiedUser } from '../http/auth';
+import { emailLayout, emailParent, escapeHtml, type ParentMailer } from '../parent-email/mailer';
 import type { PersonalStyleReviewDeps } from './review';
 import { deleteFiles, deletedStyleUpdate, imagesOf, personalStyleView, statusOf } from './service';
 import { CONTENT_REPORTS_COLLECTION } from './reports';
 
-export type SendEmail = (message: { to: string; subject: string; html: string }) => Promise<void>;
-
 export type ModerationDeps = PersonalStyleReviewDeps & {
-  sendEmail: SendEmail;
-  /** The family's sign-in email, for the notice; null when there is none. */
-  emailOf: (uid: string) => Promise<string | null>;
-  baseUrl: string;
+  /** Sends the suspend notice to the family's sign-in email. */
+  mailer: ParentMailer;
 };
 
 type Raw = Record<string, unknown>;
@@ -215,23 +212,19 @@ function entry(action: PersonalStyleAuditAction, admin: VerifiedUser, at: Date, 
   return { action, by: admin.uid, role: 'admin', at, reason, reportId };
 }
 
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}
-
 /** The notice to the family (DRAFT-TEXTS.md §4, `ps-suspend-v1`). */
-export function suspendNoticeEmail(to: string, name: string, reason: SuspendReason, baseUrl: string) {
+export function suspendNoticeEmail(name: string, reason: SuspendReason) {
   const title = `We've paused your picture style "${name}"`;
-  return {
-    to,
+  return (baseUrl: string) => ({
     subject: title,
-    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#3b2a16">
-<h2 style="color:#b45309">${escapeHtml(title)}</h2>
-<p>${escapeHtml(SUSPEND_TEXT[reason])}</p>
+    html: emailLayout(
+      title,
+      `<p>${escapeHtml(SUSPEND_TEXT[reason])}</p>
 <p>${escapeHtml(WHILE_PAUSED)}</p>
-<p>If you think we've got it wrong, reply to this email and tell us where the pictures came from. You can also delete the style at any time from <a href="${baseUrl}/parent/styles">Your picture styles</a>.</p>
-<p style="color:#8a7560;font-size:12px">StoryPic Kids</p></div>`,
-  };
+<p>If you think we've got it wrong, reply to this email and tell us where the pictures came from. You can also delete the style at any time from <a href="${baseUrl}/parent/styles">Your picture styles</a>.</p>`,
+      baseUrl
+    ),
+  });
 }
 
 /** Link the Style to the report that led to the action, so the report shows what was done. */
@@ -280,16 +273,7 @@ export async function suspendPersonalStyle(
   });
   await linkReport(deps, reportId, styleId);
 
-  let notified = false;
-  const to = await deps.emailOf(String(raw.ownerUid)).catch(() => null);
-  if (to) {
-    try {
-      await deps.sendEmail(suspendNoticeEmail(to, personalStyleView(styleId, raw).name, input.reason, deps.baseUrl));
-      notified = true;
-    } catch (error) {
-      console.error('[personal-styles] Could not send the suspend notice', (error as Error)?.message);
-    }
-  }
+  const notified = await emailParent(deps.db, deps.mailer, String(raw.ownerUid), suspendNoticeEmail(personalStyleView(styleId, raw).name, input.reason));
   const counts = await bookCounts(deps, [styleId]);
   return { style: moderationStyleView(styleId, raw, counts.get(styleId) ?? 0), notified };
 }

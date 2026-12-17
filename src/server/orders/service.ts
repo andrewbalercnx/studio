@@ -21,7 +21,7 @@ import { loadOwned, type VerifiedUser } from '../http';
 import type { JobRunner, JobSpec } from '../jobs';
 import { releaseBookIn } from '../books/service';
 import { getRender, printOptions, startRender, type RenderView } from '../print/service';
-import { approvalNeededEmail, paidEmail, shippedEmail, type SendEmail } from './emails';
+import { approvalNeededEmail, cancelledEmail, paidEmail, refundedEmail, shippedEmail, type SendEmail } from './emails';
 import { submitSpec } from './jobs';
 import { canTransition, isForwardFulfilment, mixamStatusToOrder, PARENT_CANCELLABLE, transition } from './lifecycle';
 import type { MixamGateway } from './mixam';
@@ -498,7 +498,9 @@ export function orderStripeEvents(deps: OrderDeps): StripeEventHandler {
           ...transition(order, 'refunded', 'stripe', deps.now()),
           payment: { ...order.payment, refundedAt: deps.now().toISOString() },
         });
-        return { outcome: 'refunded', after: null };
+        // A cancelled order's refund was already told in the cancel; a refund out of the blue is news.
+        const tell = order.status === 'cancelled' ? null : refundedEmail(order.id, order, deps.baseUrl);
+        return { outcome: 'refunded', after: tell ? () => sendAll(deps, [tell]) : null };
       }
       return { outcome: `ignored_${order.status}`, after: null };
     },
@@ -577,12 +579,15 @@ export async function adminCancelOrder(deps: OrderDeps, admin: VerifiedUser, ord
       throw new ConflictError(`Mixam would not cancel this order: ${(error as Error).message}`, { code: 'MIXAM_CANCEL_FAILED' });
     }
   }
-  const refund = await deps.db.runTransaction(async (tx) => {
+  const cancelled = await deps.db.runTransaction(async (tx) => {
     const order = await repo.requireIn(tx, orderId);
     if (order.status === 'cancelled') return null;
-    return cancelIn(tx, deps, order, admin.uid, note ?? 'Cancelled by an admin');
+    return { order, refund: await cancelIn(tx, deps, order, admin.uid, note ?? 'Cancelled by an admin') };
   });
-  await refundAfterCommit(deps, orderId, refund);
+  if (cancelled) {
+    await refundAfterCommit(deps, orderId, cancelled.refund);
+    await sendAll(deps, [cancelledEmail(orderId, cancelled.order, deps.baseUrl)]);
+  }
   return getAdminOrder(deps, orderId);
 }
 

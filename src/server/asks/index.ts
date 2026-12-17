@@ -1,5 +1,6 @@
 import { readPersonaFromRequest } from '@/lib/persona.server';
 import { getDb } from '../data/db';
+import { defaultParentMailer } from '../parent-email/mailer';
 import type { AskDeps } from './asks';
 
 export async function getAskDeps(): Promise<AskDeps> {
@@ -10,6 +11,7 @@ export async function getAskDeps(): Promise<AskDeps> {
       const persona = await readPersonaFromRequest();
       return persona && persona.uid === user.uid ? persona.childId : null;
     },
+    mailer: await defaultParentMailer(),
   };
 }
 

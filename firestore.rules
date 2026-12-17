@@ -54,13 +54,14 @@ service cloud.firestore {
       // no doc field holds one. PIN state is server-owned. A signed-in user may
       // not write `roles` or the flat `isAdmin`/`isWriter`/`canShowWizardTargets`
       // fields, so a forged doc field can never look like a role, nor replace
-      // the parent PIN or clear a PIN lockout.
+      // the parent PIN or clear a PIN lockout. The email switches and digest
+      // state are server-written (PUT /api/user/email-prefs, the digest run).
       allow create: if isAdmin()
                     || (owns(userId)
-                        && !request.resource.data.keys().hasAny(['roles', 'isAdmin', 'isWriter', 'canShowWizardTargets', 'pinHash', 'pinSalt', 'pinUpdatedAt', 'pinFailedAttempts', 'pinLockedUntil']));
+                        && !request.resource.data.keys().hasAny(['roles', 'isAdmin', 'isWriter', 'canShowWizardTargets', 'pinHash', 'pinSalt', 'pinUpdatedAt', 'pinFailedAttempts', 'pinLockedUntil', 'emailPrefs', 'emailDigest']));
       allow update: if isAdmin()
                     || (owns(userId)
-                        && !changedKeys().hasAny(['roles', 'isAdmin', 'isWriter', 'canShowWizardTargets', 'pinHash', 'pinSalt', 'pinUpdatedAt', 'pinFailedAttempts', 'pinLockedUntil']));
+                        && !changedKeys().hasAny(['roles', 'isAdmin', 'isWriter', 'canShowWizardTargets', 'pinHash', 'pinSalt', 'pinUpdatedAt', 'pinFailedAttempts', 'pinLockedUntil', 'emailPrefs', 'emailDigest']));
       allow delete: if isAdmin();
 
       // Subcollections (voices, addresses) - owner or admin only
