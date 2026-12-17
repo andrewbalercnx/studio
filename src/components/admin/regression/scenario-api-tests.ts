@@ -56,8 +56,6 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
           { path: '/api/manuscripts', body: missingStory },
           { path: '/api/books', body: { ...missingStory, styleId: 'regression-missing-style', idempotencyKey: 'regression-books-auth' } },
           { path: `/api/books/${missingBook}/pages/2/retry` },
-          { path: `/api/books/${missingBook}/lock` },
-          { path: `/api/books/${missingBook}/unlock` },
           { path: '/api/books', method: 'GET', expectAuthed: 200 },
           { path: `/api/books/${missingBook}`, method: 'GET', expectAuthed: 404 },
           // Print render (slice 5.5a): a missing Book is 404 before any template is read or render started.
@@ -98,7 +96,7 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       }
       updateTestResult('API_BOOKS_V3_AUTH', {
           status: 'PASS',
-          message: 'manuscripts, books (create/list/get), retry, lock, unlock, layout, print-options, renders and orders reject anonymous calls (401); authed calls return 404 for missing ids and 200 for the Books list.',
+          message: 'manuscripts, books (create/list/get), retry, layout, print-options, renders and orders reject anonymous calls (401); authed calls return 404 for missing ids and 200 for the Books list.',
       });
   } catch (e: any) {
       updateTestResult('API_BOOKS_V3_AUTH', { status: 'ERROR', message: e.message });
@@ -549,6 +547,24 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_BOOKS_CHECK_SHARE', { status: 'PASS', message: 'Anonymous 401; unknown book 404; words body 400; unknown share link 404.' });
   } catch (e: any) {
       updateTestResult('API_BOOKS_CHECK_SHARE', { status: 'ERROR', message: e.message });
+  }
+
+  // Test: API_ASKS — "Ask a grown-up": anonymous 401; a bad kind 400; an unknown child 404; "Not now"
+  // on an unknown ask 404. Nothing is written.
+  try {
+      const json = { 'Content-Type': 'application/json' };
+      const anonymous = await globalThis.fetch('/api/asks', { method: 'POST', headers: json, body: JSON.stringify({ childId: 'regression-none', kind: 'books' }) });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const bad = await authFetch('/api/asks', { method: 'POST', headers: json, body: JSON.stringify({ childId: 'regression-none', kind: 'money' }) });
+      if (bad.status !== 400) throw new Error(`bad kind: expected 400, got ${bad.status}`);
+      const unknown = await authFetch('/api/asks', { method: 'POST', headers: json, body: JSON.stringify({ childId: 'regression-none', kind: 'books' }) });
+      const unknownBody = await unknown.json().catch(() => null);
+      if (unknown.status !== 404 || unknownBody?.error?.code !== 'CHILD_NOT_FOUND') throw new Error(`unknown child: expected 404 CHILD_NOT_FOUND, got ${unknown.status} ${unknownBody?.error?.code}`);
+      const decline = await authFetch('/api/asks/regression-none/decline', { method: 'POST' });
+      if (decline.status !== 404) throw new Error(`unknown ask: expected 404, got ${decline.status}`);
+      updateTestResult('API_ASKS', { status: 'PASS', message: 'Anonymous 401; bad kind 400; unknown child 404; unknown ask 404.' });
+  } catch (e: any) {
+      updateTestResult('API_ASKS', { status: 'ERROR', message: e.message });
   }
 
   // Test: API_USER_TIPS — an unknown tip is refused (400) before anything is written; anonymous 401.

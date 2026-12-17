@@ -5,6 +5,8 @@
  */
 import type {
   AdminOrderView,
+  AskKind,
+  AskView,
   ParentHome,
   ParentHomeSuggestionKind,
   AvatarSource,
@@ -116,8 +118,6 @@ function booksApi(t: Transport) {
     unshare: (bookId: string) => t.call<{ bookId: string; shared: false }>('DELETE', `/books/${seg(bookId)}/share`),
     /** Anyone with the link: the shared Book, read-only. */
     shared: (shareId: string) => t.call<SharedBookView>('GET', `/shares/${seg(shareId)}`),
-    lock: (bookId: string) => t.call<{ bookId: string; status: BookStatus }>('POST', `/books/${seg(bookId)}/lock`),
-    unlock: (bookId: string) => t.call<{ bookId: string; status: BookStatus }>('POST', `/books/${seg(bookId)}/unlock`),
     printOptions: (bookId: string) => t.call<PrintOption[]>('GET', `/books/${seg(bookId)}/print-options`),
     /**
      * Tie a print template to a finished Book (null: screen only). The Book's pictures stay as they
@@ -179,6 +179,15 @@ function plansApi(t: Transport) {
     start: (priceId: string) => t.call<{ url: string }>('POST', '/plans', { priceId }),
     /** Stripe's billing page for the family (card, invoices, cancel). */
     portal: () => t.call<{ url: string }>('POST', '/plans/portal'),
+  };
+}
+
+function asksApi(t: Transport) {
+  return {
+    /** "Ask a grown-up": the child is out of stories or books. `open`, `declined` ("Maybe another day") or `not_needed`. */
+    create: (childId: string, kind: AskKind) => t.call<AskView>('POST', '/asks', { childId, kind }),
+    /** Parent: "Not now" on a child's ask. */
+    decline: (askId: string) => t.call<{ askId: string; status: 'declined' }>('POST', `/asks/${seg(askId)}/decline`),
   };
 }
 
@@ -332,6 +341,7 @@ export function createStoryPicClient(config: StoryPicClientConfig) {
     purchases: purchasesApi(t),
     plans: plansApi(t),
     parent: parentApi(t),
+    asks: asksApi(t),
     people: peopleApi(t),
     catalog: catalogApi(t),
     personalStyles: personalStylesApi(t),

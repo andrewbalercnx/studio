@@ -6,7 +6,7 @@ vi.mock('@/lib/persona.server', () => ({
 }));
 
 import { bookPages, books, jobs, manuscriptPages } from '../../data/repositories';
-import { createBook, lockBook } from '../service';
+import { createBook } from '../service';
 import { changePageWords, checkBook, readSharedBook, shareBook, unshareBook, type ParentBookDeps } from '../check-share';
 import { createBench, seed, user, type Bench } from './helpers';
 
@@ -70,7 +70,7 @@ describe('change the words on a page', () => {
     childMode = true;
     await expect(changePageWords(deps, p1, bookId, pageNumber, 'Hello')).rejects.toMatchObject({ code: 'PARENT_ONLY' });
     childMode = false;
-    await lockBook(bench.services, p1, bookId);
+    await books.using(bench.db).update(bookId, { status: 'locked' }); // as an order does
     await expect(changePageWords(deps, p1, bookId, pageNumber, 'Hello')).rejects.toMatchObject({ code: 'BOOK_LOCKED' });
   });
 });

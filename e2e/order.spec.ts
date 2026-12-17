@@ -7,8 +7,8 @@ import { createChildViaParentUI, passParentPinGuardIfPresent, signUpNewParent, t
  * TEST_MODE on the server (jobs in-process; the print render runs for real on
  * the seeded art; Stripe is the fake gateway).
  *
- *   ready Book → parent Book page: choose the print template, print copies
- *   of the pictures made → "Order a printed copy" → format, copies, address →
+ *   ready Book → parent Book page: "Looks good", the print size chosen for the
+ *   parent, print copies of the pictures made → "Order a printed copy" → format, copies, address →
  *   POST /api/orders (the order's own render; the Book is locked) →
  *   order page: waiting for payment → pay with print credits → paid, being
  *   checked (approval is on by default) → listed on the parent's orders page
@@ -42,16 +42,18 @@ test.describe('order a printed copy @order', () => {
     const { bookId } = await seedReadyBook({ storyId });
     await grantPrintCredits(account.uid, 2);
 
-    // ── 1. The parent Book page: choose a print template, wait for the print
-    //       copies of the pictures, then printing is offered ──
+    // ── 1. The parent Book page: "Looks good" opens Print; the size that fits is chosen for
+    //       the parent (a list only when more than one fits); wait for the print copies ──
     await page.goto(`/parent/books/${bookId}`);
-    const template = page
-      .getByRole('radiogroup', { name: 'Print template' })
-      .getByRole('radio', { name: new RegExp(SEED.printLayoutName) });
-    await passParentPinGuardIfPresent(page, account.pin, template);
-    await expect(page.getByTestId('print-unavailable')).toContainText('Choose a print template');
-    await template.click();
-    await page.getByRole('button', { name: 'Use this template' }).click();
+    await passParentPinGuardIfPresent(page, account.pin, page.getByTestId('book-looks-good'));
+    await expect(page.getByTestId('book-print')).toHaveCount(0);
+    await page.getByTestId('book-looks-good').click();
+    await expect(page.getByTestId('book-print')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('print-unavailable')).toContainText('Choose a size');
+    const list = page.getByRole('radiogroup', { name: 'Print template' });
+    if (await list.isVisible()) await list.getByRole('radio', { name: new RegExp(SEED.printLayoutName) }).click();
+    else await expect(page.getByTestId('print-template-current')).toContainText(SEED.printLayoutName);
+    await page.getByTestId('print-template-use').click();
     await expect(page.getByTestId('print-template-state')).toContainText('The pictures for print are ready', { timeout: 60_000 });
     const orderLink = page.getByRole('link', { name: 'Order a printed copy' });
     await expect(orderLink).toBeVisible({ timeout: 30_000 });

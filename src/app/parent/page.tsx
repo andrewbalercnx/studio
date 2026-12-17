@@ -84,6 +84,15 @@ function Home() {
     }
   };
 
+  const declineAsk = async (askId: string) => {
+    try {
+      await api.asks.decline(askId);
+      await load();
+    } catch (err) {
+      toast({ title: 'That did not work', description: err instanceof Error ? err.message : String(err), variant: 'destructive' });
+    }
+  };
+
   const undo = async (childId: string) => {
     try {
       await api.people.restore('child', childId);
@@ -112,12 +121,28 @@ function Home() {
               <CardTitle className="text-xl">Waiting for you</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {home.waiting.map((item) => (
-                <div key={item.kind} className="flex flex-wrap items-center justify-between gap-2">
-                  <p>{item.text}</p>
-                  <p className="text-sm text-muted-foreground">Pause a child on their page below.</p>
-                </div>
-              ))}
+              {home.waiting.map((item) =>
+                item.kind === 'child_ask' ? (
+                  <div key={item.askId} className="flex flex-wrap items-center justify-between gap-2" data-testid="home-ask">
+                    <p>{item.text}</p>
+                    <div className="flex gap-2">
+                      {item.canGetMore && (
+                        <Button asChild size="sm">
+                          <Link href="/parent/plan">Get more {item.want}</Link>
+                        </Button>
+                      )}
+                      <Button size="sm" variant="outline" onClick={() => declineAsk(item.askId)} data-testid="home-ask-not-now">
+                        Not now
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={item.kind} className="flex flex-wrap items-center justify-between gap-2">
+                    <p>{item.text}</p>
+                    <p className="text-sm text-muted-foreground">Pause a child on their page below.</p>
+                  </div>
+                )
+              )}
             </CardContent>
           </Card>
         )}

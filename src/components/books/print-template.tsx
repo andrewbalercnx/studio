@@ -47,11 +47,14 @@ export function PrintTemplate({
     };
   }, [bookId, layoutId]);
 
-  useEffect(() => setSelected(layoutId ?? ''), [layoutId]);
+  const priced = options?.filter((o) => o.price) ?? [];
+  // One orderable size: it is the parent's choice already.
+  const only = options && options.length === 1 && priced.length === 1 ? priced[0] : null;
+
+  useEffect(() => setSelected(layoutId ?? only?.layoutId ?? ''), [layoutId, only?.layoutId]);
 
   const current = options?.find((o) => o.layoutId === layoutId) ?? null;
   const choice = options?.find((o) => o.layoutId === selected && o.price) ?? null;
-  const priced = options?.filter((o) => o.price) ?? [];
   const mine = print && print.layoutId === layoutId ? print : null;
   const preparing = mine?.status === 'preparing';
   const needsRetry = !!layoutId && (!mine || mine.status === 'failed' || mine.status === 'partial');
@@ -79,24 +82,43 @@ export function PrintTemplate({
     <div className="w-full space-y-3" data-testid="print-template">
       <div className="flex items-center gap-2 font-medium text-amber-900">
         <Ruler className="h-4 w-4" />
-        Print template:{' '}
-        <span data-testid="print-template-current">{layoutId ? (current?.name ?? layoutId) : 'not chosen yet'}</span>
+        Size:{' '}
+        <span data-testid="print-template-current">{layoutId ? (current?.name ?? layoutId) : only ? only.name : 'not chosen yet'}</span>
       </div>
       {state && <p className="text-sm text-amber-900" data-testid="print-template-state">{state}</p>}
 
       {!options ? (
         <LoaderCircle className="h-5 w-5 animate-spin text-amber-500" />
       ) : locked ? (
-        <p className="text-sm text-muted-foreground">Unlock the book to change its print template.</p>
+        <p className="text-sm text-muted-foreground">This book has a print order, so its size can&apos;t change now.</p>
       ) : status === 'partial' ? (
-        <p className="text-sm text-muted-foreground">Draw the missing pictures again before choosing a print template.</p>
+        <p className="text-sm text-muted-foreground">Draw the missing pictures again before choosing a size.</p>
       ) : status !== 'ready' ? (
-        <p className="text-sm text-muted-foreground">You can choose a print template once the pictures are finished.</p>
+        <p className="text-sm text-muted-foreground">You can choose a size once the pictures are finished.</p>
       ) : options.length === 0 ? (
         <div className="space-y-1 text-sm text-muted-foreground" data-testid="print-template-none">
           <p>No print template fits a book of this length yet.</p>
           {admin && <p>Admin: add a print template (Admin → Print Layouts) whose page rules allow this many pages.</p>}
         </div>
+      ) : only ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {only.trim.widthIn} × {only.trim.heightIn} in · {only.interiorPages} pages ·{' '}
+            {formatMoney(only.price!.amountMinor, only.price!.currency)} a copy. Each picture gets a copy shaped for the
+            printed page, free of charge; your book stays exactly as it is.
+          </p>
+          {layoutId !== only.layoutId ? (
+            <Button disabled={saving} onClick={use} data-testid="print-template-use">
+              Get it ready to print
+            </Button>
+          ) : (
+            needsRetry && (
+              <Button variant="outline" disabled={saving} onClick={use} data-testid="print-template-retry">
+                Prepare the pictures for print again
+              </Button>
+            )
+          )}
+        </>
       ) : (
         <>
           <p className="text-sm text-muted-foreground">

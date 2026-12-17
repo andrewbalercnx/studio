@@ -7,7 +7,8 @@ vi.mock('@/lib/persona.server', () => ({
 
 import SampleLayouts from '@/data/print-layouts.json';
 import type { PrintLayout } from '@/lib/types';
-import { createBook, setBookLayout, unlockBook } from '../../books/service';
+import { Timestamp } from 'firebase-admin/firestore';
+import { createBook, setBookLayout } from '../../books/service';
 import { createBench, seed, user, type Bench } from '../../books/__tests__/helpers';
 import type { ConfigDefinition } from '../../config/config-service';
 import { books, jobs, printOrders } from '../../data/repositories';
@@ -95,6 +96,8 @@ beforeEach(async () => {
 async function readyBook(layoutId: string | null = 'spread'): Promise<string> {
   const { bookId } = await createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'water' });
   await bench.drain();
+  // The parent read it and said "Looks good" (ordering needs it).
+  await books.using(bench.db).update(bookId, { checkedAt: Timestamp.fromMillis(0), checkedBy: 'p1' });
   if (layoutId) {
     bench.testMode.on = true;
     await setBookLayout(bench.services, p1, bookId, layoutId);
@@ -160,8 +163,6 @@ describe('creating an order', () => {
     const created = await createOrder(deps, p1, { bookId, layoutId: 'spread', quantity: 2, shippingAddress: address, idempotencyKey: 'order-key-1' });
     expect(created).toMatchObject({ status: 'rendering', quantity: 2, unitAmountMinor: 2499, amountMinor: 4998, currency: 'GBP', contactEmail: 'p1@test.local' });
     expect(created.actions).toEqual({ canPay: false, canPayWithCredits: false, canCancel: true });
-    // While the print files are being made the Book cannot be unlocked: the render needs it locked.
-    await expect(unlockBook(bench.services, p1, bookId)).rejects.toMatchObject({ status: 409, code: 'ORDER_RENDERING', details: { orderId: created.id } });
     await bench.drain();
     const view = await getOrder(deps, p1, created.id);
     expect(view.status).toBe('awaiting_payment');
@@ -174,6 +175,15 @@ describe('creating an order', () => {
     expect(again.id).toBe(created.id);
     expect(await listOrders(deps, p1)).toHaveLength(1);
     await expect(getOrder(deps, p2, created.id)).rejects.toThrow();
+  });
+
+  it('refuses a book the parent has not checked', async () => {
+    const bookId = await readyBook();
+    await books.using(bench.db).update(bookId, { checkedAt: null, checkedBy: null });
+    await expect(createOrder(deps, p1, { bookId, layoutId: 'spread', quantity: 1, shippingAddress: address, idempotencyKey: 'order-key-9' })).rejects.toMatchObject({
+      status: 409,
+      code: 'BOOK_NOT_CHECKED',
+    });
   });
 
   it('refuses a bad address, a template without a price, and too many copies', async () => {
@@ -226,7 +236,7 @@ describe("a book in a family's own Style that is paused (personal styles, object
     await expect(createOrder(deps, p1, { bookId, layoutId: 'spread', quantity: 1, shippingAddress: address, idempotencyKey: 'order-key-2' })).rejects.toMatchObject(suspended);
     await expect(checkout(deps, p1, orderId)).rejects.toMatchObject(suspended);
     await expect(payWithCredits(deps, p1, orderId)).rejects.toMatchObject(suspended);
-    await unlockBook(bench.services, p1, bookId).catch(() => undefined);
+    await books.using(bench.db).update(bookId, { status: 'ready' });
     await expect(setBookLayout(bench.services, p1, bookId, 'spread')).rejects.toMatchObject(suspended);
 
     // Deleted by the family: the Book's own pictures still print.
@@ -285,10 +295,13 @@ describe('paying by card (Stripe)', () => {
   });
 
   it('refunds a card order the parent cancels, and records the refund from the webhook', async () => {
-    const { orderId } = await payableOrder();
+    const { orderId, bookId } = await payableOrder();
+    expect((await books.using(bench.db).require(bookId)).status).toBe('locked');
     await payByCard(orderId);
     const view = await cancelOrder(deps, p1, orderId);
     expect(view.status).toBe('cancelled');
+    // No other order stands on the Book, so the parent can change it again.
+    expect((await books.using(bench.db).require(bookId)).status).toBe('ready');
     expect(stripe.refunds).toHaveLength(1);
     const intent = stripe.refunds[0].paymentIntentId;
     await handleStripeEvent(deps, JSON.stringify(stripe.refundedEvent(intent)), 'fake');

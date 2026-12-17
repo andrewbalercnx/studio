@@ -512,42 +512,24 @@ export async function setBookLayout(deps: BookServiceDeps, user: VerifiedUser, b
 }
 
 // ---------------------------------------------------------------------------
-// POST /api/books/{bookId}/lock and /unlock
+// Locking: an order locks its Book (print/service.ts); a cancelled order releases it
 // ---------------------------------------------------------------------------
 
-export async function lockBook(deps: BookServiceDeps, user: VerifiedUser, bookId: string): Promise<{ bookId: string; status: 'locked' }> {
-  const bookRepo = books.using(deps.db);
-  await loadOwned(user, bookRepo, bookId);
-  await deps.db.runTransaction(async (tx) => {
-    const book = await bookRepo.requireIn(tx, bookId);
-    if (book.status === 'locked') return;
-    if (book.status !== 'ready' && book.status !== 'partial') {
-      throw new ConflictError('A book can be locked once its pictures are finished', { code: 'BOOK_NOT_FINISHED', details: { status: book.status } });
-    }
-    await bookRepo.updateIn(tx, bookId, { status: 'locked' });
-  });
-  return { bookId, status: 'locked' };
-}
-
-export async function unlockBook(deps: BookServiceDeps, user: VerifiedUser, bookId: string): Promise<{ bookId: string; status: Book['status'] }> {
-  const { db } = deps;
+/**
+ * Reads, inside an order's cancel transaction, whether its locked Book can be changed again: only
+ * when no other order still stands on it (not cancelled or refunded). Returns the write that
+ * restores the Book's status from its art, or null. Reads first, so the caller can write after.
+ */
+export async function releaseBookIn(tx: Transaction, db: Firestore, bookId: string, cancelledOrderId: string): Promise<((tx: Transaction) => Promise<void>) | null> {
   const bookRepo = books.using(db);
-  await loadOwned(user, bookRepo, bookId);
-  return db.runTransaction(async (tx) => {
-    const book = await bookRepo.requireIn(tx, bookId);
-    if (book.status !== 'locked') return { bookId, status: book.status };
-    // An order's print files are made from the locked Book: unlocking now would fail them for good.
-    const rendering = await tx.get(db.collection('printOrders').where('bookId', '==', bookId).where('status', '==', 'rendering').limit(1));
-    if (!rendering.empty) {
-      throw new ConflictError('This book is being prepared for a print order. Try again in a few minutes.', {
-        code: 'ORDER_RENDERING',
-        details: { orderId: rendering.docs[0].id },
-      });
-    }
-    const pageSnapshot = await tx.get(await bookPages.using(db).of(bookId).collection());
-    const pages = pageSnapshot.docs.map((doc) => bookPages.using(db).of(bookId).parse(doc));
-    const status = statusFromArt(rollupArt(pages));
-    await bookRepo.updateIn(tx, bookId, { status });
-    return { bookId, status };
-  });
+  const book = await bookRepo.getIn(tx, bookId);
+  if (!book || book.status !== 'locked') return null;
+  const orders = await tx.get(db.collection('printOrders').where('bookId', '==', bookId));
+  const standing = orders.docs.some((doc) => doc.id !== cancelledOrderId && !['cancelled', 'refunded'].includes(doc.data().status));
+  if (standing) return null;
+  const pageSnapshot = await tx.get(await bookPages.using(db).of(bookId).collection());
+  const status = statusFromArt(rollupArt(pageSnapshot.docs.map((doc) => bookPages.using(db).of(bookId).parse(doc))));
+  return async (t) => {
+    await bookRepo.updateIn(t, bookId, { status });
+  };
 }

@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { StoriesLeftBadge } from '@/components/entitlements/entitlement-summary';
-import { GetMoreLink } from '@/components/purchases/get-more-link';
+import { AskGrownUp } from '@/components/asks/ask-grown-up';
 import { OnboardingTipTrigger } from '@/components/onboarding/onboarding-tip-trigger';
 import { useCreateStory, useCreationModes } from '@/hooks/use-stories';
 import type { CreationModeView } from '@/lib/stories/types';
@@ -166,7 +166,7 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
             <CardDescription className="text-amber-700">{error.message}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {error.outOfStories && <GetMoreLink />}
+            {error.outOfStories && <AskGrownUp childId={childId} kind="stories" />}
             {!error.outOfStories && (
               <Button className="w-full bg-amber-500 hover:bg-amber-600" disabled={pending} onClick={() => start(chosen)}>
                 Try Again

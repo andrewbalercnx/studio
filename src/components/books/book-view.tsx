@@ -3,13 +3,14 @@
 /**
  * One Book, live: progress while the server makes it, then the reader.
  * Parent controls (change a page's words, retry a failed picture, "Looks good",
- * the share link, print, lock / unlock) are shown only when `parent` is given;
+ * then the share link and printing) are shown only when `parent` is given;
  * each action asks for the parent PIN first through the caller's guard
- * (`useParentGuard` on the web).
+ * (`useParentGuard` on the web). Share and Print open once the Book is checked.
+ * There is no lock button: ordering locks the Book, and a cancelled order frees it.
  */
 import { useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Copy, Link2, Link2Off, Lock, LoaderCircle, Printer, Unlock } from 'lucide-react';
+import { CheckCircle2, Copy, Link2, Link2Off, LoaderCircle, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
@@ -39,11 +40,9 @@ function printBlocker(book: BookDoc): string | null {
   if (book.status === 'failed') return 'This book could not be finished, so it cannot be printed.';
   if (book.status !== 'ready' && !locked) return 'You can order a printed copy once the pictures are finished.';
   const print = book.print?.layoutId === book.layoutId ? book.print : null;
-  if (!book.layoutId || !print) {
-    return locked ? 'Unlock the book to choose a print template.' : 'Choose a print template below to order a printed copy.';
-  }
+  if (!book.layoutId || !print) return 'Choose a size below to order a printed copy.';
   if (print.status === 'preparing') return `Preparing the pictures for print (${print.done} of ${print.total})…`;
-  if (print.status !== 'ready') return locked ? 'Unlock the book to prepare the pictures for print again.' : 'Some pictures could not be prepared for print. Try again below.';
+  if (print.status !== 'ready') return 'Some pictures could not be prepared for print. Try again below.';
   return null;
 }
 
@@ -143,7 +142,7 @@ export function BookView({ bookId, parent, admin = false }: { bookId: string; pa
               <>
                 <p className="font-medium" data-testid="book-ready-to-check">Ready to check</p>
                 <p className="text-sm text-muted-foreground">
-                  Read it through and change any words you want. When you&apos;re happy, you can share it.
+                  Read it through and change any words you want. When you&apos;re happy, you can share it and print it.
                 </p>
                 <div>
                   <Button disabled={busy} onClick={() => run(() => api.books.check(bookId), 'Book checked')} data-testid="book-looks-good">
@@ -205,24 +204,10 @@ export function BookView({ bookId, parent, admin = false }: { bookId: string; pa
           </CardContent>
         </Card>
       )}
-      {parent && (
-        <Card className="max-w-2xl mx-auto">
+      {parent && finished && checked && (
+        <Card className="max-w-2xl mx-auto" data-testid="book-print">
           <CardContent className="flex flex-wrap items-center gap-3 p-4">
-            {locked ? (
-              <Button variant="outline" disabled={busy} onClick={() => run(() => api.books.unlock(bookId), 'Book unlocked')}>
-                <Unlock className="mr-2 h-4 w-4" />
-                Unlock book
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                disabled={busy || !(book.status === 'ready' || book.status === 'partial')}
-                onClick={() => run(() => api.books.lock(bookId), 'Book locked')}
-              >
-                <Lock className="mr-2 h-4 w-4" />
-                Lock book
-              </Button>
-            )}
+            <p className="basis-full font-medium">Print this book</p>
             {printBlocker(book) === null ? (
               <>
                 <PrintPreviewButton bookId={bookId} requireGuard={parent.requireGuard} />
