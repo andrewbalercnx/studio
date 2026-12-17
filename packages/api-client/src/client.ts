@@ -240,6 +240,8 @@ function peopleApi(t: Transport) {
     waitingAnimationLibrary: {
       list: () => t.call<WaitingAnimationAdminView[]>('GET', '/admin/waiting-animations'),
       add: (name: string, dataUrl: string) => t.call<WaitingAnimationAdminView[]>('POST', '/admin/waiting-animations', { name, dataUrl }),
+      /** Draw a character from a description and animate it (a few minutes; poll `list`). */
+      generate: (name: string, prompt: string) => t.call<WaitingAnimationAdminView[]>('POST', '/admin/waiting-animations/generate', { name, prompt }),
       update: (id: string, patch: { name?: string; active?: boolean; order?: number; isDefault?: true }) =>
         t.call<WaitingAnimationAdminView[]>('PATCH', `/admin/waiting-animations/${seg(id)}`, patch),
       remove: (id: string) => t.call<WaitingAnimationAdminView[]>('DELETE', `/admin/waiting-animations/${seg(id)}`),

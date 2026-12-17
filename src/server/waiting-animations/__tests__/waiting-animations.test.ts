@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeFirestore } from '../../testing/fake-firestore';
 import { seedFreePlan, TEST_FREE_GRANTS } from '../../testing/free-plan';
 import type { VerifiedUser } from '../../http';
@@ -12,6 +12,12 @@ import {
   waitingAnimationsFor,
   type WaitingAnimationDeps,
 } from '../service';
+import { generateForLibrary } from '../generate';
+import { characterPrompt, registerWaitingAnimationJobs, type WaitingAnimationJobDeps } from '../jobs';
+import { InProcessDispatcher } from '../../jobs/dispatcher';
+import { JobRegistry } from '../../jobs/registry';
+import { JobRunner } from '../../jobs/runner';
+import { ANIMATE_FIRST_CHECK_MS } from '../../characters/likeness-jobs';
 
 const parent = { uid: 'p1', email: 'p1@test', claims: {} } as unknown as VerifiedUser;
 const admin = { uid: 'a1', email: 'admin@test', claims: { isAdmin: true } } as unknown as VerifiedUser;
@@ -92,5 +98,74 @@ describe('waiting animations', () => {
     const { deps } = await setup({ feature: false });
     const other = { uid: 'p2', email: 'p2@test', claims: {} } as unknown as VerifiedUser;
     await expect(waitingAnimationsFor(deps, other, 'c1')).rejects.toMatchObject({ status: 403 });
+  });
+
+  describe('generate one in Admin', () => {
+    const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+
+    async function generator(options: { testMode?: boolean; check?: ReturnType<typeof vi.fn> } = {}) {
+      const { db, deps } = await setup({ feature: false });
+      const dispatcher = new InProcessDispatcher({ sleep: async () => undefined });
+      const ai = {
+        generateImage: vi.fn(async (_options: { flowName: string; prompt: string }) => ({ mediaUrl: PNG, text: '', model: {}, attempts: 1 })),
+        call: vi.fn(async (o: { run: (model: { model: string }) => Promise<unknown> }) => ({ result: await o.run({ model: 'fal-ai/fake' }), model: {}, attempts: 1 })),
+      };
+      const video = {
+        submit: vi.fn(async () => ({ provider: 'fal' as const, model: 'fal-ai/fake', statusUrl: 'https://fal/status', responseUrl: 'https://fal/response' })),
+        check: options.check ?? vi.fn(async () => ({ state: 'done' as const, video: { bytes: Buffer.from('mp4'), contentType: 'video/mp4', generatedWith: 'fake' } })),
+      };
+      const jobDeps: WaitingAnimationJobDeps = {
+        ai: ai as unknown as WaitingAnimationJobDeps['ai'],
+        blobs: deps.blobs,
+        fetchImage: async () => PNG,
+        testMode: () => options.testMode === true,
+        video: video as unknown as WaitingAnimationJobDeps['video'],
+      };
+      const runner = new JobRunner({ registry: registerWaitingAnimationJobs(new JobRegistry(), async () => jobDeps), dispatcher, db, retryDelayMs: () => 0 });
+      return { db, deps, runner, dispatcher, ai, video };
+    }
+
+    it('draws the character, animates it, and makes the first ready one the default', async () => {
+      const pending = { state: 'pending' as const };
+      const check = vi.fn().mockResolvedValueOnce(pending).mockResolvedValue({ state: 'done', video: { bytes: Buffer.from('mp4'), contentType: 'video/mp4', generatedWith: 'fake' } });
+      const { db, deps, runner, dispatcher, ai, video } = await generator({ check });
+      const started = await generateForLibrary({ db, runner }, admin, { name: 'Dragon', prompt: 'a small green dragon' });
+      expect(started).toMatchObject([{ name: 'Dragon', status: 'generating', url: null, isDefault: false, source: 'generated', prompt: 'a small green dragon' }]);
+      // Not offered to parents while it is being made.
+      expect((await waitingAnimationsFor(deps, parent, 'c1')).choices).toEqual([]);
+      await dispatcher.drain();
+      expect(ai.generateImage.mock.calls[0][0]).toMatchObject({ flowName: 'waitingAnimation.still', prompt: characterPrompt('a small green dragon') });
+      expect(video.submit).toHaveBeenCalledTimes(1);
+      expect(check).toHaveBeenCalledTimes(2);
+      expect(dispatcher.dispatched.find((d) => d.kind === 'waitingAnimation.check')?.delayMs).toBe(ANIMATE_FIRST_CHECK_MS);
+      const [ready] = await listLibrary(db);
+      expect(ready).toMatchObject({ status: 'ready', isDefault: true, active: true, contentType: 'video/mp4', error: null });
+      expect(ready.url).toContain('.mp4');
+      expect(ready.stillUrl).toContain('.png');
+      const view = await waitingAnimationsFor(deps, parent, 'c1');
+      expect(view.playing?.id).toBe(ready.id);
+    });
+
+    it('a failed render is shown to the admin and never offered; it cannot be made the default', async () => {
+      const check = vi.fn(async () => ({ state: 'failed' as const, message: 'boom' }));
+      const { db, deps, runner, dispatcher } = await generator({ check });
+      const [item] = await generateForLibrary({ db, runner }, admin, { name: 'Robot', prompt: 'a friendly robot' });
+      await expect(updateLibraryItem(db, item.id, { isDefault: true })).rejects.toMatchObject({ code: 'ANIMATION_NOT_READY' });
+      await dispatcher.drain();
+      const [failed] = await listLibrary(db);
+      expect(failed).toMatchObject({ status: 'failed', url: null, isDefault: false });
+      expect(failed.error).toContain('boom');
+      expect((await waitingAnimationsFor(deps, parent, 'c1')).choices).toEqual([]);
+      expect(await deleteLibraryItem(deps, item.id)).toEqual([]);
+    });
+
+    it('TEST_MODE stores the fixture picture without calling a model', async () => {
+      const { db, runner, dispatcher, ai, video } = await generator({ testMode: true });
+      await generateForLibrary({ db, runner }, admin, { name: 'Cat', prompt: 'a cat' });
+      await dispatcher.drain();
+      expect(ai.generateImage).not.toHaveBeenCalled();
+      expect(video.submit).not.toHaveBeenCalled();
+      expect(await listLibrary(db)).toMatchObject([{ status: 'ready', contentType: 'image/png', isDefault: true }]);
+    });
   });
 });
