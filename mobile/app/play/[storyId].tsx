@@ -14,6 +14,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Audio } from 'expo-av';
 import { useChild } from '../../src/contexts/ChildContext';
+import { WaitingAnimation } from '../../src/components/waiting-animation';
 import {
   useApiClient,
   ApiError,
@@ -27,6 +28,8 @@ import {
 /** Modes whose engine also takes a typed idea where it offers choices. */
 const RETRY_DELAYS_MS = [1500, 3000, 5000, 8000];
 const POLL_MS = 2500;
+/** The waiting animation's size, the same as the avatar it stands in for. */
+const WAITING_SIZE = 120;
 /** How long the introduction of a new character waits for its avatar before letting the child go on. */
 const AVATAR_WAIT_MS = 45_000;
 
@@ -389,7 +392,9 @@ export default function PlayScreen() {
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer} keyboardShouldPersistTaps="handled">
-        <View style={styles.avatarSection}>{avatar}</View>
+        <View style={styles.avatarSection}>
+          {sending || !prompt ? <WaitingAnimation childId={story.childId} size={WAITING_SIZE} fallback={avatar} /> : avatar}
+        </View>
 
         {sending || !prompt ? (
           <View style={styles.processingContainer}>

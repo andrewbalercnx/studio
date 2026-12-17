@@ -11,8 +11,10 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChild } from '../src/contexts/ChildContext';
+import { AskGrownUp } from '../src/components/ask-grown-up';
 import {
   useApiClient,
+  ApiError,
   kidSafeMessage,
   newIdempotencyKey,
   type CreationMode,
@@ -33,6 +35,8 @@ export default function CreateScreen() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState<CreationModeId | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The plan has no stories left (402 ENTITLEMENT_LIMIT): the child can ask a grown-up instead.
+  const [outOfStories, setOutOfStories] = useState(false);
   const keys = useRef(new Map<string, string>());
 
   useEffect(() => {
@@ -65,6 +69,10 @@ export default function CreateScreen() {
       router.push(`/play/${result.storyId}`);
     } catch (e) {
       console.error('Error starting story:', e);
+      if (e instanceof ApiError && e.code === 'ENTITLEMENT_LIMIT') {
+        setOutOfStories(true);
+        return;
+      }
       setError(kidSafeMessage(e));
     } finally {
       setCreating(null);
@@ -141,12 +149,13 @@ export default function CreateScreen() {
       {/* Mode Options */}
       <Text style={styles.sectionTitle}>How do you want to create your story?</Text>
       {error && <Text style={styles.errorText}>{error}</Text>}
+      {outOfStories && childId && <AskGrownUp childId={childId} kind="stories" />}
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.generatorGrid}>
         {modes.length === 0 && !error && (
           <Text style={styles.generatorDescription}>No story adventures available right now. Please ask a grown-up to check the settings.</Text>
         )}
-        {modes.map((mode) => {
+        {!outOfStories && modes.map((mode) => {
           const color = getModeColor(mode.modeId);
           const icon = getModeIcon(mode.modeId);
           const isCreating = creating === mode.modeId;
