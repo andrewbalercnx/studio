@@ -189,8 +189,12 @@ function peopleApi(t: Transport) {
     update: <K extends PersonKind>(kind: K, id: string, patch: Partial<InputOf<K>>) => t.call<ViewOf<K>>('PATCH', item(kind, id), patch),
     remove: (kind: PersonKind, id: string) => t.call<{ id: string; deleted: true }>('DELETE', item(kind, id)),
     restore: (kind: PersonKind, id: string) => t.call<PersonView>('POST', item(kind, id, '/restore')),
-    /** A data URL (image/*, ≤ 8 MB, ≤ 10 photos); the appearance and portrait are redone. */
-    addPhoto: (kind: PersonKind, id: string, dataUrl: string) => t.call<PersonView>('POST', item(kind, id, '/photos'), { dataUrl }),
+    /**
+     * A data URL (image/*, ≤ 8 MB, ≤ 10 photos); the appearance and portrait are redone. A
+     * character's photo needs `consent`: the parent has that person's OK.
+     */
+    addPhoto: (kind: PersonKind, id: string, dataUrl: string, consent?: boolean) =>
+      t.call<PersonView>('POST', item(kind, id, '/photos'), consent === undefined ? { dataUrl } : { dataUrl, consent }),
     removePhoto: (kind: PersonKind, id: string, photoId: string) => t.call<PersonView>('DELETE', item(kind, id, `/photos/${seg(photoId)}`)),
     refreshLikeness: (kind: PersonKind, id: string) => t.call<PersonView>('POST', item(kind, id, '/likeness/refresh')),
     /** Make the child's dance from the current avatar again (children only). */
@@ -315,12 +319,12 @@ export function createStoryPicClient(config: StoryPicClientConfig) {
     personalStyles: personalStylesApi(t),
     /** The family's Story and Book counts, in total and per child. */
     librarySummary: () => t.call<LibrarySummary>('GET', '/library/summary'),
-    /** Text to speech; answers the audio URL. */
-    speak: async (text: string, voiceId?: string, childId?: string): Promise<string> => {
-      const body: TTSRequest = { text, voiceId, childId };
+    /** Text to speech (the parent's name check); answers a playable `data:` URL. */
+    speak: async (text: string, voiceId?: string): Promise<string> => {
+      const body: TTSRequest = { text, voiceId };
       const response = await t.raw<TTSResponse>('POST', '/tts', body);
-      if (!response.ok || !response.audioUrl) throw new StoryPicApiError(response.errorMessage || 'Could not make the audio', 'TTS_FAILED', 500);
-      return response.audioUrl;
+      if (!response.ok || !response.audioData) throw new StoryPicApiError(response.errorMessage || 'Could not make the audio', 'TTS_FAILED', 500);
+      return `data:${response.mimeType ?? 'audio/mpeg'};base64,${response.audioData}`;
     },
     /**
      * The parent PIN check: true when it matches, false for a wrong PIN. Throws for anything else

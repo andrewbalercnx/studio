@@ -88,30 +88,34 @@ export async function passParentPinGuardIfPresent(
 }
 
 /**
- * Create a child through the parent console UI (PIN guard handled if shown —
- * within 5 minutes of signup the fresh-PIN grace skips it).
- * Leaves the browser on /parent/children with the new child visible.
+ * Create a child through the guided setup's first screen (name and birthday; PIN guard handled if
+ * shown — within 5 minutes of signup the fresh-PIN grace skips it). The rest of the setup is
+ * optional and skipped. Leaves the browser on /parent/children with the new child visible.
  */
 export async function createChildViaParentUI(
   page: Page,
   account: ParentAccount,
   childName: string,
 ): Promise<void> {
+  await page.goto('/parent/setup');
+  const nameBox = page.getByLabel('Their name');
+  await passParentPinGuardIfPresent(page, account.pin, nameBox);
+
+  await nameBox.fill(childName);
+  await pickBirthday(page, 'May', String(new Date().getFullYear() - 5));
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByText(`Add a photo of ${childName}`)).toBeVisible({ timeout: 15_000 });
+
   await page.goto('/parent/children');
-  await passParentPinGuardIfPresent(
-    page,
-    account.pin,
-    page.getByRole('button', { name: /add new child/i }),
-  );
+  await expect(page.getByText(childName).first()).toBeVisible({ timeout: 15_000 });
+}
 
-  await page.getByRole('button', { name: /add new child/i }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Create New Child Profile')).toBeVisible();
-  await dialog.getByPlaceholder('Child name').fill(childName);
-  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(dialog).toBeHidden({ timeout: 15_000 });
-
-  await expect(page.getByText(childName).first()).toBeVisible();
+/** Choose a birthday month and year in the guided setup or on a child's page. */
+export async function pickBirthday(page: Page, month: string, year: string): Promise<void> {
+  await page.getByTestId('birthday-month').click();
+  await page.getByRole('option', { name: month, exact: true }).click();
+  await page.getByTestId('birthday-year').click();
+  await page.getByRole('option', { name: year, exact: true }).click();
 }
 
 /**

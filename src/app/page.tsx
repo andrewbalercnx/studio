@@ -90,7 +90,7 @@ export default function HomePage() {
             Create a profile for your child to start making personalised stories starring them.
           </p>
           <Button asChild>
-            <Link href="/parent/children">
+            <Link href="/parent/setup">
               <Plus className="mr-2 h-4 w-4" />
               Add your first child
             </Link>

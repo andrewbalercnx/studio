@@ -5,14 +5,13 @@ import { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { Home, Users, CreditCard, Settings, Smile, BookOpen, Palette, ShoppingBag } from 'lucide-react';
+import { Home, Users, CreditCard, Settings, BookOpen, Palette, ShoppingBag } from 'lucide-react';
 import { ParentGuard } from '@/components/parent/parent-guard';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 
 const NAV_LINKS = [
   { href: '/parent', label: 'Overview', icon: Home },
-  { href: '/parent/children', label: 'Manage Children', icon: Users },
-  { href: '/parent/characters', label: 'Manage Characters', icon: Smile },
+  { href: '/parent/children', label: 'Your children', icon: Users },
   { href: '/parent/storybooks', label: 'Storybooks', icon: BookOpen },
   // Personal Styles: shown only while the `personal_styles` flag is on for this family.
   { href: '/parent/styles', label: 'Picture Styles', icon: Palette, flag: 'personal_styles' as const },
@@ -36,7 +35,7 @@ export default function ParentLayout({ children }: { children: ReactNode }) {
         </div>
         <nav className="rounded-xl border bg-card p-2" data-wiz-target="parent-main-menu">
           {links.map(({ href, label, icon: Icon }) => {
-            const isActive = pathname === href;
+            const isActive = pathname === href || (href !== '/parent' && pathname.startsWith(`${href}/`));
             return (
               <Link
                 key={href}

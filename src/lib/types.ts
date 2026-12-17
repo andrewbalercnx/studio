@@ -78,7 +78,6 @@ export type UserProfile = {
   pinUpdatedAt?: any;
   savedShippingAddress?: PrintOrderAddress;
   canShowWizardTargets?: boolean; // Allow this user to toggle wizard target overlays
-  hasCompletedStartupWizard?: boolean; // True once user has seen the default startup wizard
   notifiedUser?: boolean; // Receives admin notifications for print orders
   maintenanceUser?: boolean; // Receives maintenance/error notification emails
   onboardingState?: OnboardingState; // First-run checklist progress (Sprint W2-B)
@@ -1344,7 +1343,6 @@ export type HelpWizard = {
   status: 'draft' | 'live';
   role: HelpWizardRole; // Who can see this wizard: parent, writer, or admin
   order: number; // Display order in help menu (lower numbers appear first)
-  isDefaultStartup?: boolean; // If true, this wizard auto-starts for new users
   createdAt: any;
   updatedAt: any;
 };

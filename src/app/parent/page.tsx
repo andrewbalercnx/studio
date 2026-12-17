@@ -87,7 +87,7 @@ export default function ParentOverviewPage() {
         <div className="text-center py-8">
           <p className="text-muted-foreground mb-4">No children profiles found.</p>
           <Button asChild data-wiz-target="parent-create-profile-button">
-            <Link href="/parent/children">Create a Profile</Link>
+            <Link href="/parent/setup">Add your child</Link>
           </Button>
         </div>
       );
