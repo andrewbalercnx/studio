@@ -59,6 +59,8 @@ export type Bench = {
   services: CreationServiceDeps;
   bookServices: BookServiceDeps;
   drain: () => Promise<void>;
+  /** The likeness jobs' dependencies, e.g. to turn purchasing on for them. */
+  characterDeps: LikenessJobDeps;
 };
 
 export function createBench(options: { testMode?: boolean } = {}): Bench {
@@ -110,6 +112,7 @@ export function createBench(options: { testMode?: boolean } = {}): Bench {
     services: { db, runner, engines, now: () => NOW },
     bookServices: { db, runner, now: () => NOW },
     drain: () => dispatcher.drain(),
+    characterDeps,
   };
 }
 

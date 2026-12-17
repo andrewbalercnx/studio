@@ -27,7 +27,8 @@ const POLL_LIMIT = 30;
 const SINGULAR: Record<string, string> = { stories: 'story', storybooks: 'storybook', books: 'book', styles: 'style', children: 'child', credits: 'credit' };
 
 function grantsText(grants: TopUpOffer['grants']): string {
-  return grants.map((g) => `${g.quantity} ${g.quantity === 1 ? (SINGULAR[g.unit] ?? g.unit) : g.unit}`).join(', ');
+  // A premium feature is named, not counted.
+  return grants.map((g) => (g.unit === 'feature' ? g.label : `${g.quantity} ${g.quantity === 1 ? (SINGULAR[g.unit] ?? g.unit) : g.unit}`)).join(', ');
 }
 
 function dateText(iso: string | null): string {

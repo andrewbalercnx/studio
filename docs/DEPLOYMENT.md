@@ -587,6 +587,9 @@ live** (`/api/health` shows the new version; the fields do not exist before):
    named e.g. "Extra child", with 1 **Child slot** (`lifetime`) and the child's own monthly
    allowance (`per_period`, D17), a GBP monthly price, and **Publish to Stripe**. It shows on the
    Plan page only for families on a plan.
+9. **Premium features (phase 3d)**, before `purchasing` goes on for anyone else: add **Narrator voice
+   clone** and **Dancing avatar** (1 each, `lifetime`) to every paid plan product. Leave them off
+   Free. A family without them cannot clone a voice, and a new avatar stays still.
 
 ## 15. MCP server for writers and admins
 

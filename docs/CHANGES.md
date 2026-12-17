@@ -18,6 +18,28 @@
 
 ### 2026-12-17
 
+#### `#169` - Premium features: narrator voice clone and dancing avatar on paid plans (purchasing phase 3d)
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: Andrew chose to lock both to paid plans. While `purchasing` is on, cloning a narrator
+voice needs `feature_voice_clone` and the dance needs `feature_dancing_avatar` on the family's ledger.
+Paid plans give them; Free does not. Without them the parent sees "Part of a paid plan" with "See
+plans", and a new avatar stays still.
+
+**Changes**:
+- `src/lib/types.ts`, `src/lib/catalog/entitlement-components.ts`: meter `feature` and the two
+  components; `src/server/entitlements/lots.ts` `hasFeature`, and features are never spent.
+- `src/server/entitlements/ai-meter.ts`: `FEATURE_FOR_ACTION` (`voice_clone`, `dance`), 402
+  `PLAN_FEATURE` before counting or charging; `familyHasFeature` for work that is not a request.
+- `src/server/characters/likeness-jobs.ts`: the avatar job starts the dance only with the feature;
+  `LikenessJobDeps.purchasingOn`.
+- `src/components/purchases/out-of-credits.tsx`: the toast also handles `PLAN_FEATURE`; the Plan page
+  names feature grants instead of counting them.
+- Tests: the meter refuses both features; no dance job without the feature.
+- Docs: SCHEMA, API, SYSTEM_DESIGN, PRODUCTS, DEPLOYMENT §14 step 9 (add both to every paid plan),
+  PLAN 3d.
+
 #### `#160` - Plans: Extra child add-on, and plan changes on the Plan page (purchasing phase 3c)
 
 **Type**: Feature (purchasing, behind `purchasing`)

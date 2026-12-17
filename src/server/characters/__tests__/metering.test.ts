@@ -25,7 +25,7 @@ describe('AI credits on likeness and characters (purchasing on)', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     bench = createBench({ testMode: true });
     await seed(bench.db);
-    await seedFreePlan(bench.db, [...TEST_FREE_GRANTS, { component: 'child_slots', quantity: 5, reset: 'lifetime' }, { component: 'ai_credit', quantity: 16, reset: 'lifetime' }]);
+    await seedFreePlan(bench.db, [...TEST_FREE_GRANTS, { component: 'child_slots', quantity: 5, reset: 'lifetime' }, { component: 'ai_credit', quantity: 16, reset: 'lifetime' }, { component: 'feature_dancing_avatar', quantity: 1, reset: 'lifetime' }]);
     await bench.db.collection('children').doc('c1').update({ likeness: { photos: ['https://img.test/c1.jpg'], avatar: 'https://img.test/a.png', portrait: 'https://img.test/p.png' } });
     people = {
       db: bench.db,
@@ -46,6 +46,18 @@ describe('AI credits on likeness and characters (purchasing on)', () => {
     expect(await ledgerSpent(bench.db, 'p1', 'ai_credit')).toBe(7);
     await expect(animateAvatar(people, p1, 'c1')).rejects.toMatchObject({ status: 402, details: { remaining: 9, needed: 10 } });
     expect(await ledgerSpent(bench.db, 'p1', 'ai_credit')).toBe(7);
+  });
+
+  it('the dancing avatar is a paid-plan feature: no dance without it, and a new avatar stays still', async () => {
+    // This family's plan gives credits but no dancing avatar.
+    await seedFreePlan(bench.db, [...TEST_FREE_GRANTS, { component: 'child_slots', quantity: 5, reset: 'lifetime' }, { component: 'ai_credit', quantity: 16, reset: 'lifetime' }]);
+    await expect(animateAvatar(people, p1, 'c1')).rejects.toMatchObject({ status: 402, code: 'PLAN_FEATURE' });
+    bench.characterDeps.purchasingOn = async () => true;
+    await setAvatar(people, p1, 'child', 'c1', { source: 'portrait' });
+    await bench.drain();
+    const jobs = await bench.db.collection('jobs').get();
+    expect(jobs.docs.filter((d) => d.data().kind === 'likeness.animate')).toHaveLength(0);
+    expect(jobs.docs.some((d) => d.data().kind === 'likeness.avatar')).toBe(true);
   });
 
   it('counts story starts towards the safety cap', async () => {

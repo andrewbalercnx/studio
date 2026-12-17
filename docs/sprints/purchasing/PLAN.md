@@ -90,5 +90,8 @@ add-ons happen on our Plan page, and Stripe's portal keeps card, invoices and ca
   changes moved to our Plan page too (D22, `POST /api/plans/change`): upgrade now, downgrade at the
   renewal through a subscription schedule (`subscriptions.pendingChange`). The portal keeps card,
   invoices and cancel.
-- 3d: premium features (needs the owner's list).
+- 3d (PR #169): premium features (Andrew, 2026-12-17: lock both to paid plans). Components of meter
+  `feature`: `feature_voice_clone`, `feature_dancing_avatar`, given by paid plans; the AI meter refuses
+  a clone or a dance without them (402 `PLAN_FEATURE`), and the avatar job skips the dance. Personal
+  Styles stay on slots.
 ### Phase 4 – gifts

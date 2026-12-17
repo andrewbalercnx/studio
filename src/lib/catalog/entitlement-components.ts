@@ -54,6 +54,22 @@ export const ENTITLEMENT_COMPONENTS: Record<EntitlementComponentKey, Entitlement
     unit: 'credits',
     defaultScope: 'family',
   },
+  feature_voice_clone: {
+    key: 'feature_voice_clone',
+    label: 'Narrator voice clone',
+    description: 'A premium feature: the family may record a voice and clone it as a narrator. On while any live lot exists (give 1, lifetime, on a paid plan). Enforced while the purchasing flag is on.',
+    meter: 'feature',
+    unit: 'feature',
+    defaultScope: 'family',
+  },
+  feature_dancing_avatar: {
+    key: 'feature_dancing_avatar',
+    label: 'Dancing avatar',
+    description: "A premium feature: a child's avatar is made into a dance video. On while any live lot exists (give 1, lifetime, on a paid plan). Enforced while the purchasing flag is on.",
+    meter: 'feature',
+    unit: 'feature',
+    defaultScope: 'family',
+  },
 };
 
 export const ENTITLEMENT_COMPONENT_LIST: EntitlementComponentDef[] = Object.values(ENTITLEMENT_COMPONENTS);

@@ -4,7 +4,9 @@
  * Where a costly AI action (new avatar, dance, likeness refresh, photo change, new
  * character, read-aloud, voice preview or clone) is refused because the family's AI
  * credits ran out (402 `ENTITLEMENT_LIMIT`, `src/server/entitlements/ai-meter.ts`):
- * a toast that says so, with "Get more" to the Plan page while `purchasing` is on.
+ * a toast that says so, with "Get more" to the Plan page while `purchasing` is on. A premium
+ * feature the plan does not include (402 `PLAN_FEATURE`: voice clone, dancing avatar) gets the
+ * same toast, saying it comes with a paid plan, with "See plans".
  */
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -15,7 +17,7 @@ import { StoryPicApiError } from '@/lib/api';
 
 /** True for the API's "not enough left on the plan" refusal. */
 export function isOutOfCredits(error: unknown): boolean {
-  return error instanceof StoryPicApiError && error.code === 'ENTITLEMENT_LIMIT';
+  return error instanceof StoryPicApiError && (error.code === 'ENTITLEMENT_LIMIT' || error.code === 'PLAN_FEATURE');
 }
 
 /**
@@ -37,13 +39,14 @@ export function useOutOfCreditsToast(): (error: unknown) => boolean {
   return useCallback(
     (error: unknown) => {
       if (!isOutOfCredits(error)) return false;
+      const feature = (error as StoryPicApiError).code === 'PLAN_FEATURE';
       toast({
-        title: 'Out of AI credits',
+        title: feature ? 'Part of a paid plan' : 'Out of AI credits',
         description: (error as Error).message,
         variant: 'destructive',
         action: purchasing.enabled ? (
-          <ToastAction altText="Get more AI credits" onClick={() => router.push('/parent/plan')}>
-            Get more
+          <ToastAction altText={feature ? 'See plans' : 'Get more AI credits'} onClick={() => router.push('/parent/plan')}>
+            {feature ? 'See plans' : 'Get more'}
           </ToastAction>
         ) : undefined,
       });

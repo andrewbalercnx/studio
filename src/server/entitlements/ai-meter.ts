@@ -10,6 +10,9 @@
  *   Read-aloud is priced per 1,000 characters: characters carry over in `aiUsage.readAloudChars`, and
  *   a credit is spent each time the running total passes another 1,000.
  * - Hard stop (D14): nothing runs past a limit. The offer to buy more comes with top-ups (phase 2).
+ * - Premium features (phase 3d): a voice clone needs `feature_voice_clone` and a dance needs
+ *   `feature_dancing_avatar` on the family's ledger (given by paid plans); without it → 402
+ *   `PLAN_FEATURE` (`details.feature`), before anything is counted or spent.
  *
  * Everything here applies only while the `purchasing` flag is on for the family; callers pass
  * `purchasingOn`, and with it off the meter is a no-op.
@@ -18,8 +21,25 @@ import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { aiCreditsSchema, CREDIT_ACTIONS, DEFAULT_AI_CREDITS, type AICredits, type CreditAction, type MeteredAction } from '@/lib/ai-credits';
 import { defineConfig, getConfig } from '../config/config-service';
 import { PaymentRequiredError, TooManyRequestsError } from '../errors';
+import type { EntitlementComponentKey } from '@/lib/types';
 import { chargeIn, giveBackIn, readLedgerIn } from './ledger';
-import type { LotTake } from './lots';
+import { hasFeature, type LotTake } from './lots';
+
+/** Actions that are premium features: the component a family needs on its ledger to start them. */
+export const FEATURE_FOR_ACTION: Partial<Record<MeteredAction, EntitlementComponentKey>> = {
+  voice_clone: 'feature_voice_clone',
+  dance: 'feature_dancing_avatar',
+};
+
+const FEATURE_MESSAGE: Partial<Record<EntitlementComponentKey, string>> = {
+  feature_voice_clone: 'Narrator voice clones come with a paid plan.',
+  feature_dancing_avatar: 'The dancing avatar comes with a paid plan.',
+};
+
+/** The error for a premium feature the family's plan does not include. */
+export function planFeatureError(feature: EntitlementComponentKey): PaymentRequiredError {
+  return new PaymentRequiredError(FEATURE_MESSAGE[feature] ?? 'This comes with a paid plan.', { code: 'PLAN_FEATURE', details: { feature } });
+}
 
 export const aiCreditsConfig = defineConfig({
   path: 'config/aiCredits',
@@ -103,7 +123,9 @@ export async function meterAction(
 
   const outcome = await db.runTransaction(async (tx) => {
     const usage = readUsage((await tx.get(usageRef)).data(), now);
-    const ledger = isCreditAction(action) ? await readLedgerIn(tx, db, ownerUid, now) : null;
+    const feature = FEATURE_FOR_ACTION[action] ?? null;
+    const ledger = isCreditAction(action) || feature ? await readLedgerIn(tx, db, ownerUid, now) : null;
+    if (feature && ledger && !hasFeature(ledger.lots, feature, now)) return { refused: 'feature' as const, feature };
 
     const window: 'hour' | 'day' | null = usage.hourCount >= table.safetyCap.perHour ? 'hour' : usage.dayCount >= table.safetyCap.perDay ? 'day' : null;
     if (window) {
@@ -143,6 +165,7 @@ export async function meterAction(
     return { refused: null, credits, taken };
   });
 
+  if (outcome.refused === 'feature') throw planFeatureError(outcome.feature);
   if (outcome.refused === 'cap') {
     if (outcome.alert) await alertCap(deps, { ownerUid, window: outcome.window, limit: outcome.limit, action });
     throw new TooManyRequestsError(
@@ -167,6 +190,17 @@ export async function meterAction(
       });
     },
   };
+}
+
+/**
+ * Whether the family has a premium feature now. Always true while `purchasing` is off for the
+ * family (nothing is gated then). For work that is not a metered request, e.g. the dance a new
+ * avatar starts on its own.
+ */
+export async function familyHasFeature(deps: Pick<AIMeterDeps, 'db' | 'now' | 'purchasingOn'>, ownerUid: string, feature: EntitlementComponentKey): Promise<boolean> {
+  if (!(await deps.purchasingOn?.(ownerUid))) return true;
+  const now = deps.now?.() ?? new Date();
+  return deps.db.runTransaction(async (tx) => hasFeature((await readLedgerIn(tx, deps.db, ownerUid, now)).lots, feature, now));
 }
 
 /** Meter `action`, run `start`, and give the credits back if `start` throws. */

@@ -2,14 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AI_CREDITS, type AICredits } from '@/lib/ai-credits';
 import { FakeFirestore } from '../../testing/fake-firestore';
 import { ledgerSpent, seedFreePlan, TEST_FREE_GRANTS } from '../../testing/free-plan';
-import { meterAction, priceOf, withMeter, type AIMeterDeps, type CapAlert } from '../ai-meter';
+import { familyHasFeature, meterAction, priceOf, withMeter, type AIMeterDeps, type CapAlert } from '../ai-meter';
 import { speak } from '../../speech';
 
 const NOW = new Date('2026-12-15T10:20:00Z');
 
-async function family(credits: number, table: AICredits = DEFAULT_AI_CREDITS) {
+const FEATURES = [
+  { component: 'feature_voice_clone' as const, quantity: 1, reset: 'lifetime' as const },
+  { component: 'feature_dancing_avatar' as const, quantity: 1, reset: 'lifetime' as const },
+];
+
+async function family(credits: number, table: AICredits = DEFAULT_AI_CREDITS, options: { features?: boolean } = {}) {
   const db = new FakeFirestore(() => NOW.getTime()).asFirestore();
-  await seedFreePlan(db, [...TEST_FREE_GRANTS, { component: 'ai_credit', quantity: credits, reset: 'lifetime' }]);
+  await seedFreePlan(db, [...TEST_FREE_GRANTS, { component: 'ai_credit', quantity: credits, reset: 'lifetime' }, ...(options.features === false ? [] : FEATURES)]);
   const alerts: CapAlert[] = [];
   let clock = NOW;
   const deps: AIMeterDeps & { setNow: (d: Date) => void } = {
@@ -51,6 +56,18 @@ describe('the AI meter', () => {
     });
     // Actions that cost nothing still run with no credits left.
     await expect(meterAction(deps, 'p1', 'story_turn')).resolves.toMatchObject({ credits: 0 });
+  });
+
+  it('refuses a premium feature the plan lacks with 402 PLAN_FEATURE, before counting or spending', async () => {
+    const { db, deps } = await family(50, DEFAULT_AI_CREDITS, { features: false });
+    await expect(meterAction(deps, 'p1', 'dance')).rejects.toMatchObject({ status: 402, code: 'PLAN_FEATURE', details: { feature: 'feature_dancing_avatar' } });
+    await expect(meterAction(deps, 'p1', 'voice_clone')).rejects.toMatchObject({ status: 402, code: 'PLAN_FEATURE', details: { feature: 'feature_voice_clone' } });
+    expect(await ledgerSpent(db, 'p1', 'ai_credit')).toBe(0);
+    expect((await db.collection('aiUsage').doc('p1').get()).exists).toBe(false);
+    // Other actions are not features.
+    await expect(meterAction(deps, 'p1', 'likeness_refresh')).resolves.toMatchObject({ credits: 3 });
+    expect(await familyHasFeature(deps, 'p1', 'feature_dancing_avatar')).toBe(false);
+    expect(await familyHasFeature({ ...deps, purchasingOn: async () => false }, 'p1', 'feature_dancing_avatar')).toBe(true);
   });
 
   it('charges read-aloud once each 1,000 characters', async () => {
