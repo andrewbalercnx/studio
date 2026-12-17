@@ -4,7 +4,7 @@ import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import type { ParentVoice } from '@/lib/types';
 import { DEFAULT_TTS_VOICE } from '@/lib/tts-config';
@@ -20,7 +20,7 @@ export const maxDuration = 120;
  */
 export async function GET(request: Request) {
   try {
-    const authUser = await requireParentOrAdminUser(request);
+    const authUser = await requireAuthenticatedUser(request);
     await initFirebaseAdminApp();
     const firestore = getFirestore();
 
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
   try {
-    const authUser = await requireParentOrAdminUser(request);
+    const authUser = await requireAuthenticatedUser(request);
     await initFirebaseAdminApp();
 
     // Parse FormData
@@ -195,7 +195,7 @@ export async function POST(request: Request) {
  */
 export async function DELETE(request: Request) {
   try {
-    const authUser = await requireParentOrAdminUser(request);
+    const authUser = await requireAuthenticatedUser(request);
     await initFirebaseAdminApp();
 
     const body = await request.json();

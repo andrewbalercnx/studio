@@ -16,7 +16,7 @@
 
 ## Changes
 
-### 2026-12-16
+### 2026-12-17
 
 #### `#155` - Keep the finishing review from putting back what a toddler must not eat
 
@@ -34,6 +34,105 @@ rule.
 - `src/server/creation/context.ts`: `TODDLER_FOOD_RULE` in `storyRuleLines` for a child under 4.
 - `src/server/creation/engines/review.ts`: `storyTypeRules`; the review prompt carries them and counts a safe swap as in the story; the revise prompt carries the story type's behavior rules.
 - Tests: `toddler-safety.test.ts`. Docs: `SYSTEM_DESIGN.md` §13.
+
+### 2026-12-16
+
+#### `#159` - Plans: upgrades and downgrades (purchasing phase 3b)
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: A family changes plan on Stripe's billing page ("Change plan, card or invoices"). An
+upgrade applies now and Stripe charges the pro-rated difference; this month's units become the new
+plan's, less what was already used (D19). A downgrade applies at the next renewal (D6).
+
+**Changes**:
+- `src/server/plans/service.ts`: the reconcile makes the current month's plan lots match the plan now:
+  a missing lot is added, a lot with another quantity takes the new quantity and keeps what was spent,
+  and a plan lot of a component the plan no longer gives ends. Each change is a history record.
+- Fake gateway `changePrice`; test for an upgrade mid-month.
+- Plan page button reads "Change plan, card or invoices".
+- Docs: SYSTEM_DESIGN, API, PRODUCTS, DEPLOYMENT §14 step 7 (portal: switch plans, prorate,
+  downgrades at period end), purchasing PLAN.
+
+#### `#158` - Plans: monthly Stripe subscriptions (purchasing phase 3a)
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: A family can subscribe to a monthly plan from **Plan & top-ups**. Checkout runs on
+Stripe; card, invoices and cancelling are on Stripe's Customer Portal ("Manage plan, card and
+invoices"). Each billing month adds the plan's monthly units, which expire at the month's end (D4);
+slots last while the plan runs. The plan keeps working while Stripe retries a failed payment (D21),
+and when the subscription ends its units end while everything made stays (D7).
+
+**Changes**:
+- New `src/server/plans` (`getPlans`, `startPlan`, `billingPortal`, `planStripeEvents`) and the
+  `subscriptions` collection, a copy of Stripe's subscription rewritten from Stripe's own snapshot on
+  every event (`checkout.session.completed`, `invoice.paid`, `customer.subscription.updated` /
+  `.deleted`), then the ledger reconciled: lot ids carry the subscription and the billing month, so no
+  event order double-grants.
+- Gateway: subscription Checkout (`kind: 'subscription'`), `getSubscription`, `createPortalSession`,
+  `subscriptionSnapshot`; the fake gains subscription helpers for tests.
+- Routes `GET/POST /api/plans`, `POST /api/plans/portal`; shared types `PlansView`, `PlanView`,
+  `PlanOffer`; api-client `plans`; the Stripe webhook route adds the plan handler.
+- `validateProduct`: a plan must be monthly (D20).
+- `/parent/plan`: your plan (renewal or end date, a note while a payment is being retried, Manage
+  button) or the plans to choose; after Checkout it waits for the plan to arrive.
+- Shared helpers moved to `src/server/purchases/ledger-history.ts`.
+- Regression test `API_PLANS`. Docs: SCHEMA, API, SYSTEM_DESIGN, PRODUCTS, DEPLOYMENT §14 step 7
+  (webhook events and the Customer portal), purchasing PLAN (D19–D21).
+
+#### `#157` - Admin role switches set the claim; PIN errors say nothing about our code; child-mode cookies get their own key
+
+**Type**: Fix (security)
+
+**Summary**: Three issues from the old todo list. The admin Users page's role switches wrote
+`users.roles`, which nothing trusts, so they changed the page and not the access (#134); they now call
+an admin route that sets the custom claim, and the doc copy, the parent role and the code that read
+them are gone. `POST /api/parent/verify-pin` sent `error.stack` to the browser on a 500 (#135); both PIN
+routes now answer a code and a plain message, keep the detail in the log, and take the ID token from
+the header only. Child-mode (persona) cookies were signed with `INTERNAL_API_SECRET` in production
+because `PERSONA_COOKIE_SECRET` was not wired (#140); it is now its own secret with no fallback.
+
+**Changes**:
+- Roles (#134): new `src/server/users/roles.ts` (`listRoles`, `setRole`; an admin cannot remove their own
+  admin role) behind `GET /api/admin/users/roles` and `PUT /api/admin/users/{uid}/roles`. The Users page
+  reads and sets roles through them; the "Make Parent" switch is gone, and "View As Parent" shows for every account.
+- `users.roles` removed: signup no longer writes it; the rules refuse `roles` on owner create and update;
+  `UserProfile.roles`, the view-as-parent badges, the cleanup scan's `roles` read (it now skips admins and
+  writers by claim) and `set-admin.mjs`'s mirror write are gone. `scripts/drop-user-roles.mjs` removes the
+  field from existing documents and lists any account the old switches marked admin or writer without the claim.
+- No parent role: every signed-in account is a parent. `requireParentOrAdminUser`, `hasParentAccess` and
+  the profile-doc fallback are removed; their 37 routes call `requireAuthenticatedUser` (admin routes
+  among them still check `isAdmin` / `isWriter` after it). `isParent` claim reads removed from the header,
+  the regression auth summary and the Firestore test page.
+- PIN routes (#135): `verify-pin` and `set-pin` answer 500 with `{ ok: false, code: 'INTERNAL', message }`
+  only, 401 with `MISSING_TOKEN` / `INVALID_TOKEN` / `PROFILE_NOT_FOUND` and no diagnostics; the `?idToken=`
+  and body token fallbacks and the token-prefix log line are gone; the PIN form and `verify-pin-client`
+  send the header only.
+- Persona key (#140): `getPersonaSecret` reads `PERSONA_COOKIE_SECRET` only; `apphosting.yaml` mounts it.
+- Tests: `src/server/users/__tests__/roles.test.ts`; rules checks updated; regression `API_ADMIN_USER_ROLES`.
+  `src/lib/__tests__/server-auth.test.ts` removed with `hasParentAccess`.
+- Docs: `SYSTEM_DESIGN.md` (Security Model, roles), `API.md`, `SCHEMA.md`.
+
+**Owner steps**: create the `PERSONA_COOKIE_SECRET` secret and grant App Hosting access before merging
+(the deploy fails without it); after deploy, run `scripts/drop-user-roles.mjs` dry run, then `--confirm`.
+Child-mode cookies signed with the old key stop verifying, so a device in child mode drops back to the
+unscoped behaviour until a child is picked again.
+
+#### `#156` - "Get more" where AI credits run out
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: When a parent's action is refused because the family's AI credits ran out (new avatar,
+dance, likeness refresh, photo change, new character, pronunciation test, voice preview or clone), the
+screen now says "Out of AI credits" with a **Get more** button to the Plan page, instead of a generic
+"That did not work". Fixes #153.
+
+**Changes**:
+- New `src/components/purchases/out-of-credits.tsx`: `useOutOfCreditsToast`, `isOutOfCredits`, and
+  `speechRouteError` (the speech routes' `{ ok: false, code }` answer as a `StoryPicApiError`).
+- Used in `LikenessPanel`, `EntityEditor` (save and pronunciation test) and `VoiceSelector` (preview,
+  clone). Docs: SYSTEM_DESIGN, purchasing PLAN.
 
 #### `#154` - Stop stories adding characters and things they never set up
 

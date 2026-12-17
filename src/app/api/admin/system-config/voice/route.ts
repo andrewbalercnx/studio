@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import type { VoiceConfig } from '@/lib/types';
 import { DEFAULT_VOICE_CONFIG } from '@/lib/types';
@@ -16,7 +16,7 @@ const VOICE_CONFIG_DOC_PATH = 'systemConfig/voice';
 export async function GET(request: Request) {
   try {
     await initFirebaseAdminApp();
-    await requireParentOrAdminUser(request);
+    await requireAuthenticatedUser(request);
 
     const firestore = getFirestore();
     const docRef = firestore.doc(VOICE_CONFIG_DOC_PATH);
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     if (!user.claims.isAdmin) {
       return NextResponse.json(

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 
 // Allow up to 60 seconds for the API call
@@ -21,7 +21,7 @@ type VoiceInfo = {
  */
 export async function GET(request: Request) {
   try {
-    await requireParentOrAdminUser(request);
+    await requireAuthenticatedUser(request);
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || 'british';

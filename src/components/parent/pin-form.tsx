@@ -95,15 +95,14 @@ export function PinForm({ onPinVerified, onOpenChange }: { onPinVerified: () => 
     setIsSettingPin(true);
     try {
       const idToken = await user.getIdToken(true);
-      const query = new URLSearchParams({ idToken }).toString();
-      const response = await fetch(`/api/parent/set-pin?${query}`, {
+      const response = await fetch('/api/parent/set-pin', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${idToken}`,
         },
         cache: 'no-store',
-        body: JSON.stringify({ pin, idToken }),
+        body: JSON.stringify({ pin }),
       });
       const result = await response.json();
       if (!response.ok || !result.ok) {
@@ -137,15 +136,14 @@ export function PinForm({ onPinVerified, onOpenChange }: { onPinVerified: () => 
     setIsVerifying(true);
     try {
       const idToken = await user.getIdToken(true);
-      const query = new URLSearchParams({ idToken }).toString();
-      const response = await fetch(`/api/parent/verify-pin?${query}`, {
+      const response = await fetch('/api/parent/verify-pin', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${idToken}`,
         },
         cache: 'no-store',
-        body: JSON.stringify({ pin, idToken }),
+        body: JSON.stringify({ pin }),
       });
       const result = await response.json();
       if (!response.ok || !result.ok) {

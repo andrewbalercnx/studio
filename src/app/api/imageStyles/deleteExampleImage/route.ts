@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getFirestore } from 'firebase-admin/firestore';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { getStoryBucket } from '@/firebase/admin/storage';
 import type { ImageStyleExampleImage } from '@/lib/types';
@@ -18,7 +18,7 @@ function respondError(status: number, message: string, extra?: Record<string, un
 export async function POST(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     // Only admins can delete example images
     if (!user.claims.isAdmin) {

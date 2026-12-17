@@ -18,7 +18,6 @@ export type AuthSummary = {
     email: string | null;
     isAdmin: boolean;
     isWriter: boolean;
-    isParent: boolean;
     rawClaims?: Record<string, unknown>;
 };
 
@@ -162,9 +161,11 @@ export const initialTests: TestResult[] = [
   { id: 'API_STORIES_V3_AUTH', name: 'API: /api/stories + turns/abandon/finish (Auth + Not Found)', status: 'PENDING', message: '' },
   { id: 'API_STORIES_READ', name: 'API: GET /api/stories, /api/stories/{id}, /api/creation-modes (Auth + shape)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_AI_COSTS', name: 'API: /api/admin/ai-costs and …/pricing (admin only, read)', status: 'PENDING', message: '' },
+  { id: 'API_ADMIN_USER_ROLES', name: 'API: /api/admin/users/roles (claims list, self-demotion refused)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_ALLOWANCES', name: 'API: /api/admin/allowances (admin only, read own family)', status: 'PENDING', message: '' },
   { id: 'API_ANSWER_ANIMATIONS', name: 'API: /api/answer-animations (auth + shape)', status: 'PENDING', message: '' },
   { id: 'API_LIBRARY_SUMMARY', name: 'API: /api/library/summary (auth + shape)', status: 'PENDING', message: '' },
+  { id: 'API_PLANS', name: 'API: /api/plans (auth, shape, body validation; subscribes to nothing)', status: 'PENDING', message: '' },
   { id: 'API_PURCHASES', name: 'API: /api/purchases, …/offers, …/{id} (auth, shape, 404; buys nothing)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_TRACE', name: 'API: /api/admin/trace (admin only, id required, 404)', status: 'PENDING', message: '' },
   { id: 'API_CREATION_EVAL', name: 'API: /api/internal/creation-eval (admin or secret, catalog, body validation)', status: 'PENDING', message: '' },

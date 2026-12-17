@@ -68,7 +68,22 @@ Everything customer-facing is behind the flag `purchasing` (off by default).
   `purchasing`.
 - The Extra child add-on is monthly (D16), so it moves to phase 3.
 - 2c (open): consent to immediate supply at Checkout (D11, Terms wording for the solicitor) and Stripe
-  Tax (D10, waits for the accountant). A "get more" link on the AI credit limit (avatars, dances,
-  read-aloud) is follow-up work.
+  Tax (D10, waits for the accountant).
+- PR #156 (built): "Out of AI credits" toast with "Get more" on every parent screen that spends AI
+  credits (closes #153).
 ### Phase 3 – plans (Stripe Billing, Customer Portal)
+
+Decisions (2026-12-16): D19 an upgrade mid-month gives the new plan's monthly amount minus what was
+already used this month; D20 plans are monthly only at launch; D21 a plan keeps working while Stripe
+retries a failed payment and ends only when the subscription is cancelled.
+
+- 3a (PR #158): subscriptions. `src/server/plans`, `subscriptions` collection, `/api/plans`,
+  `/api/plans/portal`; the webhook reconciles from Stripe's subscription snapshot (lots per billing
+  month for `per_period` grants, one lot for the plan's life for the rest; ended with the plan);
+  Plan page shows the plan or the plans to choose, and links to the Customer Portal. Plans must be
+  monthly (`validateProduct`).
+- 3b (PR #159): upgrades and downgrades (D6, D19) through the portal. The reconcile makes the
+  current month's plan lots match the plan now: new quantity, spent kept; components the plan lacks end.
+- 3c: the Extra child add-on (D16, D17).
+- 3d: premium features (needs the owner's list).
 ### Phase 4 – gifts

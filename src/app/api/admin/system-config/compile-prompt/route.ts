@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { clearCompilePromptConfigCache } from '@/lib/compile-prompt-config.server';
 import type { CompilePromptConfig } from '@/lib/types';
@@ -15,7 +15,7 @@ const COMPILE_PROMPT_DOC_PATH = 'systemConfig/compilePrompt';
 export async function GET(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     if (!user.claims.isAdmin) {
       return NextResponse.json(
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   try {
     await initFirebaseAdminApp();
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
 
     if (!user.claims.isAdmin) {
       return NextResponse.json(

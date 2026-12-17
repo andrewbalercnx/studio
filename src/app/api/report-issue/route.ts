@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { getServerFirestore } from '@/lib/server-firestore';
 import { notifyMaintenanceError } from '@/lib/email/notify-admins';
@@ -19,7 +19,7 @@ import { buildTicketDoc } from '@/lib/tickets';
 export async function POST(request: NextRequest) {
   try {
     // Require authentication (any parent or admin user can report issues)
-    const verifiedUser = await requireParentOrAdminUser(request);
+    const verifiedUser = await requireAuthenticatedUser(request);
 
     const body = await request.json();
     const { message, pagePath, diagnostics } = body;

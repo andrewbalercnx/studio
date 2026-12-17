@@ -9,20 +9,20 @@
  * behind the `purchasing` flag.
  */
 import { randomUUID } from 'node:crypto';
-import type { OfferGrant, PurchaseView, TopUpOffer, TopUpOffers } from '@storypic/shared-types';
-import { FieldValue, type Firestore, type Transaction } from 'firebase-admin/firestore';
-import { ENTITLEMENT_COMPONENTS } from '@/lib/catalog/entitlement-components';
-import type { EntitlementComponentKey, EntitlementLot, Price, Product, ProductGrant } from '@/lib/types';
+import type { Firestore } from 'firebase-admin/firestore';
+import type { PurchaseView, TopUpOffer, TopUpOffers } from '@storypic/shared-types';
+import type { Price, Product, ProductGrant } from '@/lib/types';
 import { purchases } from '../data/repositories';
 import type { WithId } from '../data/repository';
 import type { Purchase } from '../data/schemas/purchase';
-import { readLedgerIn, writeLedgerIn, LEDGERS_COLLECTION } from '../entitlements/ledger';
-import { isLive, lotRemaining, lotsFromGrants } from '../entitlements/lots';
+import { readLedgerIn, writeLedgerIn } from '../entitlements/ledger';
+import { lotRemaining, lotsFromGrants } from '../entitlements/lots';
 import { BadRequestError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '../errors';
 import type { VerifiedUser } from '../http';
 import { customerFor } from '../stripe/customers';
 import { stripeIdMode, type StripeGateway } from '../stripe/gateway';
 import { metadataOf, str, type StripeEventHandler } from '../stripe/webhook';
+import { familyRemaining, grantView, historyIn } from './ledger-history';
 
 export type PurchaseDeps = {
   db: Firestore;
@@ -33,15 +33,6 @@ export type PurchaseDeps = {
 };
 
 export const MAX_PURCHASE_QUANTITY = 10;
-
-function grantView(grants: Pick<ProductGrant, 'component' | 'quantity'>[], times = 1): OfferGrant[] {
-  return grants
-    .filter((g) => g.component in ENTITLEMENT_COMPONENTS)
-    .map((g) => {
-      const def = ENTITLEMENT_COMPONENTS[g.component as EntitlementComponentKey];
-      return { component: def.key, label: def.label, unit: def.unit, quantity: g.quantity * times };
-    });
-}
 
 function isTopUp(product: Product): boolean {
   return product.active && product.set === 'top_ups' && product.kind === 'one_time' && product.scope === 'family' && product.grants.length > 0;
@@ -186,14 +177,6 @@ export async function getPurchase(deps: PurchaseDeps, user: VerifiedUser, purcha
 // ---------------------------------------------------------------------------
 // Stripe events
 // ---------------------------------------------------------------------------
-
-function historyIn(tx: Transaction, db: Firestore, ownerUid: string, record: Record<string, unknown>): void {
-  tx.set(db.collection(LEDGERS_COLLECTION).doc(ownerUid).collection('grants').doc(), { ...record, at: FieldValue.serverTimestamp() });
-}
-
-function familyRemaining(lots: EntitlementLot[], component: string, now: Date): number {
-  return lots.filter((l) => l.component === component && l.scope === 'family' && isLive(l, now)).reduce((n, l) => n + lotRemaining(l), 0);
-}
 
 /**
  * Stripe events for top-ups: a paid Checkout Session (`metadata.kind: 'purchase'`) adds the

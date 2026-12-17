@@ -12,7 +12,7 @@ import { BadRequestError, ServiceUnavailableError } from '../errors';
 import type { StripeEvent, StripeGateway } from './gateway';
 
 /** What a Checkout Session pays for: `metadata.kind` and the id it carries. */
-export type CheckoutKind = 'order' | 'purchase';
+export type CheckoutKind = 'order' | 'purchase' | 'subscription';
 
 export type AppliedEvent = { outcome: string; after: null | (() => Promise<void>) };
 

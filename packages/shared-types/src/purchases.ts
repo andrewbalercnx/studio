@@ -33,3 +33,25 @@ export type PurchaseView = {
   paidAt: string | null;
   refundedAt: string | null;
 };
+
+// ============================================================================
+// Plans (purchasing phase 3): /api/plans/**
+// ============================================================================
+
+/** A plan the family can subscribe to (monthly, D20). */
+export type PlanOffer = TopUpOffer & { interval: 'month' | 'year' };
+
+/** The family's current plan. */
+export type PlanView = {
+  subscriptionId: string;
+  productId: string;
+  name: string;
+  /** Stripe's status; `past_due` means a payment failed and Stripe is retrying (the plan still works). */
+  status: string;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: string;
+  grants: OfferGrant[];
+};
+
+/** GET /api/plans: `enabled` false while buying is not open for the family or Stripe is not set up. */
+export type PlansView = { enabled: boolean; current: PlanView | null; offers: PlanOffer[] };

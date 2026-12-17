@@ -1,14 +1,16 @@
 'use client';
 
 /**
- * Parent: the family's plan (purchasing phase 2). What the plan still allows
+ * Parent: the family's plan (purchasing phases 2 and 3). The plan they are on, or the plans to
+ * subscribe to (`GET /api/plans`; changes, card and invoices on Stripe's billing page). What the plan still allows
  * (`GET /api/entitlements/summary`), the top-ups for sale (`GET
  * /api/purchases/offers`, bought through Stripe Checkout) and the top-ups
  * bought before (`GET /api/purchases`). Stripe Checkout returns here with
  * `?purchase=<id>`; the page asks for that purchase until the webhook has
- * marked it paid, then refreshes the counts.
+ * marked it paid, then refreshes the counts. After a plan Checkout it returns with
+ * `?subscribed=1` and asks for the plan until the webhook has recorded it.
  */
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, LoaderCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -16,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useEntitlementSummary } from '@/components/entitlements/entitlement-summary';
 import { useUser } from '@/firebase/auth/use-user';
-import { api, formatMoney, type PurchaseView, type TopUpOffer, type TopUpOffers } from '@/lib/api';
+import { api, formatMoney, type PlansView, type PurchaseView, type TopUpOffer, type TopUpOffers } from '@/lib/api';
 
 const POLL_MS = 2000;
 const POLL_LIMIT = 30;
@@ -92,9 +94,112 @@ function ReturnedFromCheckout({ purchaseId, onPaid }: { purchaseId: string; onPa
   );
 }
 
+function longDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+}
+
+/** The plan the family is on, or the plans to subscribe to. */
+function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; waitForPlan: boolean; onPlan: () => void }) {
+  const [plans, setPlans] = useState<PlansView | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const announced = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let tries = 0;
+    const load = async () => {
+      tries += 1;
+      try {
+        const found = await api.plans.get();
+        if (cancelled) return;
+        setPlans(found);
+        // Back from Checkout: ask until the webhook has recorded the plan.
+        if (waitForPlan && !found.current && tries < POLL_LIMIT) setTimeout(load, POLL_MS);
+        else if (waitForPlan && found.current && !announced.current) {
+          announced.current = true;
+          onPlan();
+        }
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load plans');
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey, waitForPlan, onPlan]);
+
+  const go = async (key: string, call: () => Promise<{ url: string }>) => {
+    if (busy) return;
+    setBusy(key);
+    setError(null);
+    try {
+      window.location.assign((await call()).url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong');
+      setBusy(null);
+    }
+  };
+
+  if (!plans?.enabled) return null;
+  const current = plans.current;
+  return (
+    <Card data-testid="plan-section">
+      <CardHeader>
+        <CardTitle className="text-lg">{current ? `Your plan: ${current.name}` : 'Plans'}</CardTitle>
+        {current ? (
+          <CardDescription>
+            {current.cancelAtPeriodEnd ? `Ends on ${longDate(current.currentPeriodEnd)}.` : `Renews on ${longDate(current.currentPeriodEnd)}.`}{' '}
+            Each month gives {grantsText(current.grants)}.
+          </CardDescription>
+        ) : (
+          <CardDescription>A monthly plan for the whole family. Cancel any time; what you made stays yours.</CardDescription>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {error && <p className="text-red-700">{error}</p>}
+        {current?.status === 'past_due' && (
+          <p className="text-amber-800">
+            Your last payment didn&apos;t go through. Your plan keeps working while the card company tries again; check your card on the billing page.
+          </p>
+        )}
+        {current ? (
+          <Button variant="outline" onClick={() => go('portal', () => api.plans.portal())} disabled={busy !== null}>
+            {busy === 'portal' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Change plan, card or invoices'}
+          </Button>
+        ) : waitForPlan ? (
+          <div className="flex items-center gap-3">
+            <LoaderCircle className="h-5 w-5 animate-spin text-muted-foreground" />
+            <p className="text-muted-foreground">Setting up your plan…</p>
+          </div>
+        ) : plans.offers.length === 0 ? (
+          <p className="text-muted-foreground">There are no plans to choose yet.</p>
+        ) : (
+          <ul className="divide-y" data-testid="plan-offers">
+            {plans.offers.map((offer) => (
+              <li key={offer.priceId} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="font-medium">{offer.name}</p>
+                  <p className="text-sm text-muted-foreground">{offer.description || grantsText(offer.grants)}</p>
+                </div>
+                <Button onClick={() => go(offer.priceId, () => api.plans.start(offer.priceId))} disabled={busy !== null}>
+                  {busy === offer.priceId ? <LoaderCircle className="h-4 w-4 animate-spin" /> : `${formatMoney(offer.amountMinor, offer.currency)} a month`}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function PlanPage() {
   const { user } = useUser();
-  const returnedPurchase = useSearchParams().get('purchase');
+  const params = useSearchParams();
+  const returnedPurchase = params.get('purchase');
+  const subscribed = params.get('subscribed') === '1';
   const [refreshKey, setRefreshKey] = useState(0);
   const { summary } = useEntitlementSummary(undefined, refreshKey);
   const [offers, setOffers] = useState<TopUpOffers | null>(null);
@@ -132,6 +237,8 @@ function PlanPage() {
       <h1 className="text-2xl font-bold">Your plan</h1>
 
       {returnedPurchase && <ReturnedFromCheckout purchaseId={returnedPurchase} onPaid={onPaid} />}
+
+      <PlanSection refreshKey={refreshKey} waitForPlan={subscribed} onPlan={onPaid} />
 
       {summary && (
         <Card>

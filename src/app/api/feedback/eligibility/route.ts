@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireParentOrAdminUser } from '@/lib/server-auth';
+import { requireAuthenticatedUser } from '@/lib/server-auth';
 import { AuthError } from '@/lib/auth-error';
 import { getServerFirestore } from '@/lib/server-firestore';
 import { isFeedbackTrigger } from '@/lib/feedback/triggers';
@@ -16,7 +16,7 @@ import { isFeedbackTrigger } from '@/lib/feedback/triggers';
  */
 export async function GET(request: NextRequest) {
   try {
-    const user = await requireParentOrAdminUser(request);
+    const user = await requireAuthenticatedUser(request);
     const { searchParams } = new URL(request.url);
     const trigger = searchParams.get('trigger');
     const subjectId = searchParams.get('subjectId');
