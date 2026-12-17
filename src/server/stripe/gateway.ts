@@ -61,6 +61,13 @@ export type SubscriptionSnapshot = {
   cancelAtPeriodEnd: boolean;
   metadata: Record<string, string>;
   items: SubscriptionItemSnapshot[];
+  /** The subscription schedule managing it (a plan change waiting for the renewal), if any. */
+  scheduleId: string | null;
+  /**
+   * What the schedule changes the subscription to at its next phase: when, and the lookup keys of
+   * the prices then. Read only when the schedule was expanded (the gateway's own reads expand it).
+   */
+  nextPhase: { at: Date; lookupKeys: string[] } | null;
 };
 
 function seconds(value: unknown): Date | null {
@@ -88,6 +95,19 @@ export function subscriptionSnapshot(raw: Record<string, unknown> | null | undef
       periodEnd,
     });
   }
+  const schedule = raw.schedule as string | { id?: unknown; phases?: Array<{ start_date?: unknown; items?: Array<{ price?: unknown }> }> } | null | undefined;
+  const scheduleId = typeof schedule === 'string' ? schedule : typeof schedule?.id === 'string' ? schedule.id : null;
+  let nextPhase: SubscriptionSnapshot['nextPhase'] = null;
+  const periodStart = items[0]?.periodStart;
+  if (schedule && typeof schedule === 'object' && periodStart) {
+    const next = (schedule.phases ?? []).find((p) => typeof p.start_date === 'number' && p.start_date * 1000 > periodStart.getTime());
+    if (next) {
+      const lookupKeys = (next.items ?? [])
+        .map((i) => (i.price && typeof i.price === 'object' ? (i.price as { lookup_key?: unknown }).lookup_key : null))
+        .filter((k): k is string => typeof k === 'string');
+      nextPhase = { at: new Date((next.start_date as number) * 1000), lookupKeys };
+    }
+  }
   const customer = raw.customer;
   return {
     id: raw.id,
@@ -96,6 +116,8 @@ export function subscriptionSnapshot(raw: Record<string, unknown> | null | undef
     cancelAtPeriodEnd: raw.cancel_at_period_end === true,
     metadata,
     items,
+    scheduleId,
+    nextPhase,
   };
 }
 
@@ -134,6 +156,24 @@ export interface StripeGateway {
   refund(paymentIntentId: string, idempotencyKey: string): Promise<{ id: string }>;
   /** The subscription as Stripe has it now; null when Stripe has no such subscription. */
   getSubscription(subscriptionId: string): Promise<SubscriptionSnapshot | null>;
+  /**
+   * Set how many of a price a subscription carries (an add-on such as Extra child), adding the
+   * item if it has none; charged now, pro-rated, and refused if the payment fails. Returns the
+   * subscription after the change.
+   */
+  setSubscriptionItemQuantity(input: SubscriptionItemQuantityInput): Promise<SubscriptionSnapshot>;
+  /**
+   * Swap one price of the subscription for another now (an upgrade, D6): the pro-rated difference is
+   * invoiced at once and a declined card fails the change. A waiting plan change is dropped first.
+   */
+  changePriceNow(input: PriceChangeInput & { idempotencyKey: string }): Promise<SubscriptionSnapshot>;
+  /**
+   * Swap one price for another from the next renewal (a downgrade, D6), through a subscription
+   * schedule that is released once it has applied. Replaces any change already waiting.
+   */
+  schedulePriceChange(input: PriceChangeInput): Promise<SubscriptionSnapshot>;
+  /** Drop a waiting plan change (release the schedule; the subscription carries on as it is). */
+  releaseSchedule(subscriptionId: string): Promise<SubscriptionSnapshot>;
   /** A Stripe Customer Portal session (card, invoices, cancel, plan changes); returns its URL. */
   createPortalSession(input: { customerId: string; returnUrl: string }): Promise<{ url: string }>;
   /** Make the Stripe Product, or bring it up to date. */
@@ -142,6 +182,25 @@ export interface StripeGateway {
   savePrice(input: StripePriceInput): Promise<{ id: string }>;
   /** Verify the signature and parse; throws on a bad signature. */
   constructEvent(rawBody: string, signature: string | null): StripeEvent;
+}
+
+/**
+ * Set a subscription item's quantity (0 removes the item). `charge: 'now'` invoices the pro-rated
+ * difference at once and fails if the card is declined; `'credit'` leaves the unused part as a
+ * credit on the next invoice.
+ */
+export interface SubscriptionItemQuantityInput {
+  subscriptionId: string;
+  stripePriceId: string;
+  quantity: number;
+  charge: 'now' | 'credit';
+  idempotencyKey: string;
+}
+
+export interface PriceChangeInput {
+  subscriptionId: string;
+  fromStripePriceId: string;
+  toStripePriceId: string;
 }
 
 export class StripeNotConfiguredError extends Error {
@@ -178,6 +237,13 @@ export async function createStripeGateway(env: Record<string, string | undefined
   if (!key || !mode) return null;
   const { default: Stripe } = await import('stripe');
   const stripe = new Stripe(key);
+  /** The subscription as a snapshot, its schedule's phases expanded so a waiting change is seen. */
+  const snapshotOf = async (subscriptionId: string): Promise<SubscriptionSnapshot> => {
+    const raw = await stripe.subscriptions.retrieve(subscriptionId, { expand: ['schedule.phases.items.price'] });
+    const snapshot = subscriptionSnapshot(raw as unknown as Record<string, unknown>);
+    if (!snapshot) throw new Error(`Stripe has no subscription ${subscriptionId}`);
+    return snapshot;
+  };
   return {
     mode,
     async createCheckoutSession(request) {
@@ -213,12 +279,65 @@ export async function createStripeGateway(env: Record<string, string | undefined
     },
     async getSubscription(subscriptionId) {
       try {
-        const found = await stripe.subscriptions.retrieve(subscriptionId);
-        return subscriptionSnapshot(found as unknown as Record<string, unknown>);
+        return await snapshotOf(subscriptionId);
       } catch (e) {
         if ((e as { code?: string }).code === 'resource_missing') return null;
         throw e;
       }
+    },
+    async setSubscriptionItemQuantity(input) {
+      const sub = await stripe.subscriptions.retrieve(input.subscriptionId);
+      const found = sub.items.data.find((i) => i.price.id === input.stripePriceId);
+      const options =
+        input.charge === 'now'
+          ? { proration_behavior: 'always_invoice' as const, payment_behavior: 'error_if_incomplete' as const }
+          : { proration_behavior: 'create_prorations' as const };
+      const idem = { idempotencyKey: input.idempotencyKey };
+      if (found && input.quantity === 0) await stripe.subscriptionItems.del(found.id, { proration_behavior: options.proration_behavior }, idem);
+      else if (found) await stripe.subscriptionItems.update(found.id, { quantity: input.quantity, ...options }, idem);
+      else if (input.quantity > 0) await stripe.subscriptionItems.create({ subscription: input.subscriptionId, price: input.stripePriceId, quantity: input.quantity, ...options }, idem);
+      return snapshotOf(input.subscriptionId);
+    },
+    async changePriceNow(input) {
+      const sub = await stripe.subscriptions.retrieve(input.subscriptionId);
+      const scheduleId = typeof sub.schedule === 'string' ? sub.schedule : (sub.schedule?.id ?? null);
+      if (scheduleId) await stripe.subscriptionSchedules.release(scheduleId);
+      const item = sub.items.data.find((i) => i.price.id === input.fromStripePriceId);
+      if (!item) throw new Error(`Subscription ${input.subscriptionId} has no price ${input.fromStripePriceId}`);
+      await stripe.subscriptionItems.update(
+        item.id,
+        { price: input.toStripePriceId, proration_behavior: 'always_invoice', payment_behavior: 'error_if_incomplete' },
+        { idempotencyKey: input.idempotencyKey }
+      );
+      return snapshotOf(input.subscriptionId);
+    },
+    async schedulePriceChange(input) {
+      const sub = await stripe.subscriptions.retrieve(input.subscriptionId);
+      let scheduleId = typeof sub.schedule === 'string' ? sub.schedule : (sub.schedule?.id ?? null);
+      if (!scheduleId) scheduleId = (await stripe.subscriptionSchedules.create({ from_subscription: sub.id })).id;
+      const schedule = await stripe.subscriptionSchedules.retrieve(scheduleId);
+      const items = sub.items.data.map((i) => ({ price: i.price.id, quantity: i.quantity ?? 1 }));
+      const periodEnd = sub.items.data[0]?.current_period_end;
+      const start = schedule.current_phase?.start_date ?? schedule.phases[0]?.start_date;
+      if (!periodEnd || !start) throw new Error(`Subscription ${input.subscriptionId} has no billing period`);
+      await stripe.subscriptionSchedules.update(scheduleId, {
+        end_behavior: 'release',
+        phases: [
+          { items, start_date: start, end_date: periodEnd, proration_behavior: 'none' },
+          {
+            items: items.map((i) => (i.price === input.fromStripePriceId ? { ...i, price: input.toStripePriceId } : i)),
+            duration: { interval: 'month', interval_count: 1 },
+            proration_behavior: 'none',
+          },
+        ],
+      });
+      return snapshotOf(input.subscriptionId);
+    },
+    async releaseSchedule(subscriptionId) {
+      const sub = await stripe.subscriptions.retrieve(subscriptionId);
+      const scheduleId = typeof sub.schedule === 'string' ? sub.schedule : (sub.schedule?.id ?? null);
+      if (scheduleId) await stripe.subscriptionSchedules.release(scheduleId);
+      return snapshotOf(subscriptionId);
     },
     async createPortalSession(input) {
       const session = await stripe.billingPortal.sessions.create({ customer: input.customerId, return_url: input.returnUrl });
@@ -322,6 +441,46 @@ export class FakeStripeGateway implements StripeGateway {
     return subscriptionSnapshot(this.subscriptions.get(subscriptionId));
   }
 
+  async setSubscriptionItemQuantity(input: SubscriptionItemQuantityInput) {
+    const sub = this.requireSubscription(input.subscriptionId);
+    const price = [...this.prices.values()].find((p) => p.id === input.stripePriceId && p.active);
+    if (!price) throw new Error(`No such active price: ${input.stripePriceId}`);
+    const items = (sub.items as { data: Array<Record<string, unknown>> }).data;
+    const found = items.find((i) => (i.price as { id: string }).id === input.stripePriceId);
+    if (found && input.quantity === 0) items.splice(items.indexOf(found), 1);
+    else if (found) found.quantity = input.quantity;
+    else if (input.quantity > 0) items.push({ ...items[0], price: { id: price.id, lookup_key: price.lookupKey }, quantity: input.quantity });
+    return subscriptionSnapshot(sub)!;
+  }
+
+  async changePriceNow(input: PriceChangeInput & { idempotencyKey: string }) {
+    const sub = this.requireSubscription(input.subscriptionId);
+    sub.schedule = null;
+    this.swapPrice(this.itemsOf(sub), input.fromStripePriceId, input.toStripePriceId);
+    return subscriptionSnapshot(sub)!;
+  }
+
+  async schedulePriceChange(input: PriceChangeInput) {
+    const sub = this.requireSubscription(input.subscriptionId);
+    const items = this.itemsOf(sub);
+    const next = structuredClone(items);
+    this.swapPrice(next, input.fromStripePriceId, input.toStripePriceId);
+    sub.schedule = {
+      id: `sub_sched_fake_${input.subscriptionId}`,
+      phases: [
+        { start_date: items[0].current_period_start, items: items.map((i) => ({ price: i.price, quantity: i.quantity })) },
+        { start_date: items[0].current_period_end, items: next.map((i) => ({ price: i.price, quantity: i.quantity })) },
+      ],
+    };
+    return subscriptionSnapshot(sub)!;
+  }
+
+  async releaseSchedule(subscriptionId: string) {
+    const sub = this.requireSubscription(subscriptionId);
+    sub.schedule = null;
+    return subscriptionSnapshot(sub)!;
+  }
+
   async createPortalSession(input: { customerId: string; returnUrl: string }) {
     if (!this.customers.has(input.customerId)) throw new Error(`No such customer: ${input.customerId}`);
     this.portalSessions.push(input);
@@ -403,22 +562,19 @@ export class FakeStripeGateway implements StripeGateway {
   /** Move a subscription to its next month (as Stripe does at renewal) with `status`; returns `customer.subscription.updated`. */
   renewSubscription(subscriptionId: string, status = 'active'): StripeEvent {
     const sub = this.requireSubscription(subscriptionId);
-    const items = (sub.items as { data: Array<Record<string, unknown>> }).data;
-    for (const item of items) {
+    // A waiting plan change applies at the renewal, and its schedule is released.
+    const schedule = sub.schedule as { phases: Array<{ items: Array<Record<string, unknown>> }> } | null | undefined;
+    if (schedule) {
+      const items = this.itemsOf(sub);
+      (sub.items as { data: Array<Record<string, unknown>> }).data = schedule.phases[1].items.map((i) => ({ ...items[0], price: i.price, quantity: i.quantity }));
+      sub.schedule = null;
+    }
+    for (const item of this.itemsOf(sub)) {
       const end = item.current_period_end as number;
       item.current_period_start = end;
       item.current_period_end = Math.floor(addMonth(new Date(end * 1000)).getTime() / 1000);
     }
     sub.status = status;
-    return this.subscriptionEvent('customer.subscription.updated', subscriptionId);
-  }
-
-  /** Switch the subscription to another published price now (as the Customer Portal does for an upgrade); returns `customer.subscription.updated`. */
-  changePrice(subscriptionId: string, lookupKey: string): StripeEvent {
-    const price = this.prices.get(lookupKey);
-    if (!price) throw new Error(`No fake price ${lookupKey}`);
-    const item = (this.requireSubscription(subscriptionId).items as { data: Array<Record<string, unknown>> }).data[0];
-    item.price = { id: price.id, lookup_key: price.lookupKey };
     return this.subscriptionEvent('customer.subscription.updated', subscriptionId);
   }
 
@@ -460,6 +616,18 @@ export class FakeStripeGateway implements StripeGateway {
       current_period_start: Math.floor(start.getTime() / 1000),
       current_period_end: Math.floor(addMonth(start).getTime() / 1000),
     };
+  }
+
+  private itemsOf(sub: Record<string, unknown>): Array<Record<string, unknown>> {
+    return (sub.items as { data: Array<Record<string, unknown>> }).data;
+  }
+
+  private swapPrice(items: Array<Record<string, unknown>>, from: string, to: string): void {
+    const price = [...this.prices.values()].find((p) => p.id === to && p.active);
+    if (!price) throw new Error(`No such active price: ${to}`);
+    const item = items.find((i) => (i.price as { id: string }).id === from);
+    if (!item) throw new Error(`No item with price ${from}`);
+    item.price = { id: price.id, lookup_key: price.lookupKey };
   }
 
   private requireSubscription(subscriptionId: string): Record<string, unknown> {

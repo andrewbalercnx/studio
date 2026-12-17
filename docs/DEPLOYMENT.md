@@ -577,13 +577,16 @@ live** (`/api/health` shows the new version; the fields do not exist before):
    webhook endpoint: `invoice.paid`, `customer.subscription.updated` and
    `customer.subscription.deleted`. Turn on the **Customer portal** (Settings → Billing → Customer
    portal: allow updating the payment method, viewing invoices and cancelling at the end of the
-   period; under "Subscriptions", allow customers to switch plans, list every plan product's monthly
-   price, prorate charges and credits, and set downgrades to take effect at the end of the billing
-   period (D6)), in test mode and again in live mode. Add each new plan product to that list when you
-   make one. Then make a product in the **Plans** set, kind
+   period; leave **switching plans and changing quantities off**, because families change plan and
+   add-ons on our Plan page (D22) and the portal cannot change a subscription with an add-on), in
+   test mode and again in live mode. Then make a product in the **Plans** set, kind
    subscription, monthly, with its grants (monthly units as `per_period`; slots as `lifetime`, which
    last while the plan runs, including 2 **Child slots**), give it a GBP monthly price and **Publish
    to Stripe**.
+8. **Extra child (phase 3c)**: make a product in the **Top-ups** set, kind subscription, monthly,
+   named e.g. "Extra child", with 1 **Child slot** (`lifetime`) and the child's own monthly
+   allowance (`per_period`, D17), a GBP monthly price, and **Publish to Stripe**. It shows on the
+   Plan page only for families on a plan.
 
 ## 15. MCP server for writers and admins
 

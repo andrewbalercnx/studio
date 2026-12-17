@@ -2,8 +2,9 @@
  * Plans: monthly Stripe subscriptions (purchasing phase 3a, docs/sprints/purchasing/PLAN.md).
  *
  * A plan is a product in the Plans set, kind `subscription`, monthly (D20), with an active GBP
- * price published to Stripe. The family subscribes through Stripe Checkout and manages the
- * subscription (card, invoices, cancel) on Stripe's Customer Portal. Stripe is the source of the
+ * price published to Stripe. The family subscribes through Stripe Checkout, changes plan and
+ * add-ons on our Plan page (D22: Stripe's Customer Portal cannot change a subscription with more
+ * than one product), and handles card, invoices and cancelling on the portal. Stripe is the source of the
  * subscription's state: every event about it (`checkout.session.completed`, `invoice.paid`,
  * `customer.subscription.updated` / `.deleted`) brings `subscriptions/{id}` up to date and, while
  * the plan is live, makes sure the current month's lots exist:
@@ -21,7 +22,7 @@ import type { WithId } from '../data/repository';
 import { isLiveStatus, type Subscription } from '../data/schemas/subscription';
 import { readLedgerIn, writeLedgerIn } from '../entitlements/ledger';
 import { isLive, lotRemaining, lotsFromGrants } from '../entitlements/lots';
-import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '../errors';
+import { ConflictError, ForbiddenError, NotFoundError, PaymentRequiredError, ServiceUnavailableError } from '../errors';
 import type { VerifiedUser } from '../http';
 import { familyRemaining, grantView, historyIn } from '../purchases/ledger-history';
 import { BILLING_ACCOUNTS, customerFor } from '../stripe/customers';
@@ -38,6 +39,11 @@ export type PlanDeps = {
 
 function isPlan(product: Product): boolean {
   return product.active && product.set === 'plans' && product.kind === 'subscription' && product.interval === 'month' && product.grants.length > 0;
+}
+
+/** A monthly add-on to a plan (Top-ups set, kind subscription), e.g. Extra child (D16, D17). */
+function isAddOn(product: Product): boolean {
+  return product.active && product.set === 'top_ups' && product.kind === 'subscription' && product.interval === 'month' && product.grants.length > 0;
 }
 
 function isPlanPrice(price: Price): boolean {
@@ -57,22 +63,25 @@ async function productOf(db: Firestore, productId: string): Promise<Product | nu
 
 /** The family's plan and the plans for sale. */
 export async function getPlans(deps: PlanDeps, user: VerifiedUser): Promise<PlansView> {
-  if (!(await deps.purchasingOn(user.uid))) return { enabled: false, current: null, offers: [] };
+  if (!(await deps.purchasingOn(user.uid))) return { enabled: false, current: null, offers: [], addOnOffers: [] };
   const gateway = await deps.stripe();
-  if (!gateway) return { enabled: false, current: null, offers: [] };
+  if (!gateway) return { enabled: false, current: null, offers: [], addOnOffers: [] };
   const mode = stripeIdMode(gateway);
-  const [productSnap, priceSnap, live] = await Promise.all([
+  const [productSnap, addOnSnap, priceSnap, live] = await Promise.all([
     deps.db.collection('products').where('set', '==', 'plans').get(),
+    deps.db.collection('products').where('set', '==', 'top_ups').get(),
     deps.db.collection('prices').where('active', '==', true).get(),
     livePlan(deps.db, user.uid),
   ]);
   const products = productSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Product);
+  const addOnProducts = addOnSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Product);
   const prices = priceSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Price);
-  const offers: PlanOffer[] = [];
-  for (const product of products.filter(isPlan).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))) {
-    const price = prices.filter((p) => p.productId === product.id && isPlanPrice(p) && p.stripe?.[mode]?.priceId).sort((a, b) => a.amountMinor - b.amountMinor)[0];
-    if (!price) continue;
-    offers.push({
+  const offersOf = (list: Product[]): PlanOffer[] => {
+    const out: PlanOffer[] = [];
+    for (const product of list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))) {
+      const price = prices.filter((p) => p.productId === product.id && isPlanPrice(p) && p.stripe?.[mode]?.priceId).sort((a, b) => a.amountMinor - b.amountMinor)[0];
+      if (!price) continue;
+      out.push({
       productId: product.id,
       name: product.name,
       description: product.description ?? '',
@@ -81,29 +90,36 @@ export async function getPlans(deps: PlanDeps, user: VerifiedUser): Promise<Plan
       amountMinor: price.amountMinor,
       currency: price.currency,
       interval: 'month',
-    });
-  }
+      });
+    }
+    return out;
+  };
+  const offers = offersOf(products.filter(isPlan));
+  const addOnOffers = live ? offersOf(addOnProducts.filter(isAddOn)) : [];
   let current: PlanView | null = null;
   if (live) {
     const product = products.find((p) => p.id === live.productId) ?? null;
     current = {
       subscriptionId: live.id,
       productId: live.productId,
+      priceId: live.priceId,
       name: live.productName,
       status: live.status,
       cancelAtPeriodEnd: live.cancelAtPeriodEnd,
       currentPeriodEnd: live.currentPeriodEnd,
       grants: product ? grantView(product.grants) : [],
+      addOns: live.addOns.map((a) => ({ productId: a.productId, priceId: a.priceId, name: a.productName, quantity: a.quantity })),
+      pendingChange: live.pendingChange ? { priceId: live.pendingChange.priceId, name: live.pendingChange.productName, at: live.pendingChange.at } : null,
     };
   }
-  return { enabled: true, current, offers };
+  return { enabled: true, current, offers, addOnOffers };
 }
 
 /** Start Stripe Checkout for a plan; returns the URL to send the browser to. */
 export async function startPlan(deps: PlanDeps, user: VerifiedUser, input: { priceId: string }): Promise<{ url: string }> {
   if (!(await deps.purchasingOn(user.uid))) throw new ForbiddenError('Plans are not open yet', { code: 'PURCHASING_OFF' });
   if (await livePlan(deps.db, user.uid)) {
-    throw new ConflictError('You already have a plan. Change it on the billing page.', { code: 'PLAN_EXISTS' });
+    throw new ConflictError('You already have a plan. Change it on this page.', { code: 'PLAN_EXISTS' });
   }
   const priceSnap = await deps.db.collection('prices').doc(input.priceId).get();
   const price = priceSnap.exists ? ({ id: priceSnap.id, ...priceSnap.data() } as Price) : null;
@@ -132,7 +148,7 @@ export async function startPlan(deps: PlanDeps, user: VerifiedUser, input: { pri
   return { url: session.url };
 }
 
-/** Stripe's Customer Portal for the family (card, invoices, cancel); returns its URL. */
+/** Stripe's Customer Portal for the family (card, invoices, cancel; plan changes are ours, D22); returns its URL. */
 export async function billingPortal(deps: PlanDeps, user: VerifiedUser): Promise<{ url: string }> {
   if (!(await deps.purchasingOn(user.uid))) throw new ForbiddenError('Plans are not open yet', { code: 'PURCHASING_OFF' });
   const gateway = await deps.stripe();
@@ -141,6 +157,108 @@ export async function billingPortal(deps: PlanDeps, user: VerifiedUser): Promise
   const customerId = account?.stripe?.[stripeIdMode(gateway)]?.customerId;
   if (typeof customerId !== 'string' || !customerId) throw new NotFoundError('Nothing has been bought yet', { code: 'NO_BILLING_ACCOUNT' });
   return gateway.createPortalSession({ customerId, returnUrl: `${deps.baseUrl}/parent/plan` });
+}
+
+/**
+ * Set how many of a monthly add-on (e.g. Extra child) the family's plan has. More is charged now,
+ * pro-rated; fewer credits the unused part of this month to the next bill. Stripe's billing page
+ * cannot change a subscription with more than one product, so this is the only place to do it. The
+ * ledger is brought up to date at once, the same way the webhook does it (which then finds nothing
+ * to change).
+ */
+export async function setAddOn(deps: PlanDeps, user: VerifiedUser, input: { priceId: string; quantity: number }): Promise<PlansView> {
+  if (!(await deps.purchasingOn(user.uid))) throw new ForbiddenError('Plans are not open yet', { code: 'PURCHASING_OFF' });
+  const live = await livePlan(deps.db, user.uid);
+  if (!live) throw new ConflictError('Add-ons come with a plan: choose a plan first', { code: 'NO_PLAN' });
+  const priceSnap = await deps.db.collection('prices').doc(input.priceId).get();
+  const price = priceSnap.exists ? ({ id: priceSnap.id, ...priceSnap.data() } as Price) : null;
+  const product = price ? await productOf(deps.db, price.productId) : null;
+  if (!price || !product || !isPlanPrice(price) || !isAddOn(product)) throw new NotFoundError('That add-on is not for sale', { code: 'PRICE_NOT_FOUND' });
+  const gateway = await deps.stripe();
+  if (!gateway) throw new ServiceUnavailableError('Card payments are not set up yet', { code: 'STRIPE_NOT_CONFIGURED' });
+  const stripePriceId = price.stripe?.[stripeIdMode(gateway)]?.priceId;
+  if (!stripePriceId) throw new ServiceUnavailableError("This add-on isn't set up for card payment yet", { code: 'PRICE_NOT_PUBLISHED' });
+
+  const quantity = input.quantity;
+  const had = live.addOns.find((a) => a.priceId === price.id)?.quantity ?? 0;
+  if (quantity === had) return getPlans(deps, user);
+  // A waiting downgrade's schedule holds the add-ons as they were: drop it, change, and make it again.
+  const waiting = live.pendingChange ? await planChangeIds(deps, gateway, live, live.pendingChange.priceId) : null;
+  if (waiting) await gateway.releaseSchedule(live.id);
+  let snapshot: SubscriptionSnapshot;
+  try {
+    snapshot = await gateway.setSubscriptionItemQuantity({
+      subscriptionId: live.id,
+      stripePriceId,
+      quantity,
+      charge: quantity > had ? 'now' : 'credit',
+      idempotencyKey: `addon:${live.id}:${price.id}:${had}:${quantity}`,
+    });
+  } catch (error) {
+    if ((error as { type?: string }).type === 'StripeCardError') {
+      throw new PaymentRequiredError('The card was declined. Check it on the billing page and try again.', { code: 'PAYMENT_FAILED', cause: error });
+    }
+    throw error;
+  } finally {
+    if (waiting) snapshot = await gateway.schedulePriceChange({ subscriptionId: live.id, ...waiting });
+  }
+  return applyAndView(deps, user, snapshot, live.id);
+}
+
+async function applyAndView(deps: PlanDeps, user: VerifiedUser, snapshot: SubscriptionSnapshot, subscriptionId: string): Promise<PlansView> {
+  const repo = subscriptions.using(deps.db);
+  await deps.db.runTransaction((tx) => applySnapshotIn(tx, deps, repo, snapshot, subscriptionId));
+  return getPlans(deps, user);
+}
+
+/** The Stripe price ids to swap the live plan's price for another plan's. */
+async function planChangeIds(deps: PlanDeps, gateway: StripeGateway, live: WithId<Subscription>, toPriceId: string) {
+  const mode = stripeIdMode(gateway);
+  const [from, to] = await Promise.all([live.priceId, toPriceId].map((id) => deps.db.collection('prices').doc(id).get()));
+  const fromStripePriceId = (from.data() as Price | undefined)?.stripe?.[mode]?.priceId;
+  const toStripePriceId = (to.data() as Price | undefined)?.stripe?.[mode]?.priceId;
+  if (!fromStripePriceId) throw new ServiceUnavailableError("Your plan isn't set up for card payment in this mode", { code: 'PRICE_NOT_PUBLISHED' });
+  if (!toStripePriceId) throw new ServiceUnavailableError("This plan isn't set up for card payment yet", { code: 'PRICE_NOT_PUBLISHED' });
+  return { fromStripePriceId, toStripePriceId };
+}
+
+/**
+ * Change the family's plan (D6, D22). A plan costing the same or more applies now: Stripe invoices
+ * the pro-rated difference at once and this month's units become the new plan's, less what was
+ * used (D19). A cheaper plan applies at the renewal, through a Stripe subscription schedule; until
+ * then the plan shows the change waiting. Choosing the current plan drops a waiting change.
+ */
+export async function changePlan(deps: PlanDeps, user: VerifiedUser, input: { priceId: string }): Promise<PlansView> {
+  if (!(await deps.purchasingOn(user.uid))) throw new ForbiddenError('Plans are not open yet', { code: 'PURCHASING_OFF' });
+  const live = await livePlan(deps.db, user.uid);
+  if (!live) throw new ConflictError('Choose a plan first', { code: 'NO_PLAN' });
+  const gateway = await deps.stripe();
+  if (!gateway) throw new ServiceUnavailableError('Card payments are not set up yet', { code: 'STRIPE_NOT_CONFIGURED' });
+
+  if (input.priceId === live.priceId) {
+    if (!live.pendingChange) return getPlans(deps, user);
+    return applyAndView(deps, user, await gateway.releaseSchedule(live.id), live.id);
+  }
+  const [toSnap, fromSnap] = await Promise.all([input.priceId, live.priceId].map((id) => deps.db.collection('prices').doc(id).get()));
+  const to = toSnap.exists ? ({ id: toSnap.id, ...toSnap.data() } as Price) : null;
+  const product = to ? await productOf(deps.db, to.productId) : null;
+  if (!to || !product || !isPlanPrice(to) || !isPlan(product)) throw new NotFoundError('That plan is not for sale', { code: 'PRICE_NOT_FOUND' });
+  const ids = await planChangeIds(deps, gateway, live, to.id);
+  const fromAmount = (fromSnap.data() as Price | undefined)?.amountMinor ?? 0;
+
+  if (to.amountMinor < fromAmount) {
+    return applyAndView(deps, user, await gateway.schedulePriceChange({ subscriptionId: live.id, ...ids }), live.id);
+  }
+  let snapshot: SubscriptionSnapshot;
+  try {
+    snapshot = await gateway.changePriceNow({ subscriptionId: live.id, ...ids, idempotencyKey: `plan-change:${live.id}:${live.priceId}:${to.id}:${live.currentPeriodStart}` });
+  } catch (error) {
+    if ((error as { type?: string }).type === 'StripeCardError') {
+      throw new PaymentRequiredError('The card was declined. Check it on the billing page and try again.', { code: 'PAYMENT_FAILED', cause: error });
+    }
+    throw error;
+  }
+  return applyAndView(deps, user, snapshot, live.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -165,14 +283,23 @@ function ourPriceId(lookupKey: string | null): string | null {
 const iso = (d: Date) => d.toISOString();
 
 /** The lots a live plan should have for its current period (ids make adding them idempotent). */
-export function planLots(subscriptionId: string, product: Pick<Product, 'grants'>, quantity: number, periodStart: Date, periodEnd: Date): EntitlementLot[] {
+export function planLots(
+  subscriptionId: string,
+  product: Pick<Product, 'grants'>,
+  quantity: number,
+  periodStart: Date,
+  periodEnd: Date,
+  /** Add-ons: `addon:<product id>`, so each add-on's lots are its own. The plan's lots have none. */
+  part: string | null = null
+): EntitlementLot[] {
   const grants = (product.grants as ProductGrant[]).map((g) => ({ ...g, quantity: g.quantity * quantity }));
   const monthly = grants.filter((g) => g.reset === 'per_period');
   const once = grants.filter((g) => g.reset !== 'per_period');
   const sourceRef = subscriptionId;
+  const base = part ? `plan:${subscriptionId}:${part}` : `plan:${subscriptionId}`;
   return [
-    ...lotsFromGrants(monthly, { idPrefix: `plan:${subscriptionId}:${Math.floor(periodStart.getTime() / 1000)}`, source: 'plan', sourceRef, childId: null, now: periodStart, validTo: periodEnd }),
-    ...lotsFromGrants(once, { idPrefix: `plan:${subscriptionId}:once`, source: 'plan', sourceRef, childId: null, now: periodStart }),
+    ...lotsFromGrants(monthly, { idPrefix: `${base}:${Math.floor(periodStart.getTime() / 1000)}`, source: 'plan', sourceRef, childId: null, now: periodStart, validTo: periodEnd }),
+    ...lotsFromGrants(once, { idPrefix: `${base}:once`, source: 'plan', sourceRef, childId: null, now: periodStart }),
   ];
 }
 
@@ -227,16 +354,35 @@ async function applySnapshotIn(
 ): Promise<{ outcome: string; after: null }> {
   const now = deps.now();
   const ownerUid = snapshot.metadata.ownerUid;
-  const item = snapshot.items[0];
-  const priceId = ourPriceId(item?.lookupKey ?? null);
-  if (!item || !priceId) return { outcome: 'ignored_unknown_price', after: null };
-
-  // Reads first (Firestore transactions read before they write).
-  const priceSnap = await tx.get(deps.db.collection('prices').doc(priceId));
-  const price = priceSnap.exists ? ({ id: priceSnap.id, ...priceSnap.data() } as Price) : null;
-  const productSnap = price ? await tx.get(deps.db.collection('products').doc(price.productId)) : null;
-  const product = productSnap?.exists ? ({ id: productSnap.id, ...productSnap.data() } as Product) : null;
-  if (!price || !product) return { outcome: 'ignored_unknown_price', after: null };
+  // Reads first (Firestore transactions read before they write): each item's price and product.
+  const resolved: Array<{ item: SubscriptionSnapshot['items'][number]; price: Price; product: Product }> = [];
+  for (const it of snapshot.items) {
+    const id = ourPriceId(it.lookupKey);
+    if (!id) continue;
+    const priceSnap = await tx.get(deps.db.collection('prices').doc(id));
+    if (!priceSnap.exists) continue;
+    const price = { id: priceSnap.id, ...priceSnap.data() } as Price;
+    const productSnap = await tx.get(deps.db.collection('products').doc(price.productId));
+    if (productSnap.exists) resolved.push({ item: it, price, product: { id: productSnap.id, ...productSnap.data() } as Product });
+  }
+  const planEntry = resolved.find((r) => r.product.set === 'plans');
+  if (!planEntry) return { outcome: 'ignored_unknown_price', after: null };
+  // A plan change waiting for the renewal (a downgrade, D6): the next phase's plan price.
+  let pendingChange: Subscription['pendingChange'] = null;
+  for (const key of snapshot.nextPhase?.lookupKeys ?? []) {
+    const id = ourPriceId(key);
+    if (!id || id === planEntry.price.id) continue;
+    const priceSnap = await tx.get(deps.db.collection('prices').doc(id));
+    if (!priceSnap.exists) continue;
+    const productSnap = await tx.get(deps.db.collection('products').doc((priceSnap.data() as Price).productId));
+    if (productSnap.exists && (productSnap.data() as Product).set === 'plans') {
+      pendingChange = { priceId: id, productName: (productSnap.data() as Product).name, at: iso(snapshot.nextPhase!.at) };
+      break;
+    }
+  }
+  const { item, product } = planEntry;
+  const priceId = planEntry.price.id;
+  const addOns = resolved.filter((r) => r !== planEntry && r.product.set === 'top_ups' && r.product.kind === 'subscription');
   const existing = await repo.getIn(tx, subscriptionId);
   const ledger = await readLedgerIn(tx, deps.db, ownerUid, now);
   const gateway = await deps.stripe();
@@ -252,7 +398,11 @@ async function applySnapshotIn(
     // edited) gets the new quantity and keeps what was spent, so an upgrade gives the new monthly
     // amount minus what was used this month (D19); a plan lot of a component the plan no longer
     // gives ends. Earlier months' lots are left alone.
-    const wanted = planLots(subscriptionId, product, item.quantity, item.periodStart, item.periodEnd);
+    const wanted = [
+      ...planLots(subscriptionId, product, item.quantity, item.periodStart, item.periodEnd),
+      ...addOns.flatMap((a) => planLots(subscriptionId, a.product, a.item.quantity, a.item.periodStart, a.item.periodEnd, `addon:${a.product.id}`)),
+    ];
+    const nameOf = (lotId: string) => addOns.find((a) => lotId.includes(`:addon:${a.product.id}:`))?.product.name ?? product.name;
     const wantedIds = new Set(wanted.map((lot) => lot.id));
     const currentIds = new Set([
       ...wanted.map((lot) => lot.id),
@@ -266,7 +416,7 @@ async function applySnapshotIn(
       const found = lots.find((l) => l.id === lot.id);
       if (!found) {
         lots = [...lots, lot];
-        changes.push({ component: lot.component, delta: lot.quantity, reason: lot.validTo ? `"${product.name}" plan, ${iso(item.periodStart).slice(0, 10)} to ${iso(item.periodEnd).slice(0, 10)}` : `"${product.name}" plan` });
+        changes.push({ component: lot.component, delta: lot.quantity, reason: lot.validTo ? `"${nameOf(lot.id)}", ${iso(item.periodStart).slice(0, 10)} to ${iso(item.periodEnd).slice(0, 10)}` : `"${nameOf(lot.id)}"` });
       } else if (found.quantity !== lot.quantity && !found.endedAt) {
         const delta = Math.max(lot.quantity, found.spent) - Math.max(found.quantity, found.spent);
         lots = lots.map((l) => (l.id === lot.id ? { ...l, quantity: lot.quantity } : l));
@@ -339,6 +489,8 @@ async function applySnapshotIn(
     currentPeriodStart: iso(item.periodStart),
     currentPeriodEnd: iso(item.periodEnd),
     mode,
+    addOns: addOns.map((a) => ({ productId: a.product.id, priceId: a.price.id, productName: a.product.name, quantity: a.item.quantity })),
+    pendingChange,
     endedAt: outcome === 'ended' ? iso(now) : (existing?.endedAt ?? null),
   };
   if (existing) await repo.updateIn(tx, subscriptionId, record);

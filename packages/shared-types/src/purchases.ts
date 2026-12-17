@@ -45,13 +45,25 @@ export type PlanOffer = TopUpOffer & { interval: 'month' | 'year' };
 export type PlanView = {
   subscriptionId: string;
   productId: string;
+  /** Our price id of the plan (choosing it again drops a waiting change). */
+  priceId: string;
   name: string;
   /** Stripe's status; `past_due` means a payment failed and Stripe is retrying (the plan still works). */
   status: string;
   cancelAtPeriodEnd: boolean;
   currentPeriodEnd: string;
   grants: OfferGrant[];
+  /** Monthly add-ons on the plan, e.g. Extra child × 2. */
+  addOns: Array<{ productId: string; priceId: string; name: string; quantity: number }>;
+  /** A cheaper plan chosen to start at the renewal (D6): its price, name and start. Null when none. */
+  pendingChange: { priceId: string; name: string; at: string } | null;
 };
 
 /** GET /api/plans: `enabled` false while buying is not open for the family or Stripe is not set up. */
-export type PlansView = { enabled: boolean; current: PlanView | null; offers: PlanOffer[] };
+export type PlansView = {
+  enabled: boolean;
+  current: PlanView | null;
+  offers: PlanOffer[];
+  /** Monthly add-ons a family on a plan can add (Top-ups set, kind subscription). */
+  addOnOffers: PlanOffer[];
+};
