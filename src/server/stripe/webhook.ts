@@ -4,7 +4,7 @@
  * purchases): the first that recognises it applies it, in the same Firestore
  * transaction that records `stripeEvents/{eventId}`, so every event is applied
  * at most once. Checkout Sessions say what they pay for in
- * `metadata.kind` (`order` or `purchase`); refunds are matched by payment intent.
+ * `metadata.kind` (`order`, `purchase`, `subscription` or `gift`); refunds are matched by payment intent.
  */
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { stripeEvents } from '../data/repositories';
@@ -12,7 +12,7 @@ import { BadRequestError, ServiceUnavailableError } from '../errors';
 import type { StripeEvent, StripeGateway } from './gateway';
 
 /** What a Checkout Session pays for: `metadata.kind` and the id it carries. */
-export type CheckoutKind = 'order' | 'purchase' | 'subscription';
+export type CheckoutKind = 'order' | 'purchase' | 'subscription' | 'gift';
 
 export type AppliedEvent = { outcome: string; after: null | (() => Promise<void>) };
 

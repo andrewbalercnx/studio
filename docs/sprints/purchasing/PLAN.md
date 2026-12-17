@@ -100,3 +100,15 @@ add-ons happen on our Plan page, and Stripe's portal keeps card, invoices and ca
   page: describe a character, it is drawn and then animated with the dance video model
   (`waitingAnimation.make` / `.check` jobs). Uploads stay.
 ### Phase 4 – gifts
+
+Design and decisions: the "Storypic gifts: design" doc. Andrew (2026-12-17) approved G1–G6 as
+recommended: plan months and story bundles; the buyer passes the code on (we never email the
+recipient); a family already on a paid plan gets the gift's price as a Stripe balance credit; codes
+last 24 months; guest Checkout; 3, 6 and 12 months of one plan and one bundle (prices wait on D8).
+
+- 4a (PR #173): sell a gift. Gift products (`giftOf`, `months`), `gifts` and `giftCodes`, guest
+  Checkout, the webhook's `gift` kind (code, buyer email, a full refund voids an unredeemed code),
+  `/gifts`, `/gifts/thanks` with a printable card, Admin → Gifts.
+- 4b: redeem. `/gift/{code}` and the code box on the Plan page; lots month by month; the "Gift plan
+  until" state; G3's balance credit.
+- 4c: undo. Refunds and disputes of redeemed gifts end their lots; expiry; admin void and reissue.

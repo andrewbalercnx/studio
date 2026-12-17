@@ -19,17 +19,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useEntitlementSummary } from '@/components/entitlements/entitlement-summary';
 import { useUser } from '@/firebase/auth/use-user';
+import { grantsText } from '@/components/purchases/grants-text';
 import { api, formatMoney, type PlansView, type PurchaseView, type TopUpOffer, type TopUpOffers } from '@/lib/api';
 
 const POLL_MS = 2000;
 const POLL_LIMIT = 30;
-
-const SINGULAR: Record<string, string> = { stories: 'story', storybooks: 'storybook', books: 'book', styles: 'style', children: 'child', credits: 'credit' };
-
-function grantsText(grants: TopUpOffer['grants']): string {
-  // A premium feature is named, not counted.
-  return grants.map((g) => (g.unit === 'feature' ? g.label : `${g.quantity} ${g.quantity === 1 ? (SINGULAR[g.unit] ?? g.unit) : g.unit}`)).join(', ');
-}
 
 function dateText(iso: string | null): string {
   return iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';

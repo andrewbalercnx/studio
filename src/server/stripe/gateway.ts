@@ -19,16 +19,21 @@ export type StripeIdMode = 'test' | 'live';
 export type CheckoutRequest = {
   /**
    * What it pays for (`metadata.kind`) and that record's id (`client_reference_id`, and
-   * `metadata.orderId`, `metadata.purchaseId`, or for a plan `metadata.ownerUid`). A
-   * `subscription` Checkout starts a Stripe Subscription carrying the same metadata.
+   * `metadata.orderId`, `metadata.purchaseId`, `metadata.giftId`, or for a plan
+   * `metadata.ownerUid`). A `subscription` Checkout starts a Stripe Subscription carrying the
+   * same metadata.
    */
-  kind: 'order' | 'purchase' | 'subscription';
+  kind: 'order' | 'purchase' | 'subscription' | 'gift';
   ref: string;
   /** The published Stripe Price (`prices/{id}.stripe.{mode}.priceId`). */
   stripePriceId: string;
   quantity: number;
-  /** The family's Stripe Customer (`billingAccounts/{uid}`). */
-  customerId: string;
+  /**
+   * The family's Stripe Customer (`billingAccounts/{uid}`). Null for a gift: the buyer may have
+   * no account, so Stripe asks for their email (`customerEmail` fills it in when we know it).
+   */
+  customerId: string | null;
+  customerEmail?: string | null;
   /** Offer the promotion code box (design decision D12). */
   allowPromotionCodes: boolean;
   successUrl: string;
@@ -38,7 +43,7 @@ export type CheckoutRequest = {
 
 /** The metadata a Checkout Session carries, so the webhook knows what was paid for. */
 export function checkoutMetadata(request: Pick<CheckoutRequest, 'kind' | 'ref'>): Record<string, string> {
-  const key = request.kind === 'order' ? 'orderId' : request.kind === 'purchase' ? 'purchaseId' : 'ownerUid';
+  const key = request.kind === 'order' ? 'orderId' : request.kind === 'purchase' ? 'purchaseId' : request.kind === 'gift' ? 'giftId' : 'ownerUid';
   return { kind: request.kind, [key]: request.ref };
 }
 
@@ -256,7 +261,7 @@ export async function createStripeGateway(env: Record<string, string | undefined
           client_reference_id: request.ref,
           metadata,
           ...(subscription ? { subscription_data: { metadata } } : { payment_intent_data: { metadata } }),
-          customer: request.customerId,
+          ...(request.customerId ? { customer: request.customerId } : request.customerEmail ? { customer_email: request.customerEmail } : {}),
           allow_promotion_codes: request.allowPromotionCodes,
           success_url: request.successUrl,
           cancel_url: request.cancelUrl,
@@ -407,7 +412,7 @@ export class FakeStripeGateway implements StripeGateway {
   private readonly byIdempotencyKey = new Map<string, string>();
 
   async createCheckoutSession(request: CheckoutRequest) {
-    if (!this.customers.has(request.customerId)) throw new Error(`No such customer: ${request.customerId}`);
+    if (request.customerId !== null && !this.customers.has(request.customerId)) throw new Error(`No such customer: ${request.customerId}`);
     if (![...this.prices.values()].some((p) => p.id === request.stripePriceId && p.active)) {
       throw new Error(`No such active price: ${request.stripePriceId}`);
     }
@@ -526,6 +531,7 @@ export class FakeStripeGateway implements StripeGateway {
           metadata: checkoutMetadata(session),
           payment_status: 'paid',
           payment_intent: session.paymentIntentId,
+          customer_details: { email: session.customerEmail ?? (session.customerId ? null : 'buyer@example.test') },
           amount_total: price.unitAmountMinor * session.quantity,
           currency: price.currency.toLowerCase(),
         },

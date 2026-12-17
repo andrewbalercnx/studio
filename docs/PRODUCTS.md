@@ -125,7 +125,21 @@ Customer (`billingAccounts`) and accepts promotion codes made in the Stripe dash
    the card now for the rest of the month; taking one off credits the unused part to the next bill.
    It is billed with the plan, on the same subscription.
 
+## Selling a gift
+
+1. In Admin → Products, make a product in the **Gifts** set, kind `one_time`, scope `gift`. Under
+   "Gift gives" pick either **A bundle** (then add its grants, `one_time` or `lifetime`) or **Months
+   of** a plan (then the number of months, 1–24; it has no grants of its own).
+2. Add a GBP one-off price and **Publish to Stripe**.
+3. It shows at `/gifts` (open to anyone while `purchasing` is on). The buyer pays at Stripe Checkout
+   and gets a code (`STORY-XXXX-XXXX`, valid 24 months), on the page and by email. Admin → Gifts lists
+   every gift sold.
+
+Redeeming a code comes with phase 4b. The design and decisions (G1–G6) are in the "Storypic gifts:
+design" doc.
+
 ## What's next
 
 1. Phase 2c: consent to immediate supply at Checkout (D11) and Stripe Tax (D10).
-2. Phase 4: gifts.
+2. Phase 4b: redeem a gift code (lots month by month; a family on a paid plan gets a Stripe balance
+   credit, G3). 4c: refunds of redeemed gifts, expiry, admin void and reissue.

@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { useAdminStatus } from '@/hooks/use-admin-status';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { LoaderCircle, Settings, Users, Printer, Database, Bug, Trash2, Mail, ShieldCheck, Upload, FileText, MapPin, Cpu, Tag, Gauge, Activity, Palette, Flag, Eraser, Plug, Sparkles } from 'lucide-react';
+import { LoaderCircle, Settings, Users, Printer, Database, Bug, Trash2, Mail, ShieldCheck, Upload, FileText, MapPin, Cpu, Tag, Gauge, Activity, Palette, Flag, Eraser, Plug, Sparkles, Gift } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useDiagnostics } from '@/hooks/use-diagnostics';
 import { Switch } from '@/components/ui/switch';
@@ -192,6 +192,11 @@ export default function AdminDashboardPage() {
               <Button asChild variant="outline" size="sm">
                 <Link href="/admin/waiting-animations">
                   <Sparkles className="mr-2 h-4 w-4" /> Waiting Animations
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/gifts">
+                  <Gift className="mr-2 h-4 w-4" /> Gifts
                 </Link>
               </Button>
               <Button asChild variant="outline" size="sm">

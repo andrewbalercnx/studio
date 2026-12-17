@@ -35,7 +35,7 @@ export const PRODUCT_SETS: Record<ProductSetKey, ProductSetDef> = {
   gifts: {
     key: 'gifts',
     label: 'Gifts',
-    description: 'Bought for another family (not sold yet).',
+    description: 'Bought for another family: plan months or a bundle, redeemed with a code.',
     exclusive: false,
   },
 };

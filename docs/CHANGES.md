@@ -18,6 +18,31 @@
 
 ### 2026-12-17
 
+#### `#173` - Gifts: sell a gift code (purchasing phase 4a)
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: Anyone can buy a StoryPic gift at `/gifts` without an account: months of a plan or a
+story bundle. Stripe Checkout takes their email and card; the webhook makes a code
+(`STORY-XXXX-XXXX`, valid 24 months) and emails it to the buyer, and the thank-you page shows it with
+a printable card. Admin → Gifts lists every gift sold. A full refund voids an unredeemed code.
+Redeeming comes in 4b. Decisions G1–G6 approved by Andrew as recommended.
+
+**Changes**:
+- Catalogue: `products.giftOf` and `months` (a plan-months gift copies a Plans subscription for 1–24
+  months; a bundle has its own grants); validation, the admin form's "Gift gives" and Months fields.
+- `src/server/gifts/` (new): offers, `startGift` (guest Checkout, no Stripe Customer), `giftForBuyer`
+  (the Checkout Session id is the proof), `listGifts`, `giftStripeEvents` (code in `giftCodes/{code}`,
+  buyer email after commit, refund voids). Gateway: `kind: 'gift'`, `customerId` nullable,
+  `customerEmail`; `stripeEvents.kind` adds `gift`.
+- Routes: public `GET /api/gifts/offers`, `POST /api/gifts`, `GET /api/gifts/{giftId}?session=`; admin
+  `GET /api/admin/gifts`; the Stripe webhook adds the gift handler. api-client `gifts`; shared types
+  `GiftOffer(s)`, `GiftView`, `GiftAdminView`.
+- Pages: `/gifts`, `/gifts/thanks` (polls until paid, printable card), `/gift/{code}` (holding page
+  until 4b), `/admin/gifts`. `grantsText` moved to `src/components/purchases/grants-text.ts`.
+- Tests: `src/server/gifts/__tests__/gifts.test.ts` (5). Regression `API_GIFTS`.
+- Docs: API, SCHEMA, SYSTEM_DESIGN, PRODUCTS, DEPLOYMENT §14 step 10, purchasing PLAN.
+
 #### `#172` - Mobile app: waiting animation and "Ask a grown-up"
 
 **Type**: Feature (mobile)

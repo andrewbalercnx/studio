@@ -27,6 +27,8 @@ function productFromBody(body: any): Partial<Product> {
       ? body.grants.map((g: any) => ({ component: g.component, quantity: Number(g.quantity), reset: g.reset }))
       : undefined,
     printProductId: body.printProductId ?? null,
+    giftOf: typeof body.giftOf === 'string' && body.giftOf ? body.giftOf : null,
+    months: body.giftOf && body.months != null && body.months !== '' ? Number(body.months) : null,
     active: body.active === true,
     sortOrder: typeof body.sortOrder === 'number' ? body.sortOrder : 0,
   };
@@ -41,6 +43,13 @@ async function secondFreePlan(firestore: Firestore, product: Partial<Product>, p
   const snap = await firestore.collection(COLLECTION).where('kind', '==', 'free').where('active', '==', true).get();
   const other = snap.docs.find((d) => d.id !== productId);
   return other ? `"${other.data().name ?? other.id}" is already the active free plan; deactivate it first` : null;
+}
+
+/** A plan-months gift copies a monthly subscription in the Plans set. */
+async function badGiftPlan(firestore: Firestore, product: Partial<Product>): Promise<string | null> {
+  if (!product.giftOf) return null;
+  const plan = (await firestore.collection(COLLECTION).doc(product.giftOf).get()).data() as Product | undefined;
+  return plan && plan.set === 'plans' && plan.kind === 'subscription' ? null : 'giftOf must be a subscription plan in the Plans set';
 }
 
 export async function GET(request: Request) {
@@ -70,6 +79,8 @@ export async function POST(request: Request) {
     const firestore = getFirestore();
     const conflict = await secondFreePlan(firestore, product, null);
     if (conflict) return err(409, conflict);
+    const giftPlan = await badGiftPlan(firestore, product);
+    if (giftPlan) return err(400, giftPlan);
     const ref = await firestore.collection(COLLECTION).add({
       ...product,
       createdAt: FieldValue.serverTimestamp(),
@@ -101,6 +112,8 @@ export async function PUT(request: Request) {
     if (!(await ref.get()).exists) return err(404, 'Product not found');
     const conflict = await secondFreePlan(firestore, product, productId);
     if (conflict) return err(409, conflict);
+    const giftPlan = await badGiftPlan(firestore, product);
+    if (giftPlan) return err(400, giftPlan);
     await ref.update({ ...product, updatedAt: FieldValue.serverTimestamp(), updatedBy: user.email || user.uid });
     return NextResponse.json({ ok: true });
   } catch (e) {
