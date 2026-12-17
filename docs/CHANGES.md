@@ -18,6 +18,24 @@
 
 ### 2026-12-17
 
+#### `#172` - Mobile app: waiting animation and "Ask a grown-up"
+
+**Type**: Feature (mobile)
+
+**Summary**: The mobile app catches up with phase 3. While the storyteller writes the next question,
+the play screen shows the child's waiting animation as the server chose it (the parent's pick, their
+own dance on a paid plan, or the library default), and the still avatar when there is none. At the
+story or book limit (402 `ENTITLEMENT_LIMIT`) a child sees "Ask a grown-up" instead of an error;
+tapping it sends the ask to the parent home, as on the web. Needs a new APK (EAS build) to reach
+devices. Fixes #169, fixes #166.
+
+**Changes**:
+- `mobile/src/components/waiting-animation.tsx` (new): `GET /api/children/{id}/waiting-animations`
+  → `playing.url`, a looping muted video (expo-av) or an image; `mobile/app/play/[storyId].tsx` shows
+  it while thinking. `ChildContext` no longer carries `likeness.avatarAnimation`.
+- `mobile/src/components/ask-grown-up.tsx` (new): `POST /api/asks`; used by `mobile/app/create.tsx`
+  (stories) and `mobile/app/create-book/[storyId].tsx` (books).
+
 #### `#171` - Generate waiting animations in Admin (purchasing phase 3d)
 
 **Type**: Feature (admin)

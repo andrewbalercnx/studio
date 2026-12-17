@@ -1682,7 +1682,7 @@ gets no regular email it did not ask for.
   child's own dance is a choice only with `feature_dancing_avatar`. The parent picks per child on the
   child's page (`children.waitingAnimationId`); `GET /api/children/{id}/waiting-animations` decides
   what plays (the pick if still offered, else their own dance, else the default) and the play view
-  shows it. A dance made before a family lost its plan is never shown, because the play view no
+  (web and mobile) shows it. A dance made before a family lost its plan is never shown, because the play view no
   longer reads `likeness.avatarAnimation` itself. An admin adds to the library by uploading a file
   or by describing a character: `waitingAnimation.make` draws it (image model) and starts a render
   with the dance video model, and `waitingAnimation.check` looks every 30 s, as the child's dance

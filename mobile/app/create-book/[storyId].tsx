@@ -11,8 +11,10 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChild } from '../../src/contexts/ChildContext';
+import { AskGrownUp } from '../../src/components/ask-grown-up';
 import {
   useApiClient,
+  ApiError,
   newIdempotencyKey,
   kidSafeMessage,
   API_BASE_URL,
@@ -46,6 +48,8 @@ export default function CreateBookScreen() {
   const [chosenStyleId, setChosenStyleId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  // The plan has no books left (402 ENTITLEMENT_LIMIT): the child can ask a grown-up instead.
+  const [outOfBooks, setOutOfBooks] = useState(false);
 
   const loadCatalog = useCallback(async () => {
     setLoadError(null);
@@ -86,7 +90,8 @@ export default function CreateBookScreen() {
       router.replace(`/book/${result.bookId}`);
     } catch (e) {
       console.error('Error creating book:', e);
-      setCreateError(kidSafeMessage(e));
+      if (e instanceof ApiError && e.code === 'ENTITLEMENT_LIMIT') setOutOfBooks(true);
+      else setCreateError(kidSafeMessage(e));
       setChosenStyleId(null);
       setCreating(false);
     }
@@ -195,6 +200,7 @@ export default function CreateBookScreen() {
         <Text style={styles.title}>Pick Your Art Style</Text>
         <Text style={styles.subtitle}>Tap the picture you like best!</Text>
         {createError ? <Text style={styles.createError}>{createError}</Text> : null}
+        {outOfBooks && childId ? <AskGrownUp childId={childId} kind="books" /> : null}
         {familyStyles.length > 0 ? (
           <>
             <Text style={styles.groupTitle}>Made by your family</Text>

@@ -6,7 +6,7 @@ import { useApiClient } from './ApiClientContext';
 interface ChildProfile {
   id: string;
   displayName: string;
-  likeness?: { avatar?: string | null; avatarAnimation?: string | null };
+  likeness?: { avatar?: string | null };
   dateOfBirth?: string;
   autoReadAloud?: boolean;
 }
