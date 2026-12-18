@@ -23,3 +23,13 @@ describe('names for made-up characters', () => {
     expect(CHARACTER_NAMES).not.toContain('Barnaby');
   });
 });
+
+describe('character name pool', () => {
+  it('has no name of a well-known film character', () => {
+    for (const name of ['Rumi', 'Mira', 'Zoey', 'Elsa', 'Moana', 'Bluey']) expect(CHARACTER_NAMES).not.toContain(name);
+  });
+
+  it('has no duplicates', () => {
+    expect(new Set(CHARACTER_NAMES).size).toBe(CHARACTER_NAMES.length);
+  });
+});

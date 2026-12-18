@@ -18,6 +18,17 @@
 
 ### 2026-12-18
 
+#### `#178` - Creation: take Rumi and Mira out of the character name pool
+
+**Type**: Fix (story creation)
+
+**Summary**: The made-up name pool held Rumi and Mira, the singers of KPop Demon Hunters, and a
+pop-group story (`dance-debut`) named its bandmates after them. Replaced with Rhea and Mae; the eval
+franchise check now flags Huntrix and Saja Boys.
+
+**Modified**: `src/server/creation/names.ts`, `src/server/creation/eval/session.ts`,
+`src/server/creation/__tests__/names.test.ts`, `docs/SYSTEM_DESIGN.md`
+
 #### `#177` - Gifts: undo a gift (purchasing phase 4c)
 
 **Type**: Feature (purchasing, behind `purchasing`)
