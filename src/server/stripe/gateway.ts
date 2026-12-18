@@ -36,6 +36,12 @@ export type CheckoutRequest = {
   customerEmail?: string | null;
   /** Offer the promotion code box (design decision D12). */
   allowPromotionCodes: boolean;
+  /**
+   * A subscription only: start it as a Stripe trial that ends then, so the first payment and the
+   * first month begin at that time (a family on a gift plan subscribing before it ends). Stripe
+   * wants it at least 48 hours ahead.
+   */
+  trialEnd?: Date | null;
   successUrl: string;
   cancelUrl: string;
   idempotencyKey: string;
@@ -266,7 +272,9 @@ export async function createStripeGateway(env: Record<string, string | undefined
           line_items: [{ price: request.stripePriceId, quantity: request.quantity }],
           client_reference_id: request.ref,
           metadata,
-          ...(subscription ? { subscription_data: { metadata } } : { payment_intent_data: { metadata } }),
+          ...(subscription
+            ? { subscription_data: { metadata, ...(request.trialEnd ? { trial_end: Math.floor(request.trialEnd.getTime() / 1000) } : {}) } }
+            : { payment_intent_data: { metadata } }),
           ...(request.customerId ? { customer: request.customerId } : request.customerEmail ? { customer_email: request.customerEmail } : {}),
           allow_promotion_codes: request.allowPromotionCodes,
           success_url: request.successUrl,
@@ -573,14 +581,17 @@ export class FakeStripeGateway implements StripeGateway {
     if (!session || session.kind !== 'subscription') throw new Error(`No fake subscription session ${sessionId}`);
     const price = [...this.prices.values()].find((p) => p.id === session.stripePriceId)!;
     const subscriptionId = `sub_fake_${randomUUID().slice(0, 8)}`;
+    const item = this.item(price, session.quantity, start);
+    // A trial runs from now to its end; the first paid month starts then.
+    if (session.trialEnd) item.current_period_end = Math.floor(session.trialEnd.getTime() / 1000);
     this.subscriptions.set(subscriptionId, {
       object: 'subscription',
       id: subscriptionId,
       customer: session.customerId,
-      status: 'active',
+      status: session.trialEnd ? 'trialing' : 'active',
       cancel_at_period_end: false,
       metadata: checkoutMetadata(session),
-      items: { data: [this.item(price, session.quantity, start)] },
+      items: { data: [item] },
     });
     const completed: StripeEvent = {
       id: `evt_${randomUUID().slice(0, 8)}`,
@@ -590,7 +601,10 @@ export class FakeStripeGateway implements StripeGateway {
     return { subscriptionId, events: [completed, this.invoicePaidEvent(subscriptionId, 'subscription_create')] };
   }
 
-  /** Move a subscription to its next month (as Stripe does at renewal) with `status`; returns `customer.subscription.updated`. */
+  /**
+   * Move a subscription to its next month (as Stripe does at renewal, or when a trial ends) with
+   * `status`; returns `customer.subscription.updated`.
+   */
   renewSubscription(subscriptionId: string, status = 'active'): StripeEvent {
     const sub = this.requireSubscription(subscriptionId);
     // A waiting plan change applies at the renewal, and its schedule is released.

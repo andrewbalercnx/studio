@@ -57,6 +57,11 @@ export type PlanView = {
   addOns: Array<{ productId: string; priceId: string; name: string; quantity: number }>;
   /** A cheaper plan chosen to start at the renewal (D6): its price, name and start. Null when none. */
   pendingChange: { priceId: string; name: string; at: string } | null;
+  /**
+   * Chosen during a gift plan: when it starts (the gift's end), with its first payment. Until then
+   * it gives nothing and can't be changed. Null once it has started.
+   */
+  startsAt: string | null;
 };
 
 /** GET /api/plans: `enabled` false while buying is not open for the family or Stripe is not set up. */
