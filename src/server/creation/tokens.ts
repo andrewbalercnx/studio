@@ -62,10 +62,29 @@ function looksLikeName(raw: string): boolean {
 }
 
 /**
+ * A made-up id the model gave a character it invented, with the name inside
+ * it: `new_char_marta` → "Marta", `teacher_yara` → "Teacher Yara". Only ids
+ * with an underscore whose parts are all letters: a roster id (letters and
+ * digits) never matches, so another family's id is never turned into words.
+ */
+function nameFromMadeUpId(raw: string): string | null {
+  if (!raw.includes('_')) return null;
+  const words = raw
+    .replace(/^(?:new[_-]+)?(?:char|character|npc)[_-]+/i, '')
+    .replace(/^new[_-]+/i, '')
+    .split(/[_-]+/)
+    .filter(Boolean);
+  if (words.length === 0 || words.length > 3) return null;
+  if (!words.every((word) => /^[A-Za-z]{2,20}$/.test(word))) return null;
+  return words.map((word) => word[0].toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+}
+
+/**
  * Turn model output into stored text: every token form becomes
  * `[[cast:castId]]` when `resolve(raw)` knows it; otherwise a name-like token
- * is kept as plain words and an id-like one becomes "a friend" (never another
- * family's id).
+ * is kept as plain words, a made-up id with a name in it (`new_char_marta`)
+ * becomes that name, and any other id-like one becomes "a friend" (never
+ * another family's id).
  */
 export function normalizeModelText(text: string | null | undefined, resolve: (raw: string) => string | null): string {
   let result = unescapeModelText(text ?? '');
@@ -74,7 +93,7 @@ export function normalizeModelText(text: string | null | undefined, resolve: (ra
     result = result.replace(pattern, (_match, raw: string) => {
       const trimmed = raw.trim();
       const castId = resolve(trimmed);
-      const replacement = castId ? castToken(castId) : looksLikeName(trimmed) ? trimmed : 'a friend';
+      const replacement = castId ? castToken(castId) : looksLikeName(trimmed) ? trimmed : nameFromMadeUpId(trimmed) ?? 'a friend';
       // Park resolved tokens so later patterns cannot match inside them.
       placeholders.push(replacement);
       return `\u0000${placeholders.length - 1}\u0000`;

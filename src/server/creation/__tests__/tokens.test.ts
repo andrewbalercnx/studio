@@ -42,6 +42,14 @@ describe('model text hygiene', () => {
     expect(normalizeModelText('One.\\n\\nTwo said \\"hi\\".', resolve)).toBe('One.\n\nTwo said "hi".');
   });
 
+  it('a made-up id with a name in it becomes the name, never a roster id', () => {
+    // dance-debut test 2026-12-18: the storyteller wrote its invented bandmates as [[cast:new_char_marta]].
+    expect(normalizeModelText('[[cast:new_char_marta]] and [[cast:teacher_yara]] met [[cast:c1]].', resolve)).toBe(
+      'Marta and Teacher Yara met [[cast:c1]].'
+    );
+    expect(normalizeModelText('[[cast:evp_31bc81320eda4d861784]] and [[cast:new_char_2]] waved.', resolve)).toBe('A friend and a friend waved.');
+  });
+
   it('"a friend" starting a sentence is capitalised', () => {
     expect(normalizeModelText('$$zzzzzzzzzzzzzzzzzz$$ waved. Then $$zzzzzzzzzzzzzzzzzz$$ ran.', resolve)).toBe('A friend waved. Then a friend ran.');
     expect(renderCastTokens('Hi.\n[[cast:zz]] came.', () => null)).toBe('Hi.\nA friend came.');
