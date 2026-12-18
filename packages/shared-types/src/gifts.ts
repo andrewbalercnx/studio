@@ -47,6 +47,8 @@ export type GiftAdminView = {
   id: string;
   productName: string;
   status: GiftStatus;
+  /** Paid, never used, and past `expiresAt`: the code no longer works. */
+  expired: boolean;
   code: string | null;
   buyerEmail: string | null;
   buyerUid: string | null;
@@ -60,6 +62,16 @@ export type GiftAdminView = {
   redeemedAt: string | null;
   /** How it was used: lots on the ledger, or a credit on a paying family's Stripe balance (G3). */
   redeemedAs: GiftRedeemedAs | null;
+  voidedAt: string | null;
+  /** Why it was voided: a full refund, a dispute, or an admin. */
+  voidReason: 'refund' | 'dispute' | 'admin' | null;
+  /** A voided credit gift: whether the credit was taken back off the family's balance (`failed`: do it in Stripe). */
+  creditTakeBack: 'done' | 'failed' | null;
+  /** Admin voids and reissues. */
+  audit: Array<{ at: string; byEmail: string | null; action: 'void' | 'reissue'; reason: string }>;
+  /** What an admin may do now: void (paid or used), reissue the code (paid, not used). */
+  canVoid: boolean;
+  canReissue: boolean;
 };
 
 export type GiftRedeemedAs = 'lots' | 'credit';

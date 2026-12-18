@@ -9,7 +9,8 @@ import { subscriptions } from '../../data/repositories';
 import { getPlans, startPlan } from '../../plans/service';
 import { lotsFromDocument } from '../../entitlements/ledger';
 import { isLive, remaining } from '../../entitlements/lots';
-import { giftStripeEvents, listGifts, startGift, type GiftDeps } from '../service';
+import { listGifts, startGift, type GiftDeps } from '../service';
+import { giftStripeEvents } from '../stripe-events';
 import { REDEEM_TRIES_PER_HOUR, redeemGift } from '../redeem';
 
 const NOW = new Date('2026-12-18T09:00:00Z');
@@ -69,7 +70,7 @@ describe('redeeming gifts', () => {
     expect(given).toMatchObject([{ id: `gift:${giftId}:storybook_allowance`, quantity: 5, validTo: null, sourceRef: giftId }]);
     const history = await db.collection('entitlementLedgers').doc(family.uid).collection('grants').get();
     expect(history.docs.map((d) => d.data())).toMatchObject([{ source: 'gift', component: 'storybook_allowance', quantity: 5, giftId }]);
-    expect(await listGifts(db)).toMatchObject([{ status: 'redeemed', redeemedBy: family.uid, redeemedAs: 'lots' }]);
+    expect(await listGifts(db, NOW)).toMatchObject([{ status: 'redeemed', redeemedBy: family.uid, redeemedAs: 'lots' }]);
 
     await expect(redeemGift(deps, family, { code })).rejects.toMatchObject({ code: 'GIFT_USED', message: 'You have already used this gift code.' });
     await expect(redeemGift(deps, { uid: 'other' } as VerifiedUser, { code })).rejects.toMatchObject({ code: 'GIFT_USED' });

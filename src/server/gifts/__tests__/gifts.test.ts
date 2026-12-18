@@ -5,7 +5,8 @@ import { FakeStripeGateway } from '../../stripe/gateway';
 import { publishProductToStripe } from '../../stripe/publish';
 import { handleStripeWebhook } from '../../stripe/webhook';
 import type { EmailMessage } from '../../parent-email/mailer';
-import { giftForBuyer, giftOffers, giftStripeEvents, listGifts, newGiftCode, normaliseGiftCode, startGift, type GiftDeps } from '../service';
+import { giftForBuyer, giftOffers, listGifts, newGiftCode, normaliseGiftCode, startGift, type GiftDeps } from '../service';
+import { giftStripeEvents } from '../stripe-events';
 import { validateProduct } from '@/lib/catalog/validate';
 
 const NOW = new Date('2026-12-17T19:30:00Z');
@@ -112,7 +113,7 @@ describe('gifts', () => {
     expect(sent[0]).toMatchObject({ to: 'buyer@example.test', subject: 'Your StoryPic gift code' });
     expect(sent[0].html).toContain(view.code!);
     expect(sent[0].html).toContain('3 months of Family plan');
-    expect(await listGifts(db)).toMatchObject([{ id: giftId, status: 'paid', code: view.code, buyerEmail: 'buyer@example.test', amountPaidMinor: 2400 }]);
+    expect(await listGifts(db, NOW)).toMatchObject([{ id: giftId, status: 'paid', code: view.code, buyerEmail: 'buyer@example.test', amountPaidMinor: 2400 }]);
   });
 
   it('a signed-in buyer gets their email filled in; a full refund voids an unredeemed code', async () => {

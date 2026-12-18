@@ -600,6 +600,9 @@ live** (`/api/health` shows the new version; the fields do not exist before):
     anyone once `purchasing` is on for everyone (signed-in visitors see their own flag). Families use
     codes on the Plan page or at `/gift/{code}` (phase 4b); a credit for a paying family is a Stripe
     customer balance transaction, which needs no webhook event.
+11. **Gift disputes (phase 4c)**: in the Stripe dashboard add the event `charge.dispute.created` to
+    the webhook endpoint (test and live), so a disputed gift is voided and what it gave is taken
+    back. Refunds already arrive as `charge.refunded`.
 
 ## 15. MCP server for writers and admins
 

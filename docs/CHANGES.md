@@ -18,6 +18,31 @@
 
 ### 2026-12-18
 
+#### `#177` - Gifts: undo a gift (purchasing phase 4c)
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: A full refund or a dispute of a gift's payment, or an admin, voids the gift whether it
+was used or not. An unused code stops working; a used gift's lots end (those still to start too), or
+the credit it put on a paying family's Stripe balance is taken back. Admin → Gifts can void a gift
+or give an unused one a new code, emailed to the buyer, and shows expired codes. Phase 4 is complete.
+
+**Changes**:
+- `src/server/gifts/undo.ts` (new): `voidGiftIn` (in the caller's transaction, history records with
+  `source: 'gift'`), `takeBackCredit` (a negative balance transaction after commit; `creditTakeBack`
+  `done` / `failed`), `adminVoidGift`, `adminReissueGift`.
+- `src/server/gifts/stripe-events.ts` (new, moved from `service.ts`): `giftStripeEvents` also takes
+  `charge.dispute.created`; refunds and disputes void used gifts too.
+- `src/server/gifts/service.ts`: gifts gain `voidReason`, `creditTakeBack`, `audit[]`;
+  `giftAdminView` with `expired`, `canVoid`, `canReissue`; `listGifts(db, now)`; the reissue email.
+- `POST /api/admin/gifts/{giftId}/void` and `…/reissue` (new); api-client `gifts.adminVoid`,
+  `gifts.adminReissue`; `GiftAdminView` fields. Fake Stripe `disputeEvent`.
+- Admin → Gifts: Void and New code buttons, void reason, expired, credit not taken back.
+- Tests: `src/server/gifts/__tests__/undo.test.ts` (5). Regression `API_GIFTS` checks void and
+  reissue 404 and 400.
+- Docs: API, SCHEMA, SYSTEM_DESIGN, PRODUCTS, DEPLOYMENT §14 step 11 (webhook event
+  `charge.dispute.created`), purchasing PLAN.
+
 #### `#176` - Creation: keep the name in a made-up cast id instead of "a friend"
 
 **Type**: Fix (story creation)

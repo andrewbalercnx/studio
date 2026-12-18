@@ -336,7 +336,8 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
   }
 
   // Test: API_GIFTS — gifts: public offers shape (no sign-in), an unknown gift 404, a bad body 400,
-  // redeem 401 signed out and 400 for an empty code, the admin list's shape. Starts no Checkout, redeems nothing.
+  // redeem 401 signed out and 400 for an empty code, admin void 404 and reissue 400, the admin list's shape.
+  // Starts no Checkout, redeems or voids nothing.
   try {
       const offers = await (await globalThis.fetch('/api/gifts/offers', { cache: 'no-store' })).json();
       if (typeof offers?.data?.enabled !== 'boolean' || !Array.isArray(offers?.data?.offers)) throw new Error(`offers: ${JSON.stringify(offers).slice(0, 200)}`);
@@ -349,6 +350,11 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       if (redeemSignedOut.status !== 401) throw new Error(`redeem signed out: expected 401, got ${redeemSignedOut.status}`);
       const redeemEmpty = await authFetch('/api/gifts/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: '' }) });
       if (redeemEmpty.status !== 400) throw new Error(`redeem empty code: expected 400, got ${redeemEmpty.status}`);
+      // Admin void and reissue: an unknown gift 404, a missing reason 400. Changes nothing.
+      const voidMissing = await authFetch('/api/admin/gifts/gf_regression_missing/void', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'regression' }) });
+      if (voidMissing.status !== 404) throw new Error(`void unknown gift: expected 404, got ${voidMissing.status}`);
+      const reissueNoReason = await authFetch('/api/admin/gifts/gf_regression_missing/reissue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (reissueNoReason.status !== 400) throw new Error(`reissue without a reason: expected 400, got ${reissueNoReason.status}`);
       const list = await (await authFetch('/api/admin/gifts', { cache: 'no-store' })).json();
       if (!Array.isArray(list?.data)) throw new Error(`admin list: ${JSON.stringify(list).slice(0, 200)}`);
       updateTestResult('API_GIFTS', { status: 'PASS', message: `${offers.data.offers.length} gifts on sale (enabled ${offers.data.enabled}); ${list.data.length} sold.` });
