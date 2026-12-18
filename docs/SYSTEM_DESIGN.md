@@ -852,6 +852,11 @@ POST /api/stories/{id}/finish    failed → finishing (new job)
   family already uses. A name the child gives is kept. Rationale: left to itself the model named a
   new character "Barnaby" in 7 of 16 story tests (2026-12-15), and the example names in prompts
   ("Pip", "Bramble") turned up in stories, so the prompts point at the list instead of giving examples.
+  A storyteller that writes an invented character as a token with a made-up id
+  (`[[cast:new_char_marta]]`) gets the name back out of it ("Marta"; `normalizeModelText`, `tokens.ts`):
+  any unknown id used to read "a friend", and a dance story's bandmates and teacher all became "a friend"
+  in the finished book (2026-12-18). Only ids whose underscore-separated parts are all letters qualify,
+  so a roster id is never turned into words.
 - **The child's own words in every mode** (`Turn.acceptsText`, stored on the prompt turn): the mode
   says whether a prompt also takes typed text, and web, kids PWA and mobile show "Something else? Type
   your own idea" from that flag; no client keeps a list of text modes. Freeplay and guided take text
