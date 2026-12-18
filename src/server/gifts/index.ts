@@ -5,6 +5,7 @@ import { getFeatureFlag } from '@/lib/feature-flags.server';
 import type { GiftDeps } from './service';
 
 export * from './service';
+export * from './redeem';
 
 export async function getGiftDeps(): Promise<GiftDeps> {
   const [{ appBaseUrl }, { sendEmail }] = await Promise.all([import('../auth-email/password-reset'), import('@/lib/email/send-email')]);

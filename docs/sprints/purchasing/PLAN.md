@@ -109,6 +109,9 @@ last 24 months; guest Checkout; 3, 6 and 12 months of one plan and one bundle (p
 - 4a (PR #173): sell a gift. Gift products (`giftOf`, `months`), `gifts` and `giftCodes`, guest
   Checkout, the webhook's `gift` kind (code, buyer email, a full refund voids an unredeemed code),
   `/gifts`, `/gifts/thanks` with a printable card, Admin → Gifts.
-- 4b: redeem. `/gift/{code}` and the code box on the Plan page; lots month by month; the "Gift plan
-  until" state; G3's balance credit.
+- 4b (PR #175): redeem. `POST /api/gifts/redeem` from `/gift/{code}` (sign-in returns there with
+  `?next=`) and the code box on the Plan page; bundles as lots for good, plan months as dated lots
+  written at once (monthly grants a lot a month, the rest one lot for the span), after any running
+  gift plan; the "Gift plan until" state (`PlansView.giftPlan`); G3's Stripe balance credit; 10
+  refused codes an hour. Subscribing waits until a gift plan ends (#174 to let it start then).
 - 4c: undo. Refunds and disputes of redeemed gifts end their lots; expiry; admin void and reissue.

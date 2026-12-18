@@ -135,11 +135,16 @@ Customer (`billingAccounts`) and accepts promotion codes made in the Stripe dash
    and gets a code (`STORY-XXXX-XXXX`, valid 24 months), on the page and by email. Admin → Gifts lists
    every gift sold.
 
-Redeeming a code comes with phase 4b. The design and decisions (G1–G6) are in the "Storypic gifts:
-design" doc.
+4. The family uses the code on their Plan page, or by opening its link (`/gift/{code}`) and signing
+   in. A bundle adds its stories and books for good. Plan months give the plan's monthly allowance
+   each month and its child slots, Style slots and features until the last month ends, starting that
+   day or when a gift plan they already have ends. A family already paying for a plan gets what the
+   buyer paid as credit on their account instead, which pays their next bills.
+
+The design and decisions (G1–G6) are in the "Storypic gifts: design" doc.
 
 ## What's next
 
 1. Phase 2c: consent to immediate supply at Checkout (D11) and Stripe Tax (D10).
-2. Phase 4b: redeem a gift code (lots month by month; a family on a paid plan gets a Stripe balance
-   credit, G3). 4c: refunds of redeemed gifts, expiry, admin void and reissue.
+2. Phase 4c: refunds of redeemed gifts, expiry, admin void and reissue. Subscribing before a gift
+   plan ends (#174).

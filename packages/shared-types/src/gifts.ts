@@ -58,4 +58,22 @@ export type GiftAdminView = {
   expiresAt: string | null;
   redeemedBy: string | null;
   redeemedAt: string | null;
+  /** How it was used: lots on the ledger, or a credit on a paying family's Stripe balance (G3). */
+  redeemedAs: GiftRedeemedAs | null;
+};
+
+export type GiftRedeemedAs = 'lots' | 'credit';
+
+/** What redeeming a code gave the family (`POST /api/gifts/redeem`). */
+export type GiftRedeemed = {
+  productName: string;
+  kind: 'plan_months' | 'bundle';
+  /** In words, e.g. "6 months of Family". */
+  summary: string;
+  redeemedAs: GiftRedeemedAs;
+  /** Plan months given as lots: from when to when (after any gift plan already running). */
+  startsAt: string | null;
+  endsAt: string | null;
+  /** A family already paying for a plan: the credit put on their Stripe balance (G3). */
+  credit: { amountMinor: number; currency: string } | null;
 };

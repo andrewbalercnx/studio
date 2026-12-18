@@ -59,6 +59,7 @@ import type {
   WaitingAnimationAdminView,
   WaitingAnimations,
   GiftAdminView,
+  GiftRedeemed,
   GiftOffers,
   GiftView,
 } from '@storypic/shared-types';
@@ -185,6 +186,8 @@ function giftsApi(t: Transport) {
     start: (priceId: string) => t.call<{ giftId: string; url: string }>('POST', '/gifts', { priceId }),
     /** The gift for whoever Stripe Checkout returned, by its Checkout Session id: the code once paid. */
     get: (giftId: string, sessionId: string) => t.call<GiftView>('GET', `/gifts/${seg(giftId)}${query({ session: sessionId })}`),
+    /** Use a gift code for the signed-in family. */
+    redeem: (code: string) => t.call<GiftRedeemed>('POST', '/gifts/redeem', { code }),
     /** Admin: every gift paid for. */
     adminList: () => t.call<GiftAdminView[]>('GET', '/admin/gifts'),
   };
