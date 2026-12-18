@@ -6,6 +6,8 @@ import type { GiftDeps } from './service';
 
 export * from './service';
 export * from './redeem';
+export * from './stripe-events';
+export * from './undo';
 
 export async function getGiftDeps(): Promise<GiftDeps> {
   const [{ appBaseUrl }, { sendEmail }] = await Promise.all([import('../auth-email/password-reset'), import('@/lib/email/send-email')]);

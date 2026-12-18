@@ -114,4 +114,6 @@ last 24 months; guest Checkout; 3, 6 and 12 months of one plan and one bundle (p
   written at once (monthly grants a lot a month, the rest one lot for the span), after any running
   gift plan; the "Gift plan until" state (`PlansView.giftPlan`); G3's Stripe balance credit; 10
   refused codes an hour. Subscribing waits until a gift plan ends (#174 to let it start then).
-- 4c: undo. Refunds and disputes of redeemed gifts end their lots; expiry; admin void and reissue.
+- 4c (PR #176): undo. A full refund, a dispute or an admin voids a gift, used or not: its lots end or
+  its credit is taken back off the Stripe balance; expired codes shown; admin void and reissue (new
+  code emailed to the buyer). Phase 4 complete.

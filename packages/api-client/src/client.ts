@@ -190,6 +190,10 @@ function giftsApi(t: Transport) {
     redeem: (code: string) => t.call<GiftRedeemed>('POST', '/gifts/redeem', { code }),
     /** Admin: every gift paid for. */
     adminList: () => t.call<GiftAdminView[]>('GET', '/admin/gifts'),
+    /** Admin: stop a paid or used gift (ends its lots or takes back its credit). */
+    adminVoid: (giftId: string, reason: string) => t.call<GiftAdminView>('POST', `/admin/gifts/${seg(giftId)}/void`, { reason }),
+    /** Admin: a new code for a paid, unused gift, emailed to the buyer. */
+    adminReissue: (giftId: string, reason: string) => t.call<GiftAdminView>('POST', `/admin/gifts/${seg(giftId)}/reissue`, { reason }),
   };
 }
 

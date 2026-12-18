@@ -3,13 +3,13 @@
  * that gives the family who redeems it some months of a plan or a bundle of stories and books.
  *
  *   /gifts ─▶ startGift: a `pending` gift + a guest Stripe Checkout (no Customer of ours)
- *          ─▶ webhook (`giftStripeEvents`): paid → a code (`giftCodes/{code}` → the gift), valid
+ *          ─▶ webhook (`giftStripeEvents`, `./stripe-events.ts`): paid → a code (`giftCodes/{code}` → the gift), valid
  *             24 months (G4), and one email to the buyer with the code (never to the recipient, G2)
  *          ─▶ /gifts/thanks: the code, its link and a printable card, shown to whoever holds the
  *             Checkout Session id
  *
- * A full refund of an unredeemed gift voids its code. Redeeming is `./redeem.ts` (4b); undoing a
- * redeemed gift (4c) comes later. Everything here is behind the `purchasing` flag.
+ * Redeeming is `./redeem.ts` (4b); a full refund, a dispute or an admin voids a gift, used or not,
+ * and an admin can reissue an unused code (`./undo.ts`, 4c). Everything here is behind the `purchasing` flag.
  */
 import { randomInt, randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
@@ -21,7 +21,7 @@ import type { VerifiedUser } from '../http';
 import { escapeHtml, emailLayout, type EmailMessage } from '../parent-email/mailer';
 import { grantView } from '../purchases/ledger-history';
 import { stripeIdMode, type StripeGateway } from '../stripe/gateway';
-import { metadataOf, str, type StripeEventHandler } from '../stripe/webhook';
+
 
 export const GIFTS = 'gifts';
 /** `giftCodes/{code}` → `{ giftId }`: one code, one gift, looked up without a query. */
@@ -75,7 +75,16 @@ export type GiftDoc = {
   /** The Stripe balance transaction of a credit. */
   creditId: string | null;
   voidedAt: string | null;
+  /** Why it was voided: a full refund, a dispute, or an admin. */
+  voidReason: GiftVoidReason | null;
+  /** A voided credit gift: whether the credit was taken back off the family's Stripe balance. */
+  creditTakeBack: 'done' | 'failed' | null;
+  /** Admin voids and reissues: who, when, why. */
+  audit: GiftAuditEntry[];
 };
+
+export type GiftVoidReason = 'refund' | 'dispute' | 'admin';
+export type GiftAuditEntry = { at: string; byEmail: string | null; action: 'void' | 'reissue'; reason: string };
 
 /** A new code: `STORY-XXXX-XXXX`, 8 characters from 31 (about 850 billion). */
 export function newGiftCode(): string {
@@ -191,6 +200,9 @@ export async function startGift(deps: GiftDeps, user: VerifiedUser | null, input
     planEndsAt: null,
     creditId: null,
     voidedAt: null,
+    voidReason: null,
+    creditTakeBack: null,
+    audit: [],
   };
   await deps.db.collection(GIFTS).doc(giftId).set(doc);
   const session = await gateway.createCheckoutSession({
@@ -240,29 +252,41 @@ export async function giftForBuyer(deps: Pick<GiftDeps, 'db' | 'baseUrl'>, giftI
   return buyerView(deps, giftId, gift);
 }
 
+/** A gift as Admin → Gifts shows it, with what an admin may do to it now. */
+export function giftAdminView(id: string, gift: GiftDoc, now: Date): GiftAdminView {
+  const expired = gift.status === 'paid' && !!gift.expiresAt && gift.expiresAt <= now.toISOString();
+  return {
+    id,
+    productName: gift.productName,
+    status: gift.status,
+    expired,
+    code: gift.code,
+    buyerEmail: gift.buyerEmail,
+    buyerUid: gift.buyerUid,
+    amountPaidMinor: gift.amountPaidMinor,
+    currency: gift.currency,
+    mode: gift.mode,
+    createdAt: gift.createdAt,
+    paidAt: gift.paidAt,
+    expiresAt: gift.expiresAt,
+    redeemedBy: gift.redeemedBy,
+    redeemedAt: gift.redeemedAt,
+    redeemedAs: gift.redeemedAs ?? null,
+    voidedAt: gift.voidedAt,
+    voidReason: gift.voidReason ?? null,
+    creditTakeBack: gift.creditTakeBack ?? null,
+    audit: gift.audit ?? [],
+    canVoid: gift.status === 'paid' || gift.status === 'redeemed',
+    canReissue: gift.status === 'paid',
+  };
+}
+
 /** Admin → Gifts: every gift that was paid for, newest first (Checkouts never finished are left out). */
-export async function listGifts(db: Firestore): Promise<GiftAdminView[]> {
+export async function listGifts(db: Firestore, now: Date): Promise<GiftAdminView[]> {
   const snap = await db.collection(GIFTS).get();
   return snap.docs
-    .map((d) => ({ id: d.id, gift: d.data() as GiftDoc }))
-    .filter(({ gift }) => gift.status !== 'pending')
-    .map(({ id, gift }) => ({
-      id,
-      productName: gift.productName,
-      status: gift.status,
-      code: gift.code,
-      buyerEmail: gift.buyerEmail,
-      buyerUid: gift.buyerUid,
-      amountPaidMinor: gift.amountPaidMinor,
-      currency: gift.currency,
-      mode: gift.mode,
-      createdAt: gift.createdAt,
-      paidAt: gift.paidAt,
-      expiresAt: gift.expiresAt,
-      redeemedBy: gift.redeemedBy,
-      redeemedAt: gift.redeemedAt,
-      redeemedAs: gift.redeemedAs ?? null,
-    }))
+    .filter((d) => (d.data() as GiftDoc).status !== 'pending')
+    .map((d) => giftAdminView(d.id, d.data() as GiftDoc, now))
     .sort((a, b) => (b.paidAt ?? b.createdAt ?? '').localeCompare(a.paidAt ?? a.createdAt ?? ''));
 }
 
@@ -286,87 +310,16 @@ export function giftSummary(gift: Pick<GiftDoc, 'kind' | 'months' | 'planName' |
   return grantsText(grantView(gift.grants));
 }
 
-export function giftEmail(baseUrl: string, to: string, gift: GiftDoc): EmailMessage {
+export function giftEmail(baseUrl: string, to: string, gift: GiftDoc, reissued = false): EmailMessage {
   const code = gift.code!;
   const link = redeemLink(baseUrl, code);
-  const body = `<p>Thank you for buying a StoryPic gift: <strong>${escapeHtml(giftSummary(gift))}</strong>.</p>
+  const opening = reissued
+    ? `<p>Your StoryPic gift (<strong>${escapeHtml(giftSummary(gift))}</strong>) has a new code. The old one no longer works.</p>`
+    : `<p>Thank you for buying a StoryPic gift: <strong>${escapeHtml(giftSummary(gift))}</strong>.</p>`;
+  const body = `${opening}
 <p>Pass this code on to the family it's for:</p>
 <p style="font-size:24px;font-weight:bold;letter-spacing:2px">${escapeHtml(code)}</p>
 <p>They can open <a href="${link}">${escapeHtml(link)}</a>, or type the code on their Plan page. It works until ${escapeHtml(gift.expiresAt!.slice(0, 10))}.</p>
 <p>You can forward this email, or print the card on the page you saw after paying.</p>`;
-  return { to, subject: 'Your StoryPic gift code', html: emailLayout('Your StoryPic gift', body, baseUrl) };
+  return { to, subject: reissued ? 'Your new StoryPic gift code' : 'Your StoryPic gift code', html: emailLayout('Your StoryPic gift', body, baseUrl) };
 }
-
-// ---------------------------------------------------------------------------
-// Stripe events
-// ---------------------------------------------------------------------------
-
-/**
- * Stripe events for gifts: a paid Checkout Session (`metadata.kind: 'gift'`) gives the gift its code
- * and emails it to the buyer; a full refund (`charge.refunded`) voids a code nobody has redeemed.
- */
-export function giftStripeEvents(deps: Pick<GiftDeps, 'db' | 'now' | 'baseUrl' | 'sendEmail'>): StripeEventHandler {
-  return {
-    kind: 'gift',
-    async resolve(event) {
-      const object = event.data?.object ?? {};
-      if (event.type === 'checkout.session.completed') {
-        const metadata = metadataOf(object);
-        return metadata.kind === 'gift' ? (metadata.giftId ?? null) : null;
-      }
-      if (event.type === 'charge.refunded') {
-        const intent = str(object.payment_intent);
-        if (!intent) return null;
-        const match = await deps.db.collection(GIFTS).where('paymentIntentId', '==', intent).limit(1).get();
-        return match.empty ? null : match.docs[0].id;
-      }
-      return null;
-    },
-    async applyIn(tx, event, giftId) {
-      const object = event.data?.object ?? {};
-      const ref = deps.db.collection(GIFTS).doc(giftId);
-      const snap = await tx.get(ref);
-      if (!snap.exists) return { outcome: 'ignored_missing', after: null };
-      const gift = snap.data() as GiftDoc;
-      const now = deps.now();
-
-      if (event.type === 'checkout.session.completed') {
-        if (object.payment_status !== 'paid') return { outcome: 'unpaid', after: null };
-        if (gift.status !== 'pending') return { outcome: `ignored_${gift.status}`, after: null };
-        // A fresh code; in the unlikely event it is taken, draw again.
-        let code = newGiftCode();
-        for (let i = 0; i < 5 && (await tx.get(deps.db.collection(GIFT_CODES).doc(code))).exists; i++) code = newGiftCode();
-        const details = (object.customer_details ?? {}) as Record<string, unknown>;
-        const paid: Partial<GiftDoc> = {
-          status: 'paid',
-          code,
-          buyerEmail: str(details.email) ?? str(object.customer_email),
-          paymentIntentId: str(object.payment_intent),
-          amountPaidMinor: typeof object.amount_total === 'number' ? object.amount_total : null,
-          paidAt: now.toISOString(),
-          expiresAt: addMonths(now, GIFT_CODE_MONTHS).toISOString(),
-        };
-        tx.set(deps.db.collection(GIFT_CODES).doc(code), { giftId });
-        tx.update(ref, paid);
-        const after = { ...gift, ...paid } as GiftDoc;
-        const send = deps.sendEmail;
-        return {
-          outcome: 'paid',
-          after:
-            send && after.buyerEmail
-              ? async () => {
-                  await send(giftEmail(deps.baseUrl, after.buyerEmail!, after)).catch((error) => console.warn('[gifts] buyer email not sent', giftId, error));
-                }
-              : null,
-        };
-      }
-
-      // charge.refunded: a full refund voids a code nobody has used (a redeemed one is 4c).
-      if (object.refunded !== true) return { outcome: 'partial_refund', after: null };
-      if (gift.status !== 'paid') return { outcome: `ignored_${gift.status}`, after: null };
-      tx.update(ref, { status: 'void', voidedAt: now.toISOString() });
-      return { outcome: 'refunded', after: null };
-    },
-  };
-}
-

@@ -181,7 +181,8 @@ export interface StripeGateway {
   releaseSchedule(subscriptionId: string): Promise<SubscriptionSnapshot>;
   /**
    * Put a credit on the customer's Stripe balance, which pays their next invoices until it runs out
-   * (a plan gift redeemed by a family already paying for a plan, G3).
+   * (a plan gift redeemed by a family already paying for a plan, G3). A negative amount takes credit
+   * back (a voided gift): their next invoice charges it.
    */
   creditBalance(input: { customerId: string; amountMinor: number; currency: string; description: string; idempotencyKey: string }): Promise<{ id: string }>;
   /** A Stripe Customer Portal session (card, invoices, cancel, plan changes); returns its URL. */
@@ -668,6 +669,11 @@ export class FakeStripeGateway implements StripeGateway {
 
   private subscriptionEvent(type: string, subscriptionId: string): StripeEvent {
     return { id: `evt_${randomUUID().slice(0, 8)}`, type, data: { object: structuredClone(this.requireSubscription(subscriptionId)) } };
+  }
+
+  /** The event Stripe sends when the cardholder disputes a payment. */
+  disputeEvent(paymentIntentId: string, eventId = `evt_${randomUUID().slice(0, 8)}`): StripeEvent {
+    return { id: eventId, type: 'charge.dispute.created', data: { object: { id: `dp_fake`, payment_intent: paymentIntentId, charge: 'ch_fake' } } };
   }
 
   /** The event Stripe sends once a refund has gone through. */

@@ -141,10 +141,14 @@ Customer (`billingAccounts`) and accepts promotion codes made in the Stripe dash
    day or when a gift plan they already have ends. A family already paying for a plan gets what the
    buyer paid as credit on their account instead, which pays their next bills.
 
+5. To undo a gift, refund it in Stripe (or the buyer disputes it): the code stops working, and a used
+   gift's stories, books and plan months end, or its credit comes back off the family's account.
+   Admin → Gifts can also void a gift without a refund, or give an unused one a new code, which is
+   emailed to the buyer.
+
 The design and decisions (G1–G6) are in the "Storypic gifts: design" doc.
 
 ## What's next
 
 1. Phase 2c: consent to immediate supply at Checkout (D11) and Stripe Tax (D10).
-2. Phase 4c: refunds of redeemed gifts, expiry, admin void and reissue. Subscribing before a gift
-   plan ends (#174).
+2. Subscribing before a gift plan ends (#174).
