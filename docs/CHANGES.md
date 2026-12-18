@@ -18,7 +18,7 @@
 
 ### 2026-12-18
 
-#### `#176` - Gifts: undo a gift (purchasing phase 4c)
+#### `#177` - Gifts: undo a gift (purchasing phase 4c)
 
 **Type**: Feature (purchasing, behind `purchasing`)
 
