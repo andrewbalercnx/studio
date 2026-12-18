@@ -13,16 +13,20 @@
  */
 import { createHash } from 'node:crypto';
 
-/** Short, easy to read aloud, from many places, and none a common franchise name. */
+/**
+ * Short, easy to read aloud, from many places, and none a common franchise name.
+ * Rumi and Mira (the singers of the film KPop Demon Hunters) were taken out
+ * after a pop-group story named its bandmates after them (2026-12-18).
+ */
 export const CHARACTER_NAMES: readonly string[] = [
   'Abebe', 'Ada', 'Agnes', 'Aiko', 'Alba', 'Alfie', 'Amara', 'Anouk', 'Arlo', 'Asha',
   'Astrid', 'Ayo', 'Bea', 'Benji', 'Bertie', 'Bilal', 'Bodhi', 'Bruno', 'Calla', 'Cosmo',
   'Dara', 'Dot', 'Duffy', 'Edie', 'Elio', 'Enzo', 'Esme', 'Ezra', 'Fen', 'Fern',
   'Fifi', 'Flick', 'Freya', 'Gus', 'Hana', 'Hettie', 'Hugo', 'Ida', 'Ines', 'Ivo',
   'Jabari', 'Juno', 'Kai', 'Kamal', 'Kiko', 'Kofi', 'Lark', 'Lena', 'Lio', 'Lola',
-  'Lumi', 'Mabel', 'Mako', 'Malik', 'Marta', 'Milo', 'Mina', 'Mira', 'Mo', 'Nadia',
+  'Lumi', 'Mabel', 'Mako', 'Malik', 'Marta', 'Milo', 'Mina', 'Mae', 'Mo', 'Nadia',
   'Nell', 'Niko', 'Nita', 'Noor', 'Obi', 'Odo', 'Olu', 'Otto', 'Paz', 'Percy',
-  'Pia', 'Quill', 'Rafi', 'Remy', 'Rosa', 'Rumi', 'Sami', 'Sasha', 'Sela', 'Sol',
+  'Pia', 'Quill', 'Rafi', 'Remy', 'Rosa', 'Rhea', 'Sami', 'Sasha', 'Sela', 'Sol',
   'Suki', 'Taj', 'Tavi', 'Teo', 'Tilly', 'Timo', 'Tova', 'Ugo', 'Uma', 'Vida',
   'Wren', 'Yara', 'Yusuf', 'Zane', 'Zara', 'Zeb', 'Zuri', 'Basil', 'Clem', 'Dex',
   'Effie', 'Fitz', 'Gilly', 'Hollis', 'Iggy', 'Jinx', 'Kip', 'Lottie', 'Mungo', 'Nabil',
