@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { useAuth, useFirestore } from '@/firebase';
@@ -15,6 +15,7 @@ import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { getAttribution } from '@/lib/analytics/attribution';
 import { useParentGuard } from '@/hooks/use-parent-guard';
 import Link from 'next/link';
+import { safeNext, withNext } from '@/lib/safe-next';
 
 export default function SignUpPage() {
   const [email, setEmail] = useState('');
@@ -24,6 +25,9 @@ export default function SignUpPage() {
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
+  // After signing in, go back to where the visitor came from (e.g. a gift card link).
+  const [next, setNext] = useState('/');
+  useEffect(() => setNext(safeNext(window.location.search)), []);
   const auth = useAuth();
   const firestore = useFirestore();
   const { validateGuard } = useParentGuard();
@@ -99,7 +103,7 @@ export default function SignUpPage() {
           });
       }
 
-      router.push('/');
+      router.push(next);
     } catch (error: any) {
       toast({
         title: 'Sign-up failed',
@@ -177,7 +181,7 @@ export default function SignUpPage() {
           </p>
           <p className="text-sm text-muted-foreground">
             Already have an account?{' '}
-            <Link href="/login" className="text-primary hover:underline">
+            <Link href={withNext('/login', next)} className="text-primary hover:underline">
               Sign in
             </Link>
           </p>

@@ -25,6 +25,7 @@ import { isLive, lotRemaining, lotsFromGrants } from '../entitlements/lots';
 import { ConflictError, ForbiddenError, NotFoundError, PaymentRequiredError, ServiceUnavailableError } from '../errors';
 import type { VerifiedUser } from '../http';
 import { familyRemaining, grantView, historyIn } from '../purchases/ledger-history';
+import { giftPlanOf } from '../gifts/service';
 import { BILLING_ACCOUNTS, customerFor } from '../stripe/customers';
 import { stripeIdMode, subscriptionSnapshot, type StripeEvent, type StripeGateway, type SubscriptionSnapshot } from '../stripe/gateway';
 import { metadataOf, str, type StripeEventHandler } from '../stripe/webhook';
@@ -51,7 +52,7 @@ function isPlanPrice(price: Price): boolean {
 }
 
 /** The family's live plan, if any (newest first, in case Stripe ever holds two). */
-async function livePlan(db: Firestore, ownerUid: string): Promise<WithId<Subscription> | null> {
+export async function livePlan(db: Firestore, ownerUid: string): Promise<WithId<Subscription> | null> {
   const all = await subscriptions.using(db).listByOwner(ownerUid);
   return all.filter((s) => !s.endedAt && isLiveStatus(s.status)).sort((a, b) => b.currentPeriodStart.localeCompare(a.currentPeriodStart))[0] ?? null;
 }
@@ -63,15 +64,16 @@ async function productOf(db: Firestore, productId: string): Promise<Product | nu
 
 /** The family's plan and the plans for sale. */
 export async function getPlans(deps: PlanDeps, user: VerifiedUser): Promise<PlansView> {
-  if (!(await deps.purchasingOn(user.uid))) return { enabled: false, current: null, offers: [], addOnOffers: [] };
+  if (!(await deps.purchasingOn(user.uid))) return { enabled: false, current: null, offers: [], addOnOffers: [], giftPlan: null };
   const gateway = await deps.stripe();
-  if (!gateway) return { enabled: false, current: null, offers: [], addOnOffers: [] };
+  if (!gateway) return { enabled: false, current: null, offers: [], addOnOffers: [], giftPlan: null };
   const mode = stripeIdMode(gateway);
-  const [productSnap, addOnSnap, priceSnap, live] = await Promise.all([
+  const [productSnap, addOnSnap, priceSnap, live, giftPlan] = await Promise.all([
     deps.db.collection('products').where('set', '==', 'plans').get(),
     deps.db.collection('products').where('set', '==', 'top_ups').get(),
     deps.db.collection('prices').where('active', '==', true).get(),
     livePlan(deps.db, user.uid),
+    giftPlanOf(deps.db, user.uid, deps.now()),
   ]);
   const products = productSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Product);
   const addOnProducts = addOnSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Product);
@@ -112,7 +114,7 @@ export async function getPlans(deps: PlanDeps, user: VerifiedUser): Promise<Plan
       pendingChange: live.pendingChange ? { priceId: live.pendingChange.priceId, name: live.pendingChange.productName, at: live.pendingChange.at } : null,
     };
   }
-  return { enabled: true, current, offers, addOnOffers };
+  return { enabled: true, current, offers, addOnOffers, giftPlan };
 }
 
 /** Start Stripe Checkout for a plan; returns the URL to send the browser to. */
@@ -120,6 +122,11 @@ export async function startPlan(deps: PlanDeps, user: VerifiedUser, input: { pri
   if (!(await deps.purchasingOn(user.uid))) throw new ForbiddenError('Plans are not open yet', { code: 'PURCHASING_OFF' });
   if (await livePlan(deps.db, user.uid)) {
     throw new ConflictError('You already have a plan. Change it on this page.', { code: 'PLAN_EXISTS' });
+  }
+  // A gift plan's lots would run beside the paid plan's: the family subscribes once the gift ends.
+  const giftPlan = await giftPlanOf(deps.db, user.uid, deps.now());
+  if (giftPlan) {
+    throw new ConflictError(`Your gift plan runs until ${giftPlan.until.slice(0, 10)}. You can choose a plan from then.`, { code: 'GIFT_PLAN_LIVE' });
   }
   const priceSnap = await deps.db.collection('prices').doc(input.priceId).get();
   const price = priceSnap.exists ? ({ id: priceSnap.id, ...priceSnap.data() } as Price) : null;

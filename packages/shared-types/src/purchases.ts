@@ -66,4 +66,6 @@ export type PlansView = {
   offers: PlanOffer[];
   /** Monthly add-ons a family on a plan can add (Top-ups set, kind subscription). */
   addOnOffers: PlanOffer[];
+  /** A plan given as a gift and still running (or still to start), to its last day. */
+  giftPlan: { name: string; until: string } | null;
 };

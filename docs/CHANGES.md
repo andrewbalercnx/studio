@@ -16,6 +16,41 @@
 
 ## Changes
 
+### 2026-12-18
+
+#### `#175` - Gifts: redeem a gift code (purchasing phase 4b)
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: A family uses a gift code on their Plan page, or by opening the card's link
+(`/gift/{code}`) and signing in or up, which now returns them there. A bundle adds its grants for
+good. Plan months add the plan's grants as dated lots written at once: each monthly grant a lot per
+month, child slots, Style slots and features one lot for the whole span, starting today or when the
+family's last gift plan ends. A family already paying for a plan gets what the buyer paid as Stripe
+balance credit instead (G3). The Plan page shows "Your gift plan runs until …".
+
+**Changes**:
+- `src/server/gifts/redeem.ts` (new): `redeemGift`, `giftPlanLots`, `giftPlanStart`; one transaction
+  claims the code and writes lots and history (`source: 'gift'`, `giftId`); G3 credit after it, the
+  code handed back if Stripe refuses; 10 refused codes an hour per account (`giftRedeemTries`); a code
+  from the other Stripe mode is not found.
+- `src/server/gifts/service.ts`: gifts gain `redeemedAs`, `planStartsAt`, `planEndsAt`, `creditId`;
+  `giftPlanOf`; `giftSummary` words grants like the Plan page.
+- `src/server/stripe/gateway.ts`: `creditBalance` (customer balance transaction), fake included.
+- `src/server/plans/service.ts`: `PlansView.giftPlan`; `startPlan` 409 `GIFT_PLAN_LIVE` while a gift
+  plan runs; `livePlan` exported.
+- `POST /api/gifts/redeem` (new); api-client `gifts.redeem`; shared types `GiftRedeemed`,
+  `GiftAdminView.redeemedAs`, `PlansView.giftPlan`.
+- Pages: `/gift/{code}` redeems (or offers sign-in/sign-up); Plan page "Have a gift code?" box and
+  gift plan state (`src/components/purchases/redeem-gift.tsx`); Admin → Gifts shows who used a code
+  and how. Login and signup follow `?next=` (same-site paths only, `src/lib/safe-next.ts`).
+- `grantsText` moved to `src/lib/catalog/grants-text.ts` so the server words gifts the same way.
+- Tests: `src/server/gifts/__tests__/redeem.test.ts` (4). Regression `API_GIFTS` checks redeem's 401
+  and 400.
+- Docs: API, SCHEMA, SYSTEM_DESIGN, PRODUCTS, DEPLOYMENT §14 step 10, purchasing PLAN.
+
+**Follow-up**: #174 (subscribe before a gift plan ends, starting when it ends).
+
 ### 2026-12-17
 
 #### `#173` - Gifts: sell a gift code (purchasing phase 4a)

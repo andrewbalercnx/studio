@@ -10,7 +10,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, LoaderCircle, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { grantsText } from '@/components/purchases/grants-text';
+import { grantsText } from '@/lib/catalog/grants-text';
 import { api, type GiftView } from '@/lib/api';
 
 const POLL_MS = 2000;

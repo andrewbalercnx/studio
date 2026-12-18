@@ -9,7 +9,8 @@
  * `?purchase=<id>`; the page asks for that purchase until the webhook has
  * marked it paid, then refreshes the counts. After a plan Checkout it returns with
  * `?subscribed=1` and asks for the plan until the webhook has recorded it. Monthly add-ons (an
- * extra child) are added and taken off here (`PUT /api/plans/add-ons`).
+ * extra child) are added and taken off here (`PUT /api/plans/add-ons`). A gift code is used here
+ * (`POST /api/gifts/redeem`); a plan given as a gift shows until when it runs.
  */
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -19,7 +20,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useEntitlementSummary } from '@/components/entitlements/entitlement-summary';
 import { useUser } from '@/firebase/auth/use-user';
-import { grantsText } from '@/components/purchases/grants-text';
+import { grantsText } from '@/lib/catalog/grants-text';
+import { RedeemGift } from '@/components/purchases/redeem-gift';
 import { api, formatMoney, type PlansView, type PurchaseView, type TopUpOffer, type TopUpOffers } from '@/lib/api';
 
 const POLL_MS = 2000;
@@ -170,15 +172,21 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
 
   if (!plans?.enabled) return null;
   const current = plans.current;
+  const giftPlan = plans.giftPlan;
   const otherPlans = current ? plans.offers.filter((o) => o.productId !== current.productId) : [];
   return (
+    <>
     <Card data-testid="plan-section">
       <CardHeader>
-        <CardTitle className="text-lg">{current ? `Your plan: ${current.name}` : 'Plans'}</CardTitle>
+        <CardTitle className="text-lg">{current ? `Your plan: ${current.name}` : giftPlan ? `Your plan: ${giftPlan.name} (a gift)` : 'Plans'}</CardTitle>
         {current ? (
           <CardDescription>
             {current.cancelAtPeriodEnd ? `Ends on ${longDate(current.currentPeriodEnd)}.` : `Renews on ${longDate(current.currentPeriodEnd)}.`}{' '}
             Each month gives {grantsText(current.grants)}.
+          </CardDescription>
+        ) : giftPlan ? (
+          <CardDescription data-testid="gift-plan">
+            Your gift plan runs until {longDate(giftPlan.until)}. You can choose a monthly plan from then; what you made stays yours.
           </CardDescription>
         ) : (
           <CardDescription>A monthly plan for the whole family. Cancel any time; what you made stays yours.</CardDescription>
@@ -264,7 +272,7 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
               {busy === 'portal' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Card, invoices or cancel'}
             </Button>
           </>
-        ) : waitForPlan ? (
+        ) : giftPlan ? null : waitForPlan ? (
           <div className="flex items-center gap-3">
             <LoaderCircle className="h-5 w-5 animate-spin text-muted-foreground" />
             <p className="text-muted-foreground">Setting up your plan…</p>
@@ -288,6 +296,18 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
         )}
       </CardContent>
     </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">Have a gift code?</CardTitle>
+        <CardDescription>
+          {current ? 'Plan months given to a family already on a plan pay your next bills instead.' : 'Plan months start today, or when a gift plan you already have ends.'}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <RedeemGift onRedeemed={onPlan} />
+      </CardContent>
+    </Card>
+    </>
   );
 }
 

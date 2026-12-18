@@ -169,7 +169,7 @@ export const initialTests: TestResult[] = [
   { id: 'API_PEOPLE_RULES', name: 'API: /api/children age required, character photo consent (writes nothing)', status: 'PENDING', message: '' },
   { id: 'API_PLANS', name: 'API: /api/plans, /change and /add-ons (auth, shape, body validation; subscribes to nothing)', status: 'PENDING', message: '' },
   { id: 'API_WAITING_ANIMATIONS', name: 'API: /api/children/{id}/waiting-animations and /api/admin/waiting-animations[/generate] (auth, shape, body validation; changes nothing)', status: 'PENDING', message: '' },
-  { id: 'API_GIFTS', name: 'API: /api/gifts, …/offers, …/{id}, /api/admin/gifts (public shape, 404, bad body 400; buys nothing)', status: 'PENDING', message: '' },
+  { id: 'API_GIFTS', name: 'API: /api/gifts, …/offers, …/{id}, …/redeem, /api/admin/gifts (public shape, 404, 401, bad body 400; buys and redeems nothing)', status: 'PENDING', message: '' },
   { id: 'API_PURCHASES', name: 'API: /api/purchases, …/offers, …/{id} (auth, shape, 404; buys nothing)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_TRACE', name: 'API: /api/admin/trace (admin only, id required, 404)', status: 'PENDING', message: '' },
   { id: 'API_CREATION_EVAL', name: 'API: /api/internal/creation-eval (admin or secret, catalog, body validation)', status: 'PENDING', message: '' },

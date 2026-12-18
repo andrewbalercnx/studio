@@ -179,6 +179,11 @@ export interface StripeGateway {
   schedulePriceChange(input: PriceChangeInput): Promise<SubscriptionSnapshot>;
   /** Drop a waiting plan change (release the schedule; the subscription carries on as it is). */
   releaseSchedule(subscriptionId: string): Promise<SubscriptionSnapshot>;
+  /**
+   * Put a credit on the customer's Stripe balance, which pays their next invoices until it runs out
+   * (a plan gift redeemed by a family already paying for a plan, G3).
+   */
+  creditBalance(input: { customerId: string; amountMinor: number; currency: string; description: string; idempotencyKey: string }): Promise<{ id: string }>;
   /** A Stripe Customer Portal session (card, invoices, cancel, plan changes); returns its URL. */
   createPortalSession(input: { customerId: string; returnUrl: string }): Promise<{ url: string }>;
   /** Make the Stripe Product, or bring it up to date. */
@@ -344,6 +349,15 @@ export async function createStripeGateway(env: Record<string, string | undefined
       if (scheduleId) await stripe.subscriptionSchedules.release(scheduleId);
       return snapshotOf(subscriptionId);
     },
+    async creditBalance(input) {
+      // A negative balance transaction is a credit the customer can spend on invoices.
+      const made = await stripe.customers.createBalanceTransaction(
+        input.customerId,
+        { amount: -input.amountMinor, currency: input.currency.toLowerCase(), description: input.description },
+        { idempotencyKey: input.idempotencyKey }
+      );
+      return { id: made.id };
+    },
     async createPortalSession(input) {
       const session = await stripe.billingPortal.sessions.create({ customer: input.customerId, return_url: input.returnUrl });
       return { url: session.url };
@@ -409,6 +423,7 @@ export class FakeStripeGateway implements StripeGateway {
   /** Raw Stripe-shaped subscription objects, by id. */
   readonly subscriptions = new Map<string, Record<string, unknown>>();
   readonly portalSessions: Array<{ customerId: string; returnUrl: string }> = [];
+  readonly balanceCredits: Array<{ id: string; customerId: string; amountMinor: number; currency: string; description: string; idempotencyKey: string }> = [];
   private readonly byIdempotencyKey = new Map<string, string>();
 
   async createCheckoutSession(request: CheckoutRequest) {
@@ -484,6 +499,15 @@ export class FakeStripeGateway implements StripeGateway {
     const sub = this.requireSubscription(subscriptionId);
     sub.schedule = null;
     return subscriptionSnapshot(sub)!;
+  }
+
+  async creditBalance(input: { customerId: string; amountMinor: number; currency: string; description: string; idempotencyKey: string }) {
+    if (!this.customers.has(input.customerId)) throw new Error(`No such customer: ${input.customerId}`);
+    const existing = this.balanceCredits.find((c) => c.idempotencyKey === input.idempotencyKey);
+    if (existing) return { id: existing.id };
+    const credit = { id: `cbtxn_fake_${randomUUID().slice(0, 8)}`, ...input };
+    this.balanceCredits.push(credit);
+    return { id: credit.id };
   }
 
   async createPortalSession(input: { customerId: string; returnUrl: string }) {

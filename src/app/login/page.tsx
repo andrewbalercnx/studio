@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useAuth } from '@/firebase';
@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import Link from 'next/link';
+import { safeNext, withNext } from '@/lib/safe-next';
 
 /** Our own reset email (POST /api/auth/password-reset): its link opens /auth/action on this site. */
 async function requestPasswordReset(email: string): Promise<void> {
@@ -54,6 +55,9 @@ export default function LoginPage() {
   const [isSendingReset, setIsSendingReset] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
+  // After signing in, go back to where the visitor came from (e.g. a gift card link).
+  const [next, setNext] = useState('/');
+  useEffect(() => setNext(safeNext(window.location.search)), []);
   const auth = useAuth();
 
   const handleSignIn = async (e: React.FormEvent) => {
@@ -72,7 +76,7 @@ export default function LoginPage() {
       await signInWithEmailAndPassword(auth, email, password);
       track(ANALYTICS_EVENTS.loginCompleted, { method: 'password' });
       toast({ title: 'Signed in successfully!' });
-      router.push('/');
+      router.push(next);
     } catch (error: any) {
       toast({
         title: 'Sign-in failed',
@@ -144,7 +148,7 @@ export default function LoginPage() {
             </Button>
             <p className="text-sm text-muted-foreground">
               Don't have an account?{' '}
-              <Link href="/signup" className="text-primary hover:underline">
+              <Link href={withNext('/signup', next)} className="text-primary hover:underline">
                 Sign up
               </Link>
             </p>

@@ -1,4 +1,4 @@
-import type { OfferGrant } from '@/lib/api';
+import type { OfferGrant } from '@storypic/shared-types';
 
 const SINGULAR: Record<string, string> = { stories: 'story', storybooks: 'storybook', books: 'book', styles: 'style', children: 'child', credits: 'credit' };
 

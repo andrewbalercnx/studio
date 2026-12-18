@@ -45,7 +45,7 @@ export default function GiftsAdminPage() {
               <th>Buyer</th>
               <th>Amount</th>
               <th>State</th>
-              <th>Expires</th>
+              <th>Expires / used</th>
             </tr>
           </thead>
           <tbody>
@@ -60,7 +60,13 @@ export default function GiftsAdminPage() {
                   <Badge variant={g.status === 'void' ? 'destructive' : g.status === 'redeemed' ? 'secondary' : 'outline'}>{g.status}</Badge>
                   {g.mode !== 'live' && <span className="ml-1 text-xs text-muted-foreground">{g.mode}</span>}
                 </td>
-                <td>{g.status === 'paid' ? day(g.expiresAt) : ''}</td>
+                <td>
+                  {g.status === 'paid'
+                    ? day(g.expiresAt)
+                    : g.status === 'redeemed'
+                      ? `Used ${day(g.redeemedAt)}${g.redeemedAs === 'credit' ? ' as credit' : ''} by ${g.redeemedBy ?? ''}`
+                      : ''}
+                </td>
               </tr>
             ))}
           </tbody>

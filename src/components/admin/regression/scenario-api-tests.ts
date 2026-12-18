@@ -336,7 +336,7 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
   }
 
   // Test: API_GIFTS — gifts: public offers shape (no sign-in), an unknown gift 404, a bad body 400,
-  // the admin list's shape. Starts no Checkout.
+  // redeem 401 signed out and 400 for an empty code, the admin list's shape. Starts no Checkout, redeems nothing.
   try {
       const offers = await (await globalThis.fetch('/api/gifts/offers', { cache: 'no-store' })).json();
       if (typeof offers?.data?.enabled !== 'boolean' || !Array.isArray(offers?.data?.offers)) throw new Error(`offers: ${JSON.stringify(offers).slice(0, 200)}`);
@@ -344,6 +344,11 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       if (missing.status !== 404) throw new Error(`unknown gift: expected 404, got ${missing.status}`);
       const badBody = await globalThis.fetch('/api/gifts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       if (badBody.status !== 400) throw new Error(`bad body: expected 400, got ${badBody.status}`);
+      // Redeem: needs sign-in; an empty code is refused before it counts as a wrong try.
+      const redeemSignedOut = await globalThis.fetch('/api/gifts/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'STORY-AAAA-AAAA' }) });
+      if (redeemSignedOut.status !== 401) throw new Error(`redeem signed out: expected 401, got ${redeemSignedOut.status}`);
+      const redeemEmpty = await authFetch('/api/gifts/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: '' }) });
+      if (redeemEmpty.status !== 400) throw new Error(`redeem empty code: expected 400, got ${redeemEmpty.status}`);
       const list = await (await authFetch('/api/admin/gifts', { cache: 'no-store' })).json();
       if (!Array.isArray(list?.data)) throw new Error(`admin list: ${JSON.stringify(list).slice(0, 200)}`);
       updateTestResult('API_GIFTS', { status: 'PASS', message: `${offers.data.offers.length} gifts on sale (enabled ${offers.data.enabled}); ${list.data.length} sold.` });

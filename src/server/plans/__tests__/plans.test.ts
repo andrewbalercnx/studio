@@ -93,7 +93,7 @@ describe('plans', () => {
     const { deps } = await setup();
     const view = await getPlans(deps, parent);
     expect(view).toMatchObject({ enabled: true, current: null, offers: [{ productId: 'family', priceId: 'family-gbp', amountMinor: 799, interval: 'month' }, { productId: 'bigger', amountMinor: 1499 }] });
-    expect(await getPlans({ ...deps, purchasingOn: async () => false }, parent)).toEqual({ enabled: false, current: null, offers: [], addOnOffers: [] });
+    expect(await getPlans({ ...deps, purchasingOn: async () => false }, parent)).toEqual({ enabled: false, current: null, offers: [], addOnOffers: [], giftPlan: null });
     await expect(startPlan({ ...deps, purchasingOn: async () => false }, parent, { priceId: 'family-gbp' })).rejects.toMatchObject({ code: 'PURCHASING_OFF' });
   });
 

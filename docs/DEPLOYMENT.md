@@ -597,7 +597,9 @@ live** (`/api/health` shows the new version; the fields do not exist before):
 10. **Gifts (phase 4a)**: in Admin → Products make the gift products (Gifts set; months of a plan,
     or a bundle), add a GBP price and **Publish to Stripe**. The webhook already receives
     `checkout.session.completed` and `charge.refunded`, so it needs no change. `/gifts` is open to
-    anyone once `purchasing` is on for everyone (signed-in visitors see their own flag).
+    anyone once `purchasing` is on for everyone (signed-in visitors see their own flag). Families use
+    codes on the Plan page or at `/gift/{code}` (phase 4b); a credit for a paying family is a Stripe
+    customer balance transaction, which needs no webhook event.
 
 ## 15. MCP server for writers and admins
 

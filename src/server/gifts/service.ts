@@ -8,12 +8,13 @@
  *          ─▶ /gifts/thanks: the code, its link and a printable card, shown to whoever holds the
  *             Checkout Session id
  *
- * A full refund of an unredeemed gift voids its code. Redeeming (4b) and undoing a redeemed gift
- * (4c) come later. Everything here is behind the `purchasing` flag.
+ * A full refund of an unredeemed gift voids its code. Redeeming is `./redeem.ts` (4b); undoing a
+ * redeemed gift (4c) comes later. Everything here is behind the `purchasing` flag.
  */
 import { randomInt, randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import type { GiftAdminView, GiftOffer, GiftOffers, GiftStatus, GiftView } from '@storypic/shared-types';
+import { grantsText } from '@/lib/catalog/grants-text';
 import type { Price, Product, ProductGrant } from '@/lib/types';
 import { ForbiddenError, NotFoundError, ServiceUnavailableError } from '../errors';
 import type { VerifiedUser } from '../http';
@@ -41,7 +42,7 @@ export type GiftDeps = {
   sendEmail?: (message: EmailMessage) => Promise<void>;
 };
 
-type GiftDoc = {
+export type GiftDoc = {
   productId: string;
   priceId: string;
   productName: string;
@@ -66,6 +67,13 @@ type GiftDoc = {
   expiresAt: string | null;
   redeemedBy: string | null;
   redeemedAt: string | null;
+  /** `lots` (on the ledger) or `credit` (on a paying family's Stripe balance, G3). */
+  redeemedAs: 'lots' | 'credit' | null;
+  /** Plan months given as lots: the span they cover. */
+  planStartsAt: string | null;
+  planEndsAt: string | null;
+  /** The Stripe balance transaction of a credit. */
+  creditId: string | null;
   voidedAt: string | null;
 };
 
@@ -82,7 +90,7 @@ export function normaliseGiftCode(input: string): string | null {
   return `STORY-${raw.slice(0, 4)}-${raw.slice(4)}`;
 }
 
-function addMonths(date: Date, months: number): Date {
+export function addMonths(date: Date, months: number): Date {
   const next = new Date(date);
   next.setUTCMonth(next.getUTCMonth() + months);
   return next;
@@ -178,6 +186,10 @@ export async function startGift(deps: GiftDeps, user: VerifiedUser | null, input
     expiresAt: null,
     redeemedBy: null,
     redeemedAt: null,
+    redeemedAs: null,
+    planStartsAt: null,
+    planEndsAt: null,
+    creditId: null,
     voidedAt: null,
   };
   await deps.db.collection(GIFTS).doc(giftId).set(doc);
@@ -249,16 +261,29 @@ export async function listGifts(db: Firestore): Promise<GiftAdminView[]> {
       expiresAt: gift.expiresAt,
       redeemedBy: gift.redeemedBy,
       redeemedAt: gift.redeemedAt,
+      redeemedAs: gift.redeemedAs ?? null,
     }))
     .sort((a, b) => (b.paidAt ?? b.createdAt ?? '').localeCompare(a.paidAt ?? a.createdAt ?? ''));
+}
+
+/**
+ * The plan a family has been given and is still running (or is still to start): the redeemed plan
+ * gift that ends last. Gift plans follow one another (a second starts when the first ends), so its
+ * end is the gift plan's last day.
+ */
+export async function giftPlanOf(db: Firestore, ownerUid: string, now: Date): Promise<{ name: string; until: string } | null> {
+  const snap = await db.collection(GIFTS).where('redeemedBy', '==', ownerUid).get();
+  const latest = snap.docs
+    .map((d) => d.data() as GiftDoc)
+    .filter((g) => g.status === 'redeemed' && g.redeemedAs === 'lots' && g.kind === 'plan_months' && g.planEndsAt && g.planEndsAt > now.toISOString())
+    .sort((a, b) => b.planEndsAt!.localeCompare(a.planEndsAt!))[0];
+  return latest ? { name: latest.planName ?? latest.productName, until: latest.planEndsAt! } : null;
 }
 
 /** What a gift gives, in words, for the email and the card. */
 export function giftSummary(gift: Pick<GiftDoc, 'kind' | 'months' | 'planName' | 'grants'>): string {
   if (gift.kind === 'plan_months') return `${gift.months} month${gift.months === 1 ? '' : 's'} of ${gift.planName ?? 'a StoryPic plan'}`;
-  return grantView(gift.grants)
-    .map((g) => `${g.quantity} ${g.label.toLowerCase()}`)
-    .join(', ');
+  return grantsText(grantView(gift.grants));
 }
 
 export function giftEmail(baseUrl: string, to: string, gift: GiftDoc): EmailMessage {
