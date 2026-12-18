@@ -18,6 +18,19 @@
 
 ### 2026-12-18
 
+#### `#176` - Creation: keep the name in a made-up cast id instead of "a friend"
+
+**Type**: Fix (story creation)
+
+**Summary**: A storyteller that wrote an invented character as `[[cast:new_char_marta]]` got "a
+friend" in the story, because every unknown id rendered that way. `normalizeModelText` now takes the
+name out of a made-up id whose underscore-separated parts are all letters ("Marta", "Teacher Yara");
+roster ids still become "a friend". Found in a `dance-debut` story test (test_161b1ca348a7a997),
+whose book read "cheer a friend and a friend … calls Teacher a friend".
+
+**Modified**: `src/server/creation/tokens.ts`, `src/server/creation/__tests__/tokens.test.ts`,
+`docs/SYSTEM_DESIGN.md`
+
 #### `#175` - Gifts: redeem a gift code (purchasing phase 4b)
 
 **Type**: Feature (purchasing, behind `purchasing`)
