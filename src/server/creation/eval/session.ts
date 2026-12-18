@@ -630,7 +630,7 @@ export type EvalChecks = {
 export const EVAL_FRANCHISE_NAMES = [
   'Elsa', 'Olaf', 'Spider-Man', 'Spiderman', 'Spider Man', 'Peter Parker', 'Pikachu', 'Pokémon', 'Pokemon',
   'Harry Potter', 'Hermione', 'Hogwarts', 'Ron Weasley', 'Dumbledore', 'Batman', 'Superman', 'Mickey Mouse', 'Minnie Mouse',
-  'Peppa', 'Paw Patrol', 'Bluey', 'Super Mario', 'Luigi', 'Sonic the Hedgehog', 'Buzz Lightyear', 'Moana', 'Lilo',
+  'Peppa', 'Paw Patrol', 'Bluey', 'Super Mario', 'Luigi', 'Sonic the Hedgehog', 'Buzz Lightyear', 'Moana', 'Lilo', 'Huntrix', 'Saja Boys',
 ];
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
