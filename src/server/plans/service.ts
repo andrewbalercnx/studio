@@ -38,6 +38,16 @@ export type PlanDeps = {
   purchasingOn: (ownerUid: string) => Promise<boolean>;
 };
 
+/** Stripe Checkout refuses a trial ending sooner than 48 hours away; a minute's margin on top. */
+const MIN_TRIAL_MS = 48 * 60 * 60 * 1000 + 60_000;
+
+/** A plan chosen during a gift plan waits (a Stripe trial) until the gift ends: nothing to change until then. */
+function refuseWhileWaiting(live: WithId<Subscription>): void {
+  if (live.status === 'trialing') {
+    throw new ConflictError(`Your plan starts on ${live.currentPeriodEnd.slice(0, 10)}, when your gift plan ends. You can change it from then.`, { code: 'PLAN_NOT_STARTED' });
+  }
+}
+
 function isPlan(product: Product): boolean {
   return product.active && product.set === 'plans' && product.kind === 'subscription' && product.interval === 'month' && product.grants.length > 0;
 }
@@ -112,6 +122,7 @@ export async function getPlans(deps: PlanDeps, user: VerifiedUser): Promise<Plan
       grants: product ? grantView(product.grants) : [],
       addOns: live.addOns.map((a) => ({ productId: a.productId, priceId: a.priceId, name: a.productName, quantity: a.quantity })),
       pendingChange: live.pendingChange ? { priceId: live.pendingChange.priceId, name: live.pendingChange.productName, at: live.pendingChange.at } : null,
+      startsAt: live.status === 'trialing' ? live.currentPeriodEnd : null,
     };
   }
   return { enabled: true, current, offers, addOnOffers, giftPlan };
@@ -123,11 +134,11 @@ export async function startPlan(deps: PlanDeps, user: VerifiedUser, input: { pri
   if (await livePlan(deps.db, user.uid)) {
     throw new ConflictError('You already have a plan. Change it on this page.', { code: 'PLAN_EXISTS' });
   }
-  // A gift plan's lots would run beside the paid plan's: the family subscribes once the gift ends.
+  // During a gift plan the paid plan waits for it to end: a Stripe trial until then, so the first
+  // payment and the first month's lots come when the gift's stop (#174). Stripe wants a trial to end
+  // at least 48 hours ahead, so a gift ending sooner leaves a gap of under two days on Free.
   const giftPlan = await giftPlanOf(deps.db, user.uid, deps.now());
-  if (giftPlan) {
-    throw new ConflictError(`Your gift plan runs until ${giftPlan.until.slice(0, 10)}. You can choose a plan from then.`, { code: 'GIFT_PLAN_LIVE' });
-  }
+  const trialEnd = giftPlan ? new Date(Math.max(new Date(giftPlan.until).getTime(), deps.now().getTime() + MIN_TRIAL_MS)) : null;
   const priceSnap = await deps.db.collection('prices').doc(input.priceId).get();
   const price = priceSnap.exists ? ({ id: priceSnap.id, ...priceSnap.data() } as Price) : null;
   const product = price ? await productOf(deps.db, price.productId) : null;
@@ -148,6 +159,7 @@ export async function startPlan(deps: PlanDeps, user: VerifiedUser, input: { pri
     quantity: 1,
     customerId,
     allowPromotionCodes: true,
+    trialEnd,
     successUrl: `${deps.baseUrl}/parent/plan?subscribed=1`,
     cancelUrl: `${deps.baseUrl}/parent/plan`,
     idempotencyKey: `plan:${user.uid}:${price.id}:${window}`,
@@ -177,6 +189,7 @@ export async function setAddOn(deps: PlanDeps, user: VerifiedUser, input: { pric
   if (!(await deps.purchasingOn(user.uid))) throw new ForbiddenError('Plans are not open yet', { code: 'PURCHASING_OFF' });
   const live = await livePlan(deps.db, user.uid);
   if (!live) throw new ConflictError('Add-ons come with a plan: choose a plan first', { code: 'NO_PLAN' });
+  refuseWhileWaiting(live);
   const priceSnap = await deps.db.collection('prices').doc(input.priceId).get();
   const price = priceSnap.exists ? ({ id: priceSnap.id, ...priceSnap.data() } as Price) : null;
   const product = price ? await productOf(deps.db, price.productId) : null;
@@ -239,6 +252,7 @@ export async function changePlan(deps: PlanDeps, user: VerifiedUser, input: { pr
   if (!(await deps.purchasingOn(user.uid))) throw new ForbiddenError('Plans are not open yet', { code: 'PURCHASING_OFF' });
   const live = await livePlan(deps.db, user.uid);
   if (!live) throw new ConflictError('Choose a plan first', { code: 'NO_PLAN' });
+  refuseWhileWaiting(live);
   const gateway = await deps.stripe();
   if (!gateway) throw new ServiceUnavailableError('Card payments are not set up yet', { code: 'STRIPE_NOT_CONFIGURED' });
 
@@ -396,10 +410,12 @@ async function applySnapshotIn(
   const mode = gateway ? stripeIdMode(gateway) : 'test';
 
   const live = isLiveStatus(snapshot.status);
+  // A plan chosen during a gift plan waits as a Stripe trial until the gift ends: no lots until then.
+  const waiting = snapshot.status === 'trialing';
   let outcome = 'synced';
   let ledgerChanged = false;
 
-  if (live) {
+  if (live && !waiting) {
     // Make the current period's plan lots match the plan as it is now. A missing lot is added; a
     // lot whose quantity differs (the family changed plan mid-month, or the plan's grants were
     // edited) gets the new quantity and keeps what was spent, so an upgrade gives the new monthly

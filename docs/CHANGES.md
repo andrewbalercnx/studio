@@ -18,6 +18,26 @@
 
 ### 2026-12-18
 
+#### `#179` - Plans: subscribe during a gift plan, starting when it ends (fixes #174)
+
+**Type**: Feature (purchasing, behind `purchasing`)
+
+**Summary**: A family on a gift plan can now choose a paid plan before the gift ends. The
+subscription starts as a Stripe trial that ends with the gift plan (at least 48 hours ahead, Stripe's
+minimum), so the card is taken now and the first payment and first month's lots come when the gift
+stops. The Plan page says when the plan starts; it can't be changed until then.
+
+**Changes**:
+- `src/server/stripe/gateway.ts`: `CheckoutRequest.trialEnd` (`subscription_data.trial_end`); the
+  fake makes a `trialing` subscription whose period ends at the trial's end.
+- `src/server/plans/service.ts`: `startPlan` sets the trial from `giftPlanOf` instead of refusing
+  (`GIFT_PLAN_LIVE` removed); a `trialing` subscription gets no lots; `PlanView.startsAt`;
+  `changePlan` and `setAddOn` answer 409 `PLAN_NOT_STARTED` while it waits.
+- `src/app/parent/plan/page.tsx`: plan offers shown during a gift plan; "Starts on …" state.
+- Tests: two in `src/server/gifts/__tests__/redeem.test.ts` (trial to first paid month; a gift
+  ending within 48 hours).
+- Docs: API, SCHEMA (`subscriptions`), SYSTEM_DESIGN, PRODUCTS, purchasing PLAN.
+
 #### `#177` - Gifts: undo a gift (purchasing phase 4c)
 
 **Type**: Feature (purchasing, behind `purchasing`)

@@ -6,7 +6,7 @@ import { customerFor } from '../../stripe/customers';
 import { publishProductToStripe } from '../../stripe/publish';
 import { handleStripeWebhook } from '../../stripe/webhook';
 import { subscriptions } from '../../data/repositories';
-import { getPlans, startPlan } from '../../plans/service';
+import { changePlan, getPlans, planStripeEvents, startPlan } from '../../plans/service';
 import { lotsFromDocument } from '../../entitlements/ledger';
 import { isLive, remaining } from '../../entitlements/lots';
 import { listGifts, startGift, type GiftDeps } from '../service';
@@ -96,9 +96,45 @@ describe('redeeming gifts', () => {
     const second = await buy('gift-3m-gbp');
     expect(await redeemGift(deps, family, { code: second.code })).toMatchObject({ startsAt: '2027-03-18T09:00:00.000Z', endsAt: '2027-06-18T09:00:00.000Z' });
 
-    // The Plan page shows the gift plan, and subscribing waits until it ends.
+    // The Plan page shows the gift plan.
     expect((await getPlans(planDeps, family)).giftPlan).toEqual({ name: 'Family plan', until: '2027-06-18T09:00:00.000Z' });
-    await expect(startPlan(planDeps, family, { priceId: 'family-plan-gbp' })).rejects.toMatchObject({ code: 'GIFT_PLAN_LIVE' });
+  });
+
+  it('a family on a gift plan subscribes now; the paid plan starts, and gives its lots, when the gift ends (#174)', async () => {
+    const { deps, buy, lots, planDeps, stripe, db, setNow } = await setup();
+    await redeemGift(deps, family, { code: (await buy('gift-3m-gbp')).code });
+    const giftEnd = new Date('2027-03-18T09:00:00Z');
+
+    await startPlan(planDeps, family, { priceId: 'family-plan-gbp' });
+    const [sessionId, session] = [...stripe.sessions.entries()].find(([, s]) => s.kind === 'subscription')!;
+    expect(session.trialEnd).toEqual(giftEnd);
+    const planWebhook = (body: unknown) => handleStripeWebhook({ db, stripe: deps.stripe }, [planStripeEvents(planDeps)], JSON.stringify(body), 'fake');
+    const { subscriptionId, events } = stripe.completeSubscription(sessionId, NOW);
+    for (const event of events) await planWebhook(event);
+
+    // Waiting: no plan lots, the Plan page says when it starts, and it can't be changed yet.
+    expect((await lots()).filter((l) => l.source === 'plan')).toEqual([]);
+    const waiting = await getPlans(planDeps, family);
+    expect(waiting.current).toMatchObject({ status: 'trialing', startsAt: giftEnd.toISOString() });
+    expect(waiting.giftPlan).toMatchObject({ until: giftEnd.toISOString() });
+    await expect(changePlan(planDeps, family, { priceId: 'family-plan-gbp' })).rejects.toMatchObject({ code: 'PLAN_NOT_STARTED' });
+
+    // The gift ends and the trial with it: the first paid month's lots, from the gift's end.
+    setNow(giftEnd);
+    await planWebhook(stripe.renewSubscription(subscriptionId, 'active'));
+    const planLots = (await lots()).filter((l) => l.source === 'plan' && l.component === 'story_allowance');
+    expect(planLots.map((l) => [l.validFrom.toISOString(), l.validTo?.toISOString(), l.quantity])).toEqual([[giftEnd.toISOString(), '2027-04-18T09:00:00.000Z', 10]]);
+    expect((await getPlans(planDeps, family)).current).toMatchObject({ status: 'active', startsAt: null });
+  });
+
+  it('a gift ending within 48 hours still gets a trial Stripe accepts', async () => {
+    const { deps, buy, planDeps, stripe, setNow } = await setup();
+    await redeemGift(deps, family, { code: (await buy('gift-3m-gbp')).code });
+    const nearEnd = new Date('2027-03-18T00:00:00Z');
+    setNow(nearEnd);
+    await startPlan(planDeps, family, { priceId: 'family-plan-gbp' });
+    const session = [...stripe.sessions.values()].find((s) => s.kind === 'subscription')!;
+    expect(session.trialEnd!.getTime()).toBeGreaterThanOrEqual(nearEnd.getTime() + 48 * 60 * 60 * 1000);
   });
 
   it('a family already paying for a plan gets what the buyer paid as Stripe credit (G3), and no lots', async () => {

@@ -173,20 +173,26 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
   if (!plans?.enabled) return null;
   const current = plans.current;
   const giftPlan = plans.giftPlan;
-  const otherPlans = current ? plans.offers.filter((o) => o.productId !== current.productId) : [];
+  const otherPlans = current && !current.startsAt ? plans.offers.filter((o) => o.productId !== current.productId) : [];
   return (
     <>
     <Card data-testid="plan-section">
       <CardHeader>
-        <CardTitle className="text-lg">{current ? `Your plan: ${current.name}` : giftPlan ? `Your plan: ${giftPlan.name} (a gift)` : 'Plans'}</CardTitle>
-        {current ? (
+        <CardTitle className="text-lg">
+          {current?.startsAt && giftPlan ? `Your plan: ${giftPlan.name} (a gift), then ${current.name}` : current ? `Your plan: ${current.name}` : giftPlan ? `Your plan: ${giftPlan.name} (a gift)` : 'Plans'}
+        </CardTitle>
+        {current?.startsAt ? (
+          <CardDescription data-testid="plan-starts">
+            Starts on {longDate(current.startsAt)}, when your gift plan ends, with your first payment. Each month then gives {grantsText(current.grants)}.
+          </CardDescription>
+        ) : current ? (
           <CardDescription>
             {current.cancelAtPeriodEnd ? `Ends on ${longDate(current.currentPeriodEnd)}.` : `Renews on ${longDate(current.currentPeriodEnd)}.`}{' '}
             Each month gives {grantsText(current.grants)}.
           </CardDescription>
         ) : giftPlan ? (
           <CardDescription data-testid="gift-plan">
-            Your gift plan runs until {longDate(giftPlan.until)}. You can choose a monthly plan from then; what you made stays yours.
+            Your gift plan runs until {longDate(giftPlan.until)}. To carry on after it, choose a monthly plan now: it starts when the gift ends, and you pay nothing until then.
           </CardDescription>
         ) : (
           <CardDescription>A monthly plan for the whole family. Cancel any time; what you made stays yours.</CardDescription>
@@ -201,7 +207,7 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
         )}
         {current ? (
           <>
-            {plans.addOnOffers.length > 0 && (
+            {!current.startsAt && plans.addOnOffers.length > 0 && (
               <ul className="divide-y" data-testid="add-on-offers">
                 {plans.addOnOffers.map((offer) => {
                   const has = current.addOns.find((a) => a.priceId === offer.priceId)?.quantity ?? 0;
@@ -231,7 +237,7 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
                 })}
               </ul>
             )}
-            {plans.addOnOffers.length > 0 && (
+            {!current.startsAt && plans.addOnOffers.length > 0 && (
               <p className="text-sm text-muted-foreground">
                 Adding one charges your card now for the rest of this month. Taking one off takes the unused part of this month off your next bill.
               </p>
@@ -272,7 +278,7 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
               {busy === 'portal' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : 'Card, invoices or cancel'}
             </Button>
           </>
-        ) : giftPlan ? null : waitForPlan ? (
+        ) : waitForPlan ? (
           <div className="flex items-center gap-3">
             <LoaderCircle className="h-5 w-5 animate-spin text-muted-foreground" />
             <p className="text-muted-foreground">Setting up your plan…</p>

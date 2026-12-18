@@ -1073,7 +1073,7 @@ Actor reference sheets for consistent character depiction in storybook images. E
 
 ### `subscriptions`
 
-`subscriptions/{stripeSubscriptionId}` (purchasing phase 3): a family's plan. A copy of the Stripe Subscription, written only by the webhook (`src/server/plans/service.ts`) from Stripe's own state, so the Customer Portal and Stripe's payment retries are reflected here. While the plan is live (`active`, `trialing`, `past_due`) the family's ledger holds its lots: for each `per_period` grant a lot per billing month (`plan:{id}:{periodStart seconds}:{component}`, valid for that month), and for each other grant one lot for the life of the plan (`plan:{id}:once:{component}`, no expiry). When the subscription ends (`canceled`, `unpaid`, `incomplete_expired`) its live lots are ended.
+`subscriptions/{stripeSubscriptionId}` (purchasing phase 3): a family's plan. A copy of the Stripe Subscription, written only by the webhook (`src/server/plans/service.ts`) from Stripe's own state, so the Customer Portal and Stripe's payment retries are reflected here. While the plan is live (`active`, `past_due`) the family's ledger holds its lots (a `trialing` plan, chosen during a gift plan and waiting for it to end, has none yet): for each `per_period` grant a lot per billing month (`plan:{id}:{periodStart seconds}:{component}`, valid for that month), and for each other grant one lot for the life of the plan (`plan:{id}:once:{component}`, no expiry). When the subscription ends (`canceled`, `unpaid`, `incomplete_expired`) its live lots are ended.
 
 | Field | Type | Description |
 |-------|------|-------------|

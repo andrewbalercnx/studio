@@ -146,9 +146,11 @@ Customer (`billingAccounts`) and accepts promotion codes made in the Stripe dash
    Admin → Gifts can also void a gift without a refund, or give an unused one a new code, which is
    emailed to the buyer.
 
+A family on a gift plan can choose a paid plan before the gift ends: it starts, with its first
+payment, on the day the gift ends.
+
 The design and decisions (G1–G6) are in the "Storypic gifts: design" doc.
 
 ## What's next
 
 1. Phase 2c: consent to immediate supply at Checkout (D11) and Stripe Tax (D10).
-2. Subscribing before a gift plan ends (#174).
