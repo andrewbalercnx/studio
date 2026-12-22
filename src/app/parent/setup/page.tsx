@@ -10,7 +10,7 @@
  */
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ImagePlus, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -21,11 +21,13 @@ import { useAppContext } from '@/hooks/use-app-context';
 import { useOutOfCreditsToast } from '@/components/purchases/out-of-credits';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { DEFAULT_TTS_VOICE } from '@/lib/tts-config';
-import { api, fileToDataUrl, newIdempotencyKey, type CharacterView, type ChildView } from '@/lib/api';
+import { api, newIdempotencyKey, type CharacterView, type ChildView } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { AboutBox, BirthdayPicker, KeepOutPicker, LikesPicker, NameCheck, PronounPicker, friendLabel } from '@/components/parent/child/parts';
 import { FriendForm } from '@/components/parent/child/FriendForm';
 import { NarratorPicker } from '@/components/parent/child/NarratorPicker';
+import { PhotoPicker } from '@/components/parent/photo-picker';
+import { photoToDataUrl } from '@/lib/photo';
 
 const STEPS = ['star', 'photo', 'about', 'world', 'reading', 'ready'] as const;
 type Step = (typeof STEPS)[number];
@@ -92,12 +94,12 @@ export default function GuidedSetupPage() {
       next();
     });
 
-  const addPhotos = (files: FileList | null) =>
+  const addPhotos = (files: File[]) =>
     attempt(async () => {
-      if (!child || !files) return;
+      if (!child) return;
       let latest: ChildView = child;
-      for (const file of Array.from(files).slice(0, MAX_SETUP_PHOTOS - child.photoIds.length)) {
-        const view = await api.people.addPhoto('child', child.id, await fileToDataUrl(file));
+      for (const file of files.slice(0, MAX_SETUP_PHOTOS - child.photoIds.length)) {
+        const view = await api.people.addPhoto('child', child.id, await photoToDataUrl(file));
         if (view.kind === 'child') latest = view;
       }
       setChild(latest);
@@ -184,7 +186,7 @@ export default function GuidedSetupPage() {
         <Card>
           <CardHeader>
             <CardTitle>Add a photo of {name}</CardTitle>
-            <CardDescription>So the pictures look like {name}. One to three clear photos of their face work best.</CardDescription>
+            <CardDescription>So the pictures look like {name}. One to three clear photos of their face work best: in good light, looking at you.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {child.photoIds.length > 0 && (
@@ -195,10 +197,14 @@ export default function GuidedSetupPage() {
               </div>
             )}
             {child.photoIds.length < MAX_SETUP_PHOTOS && (
-              <label className="flex items-center gap-2 text-sm font-medium">
-                <ImagePlus className="h-4 w-4" /> {child.photoIds.length === 0 ? 'Choose photos' : 'Add another'}
-                <Input type="file" accept="image/*" multiple onChange={(e) => { void addPhotos(e.target.files); e.target.value = ''; }} disabled={busy} className="max-w-xs cursor-pointer" data-testid="setup-photo-input" />
-              </label>
+              <PhotoPicker
+                onFiles={(files) => void addPhotos(files)}
+                multiple
+                disabled={busy}
+                takeLabel={child.photoIds.length === 0 ? `Take a photo of ${name}` : 'Take another'}
+                chooseLabel={child.photoIds.length === 0 ? 'Choose from my photos' : 'Add from my photos'}
+                testId="setup-photo-input"
+              />
             )}
             {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" /> Uploading…</p>}
             <p className="text-xs text-muted-foreground">No photo? {name} is imagined from what you tell us next.</p>
