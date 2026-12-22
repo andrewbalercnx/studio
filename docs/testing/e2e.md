@@ -30,6 +30,11 @@ sandbox), set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to the binary and the Chromium pr
 e.g. `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium npx playwright test e2e/help-wizard.spec.ts --project=desktop-chrome`.
 Unset, Playwright uses its own browser as before.
 
+`e2e/hand-over.spec.ts` (`@hand-over`, issue #180) hands the device to a new child and checks that the
+child's pages show the lock and no Account menu, that the lock and a typed `/parent` both ask for the PIN,
+that closing the PIN box leaves the child in their pages, and that "See {name}'s app" keeps the PIN's
+grace window so the lock goes straight back.
+
 `e2e/help-wizard.spec.ts` (`@help-wizard`) seeds a tour whose middle step points at a missing
 page and checks that the tab does not reload, that the step offers Skip step and End Tour, and
 that ending the tour leaves the 404. Against the code before the fix the tab loaded 71 times in

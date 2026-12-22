@@ -37,3 +37,18 @@ export function interpretStoredGuardTimestamp(
   }
   return { lastValidatedAt: parsed, shouldClear: false };
 }
+
+/**
+ * Whether the header may show grown-up chrome (the Account menu with Plan, Orders, settings and
+ * Sign out, and the Report Issue button). Admins and writers always see theirs; a family's device
+ * shows it only while the PIN is valid and no child is playing. Otherwise the header shows the
+ * lock, which asks for the PIN (or, inside the grace window, goes straight to the parent home).
+ * Rationale: after a hand-over the guard has ended, so a child who leaves their own pages (Switch
+ * child, the kids PWA) meets the lock, never Sign out or the plan (issue #180).
+ */
+export function showsGrownUpChrome(roleMode: string, guardValidated: boolean): boolean {
+  if (roleMode === 'admin' || roleMode === 'writer') return true;
+  if (roleMode === 'child') return false;
+  return guardValidated;
+}
+

@@ -25,7 +25,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { DeleteButton } from '@/components/shared/DeleteWithUndo';
 import { useToast } from '@/hooks/use-toast';
-import { useAppContext } from '@/hooks/use-app-context';
+import { useHandOver } from '@/hooks/use-hand-over';
 import { plural, useLibrarySummary } from '@/hooks/use-library-summary';
 import { useChildren, usePerson } from '@/lib/people/use-people';
 import { api, type CharacterView, type ChildProfileInput, type ChildView, type PersonView } from '@/lib/api';
@@ -57,7 +57,7 @@ export default function ChildPage() {
   const { childId } = useParams<{ childId: string }>();
   const router = useRouter();
   const { toast } = useToast();
-  const { setActiveChildId } = useAppContext();
+  const { handOver: handOverTo, seeAs } = useHandOver();
   const { person, loading, errorCode, reload } = usePerson('child', childId);
   const { items: allChildren } = useChildren();
   const { summary, forChild, reload: reloadSummary } = useLibrarySummary();
@@ -115,10 +115,8 @@ export default function ChildPage() {
     }
   };
 
-  const handOver = () => {
-    setActiveChildId(child.id);
-    router.push(`/child/${child.id}`);
-  };
+  const handOver = () => handOverTo(child.id);
+  const seeTheirApp = () => seeAs(child.id);
 
   return (
     <div className="space-y-6" data-testid="child-page">
@@ -133,10 +131,18 @@ export default function ChildPage() {
           </h1>
           {birthdayText(child.dateOfBirth) && <p className="text-muted-foreground">Born {birthdayText(child.dateOfBirth)}</p>}
         </div>
-        <Button onClick={handOver} data-testid="child-hand-over">
-          <Sparkles className="mr-2 h-4 w-4" /> Hand over to {name}
-        </Button>
+        <div className="flex flex-col items-stretch gap-2 sm:items-end">
+          <Button onClick={handOver} data-testid="child-hand-over">
+            <Sparkles className="mr-2 h-4 w-4" /> Hand over to {name}
+          </Button>
+          <Button variant="outline" onClick={seeTheirApp} data-testid="child-see-app">
+            See {name}’s app
+          </Button>
+        </div>
       </div>
+      <p className="-mt-3 text-sm text-muted-foreground">
+        Hand over locks grown-up pages at once. “See {name}’s app” keeps them open for 5 minutes after your PIN, so you can look and come straight back.
+      </p>
 
       <Section title={`About ${name}`} testId="child-about">
         <div className="grid gap-4 sm:grid-cols-2">
