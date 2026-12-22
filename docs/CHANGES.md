@@ -16,6 +16,30 @@
 
 ## Changes
 
+### 2026-12-22
+
+#### `#186` - Story turns: a picture per choice and the turn read aloud (server, #181)
+
+**Type**: Feature (creation)
+
+**Summary**: The server half of the pre-reader story turn. Each prompt turn carries a picture for
+each choice and, while the child's "Read to me" is on, the prompt and every option read aloud in the
+child's narrator voice, made with the turn and stored on it. Turn narration spends no AI credits;
+each turn still counts toward the safety cap.
+
+**Changes**:
+- New `src/server/creation/turn-pictures.ts`: `pictureFor` (a named cast member with avatar, else an
+  icon from a fixed word table) and `iconFor`.
+- New `src/server/creation/turn-voice.ts`: `dressTurn`, run by `createStory` and `submitTurn` before
+  the commit; parallel clips through the harness (`story.turnVoice`), 12 s deadline per clip, null on
+  failure.
+- `turns.options[].picture` and `turns.narration` (schema, read views, `@storypic/shared-types`,
+  `src/lib/stories/types.ts`); `StoryContext.readAloud`; `CastPerson.namePronunciation`, `avatarUrl`.
+- `storage.rules`: `stories/{storyId}/**` read by `ownerUid`, no client writes.
+- Docs: SCHEMA, API, SYSTEM_DESIGN §13.
+
+**Follow-up**: turn clips are not deleted with a story or child (with "Close account").
+
 ### 2026-12-18
 
 #### `#179` - Plans: subscribe during a gift plan, starting when it ends (fixes #174)
