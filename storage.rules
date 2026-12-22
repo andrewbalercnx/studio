@@ -19,7 +19,7 @@ service firebase.storage {
 
     function storyOwnedByParent(storyId) {
       return request.auth != null
-          && firestore.get(/databases/(default)/documents/stories/$(storyId)).data.parentUid == request.auth.uid;
+          && firestore.get(/databases/(default)/documents/stories/$(storyId)).data.ownerUid == request.auth.uid;
     }
 
     // By default, deny all reads and writes.
@@ -43,10 +43,11 @@ service firebase.storage {
       allow write: if false;
     }
 
-    // Story assets - owner or admin
+    // Story assets (a turn's narration clips, stories/{storyId}/turns/**): written by the
+    // creation routes (Admin SDK) only; the owner may read them.
     match /stories/{storyId}/{restOfPath=**} {
       allow read: if isAdmin() || storyOwnedByParent(storyId);
-      allow write: if isAdmin() || storyOwnedByParent(storyId);
+      allow write: if false;
     }
 
     // Storybook printables - owner can read, only admin can write

@@ -108,7 +108,7 @@ describe('GET /api/stories and /api/stories/{id}', () => {
       [2, 'prompt'],
     ]);
     expect(turns[0]).toMatchObject({ role: 'ai', expects: 'choice' });
-    expect(turns[0].options[0]).toEqual({ id: expect.any(String), display: expect.any(String), preselected: false });
+    expect(turns[0].options[0]).toEqual({ id: expect.any(String), display: expect.any(String), preselected: false, picture: null });
     expect(turns[0]).not.toHaveProperty('prompt');
     expect(turns[1].inputDisplay).toBeTruthy();
 

@@ -59,7 +59,26 @@ export type StoryView = {
 
 export type StoryNewFriend = { id: string; displayName: string; avatarUrl: string | null };
 
-export type TurnOptionView = { id: string; display: string; preselected?: boolean };
+/** Icons a story choice can show when it names no cast member; each client maps every key to a drawing. */
+export type TurnIconKey =
+  | 'animal' | 'bird' | 'boat' | 'book' | 'bug' | 'cake' | 'castle' | 'cat' | 'cave' | 'cloud' | 'crown' | 'dog' | 'door'
+  | 'dragon' | 'fish' | 'flower' | 'food' | 'friends' | 'ghost' | 'gift' | 'hide' | 'home' | 'key' | 'light' | 'look' | 'magic'
+  | 'map' | 'moon' | 'mountain' | 'music' | 'party' | 'plane' | 'rabbit' | 'rain' | 'robot' | 'rocket' | 'run' | 'snow' | 'star'
+  | 'sun' | 'train' | 'car' | 'treasure' | 'tree' | 'water';
+
+/** What a choice shows besides its words: the cast member it names (avatar once drawn), else an icon. Chosen on the server. */
+export type TurnOptionPicture = { kind: 'cast'; castId: string; avatarUrl: string | null } | { kind: 'icon'; icon: TurnIconKey };
+
+/** A prompt turn read aloud in the child's narrator voice (while "Read to me" is on). A clip that could not be made is null. */
+export type TurnNarration = { voiceId: string; promptUrl: string | null; optionUrls: Record<string, string | null> };
+
+export type TurnOptionView = {
+  id: string;
+  display: string;
+  preselected?: boolean;
+  /** Null when nothing fits; absent from servers before the pre-reader turn. */
+  picture?: TurnOptionPicture | null;
+};
 
 /** One turn of a Story (GET /api/stories/{id}). */
 export type StoryTurnView = {
@@ -76,6 +95,8 @@ export type StoryTurnView = {
   addedCast: string[];
   /** Characters this turn created (a subset of `addedCast`): introduce each one (name, avatar, description) before the prompt. */
   introducedCast: string[];
+  /** The prompt and each option read aloud; null when the child's "Read to me" is off. Absent from older servers. */
+  narration?: TurnNarration | null;
 };
 
 /** What the child sends. */
