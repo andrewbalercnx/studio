@@ -16,6 +16,30 @@
 
 ## Changes
 
+### 2026-12-22
+
+#### `#184` - One warm palette for children and parents
+
+**Type**: Design (look and feel)
+
+**Summary**: The lavender theme and the kid routes' hard-coded ambers give way to one palette: Paper
+ground, Ink text, Amber for the one action, and Cream, Sun, Sky and Leaf for the children's pages.
+Headings and card titles use Baloo 2. Links use `text-link`, because Amber is too light for words.
+
+**Changes**:
+- `src/app/globals.css`: theme variables, brand variables, Baloo 2 for `h1`–`h3`.
+- `tailwind.config.ts`: `cream`, `paper`, `ink`, `sun`, `sky`, `leaf`, `go`, `amber-edge`, `link`;
+  `font-headline` and `font-kid` are Baloo 2. `src/app/layout.tsx` loads Baloo 2.
+- `text-primary` → `text-link` across `src` (30 files); checkbox and radio edges use the ring colour;
+  card titles in Baloo 2.
+- Kid routes (`src/app/kids`, `src/app/child`) and `src/components/{creation,books,pwa,asks,child}`:
+  brand names in place of amber, orange, gray and rainbow classes; flat Cream grounds; mode cards in
+  Sun, Sky and Leaf by position.
+- `src/components/welcome/welcome-landing.tsx`, `src/components/icons.tsx`: no gradients.
+- Docs: SYSTEM_DESIGN §"Look and feel" (new), §1.
+
+**Follow-up**: #183 (mobile app palette); the macOS visual baselines need regenerating.
+
 ### 2026-12-18
 
 #### `#179` - Plans: subscribe during a gift plan, starting when it ends (fixes #174)
