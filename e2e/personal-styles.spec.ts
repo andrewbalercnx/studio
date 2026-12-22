@@ -123,6 +123,7 @@ test.describe('personal picture styles @personal-styles', () => {
     for (let q = 0; q < WIZARD_FIXTURE.questions.length; q++) {
       await expect(page.getByTestId('story-prompt')).toHaveText(WIZARD_FIXTURE.questions[q], { timeout: 30_000 });
       await page.getByTestId('story-option').first().click();
+      await page.getByTestId('story-option-choose').click();
     }
 
     // ── 3. The chooser: family style first, under its own heading; the curated ones after ──

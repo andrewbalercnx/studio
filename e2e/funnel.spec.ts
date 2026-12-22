@@ -81,9 +81,14 @@ test.describe('parent activation funnel @funnel', () => {
       await expect(options).toHaveCount(3);
       // The options are rendered with names, never cast tokens.
       await expect(options.nth(1)).toContainText(CHILD_NAME);
+      // "Read to me" is on (the default), so the turn is read aloud: the first tap reads a card and
+      // lifts it, and "This one!" chooses it. Two taps, so nothing is chosen by accident.
+      if (q === 0) await expect(page.getByTestId('story-hear-prompt')).toBeVisible();
       await options.first().click();
+      await expect(options.first()).toHaveAttribute('aria-pressed', 'true');
+      await page.getByTestId('story-option-choose').click();
       // The choice animation: the options not picked leave while the answer is sent.
-      if (q === 0) await expect(options.nth(1)).toHaveAttribute('style', /e2eExit/);
+      if (q === 0) await expect(page.getByTestId('story-option-card').nth(1)).toHaveAttribute('style', /e2eExit/);
     }
 
     // ── 6. Story complete (story.finish on the server) → Form + Style ──

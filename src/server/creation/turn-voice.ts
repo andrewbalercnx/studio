@@ -21,7 +21,7 @@ import { randomUUID } from 'node:crypto';
 import type { AIHarness } from '../ai/harness';
 import type { BlobStore } from '../books/media';
 import type { TextToSpeech } from '../books/deps';
-import type { TurnNarration } from '../data/schemas/story';
+import type { TurnNarration, TurnOptionPicture } from '../data/schemas/story';
 import { spokenText } from '../speech/spoken';
 import type { StoryContext } from './context';
 import { renderCastTokens } from './tokens';
@@ -107,16 +107,21 @@ async function narrate(deps: TurnVoiceDeps, ctx: StoryContext, reply: Reply): Pr
   return { voiceId, promptUrl, optionUrls: Object.fromEntries(options.map((o, i) => [o.id, optionClips[i] ?? null])) };
 }
 
+type Dressed<R extends Reply> = Omit<R, 'options'> & {
+  options: R['options'] extends Array<infer O> | null | undefined ? Array<O & { picture: TurnOptionPicture | null }> | Extract<R['options'], null | undefined> : never;
+  narration?: TurnNarration | null;
+};
+
 /** The reply turn with its option pictures and, while read-aloud is on, its narration. */
 export async function dressTurn<R extends Reply>(
   deps: TurnVoiceDeps | undefined,
   ctx: StoryContext,
   reply: R
-): Promise<R & { narration?: TurnNarration | null }> {
-  if (reply.kind !== 'prompt') return reply;
+): Promise<Dressed<R>> {
+  if (reply.kind !== 'prompt') return reply as unknown as Dressed<R>;
   const avatarOf = (castId: string) => ctx.roster.find((p) => p.castId === castId)?.avatarUrl ?? null;
   const options = reply.options?.map((o) => ({ ...o, picture: pictureFor(o, ctx.hero.castId, avatarOf) })) ?? reply.options;
-  const dressed = { ...reply, options };
+  const dressed = { ...reply, options } as unknown as Dressed<R>;
   if (!deps) return dressed;
-  return { ...dressed, narration: await narrate(deps, ctx, dressed) };
+  return { ...dressed, narration: await narrate(deps, ctx, reply) };
 }
