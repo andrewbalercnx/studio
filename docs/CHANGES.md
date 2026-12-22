@@ -18,14 +18,15 @@
 
 ### 2026-12-22
 
-#### `#186` - Story turns: a picture per choice and the turn read aloud (server, #181)
+#### `#186` - Story turns a child who cannot read can play (#181)
 
 **Type**: Feature (creation)
 
-**Summary**: The server half of the pre-reader story turn. Each prompt turn carries a picture for
+**Summary**: The pre-reader story turn, server and web. Each prompt turn carries a picture for
 each choice and, while the child's "Read to me" is on, the prompt and every option read aloud in the
-child's narrator voice, made with the turn and stored on it. Turn narration spends no AI credits;
-each turn still counts toward the safety cap.
+child's narrator voice, made with the turn and stored on it. On the web a choice turn is three
+picture cards; the question is read as it arrives, a tap reads a card and a second tap or "This
+one!" chooses. Turn narration spends no AI credits; each turn still counts toward the safety cap.
 
 **Changes**:
 - New `src/server/creation/turn-pictures.ts`: `pictureFor` (a named cast member with avatar, else an
@@ -36,6 +37,9 @@ each turn still counts toward the safety cap.
 - `turns.options[].picture` and `turns.narration` (schema, read views, `@storypic/shared-types`,
   `src/lib/stories/types.ts`); `StoryContext.readAloud`; `CastPerson.namePronunciation`, `avatarUrl`.
 - `storage.rules`: `stories/{storyId}/**` read by `ownerUid`, no client writes.
+- Web: new `src/components/creation/picture-turn.tsx`, `turn-icon.tsx` and
+  `src/hooks/use-turn-voice.ts`; `story-play.tsx` draws every choice turn as a picture turn, and the
+  old text-only option list is removed. e2e `funnel` and `personal-styles` choose with two taps.
 - Docs: SCHEMA, API, SYSTEM_DESIGN §13.
 
 **Follow-up**: turn clips are not deleted with a story or child (with "Close account").

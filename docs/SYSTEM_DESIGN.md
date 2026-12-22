@@ -1040,6 +1040,13 @@ POST /api/stories/{id}/finish    failed → finishing (new job)
   when credits run out, exactly when a pre-reader needs it) but each turn still counts toward the
   safety cap through `story_turn`. Cost: four clips per turn (about three times the narration a
   turn's prompt alone would need) and up to 12 s more on a turn when ElevenLabs is slow.
+  On the web (`src/components/creation/picture-turn.tsx`, `src/hooks/use-turn-voice.ts`) every
+  choice turn is three picture cards in Sun, Sky and Leaf, each with a circle, triangle or star, so
+  "the blue one" works for a child who knows no letters. While the turn carries narration the
+  question is read as it arrives with the word being read lit up (clips carry no timings, so the
+  word follows the clip by length), a tap reads a card and lifts it, and a second tap or "This one!"
+  chooses: two taps, so nothing is chosen by accident. Without narration one tap chooses. Mobile
+  follows the same contract (issue #181).
 - **Concurrency**: one turn at a time per Story, claimed in a transaction keyed by the request's
   idempotency key (`pendingTurn` with a lease, so a crashed request does not block for long); a
   repeated key returns the recorded reply; a different turn meanwhile gets 409.

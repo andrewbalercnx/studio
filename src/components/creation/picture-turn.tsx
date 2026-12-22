@@ -17,6 +17,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Check, Circle, Star, Triangle, Volume2, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import type { TurnDoc, TurnOption } from '@/lib/stories/types';
 import { useTurnVoice, wordStarts, type Speaking } from '@/hooks/use-turn-voice';
 import { TURN_ICONS } from './turn-icon';
@@ -76,14 +77,10 @@ function Picture({ option, look }: { option: TurnOption; look: (typeof LOOKS)[nu
   const picture = option.picture;
   if (picture?.kind === 'cast') {
     return (
-      <span className="flex h-28 w-28 md:h-32 md:w-32 shrink-0 items-center justify-center overflow-hidden rounded-full border-[5px] border-white bg-cream">
-        {picture.avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- avatars are Storage URLs of any size
-          <img src={picture.avatarUrl} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <span className={cn('text-5xl font-extrabold', look.ink)}>{option.display.trim().charAt(0).toUpperCase()}</span>
-        )}
-      </span>
+      <Avatar className="h-28 w-28 md:h-32 md:w-32 shrink-0 border-[5px] border-white bg-cream">
+        {picture.avatarUrl ? <AvatarImage src={picture.avatarUrl} alt="" className="object-cover" /> : null}
+        <AvatarFallback className={cn('bg-cream text-5xl font-extrabold', look.ink)}>{option.display.trim().charAt(0).toUpperCase()}</AvatarFallback>
+      </Avatar>
     );
   }
   const Icon = picture?.kind === 'icon' ? TURN_ICONS[picture.icon] : look.shape;
@@ -133,14 +130,10 @@ export function PictureTurn({ turn, child, disabled, onChoose, optionStyle, prom
   return (
     <div className="font-kid text-ink space-y-8 md:space-y-10">
       <div className="flex items-center gap-4 md:gap-6" style={promptStyle}>
-        <span className="hidden sm:flex h-20 w-20 md:h-28 md:w-28 shrink-0 items-center justify-center overflow-hidden rounded-full border-[5px] border-white bg-sun-tint shadow-[0_6px_0_hsl(var(--sun-line))]">
-          {child?.avatar ? (
-            // eslint-disable-next-line @next/next/no-img-element -- avatars are Storage URLs of any size
-            <img src={child.avatar} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <span className="text-4xl font-extrabold text-sun-text">{child?.displayName?.charAt(0).toUpperCase() || '?'}</span>
-          )}
-        </span>
+        <Avatar className="hidden sm:flex h-20 w-20 md:h-28 md:w-28 shrink-0 border-[5px] border-white bg-sun-tint shadow-[0_6px_0_hsl(var(--sun-line))]">
+          {child?.avatar ? <AvatarImage src={child.avatar} alt="" className="object-cover" /> : null}
+          <AvatarFallback className="bg-sun-tint text-4xl font-extrabold text-sun-text">{child?.displayName?.charAt(0).toUpperCase() || '?'}</AvatarFallback>
+        </Avatar>
         <h1 className="flex-1 text-2xl leading-snug md:text-4xl md:leading-tight font-bold whitespace-pre-line" data-testid="story-prompt">
           <SpokenText text={prompt} word={wordFor(speaking, 'prompt')} />
         </h1>
