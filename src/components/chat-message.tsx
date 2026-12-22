@@ -20,7 +20,7 @@ export function ChatMessage({ message, onChoiceClick }: ChatMessageProps) {
     <div className={cn('flex items-start gap-3', isAssistant ? 'justify-start' : 'justify-end')}>
       {isAssistant && (
         <div className="bg-primary/20 p-2 rounded-full">
-          <Bot className="h-5 w-5 text-primary" />
+          <Bot className="h-5 w-5 text-link" />
         </div>
       )}
       <div className="flex flex-col gap-2">

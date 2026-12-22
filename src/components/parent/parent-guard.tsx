@@ -42,7 +42,7 @@ export function ParentGuard({ children }: { children: ReactNode }) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="text-center p-8">
-          <LoaderCircle className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
+          <LoaderCircle className="h-8 w-8 animate-spin mx-auto mb-4 text-link" />
           <p className="text-muted-foreground">Loading...</p>
         </div>
       </div>

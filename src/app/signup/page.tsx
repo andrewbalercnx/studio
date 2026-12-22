@@ -181,7 +181,7 @@ export default function SignUpPage() {
           </p>
           <p className="text-sm text-muted-foreground">
             Already have an account?{' '}
-            <Link href={withNext('/login', next)} className="text-primary hover:underline">
+            <Link href={withNext('/login', next)} className="text-link hover:underline">
               Sign in
             </Link>
           </p>

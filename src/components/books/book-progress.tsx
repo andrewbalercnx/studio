@@ -39,8 +39,8 @@ export function BookProgress({
         {copy.emoji}
       </div>
       <div className="space-y-2">
-        <h1 className="text-2xl font-bold text-amber-900">{copy.label}</h1>
-        {count && <p className="text-amber-700" data-testid="book-progress-count">{count}</p>}
+        <h1 className="text-2xl font-bold text-ink">{copy.label}</h1>
+        {count && <p className="text-sun-text" data-testid="book-progress-count">{count}</p>}
       </div>
       <div className="w-full max-w-sm space-y-2">
         <Progress value={progress.percent} className="h-3" />
@@ -57,8 +57,8 @@ export function BookFailed({ manuscriptFailed }: { manuscriptFailed: boolean }) 
   return (
     <div className="flex flex-col items-center gap-4 px-4 py-10 text-center" data-testid="book-failed">
       <span className="text-6xl" role="img" aria-label="sad book">📕</span>
-      <h1 className="text-2xl font-bold text-amber-900">This book got a bit stuck</h1>
-      <p className="text-amber-700 max-w-sm">
+      <h1 className="text-2xl font-bold text-ink">This book got a bit stuck</h1>
+      <p className="text-sun-text max-w-sm">
         {manuscriptFailed
           ? "We couldn't write the pages for this book, so it didn't use up one of your books. Ask a grown-up to try making it again."
           : "We couldn't draw the pictures for this book. Ask a grown-up to help."}

@@ -170,7 +170,7 @@ export function PinForm({ onPinVerified, onOpenChange }: { onPinVerified: () => 
       <Dialog open onOpenChange={onOpenChange}>
         <DialogContent data-path-recording-ui>
           <div className="flex justify-center items-center p-8">
-            <LoaderCircle className="animate-spin text-primary" />
+            <LoaderCircle className="animate-spin text-link" />
           </div>
         </DialogContent>
       </Dialog>

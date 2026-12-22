@@ -426,7 +426,7 @@ export default function ViewAsParentPage() {
   if (adminLoading || parentLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <LoaderCircle className="h-10 w-10 animate-spin text-primary" />
+        <LoaderCircle className="h-10 w-10 animate-spin text-link" />
       </div>
     );
   }

@@ -134,7 +134,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={handleForgotPassword}
                   disabled={isSendingReset}
-                  className="text-sm text-primary hover:underline disabled:opacity-50"
+                  className="text-sm text-link hover:underline disabled:opacity-50"
                 >
                   {isSendingReset ? 'Sending…' : 'Forgot password?'}
                 </button>
@@ -148,7 +148,7 @@ export default function LoginPage() {
             </Button>
             <p className="text-sm text-muted-foreground">
               Don't have an account?{' '}
-              <Link href={withNext('/signup', next)} className="text-primary hover:underline">
+              <Link href={withNext('/signup', next)} className="text-link hover:underline">
                 Sign up
               </Link>
             </p>

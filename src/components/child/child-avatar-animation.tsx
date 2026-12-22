@@ -159,9 +159,9 @@ export function ChildAvatarAnimation({
     <div className={cn('relative', className)}>
       <div className={cn(
         sizeClasses[size],
-        'rounded-full bg-gradient-to-br from-primary/30 to-primary/10 flex items-center justify-center animate-pulse'
+        'rounded-full bg-sun-tint flex items-center justify-center animate-pulse'
       )}>
-        <Sparkles className="h-1/2 w-1/2 text-primary/60 animate-bounce" />
+        <Sparkles className="h-1/2 w-1/2 text-link/60 animate-bounce" />
       </div>
       {/* Sparkle decorations */}
       <div className="absolute -top-1 -right-1 text-xl animate-ping">✨</div>

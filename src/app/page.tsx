@@ -111,7 +111,7 @@ export default function HomePage() {
   if (userLoading || activeChildProfileLoading) {
     return (
       <div className="h-screen w-screen flex items-center justify-center">
-        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-link" />
       </div>
     );
   }
