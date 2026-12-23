@@ -17,7 +17,7 @@ export function BookSparkMark({ className }: { className?: string }) {
 export function Logo({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div className={cn("flex items-center gap-2", className)} {...props}>
-      <div className="bg-gradient-to-br from-primary to-accent p-1.5 rounded-lg text-white shadow-sm">
+      <div className="bg-primary p-1.5 rounded-lg text-primary-foreground shadow-sm">
         <BookSparkMark className="h-6 w-6" />
       </div>
       <span className="font-headline text-xl font-bold text-foreground hidden sm:inline-block">

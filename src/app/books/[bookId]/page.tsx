@@ -31,17 +31,17 @@ export default function BookPage({ params }: { params: Promise<{ bookId: string 
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-amber-50 to-orange-50">
+    <div className="min-h-screen bg-cream">
       <div className="container mx-auto max-w-3xl px-2 py-4">
         <div className="mb-2 flex items-center justify-between">
-          <Button variant="ghost" onClick={() => router.back()} className="text-amber-800">
+          <Button variant="ghost" onClick={() => router.back()} className="text-ink">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Button>
           {!isParent && (
             // A parent who reached the Book through the child's screens: the controls live in the
             // parent console, behind the PIN.
-            <Button asChild variant="ghost" size="sm" className="text-amber-800" data-testid="grown-ups-print">
+            <Button asChild variant="ghost" size="sm" className="text-ink" data-testid="grown-ups-print">
               <Link href={`/parent/books/${encodeURIComponent(bookId)}`}>
                 <Printer className="mr-1 h-4 w-4" />
                 Grown-ups: print this book
@@ -49,7 +49,7 @@ export default function BookPage({ params }: { params: Promise<{ bookId: string 
             </Button>
           )}
           {roleMode === 'admin' && (
-            <Button asChild variant="ghost" size="sm" className="text-amber-800">
+            <Button asChild variant="ghost" size="sm" className="text-ink">
               <Link href={`/admin/trace?bookId=${bookId}`}>
                 <Activity className="mr-1 h-4 w-4" />
                 Trace

@@ -23,7 +23,8 @@ import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { useAppContext } from '@/hooks/use-app-context';
 import { useAuth, useFirestore } from '@/firebase';
 import { Badge } from './ui/badge';
-import { Shield, Pen, HelpCircle, BookOpen, Target, Circle, CircleDot, Download, Users } from 'lucide-react';
+import { Shield, Pen, HelpCircle, BookOpen, Target, Circle, CircleDot, Download, Users, Lock } from 'lucide-react';
+import { showsGrownUpChrome } from '@/hooks/parent-guard-logic';
 import { useParentGuard } from '@/hooks/use-parent-guard';
 import { useWizardTargetDiagnosticsOptional } from '@/hooks/use-wizard-target-diagnostics';
 import { usePathRecordingOptional } from '@/hooks/use-path-recording';
@@ -51,7 +52,7 @@ export default function Header() {
   const personalStyles = useFeatureFlag('personal_styles').enabled;
   const { user, idTokenResult } = useUser();
   const { roleMode, switchToParentMode, setActiveChildId, activeChildId, startWizard } = useAppContext();
-  const { showPinModal, isParentGuardValidated } = useParentGuard();
+  const { isParentGuardValidated, requestParentAccess } = useParentGuard();
   const wizardTargetDiagnostics = useWizardTargetDiagnosticsOptional();
   const pathRecording = usePathRecordingOptional();
   const { canShowWizardTargets } = useAdminStatus();
@@ -100,14 +101,18 @@ export default function Header() {
     router.push('/login');
   };
 
-  const handleSwitchToParent = () => {
-    switchToParentMode();
-    // Only prompt for the PIN when the guard window has lapsed — re-asking a
-    // parent who validated (or set their PIN) moments ago is redundant.
-    if (!isParentGuardValidated) {
-      showPinModal();
-    }
-    router.push('/parent');
+  // Grown-up chrome (Account menu, Sign out, Report Issue) shows only while the PIN is valid and no
+  // child is playing; otherwise the header shows the lock (issue #180).
+  const grownUp = showsGrownUpChrome(roleMode, isParentGuardValidated);
+
+  // The lock: inside the PIN's grace window (kept by "See {name}'s app", ended by a hand-over) it goes
+  // straight to the parent home; otherwise it asks for the PIN and leaves child mode only once the PIN
+  // is right, so a child who closes the PIN box stays where they were.
+  const handleLock = () => {
+    requestParentAccess(() => {
+      switchToParentMode();
+      router.push('/parent');
+    });
   };
 
   // Switch to a different child: clear the pinned child so the logo/nav stop
@@ -201,23 +206,26 @@ export default function Header() {
                 <Users className="mr-2 h-4 w-4" />
                 Switch child
               </Button>
-              <Button asChild variant="ghost" data-wiz-target="nav-return-to-parent">
-                <Link href="/parent">Return to Parent</Link>
-              </Button>
             </>
           )}
+          {/* The lock: the only way from a child's pages, or a locked device, to the grown-up pages */}
+          {user && !grownUp && (
+            <Button variant="outline" size="icon" className="rounded-full" onClick={handleLock} aria-label="Grown-ups" title="Grown-ups" data-wiz-target="nav-return-to-parent">
+              <Lock className="h-4 w-4" />
+            </Button>
+          )}
           {/* "Switch to Parent" outside the parent area; inside it, the logo leads home */}
-          {roleMode === 'parent' && !inParentArea && (
+          {roleMode === 'parent' && grownUp && !inParentArea && (
             <Button asChild variant="ghost" data-wiz-target="nav-switch-to-parent">
               <Link href="/parent">Switch to Parent</Link>
             </Button>
           )}
           {renderNavLinks()}
           {/* Report Issue button - visible to all users when enabled */}
-          {diagnostics?.showReportIssueButton && user && (
+          {diagnostics?.showReportIssueButton && user && grownUp && (
             <ReportIssueButton />
           )}
-          {user ? (
+          {user ? grownUp && (
              <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full" data-wiz-target="header-user-menu">

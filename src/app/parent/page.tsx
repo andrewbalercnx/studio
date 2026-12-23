@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { UndoBanner } from '@/components/shared/DeleteWithUndo';
 import { useToast } from '@/hooks/use-toast';
-import { useAppContext } from '@/hooks/use-app-context';
+import { useHandOver } from '@/hooks/use-hand-over';
 import { useParentGuard } from '@/hooks/use-parent-guard';
 import { plural } from '@/hooks/use-library-summary';
 import { api, type ParentHome, type ParentHomeBook, type ParentHomeChild, type ParentHomeSuggestionKind } from '@/lib/api';
@@ -164,7 +164,7 @@ function Home() {
         <section className="space-y-3" data-testid="home-books">
           <div className="flex items-center justify-between">
             <h2 className="text-2xl font-bold">Books</h2>
-            <Link href="/parent/storybooks" className="text-sm text-primary hover:underline">All books →</Link>
+            <Link href="/parent/storybooks" className="text-sm text-link hover:underline">All books →</Link>
           </div>
           {home.books.length === 0 ? (
             <p className="text-muted-foreground">No books yet. Hand over to a child to make a story, then turn it into a book.</p>
@@ -191,7 +191,7 @@ function Home() {
         <p className="text-sm text-muted-foreground" data-testid="home-plan">
           {home.plan.text}
           {home.plan.canGetMore && (
-            <> · <Link href="/parent/plan" className="text-primary hover:underline">Get more</Link></>
+            <> · <Link href="/parent/plan" className="text-link hover:underline">Get more</Link></>
           )}
         </p>
       </div>
@@ -200,12 +200,8 @@ function Home() {
 }
 
 function ChildCard({ child, onNotNow }: { child: ParentHomeChild; onNotNow: () => void }) {
-  const router = useRouter();
-  const { setActiveChildId } = useAppContext();
-  const handOver = () => {
-    setActiveChildId(child.id);
-    router.push(`/child/${child.id}`);
-  };
+  const { handOver: handOverTo } = useHandOver();
+  const handOver = () => handOverTo(child.id);
   return (
     <Card data-testid={`home-child-${child.id}`}>
       <CardContent className="space-y-3 pt-6">
@@ -226,7 +222,7 @@ function ChildCard({ child, onNotNow }: { child: ParentHomeChild; onNotNow: () =
             <Sparkles className="mr-1 h-4 w-4" /> Hand over to {child.displayName}
           </Button>
         </div>
-        <Link href={`/parent/storybooks/${child.id}`} className="inline-block text-sm text-primary hover:underline">
+        <Link href={`/parent/storybooks/${child.id}`} className="inline-block text-sm text-link hover:underline">
           {plural(child.books, 'book', 'books')} →
         </Link>
         {child.suggestion && (

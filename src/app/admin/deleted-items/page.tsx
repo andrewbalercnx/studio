@@ -460,7 +460,7 @@ export default function AdminDeletedItemsPage() {
       {loading ? (
         <Card>
           <CardContent className="flex items-center justify-center py-12">
-            <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
+            <LoaderCircle className="h-8 w-8 animate-spin text-link" />
           </CardContent>
         </Card>
       ) : totalDeleted === 0 ? (

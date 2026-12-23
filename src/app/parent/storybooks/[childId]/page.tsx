@@ -2,11 +2,11 @@
 
 import { useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { ArrowLeft, BookOpen, LoaderCircle, Sparkles, User } from 'lucide-react';
 import { useUser } from '@/firebase/auth/use-user';
 import { usePerson } from '@/lib/people/use-people';
-import { useAppContext } from '@/hooks/use-app-context';
+import { useHandOver } from '@/hooks/use-hand-over';
 import { useParentGuard } from '@/hooks/use-parent-guard';
 import { useBooks } from '@/hooks/use-books';
 import { BookCard } from '@/components/books';
@@ -24,17 +24,13 @@ export default function ChildStorybooksPage() {
   const childId = params.childId as string;
   const { user, loading: userLoading } = useUser();
   const { isParentGuardValidated } = useParentGuard();
-  const router = useRouter();
-  const { setActiveChildId } = useAppContext();
+  const { handOver } = useHandOver();
 
   const { person: child } = usePerson('child', childId || null);
   const { books, loading: booksLoading } = useBooks({ childId });
 
-  // Empty-state CTA: jump straight into this child's experience to start a story.
-  const handleStartStory = useCallback(() => {
-    setActiveChildId(childId);
-    router.push(`/child/${childId}`);
-  }, [setActiveChildId, router, childId]);
+  // Empty-state CTA: hand the device to the child to start a story.
+  const handleStartStory = useCallback(() => handOver(childId), [handOver, childId]);
 
   if (!isParentGuardValidated) return null;
 
@@ -65,7 +61,7 @@ export default function ChildStorybooksPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
+          <LoaderCircle className="h-8 w-8 animate-spin text-link" />
         </div>
       ) : books.length === 0 ? (
         <Card>

@@ -89,8 +89,8 @@ export default function KidsLayout({ children }: { children: React.ReactNode }) 
   // Show loading while checking auth and child state
   if (userLoading || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-amber-50 to-orange-50">
-        <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+      <div className="min-h-screen flex items-center justify-center bg-cream">
+        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
@@ -107,7 +107,7 @@ export default function KidsLayout({ children }: { children: React.ReactNode }) 
       }}
     >
       <ServiceWorkerRegistration />
-      <div className="min-h-screen bg-gradient-to-b from-amber-50 to-orange-50">
+      <div className="min-h-screen bg-cream">
         {children}
         <PWAInstallPrompt />
       </div>

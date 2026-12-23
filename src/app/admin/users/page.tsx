@@ -232,7 +232,7 @@ export default function AdminUsersPage() {
               {(() => {
                 const left = allowances ? allowances.byUid[user.id] ?? allowances.freeTier : null;
                 return (
-                  <Link href={`/admin/allowances?q=${encodeURIComponent(user.email || user.id)}`} className="text-primary hover:underline text-sm">
+                  <Link href={`/admin/allowances?q=${encodeURIComponent(user.email || user.id)}`} className="text-link hover:underline text-sm">
                     {left ? `${plural(left.stories, 'story', 'stories')} · ${plural(left.books, 'book', 'books')} →` : 'Allowances →'}
                   </Link>
                 );

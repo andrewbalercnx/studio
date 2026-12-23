@@ -79,15 +79,15 @@ export function PWAInstallPrompt() {
 
   return (
     <div className="fixed bottom-4 left-4 right-4 z-50 max-w-md mx-auto animate-in slide-in-from-bottom-4">
-      <Card className="border-2 border-amber-300 bg-white shadow-xl">
+      <Card className="border-2 border-sun-line bg-white shadow-xl">
         <CardContent className="p-4">
           <div className="flex items-start gap-3">
-            <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center">
-              <Download className="h-6 w-6 text-white" />
+            <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-primary flex items-center justify-center">
+              <Download className="h-6 w-6 text-ink" />
             </div>
             <div className="flex-1 min-w-0">
-              <h3 className="font-bold text-gray-900">Add to Home Screen</h3>
-              <p className="text-sm text-gray-600 mt-1">
+              <h3 className="font-bold text-ink">Add to Home Screen</h3>
+              <p className="text-sm text-muted-foreground mt-1">
                 {isIOS
                   ? 'Tap the share button and select "Add to Home Screen"'
                   : 'Install StoryPic Kids for the best experience!'}
@@ -95,7 +95,7 @@ export function PWAInstallPrompt() {
               {!isIOS && deferredPrompt && (
                 <Button
                   size="sm"
-                  className="mt-3 bg-amber-500 hover:bg-amber-600"
+                  className="mt-3 bg-primary hover:bg-amber-edge text-primary-foreground"
                   onClick={handleInstall}
                 >
                   <Download className="h-4 w-4 mr-1" />
@@ -103,7 +103,7 @@ export function PWAInstallPrompt() {
                 </Button>
               )}
               {isIOS && (
-                <div className="mt-3 flex items-center gap-2 text-sm text-amber-700">
+                <div className="mt-3 flex items-center gap-2 text-sm text-sun-text">
                   <Share className="h-4 w-4" />
                   <span>Tap share, then "Add to Home Screen"</span>
                 </div>
@@ -112,7 +112,7 @@ export function PWAInstallPrompt() {
             <Button
               variant="ghost"
               size="icon"
-              className="flex-shrink-0 text-gray-400 hover:text-gray-600"
+              className="flex-shrink-0 text-muted-foreground hover:text-ink"
               onClick={handleDismiss}
             >
               <X className="h-5 w-5" />

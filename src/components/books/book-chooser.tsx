@@ -67,7 +67,7 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
   if (loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
-        <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
@@ -76,8 +76,8 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 p-4 text-center">
         <span className="text-5xl" role="img" aria-label="books">📚</span>
-        <h2 className="text-xl font-bold text-amber-900">No books left for now</h2>
-        <p className="text-amber-800">{outOfBooks}</p>
+        <h2 className="text-xl font-bold text-ink">No books left for now</h2>
+        <p className="text-ink">{outOfBooks}</p>
         <div className="w-full max-w-xs space-y-2">
           {childId && <AskGrownUp childId={childId} kind="books" />}
           <Button variant="ghost" className="w-full" onClick={() => setOutOfBooks(null)}>
@@ -92,8 +92,8 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 p-4 text-center">
         <span className="text-5xl" role="img" aria-label="books">📚</span>
-        <p className="text-amber-800">{error} Let&apos;s try again!</p>
-        <Button className="bg-amber-500 hover:bg-amber-600" onClick={() => window.location.reload()}>
+        <p className="text-ink">{error} Let&apos;s try again!</p>
+        <Button className="bg-primary hover:bg-amber-edge text-primary-foreground" onClick={() => window.location.reload()}>
           Try Again
         </Button>
       </div>
@@ -104,28 +104,28 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
     return (
       <div className="flex flex-col">
         <header className="px-4 py-4 flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="text-amber-700" aria-label="Back" onClick={onExit}>
+          <Button variant="ghost" size="icon" className="text-sun-text" aria-label="Back" onClick={onExit}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="flex-1 text-center">
-            <p className="text-sm text-amber-700">Step 1 of 2</p>
+            <p className="text-sm text-sun-text">Step 1 of 2</p>
           </div>
           <div className="w-10" />
         </header>
         <main className="flex-1 px-4 pb-8">
           <div className="max-w-md mx-auto space-y-6">
             <div className="text-center space-y-2">
-              <Book className="h-12 w-12 mx-auto text-amber-600" />
-              <h1 className="text-2xl font-bold text-amber-900">Choose Your Book Type</h1>
-              <p className="text-amber-700">How would you like your story to look?</p>
+              <Book className="h-12 w-12 mx-auto text-sun-text" />
+              <h1 className="text-2xl font-bold text-ink">Choose Your Book Type</h1>
+              <p className="text-sun-text">How would you like your story to look?</p>
             </div>
             <div className="space-y-3">
               {forms.map((option) => (
                 <button key={option.id} onClick={() => setForm(option)} className="w-full text-left">
-                  <Card className="border-2 transition-all hover:shadow-lg border-amber-200 hover:border-amber-400 bg-white">
+                  <Card className="border-2 transition-all hover:shadow-lg border-sun-line hover:border-sun-edge bg-white">
                     <CardContent className="p-5">
-                      <h3 className="text-lg font-bold text-gray-900">{option.childFacingLabel || option.name}</h3>
-                      {option.shortDescription && <p className="text-sm text-gray-600 mt-1">{option.shortDescription}</p>}
+                      <h3 className="text-lg font-bold text-ink">{option.childFacingLabel || option.name}</h3>
+                      {option.shortDescription && <p className="text-sm text-muted-foreground mt-1">{option.shortDescription}</p>}
                     </CardContent>
                   </Card>
                 </button>
@@ -159,7 +159,7 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
         <div
           className={cn(
             'relative w-28 h-28 rounded-full overflow-hidden border-4 transition-all shadow-lg',
-            chosen ? 'border-amber-500 ring-4 ring-amber-300' : 'border-amber-200 hover:border-amber-400'
+            chosen ? 'border-sun-edge ring-4 ring-sun-edge' : 'border-sun-line hover:border-sun-edge'
           )}
         >
           {style.sampleImageUrl && style.samplePrivate ? (
@@ -167,23 +167,23 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
           ) : style.sampleImageUrl ? (
             <Image src={style.sampleImageUrl} alt={style.title || 'Art style'} fill className="object-cover" />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-amber-100 to-orange-100 flex items-center justify-center">
+            <div className="w-full h-full bg-sun-tint flex items-center justify-center">
               <span className="text-3xl">🎨</span>
             </div>
           )}
           {chosen && (
-            <div className="absolute inset-0 bg-amber-500/30 flex items-center justify-center">
+            <div className="absolute inset-0 bg-primary/30 flex items-center justify-center">
               {pending ? (
                 <LoaderCircle className="h-10 w-10 animate-spin text-white drop-shadow-lg" />
               ) : (
-                <div className="w-12 h-12 rounded-full bg-amber-500 flex items-center justify-center">
-                  <Check className="h-8 w-8 text-white" />
+                <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center">
+                  <Check className="h-8 w-8 text-ink" />
                 </div>
               )}
             </div>
           )}
         </div>
-        <p className="text-sm font-semibold text-gray-800 text-center">{style.title}</p>
+        <p className="text-sm font-semibold text-ink text-center">{style.title}</p>
       </button>
     );
   };
@@ -194,7 +194,7 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
         <Button
           variant="ghost"
           size="icon"
-          className="text-amber-700"
+          className="text-sun-text"
           aria-label="Back"
           disabled={pending}
           onClick={() => setForm(null)}
@@ -202,26 +202,26 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1 text-center">
-          <p className="text-sm text-amber-700">Step 2 of 2</p>
+          <p className="text-sm text-sun-text">Step 2 of 2</p>
         </div>
         <div className="w-10" />
       </header>
       <main className="flex-1 px-4 pb-8">
         <div className="max-w-lg mx-auto space-y-6">
           <div className="text-center space-y-2">
-            <Palette className="h-12 w-12 mx-auto text-amber-600" />
-            <h1 className="text-2xl font-bold text-amber-900">Pick Your Art Style</h1>
-            <p className="text-amber-700">Tap the picture you like best!</p>
+            <Palette className="h-12 w-12 mx-auto text-sun-text" />
+            <h1 className="text-2xl font-bold text-ink">Pick Your Art Style</h1>
+            <p className="text-sun-text">Tap the picture you like best!</p>
           </div>
           {familyStyles.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-center text-lg font-bold text-amber-900">Made by your family</h2>
+              <h2 className="text-center text-lg font-bold text-ink">Made by your family</h2>
               <div className="grid grid-cols-2 gap-4">{familyStyles.map(renderStyle)}</div>
             </section>
           )}
           {curatedStyles.length > 0 && (
             <section className="space-y-3">
-              {familyStyles.length > 0 && <h2 className="text-center text-lg font-bold text-amber-900">More art styles</h2>}
+              {familyStyles.length > 0 && <h2 className="text-center text-lg font-bold text-ink">More art styles</h2>}
               <div className="grid grid-cols-2 gap-4">{curatedStyles.map(renderStyle)}</div>
             </section>
           )}

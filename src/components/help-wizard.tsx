@@ -420,7 +420,7 @@ export function HelpWizard() {
           <DialogTitle>{currentPage?.title ?? wizard?.title ?? 'Loading Help...'}</DialogTitle>
           {wizardLoading && (
             <div className="flex justify-center py-8">
-              <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
+              <LoaderCircle className="h-8 w-8 animate-spin text-link" />
             </div>
           )}
           {wizardError && <DialogDescription className="text-destructive">Could not load help content.</DialogDescription>}

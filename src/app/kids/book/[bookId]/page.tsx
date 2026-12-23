@@ -29,16 +29,16 @@ export default function KidsBookPage({ params }: { params: Promise<{ bookId: str
   if (userLoading || kidsLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-amber-50 to-orange-50">
+    <div className="min-h-screen flex flex-col bg-cream">
       <header className="px-4 py-4 flex items-center gap-2">
         <Link href="/kids/books">
-          <Button variant="ghost" size="icon" className="text-amber-700" aria-label="Back to My Books">
+          <Button variant="ghost" size="icon" className="text-sun-text" aria-label="Back to My Books">
             <ArrowLeft className="h-5 w-5" />
           </Button>
         </Link>

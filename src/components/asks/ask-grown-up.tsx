@@ -34,18 +34,18 @@ export function AskGrownUp({ childId, kind }: { childId: string; kind: AskKind }
 
   if (state && state !== 'failed') {
     return (
-      <p className="text-lg font-medium text-amber-900" role="status" data-testid="ask-grown-up-said">
+      <p className="text-lg font-medium text-ink" role="status" data-testid="ask-grown-up-said">
         {SAID[state]}
       </p>
     );
   }
   return (
     <div className="space-y-2">
-      <Button className="w-full bg-amber-500 hover:bg-amber-600" onClick={ask} disabled={sending} data-testid="ask-grown-up">
+      <Button className="w-full bg-primary hover:bg-amber-edge text-primary-foreground" onClick={ask} disabled={sending} data-testid="ask-grown-up">
         {sending ? <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> : <Hand className="mr-2 h-5 w-5" />}
         Ask a grown-up
       </Button>
-      {state === 'failed' && <p className="text-sm text-amber-800">That didn&apos;t work. Try again in a moment.</p>}
+      {state === 'failed' && <p className="text-sm text-ink">That didn&apos;t work. Try again in a moment.</p>}
     </div>
   );
 }

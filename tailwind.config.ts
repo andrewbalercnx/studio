@@ -19,7 +19,8 @@ export default {
     extend: {
       fontFamily: {
         body: ['PT Sans', 'sans-serif'],
-        headline: ['PT Sans', 'sans-serif'],
+        headline: ['"Baloo 2"', 'PT Sans', 'sans-serif'],
+        kid: ['"Baloo 2"', 'PT Sans', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {
@@ -56,6 +57,36 @@ export default {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
+        link: 'hsl(var(--link))',
+        // Brand colours (one palette, decided 2026-12-20): Cream ground for the children's pages,
+        // Ink text, Sun / Sky / Leaf for tiles and cards. Use these, not Tailwind's amber/orange.
+        cream: 'hsl(var(--cream))',
+        paper: 'hsl(var(--background))',
+        ink: 'hsl(var(--foreground))',
+        sun: {
+          DEFAULT: 'hsl(var(--sun))',
+          tint: 'hsl(var(--sun-tint))',
+          line: 'hsl(var(--sun-line))',
+          edge: 'hsl(var(--sun-edge))',
+          text: 'hsl(var(--sun-text))',
+        },
+        sky: {
+          DEFAULT: 'hsl(var(--sky))',
+          tint: 'hsl(var(--sky-tint))',
+          edge: 'hsl(var(--sky-edge))',
+          text: 'hsl(var(--sky-text))',
+        },
+        leaf: {
+          DEFAULT: 'hsl(var(--leaf))',
+          tint: 'hsl(var(--leaf-tint))',
+          edge: 'hsl(var(--leaf-edge))',
+          text: 'hsl(var(--leaf-text))',
+        },
+        go: {
+          DEFAULT: 'hsl(var(--go))',
+          edge: 'hsl(var(--go-edge))',
+        },
+        'amber-edge': 'hsl(var(--amber-edge))',
         chart: {
           '1': 'hsl(var(--chart-1))',
           '2': 'hsl(var(--chart-2))',

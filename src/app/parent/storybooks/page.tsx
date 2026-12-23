@@ -31,7 +31,7 @@ export default function ParentStorybooksPage() {
 
       {isLoadingPage ? (
         <div className="flex items-center justify-center py-16">
-          <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
+          <LoaderCircle className="h-8 w-8 animate-spin text-link" />
         </div>
       ) : children.length === 0 ? (
         <Card>

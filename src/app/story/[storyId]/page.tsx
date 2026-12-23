@@ -71,7 +71,7 @@ export default function StoryDetailPage({ params }: { params: Promise<{ storyId:
   if (storyLoading) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-4">
-        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-link" />
         <p className="text-muted-foreground">Loading story...</p>
       </div>
     );

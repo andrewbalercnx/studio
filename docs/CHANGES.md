@@ -44,6 +44,68 @@ one!" chooses. Turn narration spends no AI credits; each turn still counts towar
 
 **Follow-up**: turn clips are not deleted with a story or child (with "Close account").
 
+#### `#184` - One warm palette for children and parents
+
+**Type**: Design (look and feel)
+
+**Summary**: The lavender theme and the kid routes' hard-coded ambers give way to one palette: Paper
+ground, Ink text, Amber for the one action, and Cream, Sun, Sky and Leaf for the children's pages.
+Headings and card titles use Baloo 2. Links use `text-link`, because Amber is too light for words.
+
+**Changes**:
+- `src/app/globals.css`: theme variables, brand variables, Baloo 2 for `h1`–`h3`.
+- `tailwind.config.ts`: `cream`, `paper`, `ink`, `sun`, `sky`, `leaf`, `go`, `amber-edge`, `link`;
+  `font-headline` and `font-kid` are Baloo 2. `src/app/layout.tsx` loads Baloo 2.
+- `text-primary` → `text-link` across `src` (30 files); checkbox and radio edges use the ring colour;
+  card titles in Baloo 2.
+- Kid routes (`src/app/kids`, `src/app/child`) and `src/components/{creation,books,pwa,asks,child}`:
+  brand names in place of amber, orange, gray and rainbow classes; flat Cream grounds; mode cards in
+  Sun, Sky and Leaf by position.
+- `src/components/welcome/welcome-landing.tsx`, `src/components/icons.tsx`: no gradients.
+- Docs: SYSTEM_DESIGN §"Look and feel" (new), §1.
+
+**Follow-up**: #183 (mobile app palette); the macOS visual baselines need regenerating.
+
+#### `#185` - Phone photos: Take a photo opens the camera
+
+**Type**: Feature (parent onboarding)
+
+**Summary**: On a phone, the guided setup, the child page and the add-a-friend form offer "Take a photo",
+which opens the rear camera, beside "Choose from my photos". Photos over 1.5 MB are shrunk to 2048 px
+before upload, so a phone photo goes up fast and stays under the 8 MB limit.
+
+**Changes**:
+- New `src/components/parent/photo-picker.tsx` (`PhotoPicker`, `useTouchScreen`) and `src/lib/photo.ts`
+  (`photoToDataUrl`, `fitWithin`) with `src/lib/photo.test.ts`.
+- `src/app/parent/setup/page.tsx`, `src/components/parent/child/HowTheyLook.tsx`,
+  `src/components/parent/child/FriendForm.tsx`: use the picker; the friend form previews the photo.
+- `e2e/characters.spec.ts`: the camera button and its `capture` on touch, library only on desktop.
+- Docs: SYSTEM_DESIGN §17 "Adding photos".
+
+#### `#182` - Hand-over locks the grown-up pages (web part of #180)
+
+**Type**: Fix (security, child mode)
+
+**Summary**: Handing the device to a child now ends the PIN's 5-minute grace window, so the way back
+asks for the PIN. The header's lock ("Grown-ups") replaces the plain "Return to Parent" link and leaves
+child mode only once the PIN is right. The Account menu, Sign out and Report Issue show only while the
+PIN is valid. "See {name}'s app" on the child's page keeps the window, for a parent who only wants to
+look. First slice of the proposed UI (child app and parent app joined at the hand-over).
+
+**Changes**:
+- `src/hooks/use-parent-guard.tsx`: `beginHandOver`, `handOverPending`, `requestParentAccess` (PIN,
+  then go; nothing runs if the box is closed).
+- `src/hooks/use-hand-over.ts` (new): `handOver` and `seeAs`.
+- `src/hooks/parent-guard-logic.ts`: `showsGrownUpChrome`, with tests.
+- `src/components/header.tsx`: the lock; Account menu and Report Issue only with grown-up chrome.
+- `src/components/parent/parent-guard.tsx`: no prompt while a hand-over leaves the parent pages.
+- `src/app/parent/page.tsx`, `setup/page.tsx`, `children/[childId]/page.tsx` ("See {name}'s app"),
+  `storybooks/[childId]/page.tsx`: hand over through `useHandOver`.
+- Tests: `e2e/hand-over.spec.ts` (`@hand-over`).
+- Docs: SYSTEM_DESIGN (§"Parent PIN guard", §"Child persona model", §16), `docs/testing/e2e.md`.
+
+**Follow-up**: the mobile app's part of #180 (switching child and signing out ask for the PIN).
+
 ### 2026-12-18
 
 #### `#179` - Plans: subscribe during a gift plan, starting when it ends (fixes #174)

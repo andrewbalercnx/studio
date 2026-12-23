@@ -443,7 +443,7 @@ export function VoiceSelector({ child, onVoiceSelect, onAutoReadAloudChange }: V
                       <div className="flex items-center gap-2">
                         <span className="font-medium">{voice.name}</span>
                         {selectedVoice === voice.elevenLabsVoiceId && (
-                          <Check className="h-4 w-4 text-primary" />
+                          <Check className="h-4 w-4 text-link" />
                         )}
                       </div>
                       <p className="text-sm text-muted-foreground">Custom family voice</p>
@@ -632,7 +632,7 @@ export function VoiceSelector({ child, onVoiceSelect, onAutoReadAloudChange }: V
                         <Star className="h-3 w-3 text-amber-500 fill-amber-500" />
                       )}
                       {selectedVoice === voice.id && (
-                        <Check className="h-4 w-4 text-primary" />
+                        <Check className="h-4 w-4 text-link" />
                       )}
                     </div>
                     <p className="text-sm text-muted-foreground">{voice.description}</p>
@@ -687,7 +687,7 @@ export function VoiceSelector({ child, onVoiceSelect, onAutoReadAloudChange }: V
                         <Star className="h-3 w-3 text-amber-500 fill-amber-500" />
                       )}
                       {selectedVoice === voice.id && (
-                        <Check className="h-4 w-4 text-primary" />
+                        <Check className="h-4 w-4 text-link" />
                       )}
                     </div>
                     <p className="text-sm text-muted-foreground">{voice.description}</p>

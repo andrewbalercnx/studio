@@ -43,34 +43,41 @@ function ModeIcon({ iconName, className }: { iconName: string | null; className?
   return <Icon className={className} />;
 }
 
-function ModeCard({ mode, onClick, disabled }: { mode: CreationModeView; onClick: () => void; disabled?: boolean }) {
-  // The mode's stored gradient is a pale card background ('from-purple-50 to-pink-50'),
-  // not a tile colour: as the tile it left the white icon on white.
-  const cardBackground = mode.gradient ? `bg-gradient-to-br ${mode.gradient}` : 'bg-white';
+// Mode cards take the palette's three tints in turn (Sun, Sky, Leaf). The mode's stored gradient
+// (`mode.gradient`, Tailwind classes saved in Firestore) is no longer drawn: it came from the old
+// rainbow palette, and classes that are not in the source are not generated anyway.
+const CARD_TONES = [
+  'bg-sun-tint border-sun-edge',
+  'bg-sky-tint border-sky-edge',
+  'bg-leaf-tint border-leaf-edge',
+] as const;
+
+function ModeCard({ mode, onClick, disabled, tone }: { mode: CreationModeView; onClick: () => void; disabled?: boolean; tone: number }) {
+  const cardTone = CARD_TONES[tone % CARD_TONES.length];
   return (
     <button
       onClick={onClick}
       disabled={disabled}
       data-testid="mode-card"
       data-mode-id={mode.modeId}
-      className={`w-full text-left p-6 rounded-3xl bg-white ${cardBackground} border-2 border-amber-200 hover:border-amber-400 hover:shadow-xl active:scale-98 transition-all disabled:opacity-50 disabled:cursor-not-allowed`}
+      className={`w-full text-left p-6 rounded-3xl ${cardTone} border-2 hover:shadow-xl active:scale-98 transition-all disabled:opacity-50 disabled:cursor-not-allowed`}
     >
       <div className="flex items-center gap-4">
-        <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg">
-          <ModeIcon iconName={mode.icon} className="h-8 w-8 text-white" />
+        <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-primary flex items-center justify-center shadow-lg">
+          <ModeIcon iconName={mode.icon} className="h-8 w-8 text-ink" />
         </div>
         <div className="flex-1">
           {mode.recommended && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-xs font-semibold text-amber-800 mb-1">
-              <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-sun-tint border border-sun-line px-2.5 py-0.5 text-xs font-semibold text-ink mb-1">
+              <Star className="h-3 w-3 fill-primary text-primary" />
               Recommended for first-timers
             </span>
           )}
-          <h3 className="text-xl font-bold text-gray-900">{mode.name}</h3>
-          <p className="text-gray-600 text-sm mt-1">{mode.description}</p>
-          {mode.guide?.about && <p className="text-amber-900 text-sm mt-2">{mode.guide.about}</p>}
+          <h3 className="text-xl font-bold text-ink">{mode.name}</h3>
+          <p className="text-muted-foreground text-sm mt-1">{mode.description}</p>
+          {mode.guide?.about && <p className="text-ink text-sm mt-2">{mode.guide.about}</p>}
           {mode.guide?.howTo && (
-            <p className="text-amber-800 text-sm mt-1">
+            <p className="text-ink text-sm mt-1">
               <span aria-hidden="true">💡 </span>
               {mode.guide.howTo}
             </p>
@@ -117,8 +124,8 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-4 gap-4">
-        <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
-        <p className="text-lg text-amber-800 font-medium text-center">Loading...</p>
+        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
+        <p className="text-lg text-ink font-medium text-center">Loading...</p>
       </div>
     );
   }
@@ -127,10 +134,10 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-4 gap-4 text-center">
         <div className="text-5xl">🧙💤</div>
-        <h1 className="text-2xl font-bold text-amber-900">The story maker is waking up!</h1>
-        <p className="text-amber-700">{kidSafeMessage(loadError)}</p>
+        <h1 className="text-2xl font-bold text-ink">The story maker is waking up!</h1>
+        <p className="text-sun-text">{kidSafeMessage(loadError)}</p>
         <div className="flex gap-3">
-          <Button className="bg-amber-500 hover:bg-amber-600" onClick={reload}>
+          <Button className="bg-primary hover:bg-amber-edge text-primary-foreground" onClick={reload}>
             Try Again
           </Button>
           <Button asChild variant="outline">
@@ -145,8 +152,8 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-4 gap-4">
         <div className="text-5xl mb-4">😢</div>
-        <h1 className="text-2xl font-bold text-amber-900 text-center">No story adventures available right now</h1>
-        <p className="text-amber-700 text-center">Please ask a grown-up to check the settings.</p>
+        <h1 className="text-2xl font-bold text-ink text-center">No story adventures available right now</h1>
+        <p className="text-sun-text text-center">Please ask a grown-up to check the settings.</p>
         <Button asChild className="mt-4">
           <Link href={homeHref}>Go Back Home</Link>
         </Button>
@@ -157,18 +164,18 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
   if (error && chosen) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
-        <Card className="w-full max-w-sm text-center border-2 border-amber-200">
+        <Card className="w-full max-w-sm text-center border-2 border-sun-line">
           <CardHeader>
             <div className="text-5xl mb-2" role="img" aria-label="sleepy wizard">
               {error.outOfStories ? '📚' : '🧙💤'}
             </div>
-            <CardTitle className="text-amber-900">{error.outOfStories ? 'No stories left for now' : 'The wizard needs a moment!'}</CardTitle>
-            <CardDescription className="text-amber-700">{error.message}</CardDescription>
+            <CardTitle className="text-ink">{error.outOfStories ? 'No stories left for now' : 'The wizard needs a moment!'}</CardTitle>
+            <CardDescription className="text-sun-text">{error.message}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {error.outOfStories && <AskGrownUp childId={childId} kind="stories" />}
             {!error.outOfStories && (
-              <Button className="w-full bg-amber-500 hover:bg-amber-600" disabled={pending} onClick={() => start(chosen)}>
+              <Button className="w-full bg-primary hover:bg-amber-edge text-primary-foreground" disabled={pending} onClick={() => start(chosen)}>
                 Try Again
               </Button>
             )}
@@ -191,12 +198,12 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
   if (pending && chosen) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-4 gap-6">
-        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-amber-200 to-orange-300 flex items-center justify-center animate-pulse">
-          <ModeIcon iconName={chosen.icon} className="h-12 w-12 text-amber-700" />
+        <div className="w-24 h-24 rounded-full bg-sun flex items-center justify-center animate-pulse">
+          <ModeIcon iconName={chosen.icon} className="h-12 w-12 text-sun-text" />
         </div>
         <div className="text-center space-y-2">
-          <p className="text-xl text-amber-800 font-medium">{chosen.loadingMessage || 'Starting your adventure...'}</p>
-          <p className="text-amber-600">Get ready for something amazing!</p>
+          <p className="text-xl text-ink font-medium">{chosen.loadingMessage || 'Starting your adventure...'}</p>
+          <p className="text-sun-text">Get ready for something amazing!</p>
         </div>
       </div>
     );
@@ -207,15 +214,15 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
       {/* First-use tip (auto-shows once per account; no-op once seen). */}
       <OnboardingTipTrigger tipId="storyCreation" wizardId="tip-first-story" />
       <header className="px-4 py-4 flex items-center gap-3">
-        <Button asChild variant="ghost" size="icon" className="text-amber-700">
+        <Button asChild variant="ghost" size="icon" className="text-sun-text">
           <Link href={homeHref} aria-label="Back">
             <ArrowLeft className="h-5 w-5" />
           </Link>
         </Button>
         <div className="flex-1 flex items-center justify-center">
-          <Avatar className="h-8 w-8 border-2 border-amber-300">
+          <Avatar className="h-8 w-8 border-2 border-sun-line">
             {child?.likeness?.avatar ? <AvatarImage src={child.likeness.avatar} alt={child.displayName ?? ''} /> : null}
-            <AvatarFallback className="bg-gradient-to-br from-amber-200 to-orange-300 text-amber-800 text-sm font-bold">
+            <AvatarFallback className="bg-sun text-ink text-sm font-bold">
               {child?.displayName?.charAt(0).toUpperCase() || '?'}
             </AvatarFallback>
           </Avatar>
@@ -226,15 +233,15 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
         <div className="w-full max-w-md space-y-6">
           <div className="text-center space-y-2">
             <div className="text-5xl mb-4">✨</div>
-            <h1 className="text-2xl font-bold text-amber-900 leading-tight">How do you want to create your story?</h1>
-            <p className="text-amber-700">Pick your favorite way to begin!</p>
+            <h1 className="text-2xl font-bold text-ink leading-tight">How do you want to create your story?</h1>
+            <p className="text-sun-text">Pick your favorite way to begin!</p>
             <div className="flex justify-center pt-1">
               <StoriesLeftBadge childId={childId} />
             </div>
           </div>
           <div className="space-y-4">
-            {modes.map((mode) => (
-              <ModeCard key={mode.modeId} mode={mode} disabled={pending} onClick={() => start(mode)} />
+            {modes.map((mode, i) => (
+              <ModeCard key={mode.modeId} mode={mode} tone={i} disabled={pending} onClick={() => start(mode)} />
             ))}
           </div>
         </div>

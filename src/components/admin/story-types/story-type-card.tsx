@@ -103,7 +103,7 @@ export function StoryTypeCard({
           <div className="flex gap-2 mb-4 border-b">
             <button
               className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                activeTab === 'settings' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
+                activeTab === 'settings' ? 'border-primary text-link' : 'border-transparent text-muted-foreground hover:text-foreground'
               } ${dirtyState.settings ? 'text-yellow-600' : ''}`}
               onClick={() => handleTabChange('settings')}
             >
@@ -111,7 +111,7 @@ export function StoryTypeCard({
             </button>
             <button
               className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                activeTab === 'arc' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
+                activeTab === 'arc' ? 'border-primary text-link' : 'border-transparent text-muted-foreground hover:text-foreground'
               } ${dirtyState.arc ? 'text-yellow-600' : ''}`}
               onClick={() => handleTabChange('arc')}
             >
@@ -119,7 +119,7 @@ export function StoryTypeCard({
             </button>
             <button
               className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                activeTab === 'prompt' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
+                activeTab === 'prompt' ? 'border-primary text-link' : 'border-transparent text-muted-foreground hover:text-foreground'
               } ${dirtyState.prompt ? 'text-yellow-600' : ''}`}
               onClick={() => handleTabChange('prompt')}
             >
@@ -127,7 +127,7 @@ export function StoryTypeCard({
             </button>
             <button
               className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors flex items-center gap-1 ${
-                activeTab === 'music' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
+                activeTab === 'music' ? 'border-primary text-link' : 'border-transparent text-muted-foreground hover:text-foreground'
               } ${dirtyState.music ? 'text-yellow-600' : ''}`}
               onClick={() => handleTabChange('music')}
             >
