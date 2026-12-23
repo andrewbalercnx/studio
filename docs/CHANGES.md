@@ -25,8 +25,8 @@
 **Summary**: The landing page says what the free plan gives, from the server. Signup goes straight to
 adding the first child, says what the PIN is for, and words its errors as login does. The photo step names
 who handles the photos and links to the privacy page. "Forgot your PIN?" in the PIN box checks the account
-password, then sets a new PIN and clears any lockout. The Google line on the photo step waits on the paid-tier
-check (decision 7).
+password, then sets a new PIN and clears any lockout. The photo step also says Google does not use the photos to improve its products:
+Andrew confirmed the Gemini key is on the paid tier (decision 7).
 
 **Changes**:
 - New public `GET /api/free-plan` (`src/server/entitlements/free-offer.ts`, `freeOfferOf`), shown on the landing page.

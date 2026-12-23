@@ -38,6 +38,7 @@ test.describe('first run and trust @first-run', () => {
     const notice = page.getByTestId('setup-photo-ai-notice');
     await expect(notice).toContainText('Gemini', { timeout: 15_000 });
     await expect(notice).toContainText('fal.ai');
+    await expect(notice).toContainText('Google does not use them to improve its products');
     await expect(notice.getByRole('link', { name: 'How we handle photos' })).toHaveAttribute('href', '/privacy#processors');
   });
 

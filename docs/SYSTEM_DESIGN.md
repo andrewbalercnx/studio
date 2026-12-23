@@ -129,8 +129,8 @@ product rather than present a bare login form.
 plan product's story and book grants, `src/server/entitlements/free-offer.ts`), so it never promises more or
 less than the ledger gives. Signup goes straight to the guided setup (`/parent/setup`) unless it was opened
 with a `next`, says what the PIN is for, and words Firebase errors with the same map as login
-(`src/lib/auth-errors.ts`). The setup's photo step names who handles the photos (Gemini describes and draws;
-fal.ai animates the drawn portrait) and links to the privacy page's processors section.
+(`src/lib/auth-errors.ts`). The setup's photo step names who handles the photos (Gemini describes and draws, on the paid
+service, so Google does not use the photos to improve its products; fal.ai animates the drawn portrait) and links to the privacy page's processors section.
 
 **Terms and Privacy**: `/terms` and `/privacy` are public pages (no sign-in) built on
 `src/components/legal/legal-page.tsx`. The company details, versions, last-updated date and the

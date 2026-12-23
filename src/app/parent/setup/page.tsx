@@ -213,7 +213,8 @@ export default function GuidedSetupPage() {
             <p className="text-xs text-muted-foreground">No photo? {name} is imagined from what you tell us next.</p>
             <p className="text-xs text-muted-foreground" data-testid="setup-photo-ai-notice">
               Only your family sees these photos in StoryPic. Google&apos;s Gemini looks at them to describe {name} and to draw {name}
-              into the pictures; for a moving avatar, fal.ai animates the drawn portrait, never the photos.{' '}
+              into the pictures. We use Gemini&apos;s paid service, so Google does not use them to improve its products. For a
+              moving avatar, fal.ai animates the drawn portrait, never the photos.{' '}
               <Link href="/privacy#processors" className="underline" target="_blank">
                 How we handle photos
               </Link>
