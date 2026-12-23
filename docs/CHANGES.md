@@ -18,6 +18,31 @@
 
 ### 2026-12-23
 
+#### `#192` - Parent app with four tabs
+
+**Type**: Feature (parent UX), Removal (header Account menu)
+
+**Summary**: Every parent page has four tabs along the bottom: Home, Books, Orders and Account. They
+replace the header's Account menu, which is gone (admins and writers keep a staff menu). The Account tab
+holds the plan line, the plan, the gift code, PIN, addresses and emails, picture styles, the app, help
+tours and Sign out. The plan line now says when more comes ("2 books and 1 story left, more on 14
+January"), on Home and Account alike.
+
+**Changes**:
+- `src/components/parent/parent-tabs.tsx` (new), in `src/app/parent/layout.tsx`: the four tabs; `tabFor`
+  maps each parent page to its tab.
+- `src/app/parent/account/page.tsx` (new): the Account tab. The gift code moved here from the Plan page.
+- `src/server/parent-home/plan-line.ts` (new): `planLine`, `nextRefill`, `readPlanLine`; the home uses it.
+  `ParentHomePlan` gains `refillsOn` and `planName`.
+- `GET /api/parent/account` (new, `ParentAccount`); api-client `parent.account`; regression test
+  `API_PARENT_ACCOUNT`.
+- `src/components/header.tsx`: the parent Account menu removed; the help tours listener moved to
+  `src/hooks/use-live-help-wizards.ts`.
+- Home: Try again on a load error; "Open a child below and choose Pause on their page" replaces the
+  pointer to a pause on the home. Orders: Try again on a load error.
+- e2e: new `e2e/parent-tabs.spec.ts`; personal styles reach their page through the Account tab.
+- Docs: API (`/api/parent/account`, home `plan`), SYSTEM_DESIGN §16.
+
 #### `#191` - One child app
 
 **Type**: Feature (child app), Removal (kids PWA)

@@ -19,11 +19,10 @@ import {
   DropdownMenuSubContent,
 } from './ui/dropdown-menu';
 import { usePathname, useRouter } from 'next/navigation';
-import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { useAppContext } from '@/hooks/use-app-context';
-import { useAuth, useFirestore } from '@/firebase';
+import { useAuth } from '@/firebase';
 import { Badge } from './ui/badge';
-import { Shield, Pen, HelpCircle, BookOpen, Target, Circle, CircleDot, Download, Users, Lock } from 'lucide-react';
+import { Shield, Pen, HelpCircle, BookOpen, Target, Circle, CircleDot, Users, Lock } from 'lucide-react';
 import { showsGrownUpChrome } from '@/hooks/parent-guard-logic';
 import { useParentGuard } from '@/hooks/use-parent-guard';
 import { useWizardTargetDiagnosticsOptional } from '@/hooks/use-wizard-target-diagnostics';
@@ -33,9 +32,8 @@ import { useDiagnosticsOptional } from '@/hooks/use-diagnostics';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { ReportIssueButton } from '@/components/report-issue-button';
 import { Input } from '@/components/ui/input';
-import { useEffect, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
-import type { HelpWizard } from '@/lib/types';
+import { useState } from 'react';
+import { useLiveHelpWizards } from '@/hooks/use-live-help-wizards';
 
 type RoleClaims = {
   isAdmin?: boolean;
@@ -44,12 +42,9 @@ type RoleClaims = {
 
 export default function Header() {
   const auth = useAuth();
-  const firestore = useFirestore();
   const router = useRouter();
   const pathname = usePathname() ?? '';
   const inParentArea = pathname === '/parent' || pathname.startsWith('/parent/');
-  const purchasing = useFeatureFlag('purchasing').enabled;
-  const personalStyles = useFeatureFlag('personal_styles').enabled;
   const { user, idTokenResult } = useUser();
   const { roleMode, switchToParentMode, activeChildId, startWizard } = useAppContext();
   const { isParentGuardValidated, requestParentAccess } = useParentGuard();
@@ -58,42 +53,10 @@ export default function Header() {
   const { canShowWizardTargets } = useAdminStatus();
   const diagnostics = useDiagnosticsOptional();
   const roleClaims: RoleClaims | null = idTokenResult?.claims ? (idTokenResult.claims as RoleClaims) : null;
-  const [liveWizards, setLiveWizards] = useState<HelpWizard[]>([]);
+  const liveWizards = useLiveHelpWizards();
+  const isStaff = roleClaims?.isAdmin === true || roleClaims?.isWriter === true;
   const [showTitleDialog, setShowTitleDialog] = useState(false);
   const [wizardTitle, setWizardTitle] = useState('');
-
-  // Fetch live help wizards ordered by 'order' field
-  // Note: We fetch all and filter/sort client-side to avoid requiring a composite index
-  useEffect(() => {
-    if (!firestore) {
-      console.log('[Header] No firestore instance available');
-      return;
-    }
-
-    console.log('[Header] Setting up helpWizards listener');
-    const wizardsRef = collection(firestore, 'helpWizards');
-
-    const unsubscribe = onSnapshot(wizardsRef, (snapshot) => {
-      console.log('[Header] Got helpWizards snapshot, docs:', snapshot.docs.length);
-      const wizards = snapshot.docs
-        .map(doc => ({ ...doc.data(), id: doc.id } as HelpWizard))
-        .filter(w => w.status === 'live')
-        .filter(w => {
-          // Filter by role: admins see all, writers see parent+writer, parents see only parent
-          const wizardRole = w.role || 'parent'; // Default to parent for backwards compatibility
-          if (roleClaims?.isAdmin) return true;
-          if (roleClaims?.isWriter) return wizardRole === 'parent' || wizardRole === 'writer';
-          return wizardRole === 'parent';
-        })
-        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-      console.log('[Header] Live wizards:', wizards.length, wizards.map(w => w.title));
-      setLiveWizards(wizards);
-    }, (error) => {
-      console.error('[Header] Error fetching help wizards:', error);
-    });
-
-    return () => unsubscribe();
-  }, [firestore, roleClaims?.isAdmin, roleClaims?.isWriter]);
 
   const handleSignOut = async () => {
     if (!auth) return;
@@ -101,7 +64,7 @@ export default function Header() {
     router.push('/login');
   };
 
-  // Grown-up chrome (Account menu, Sign out, Report Issue) shows only while the PIN is valid and no
+  // Grown-up chrome (the staff menu, Switch to Parent, Report Issue) shows only while the PIN is valid and no
   // child is playing; otherwise the header shows the lock (issue #180).
   const grownUp = showsGrownUpChrome(roleMode, isParentGuardValidated);
 
@@ -223,7 +186,7 @@ export default function Header() {
           {diagnostics?.showReportIssueButton && user && grownUp && (
             <ReportIssueButton />
           )}
-          {user ? grownUp && (
+          {user ? grownUp && isStaff && (
              <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full" data-wiz-target="header-user-menu">
@@ -236,7 +199,7 @@ export default function Header() {
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">My Account</p>
+                    <p className="text-sm font-medium leading-none">Staff</p>
                     <p className="text-xs leading-none text-muted-foreground">
                       {user.email}
                     </p>
@@ -257,29 +220,9 @@ export default function Header() {
                     Writer Dashboard
                     </DropdownMenuItem>
                 )}
-                {/* The Account menu: everything in the parent area that is not one of the home's jobs */}
-                <DropdownMenuItem onClick={() => router.push('/parent')}>
-                  Parent home
-                </DropdownMenuItem>
-                {purchasing && (
-                  <DropdownMenuItem onClick={() => router.push('/parent/plan')}>
-                    Plan
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onClick={() => router.push('/parent/orders')}>
-                  Orders
-                </DropdownMenuItem>
-                {personalStyles && (
-                  <DropdownMenuItem onClick={() => router.push('/parent/styles')}>
-                    Your own picture styles
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onClick={() => router.push('/parent/settings')}>
-                  PIN, addresses and emails
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push('/install')}>
-                  <Download className="mr-2 h-4 w-4" />
-                  Install App
+                {/* A parent's own pages are under the parent app's Account tab */}
+                <DropdownMenuItem onClick={() => router.push('/parent/account')}>
+                  Parent account
                 </DropdownMenuItem>
                 {liveWizards.length > 0 && (
                   <>

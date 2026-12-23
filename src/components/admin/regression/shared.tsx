@@ -166,6 +166,7 @@ export const initialTests: TestResult[] = [
   { id: 'API_ANSWER_ANIMATIONS', name: 'API: /api/answer-animations (auth + shape)', status: 'PENDING', message: '' },
   { id: 'API_LIBRARY_SUMMARY', name: 'API: /api/library/summary (auth + shape)', status: 'PENDING', message: '' },
   { id: 'API_PARENT_HOME', name: 'API: /api/parent/home (auth + shape, dismiss 400/404)', status: 'PENDING', message: '' },
+  { id: 'API_PARENT_ACCOUNT', name: 'API: /api/parent/account (auth + plan line)', status: 'PENDING', message: '' },
   { id: 'API_PEOPLE_RULES', name: 'API: /api/children age required, character photo consent (writes nothing)', status: 'PENDING', message: '' },
   { id: 'API_PLANS', name: 'API: /api/plans, /change and /add-ons (auth, shape, body validation; subscribes to nothing)', status: 'PENDING', message: '' },
   { id: 'API_WAITING_ANIMATIONS', name: 'API: /api/children/{id}/waiting-animations and /api/admin/waiting-animations[/generate] (auth, shape, body validation; changes nothing)', status: 'PENDING', message: '' },

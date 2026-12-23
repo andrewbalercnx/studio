@@ -75,7 +75,11 @@ export type ParentHomeBook = {
 export type ParentHomePlan = {
   storiesLeft: number;
   booksLeft: number;
-  /** The line as the page shows it, e.g. "2 books and 1 story left". */
+  /** When more stories or books come (ISO time): the plan's renewal or a gift month's start; null when none. */
+  refillsOn: string | null;
+  /** The live plan's name, or null on the free allowance. */
+  planName: string | null;
+  /** The line as the page shows it, e.g. "2 books and 1 story left, more on 14 January". */
   text: string;
   /** Whether "Get more" links to the Plan page (the `purchasing` flag). */
   canGetMore: boolean;
@@ -86,5 +90,10 @@ export type ParentHome = {
   children: ParentHomeChild[];
   /** The newest Books across the family, newest first, at most six. */
   books: ParentHomeBook[];
+  plan: ParentHomePlan;
+};
+
+/** The Account page's server part (`GET /api/parent/account`): the plan line, as on the home. */
+export type ParentAccount = {
   plan: ParentHomePlan;
 };

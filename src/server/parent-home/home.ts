@@ -13,7 +13,7 @@
  * - **Books**: the newest six across the family, in a parent's words, with the next action. A
  *   finished Book the parent has not read yet is "Ready to check"; once checked it can be shared
  *   and printed.
- * - **Plan**: the family's stories and books left, as the library card counts them.
+ * - **Plan**: the family's stories and books left and when more come (`./plan-line.ts`).
  */
 import type { Firestore } from 'firebase-admin/firestore';
 import type {
@@ -30,7 +30,7 @@ import { ageInYears } from '../creation/context';
 import { listBooks, type BookListItem } from '../books/read';
 import { librarySummary } from '../library/summary';
 import { readLots } from '../entitlements/ledger';
-import { remaining } from '../entitlements/lots';
+import { readPlanLine } from './plan-line';
 import { readChildSlots } from '../entitlements/child-slots';
 import { openAskItems } from '../asks/asks';
 import type { VerifiedUser } from '../http';
@@ -187,14 +187,7 @@ export async function parentHome(db: Firestore, user: Pick<VerifiedUser, 'uid'>,
   const newest = [...allBooks].sort((a, b) => (Date.parse(b.createdAt ?? '') || 0) - (Date.parse(a.createdAt ?? '') || 0)).slice(0, HOME_BOOKS);
   const books = newest.map((book) => bookView(book, names.get(book.childId) ?? null, orders.get(book.id) ?? null));
 
-  const storiesLeft = remaining(lots, 'story_allowance', null, options.now);
-  const booksLeft = remaining(lots, 'storybook_allowance', null, options.now);
-  const plan = {
-    storiesLeft,
-    booksLeft,
-    text: `${plural(booksLeft, 'book', 'books')} and ${plural(storiesLeft, 'story', 'stories')} left`,
-    canGetMore: options.purchasing,
-  };
+  const plan = await readPlanLine(db, uid, options, lots);
 
   return { waiting, children: homeChildren, books, plan };
 }

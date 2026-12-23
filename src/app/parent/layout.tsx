@@ -2,15 +2,17 @@
 
 import { ReactNode } from 'react';
 import { ParentGuard } from '@/components/parent/parent-guard';
+import { ParentTabs } from '@/components/parent/parent-tabs';
 
 /**
- * The parent area: behind the PIN guard, with no sidebar. The home (`/parent`) holds the parent's
- * jobs; Plan, Orders, picture styles and settings are in the Account menu in the header.
+ * The parent app: behind the PIN guard, with four tabs along the bottom (Home, Books, Orders,
+ * Account). Plan, picture styles, settings and sign out live under Account; there is no header menu.
  */
 export default function ParentLayout({ children }: { children: ReactNode }) {
   return (
     <ParentGuard>
-      <div className="container mx-auto px-4 py-8">{children}</div>
+      <div className="container mx-auto px-4 pb-28 pt-8">{children}</div>
+      <ParentTabs />
     </ParentGuard>
   );
 }

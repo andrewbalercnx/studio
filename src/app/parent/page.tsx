@@ -104,7 +104,14 @@ function Home() {
   };
 
   if (!isParentGuardValidated) return null; // The guard shows the PIN dialog.
-  if (error) return <p className="py-8 text-center text-destructive">{error}</p>;
+  if (error) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-8 text-center" data-testid="home-error">
+        <p className="text-destructive">{error}</p>
+        <Button variant="outline" onClick={() => void load()}>Try again</Button>
+      </div>
+    );
+  }
   if (!home) return <div className="flex justify-center py-12"><LoaderCircle className="h-6 w-6 animate-spin" /></div>;
 
   return (
@@ -139,7 +146,7 @@ function Home() {
                 ) : (
                   <div key={item.kind} className="flex flex-wrap items-center justify-between gap-2">
                     <p>{item.text}</p>
-                    <p className="text-sm text-muted-foreground">Pause a child on their page below.</p>
+                    <p className="text-sm text-muted-foreground">Open a child below and choose Pause on their page.</p>
                   </div>
                 )
               )}
