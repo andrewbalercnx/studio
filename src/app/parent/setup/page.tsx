@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { useAppContext } from '@/hooks/use-app-context';
+import { useHandOver } from '@/hooks/use-hand-over';
 import { useOutOfCreditsToast } from '@/components/purchases/out-of-credits';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { DEFAULT_TTS_VOICE } from '@/lib/tts-config';
@@ -41,7 +41,7 @@ export default function GuidedSetupPage() {
   const router = useRouter();
   const { toast } = useToast();
   const outOfCredits = useOutOfCreditsToast();
-  const { setActiveChildId } = useAppContext();
+  const { handOver: handOverTo } = useHandOver();
 
   const [step, setStep] = useState<Step>('star');
   const [star, setStar] = useState<Star>(EMPTY_STAR);
@@ -121,8 +121,7 @@ export default function GuidedSetupPage() {
 
   const handOver = () => {
     if (!child) return;
-    setActiveChildId(child.id);
-    router.push(`/child/${child.id}`);
+    handOverTo(child.id);
   };
 
   const startAgain = () => {

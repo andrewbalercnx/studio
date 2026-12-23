@@ -9,7 +9,7 @@ import { syncPersonaCookie } from '@/lib/persona-client';
 import { LoaderCircle } from 'lucide-react';
 
 export function ParentGuard({ children }: { children: ReactNode }) {
-  const { isParentGuardValidated, isGuardHydrated, showPinModal } = useParentGuard();
+  const { isParentGuardValidated, isGuardHydrated, showPinModal, handOverPending } = useParentGuard();
   const { user, loading: userLoading } = useUser();
   const { roleMode } = useAppContext();
   // The parent console is parent use, even on a device locked to a child in kids
@@ -21,10 +21,11 @@ export function ParentGuard({ children }: { children: ReactNode }) {
     // Only trigger the PIN modal once the user is loaded AND the persisted
     // grace timestamp has hydrated — a hard reload inside the unexpired
     // window must NOT re-prompt (docs/testing/pin-guard.md §4).
-    if (!userLoading && user && isGuardHydrated && !isParentGuardValidated) {
+    // A hand-over has just ended the guard and is leaving these pages: don't ask.
+    if (!userLoading && user && isGuardHydrated && !isParentGuardValidated && !handOverPending) {
       showPinModal();
     }
-  }, [isParentGuardValidated, isGuardHydrated, showPinModal, userLoading, user]);
+  }, [isParentGuardValidated, isGuardHydrated, showPinModal, userLoading, user, handOverPending]);
 
   useEffect(() => {
     if (!user || !isParentGuardValidated || personaCleared) return;

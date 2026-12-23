@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GUARD_TIMEOUT_MS, interpretStoredGuardTimestamp } from './parent-guard-logic';
+import { GUARD_TIMEOUT_MS, interpretStoredGuardTimestamp, showsGrownUpChrome } from './parent-guard-logic';
 
 const NOW = 1_750_000_000_000;
 
@@ -47,5 +47,22 @@ describe('interpretStoredGuardTimestamp', () => {
       lastValidatedAt: justInside,
       shouldClear: false,
     });
+  });
+});
+
+describe('showsGrownUpChrome', () => {
+  it('always shows it to admins and writers', () => {
+    expect(showsGrownUpChrome('admin', false)).toBe(true);
+    expect(showsGrownUpChrome('writer', false)).toBe(true);
+  });
+
+  it('never shows it while a child is playing, PIN or not', () => {
+    expect(showsGrownUpChrome('child', true)).toBe(false);
+    expect(showsGrownUpChrome('child', false)).toBe(false);
+  });
+
+  it('shows it to a parent only while the PIN is valid (after a hand-over it is not)', () => {
+    expect(showsGrownUpChrome('parent', true)).toBe(true);
+    expect(showsGrownUpChrome('parent', false)).toBe(false);
   });
 });

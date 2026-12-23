@@ -34,6 +34,30 @@ before upload, so a phone photo goes up fast and stays under the 8 MB limit.
 - `e2e/characters.spec.ts`: the camera button and its `capture` on touch, library only on desktop.
 - Docs: SYSTEM_DESIGN §17 "Adding photos".
 
+#### `#182` - Hand-over locks the grown-up pages (web part of #180)
+
+**Type**: Fix (security, child mode)
+
+**Summary**: Handing the device to a child now ends the PIN's 5-minute grace window, so the way back
+asks for the PIN. The header's lock ("Grown-ups") replaces the plain "Return to Parent" link and leaves
+child mode only once the PIN is right. The Account menu, Sign out and Report Issue show only while the
+PIN is valid. "See {name}'s app" on the child's page keeps the window, for a parent who only wants to
+look. First slice of the proposed UI (child app and parent app joined at the hand-over).
+
+**Changes**:
+- `src/hooks/use-parent-guard.tsx`: `beginHandOver`, `handOverPending`, `requestParentAccess` (PIN,
+  then go; nothing runs if the box is closed).
+- `src/hooks/use-hand-over.ts` (new): `handOver` and `seeAs`.
+- `src/hooks/parent-guard-logic.ts`: `showsGrownUpChrome`, with tests.
+- `src/components/header.tsx`: the lock; Account menu and Report Issue only with grown-up chrome.
+- `src/components/parent/parent-guard.tsx`: no prompt while a hand-over leaves the parent pages.
+- `src/app/parent/page.tsx`, `setup/page.tsx`, `children/[childId]/page.tsx` ("See {name}'s app"),
+  `storybooks/[childId]/page.tsx`: hand over through `useHandOver`.
+- Tests: `e2e/hand-over.spec.ts` (`@hand-over`).
+- Docs: SYSTEM_DESIGN (§"Parent PIN guard", §"Child persona model", §16), `docs/testing/e2e.md`.
+
+**Follow-up**: the mobile app's part of #180 (switching child and signing out ask for the PIN).
+
 ### 2026-12-18
 
 #### `#179` - Plans: subscribe during a gift plan, starting when it ends (fixes #174)
