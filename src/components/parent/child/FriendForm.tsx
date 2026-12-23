@@ -6,14 +6,16 @@
  * with the consent tick. What is added here belongs to that child; only the parent shares it with
  * the other children, from the child page.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PhotoPicker } from '@/components/parent/photo-picker';
+import { photoToDataUrl } from '@/lib/photo';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useOutOfCreditsToast } from '@/components/purchases/out-of-credits';
-import { api, fileToDataUrl, newIdempotencyKey, type CharacterView } from '@/lib/api';
+import { api, newIdempotencyKey, type CharacterView } from '@/lib/api';
 import { ConsentTick } from './HowTheyLook';
 import { FamilyRolePicker, FriendTypePicker, type FriendType } from './parts';
 
@@ -27,6 +29,13 @@ export function FriendForm({ childId, childName, onAdded, onCancel }: { childId:
   const [consent, setConsent] = useState(false);
   const [saving, setSaving] = useState(false);
   const key = useRef(newIdempotencyKey());
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!photo) return setPreview(null);
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
 
   const ready = name.trim() && type && (!photo || consent);
 
@@ -47,7 +56,7 @@ export function FriendForm({ childId, childName, onAdded, onCancel }: { childId:
         dateOfBirth: null,
         idempotencyKey: key.current,
       });
-      const friend = photo ? await api.people.addPhoto('character', made.id, await fileToDataUrl(photo), true) : made;
+      const friend = photo ? await api.people.addPhoto('character', made.id, await photoToDataUrl(photo), true) : made;
       if (friend.kind !== 'character') return;
       key.current = newIdempotencyKey();
       setName('');
@@ -79,7 +88,11 @@ export function FriendForm({ childId, childName, onAdded, onCancel }: { childId:
       )}
       <div className="space-y-2">
         <Label htmlFor="friend-photo">A photo (optional)</Label>
-        <Input id="friend-photo" type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} className="max-w-xs cursor-pointer" />
+        {preview && (
+          // eslint-disable-next-line @next/next/no-img-element -- a local object URL
+          <img src={preview} alt="The chosen photo" className="h-20 w-20 rounded-md object-cover" data-testid="friend-photo-preview" />
+        )}
+        <PhotoPicker inputId="friend-photo" onFiles={(files) => setPhoto(files[0] ?? null)} disabled={saving} takeLabel={photo ? 'Take another' : 'Take a photo'} chooseLabel={photo ? 'Choose another' : 'Choose from my photos'} />
         {photo && <ConsentTick id="friend-consent" checked={consent} onChange={setConsent} />}
       </div>
       <div className="flex gap-2">

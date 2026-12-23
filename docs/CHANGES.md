@@ -18,6 +18,22 @@
 
 ### 2026-12-22
 
+#### `#185` - Phone photos: Take a photo opens the camera
+
+**Type**: Feature (parent onboarding)
+
+**Summary**: On a phone, the guided setup, the child page and the add-a-friend form offer "Take a photo",
+which opens the rear camera, beside "Choose from my photos". Photos over 1.5 MB are shrunk to 2048 px
+before upload, so a phone photo goes up fast and stays under the 8 MB limit.
+
+**Changes**:
+- New `src/components/parent/photo-picker.tsx` (`PhotoPicker`, `useTouchScreen`) and `src/lib/photo.ts`
+  (`photoToDataUrl`, `fitWithin`) with `src/lib/photo.test.ts`.
+- `src/app/parent/setup/page.tsx`, `src/components/parent/child/HowTheyLook.tsx`,
+  `src/components/parent/child/FriendForm.tsx`: use the picker; the friend form previews the photo.
+- `e2e/characters.spec.ts`: the camera button and its `capture` on touch, library only on desktop.
+- Docs: SYSTEM_DESIGN §17 "Adding photos".
+
 #### `#182` - Hand-over locks the grown-up pages (web part of #180)
 
 **Type**: Fix (security, child mode)
