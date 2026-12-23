@@ -76,7 +76,7 @@ export function OrderDetail({ orderId, justPaid, requireGuard }: { orderId: stri
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
-            <CardTitle className="text-amber-900">Printed book order</CardTitle>
+            <CardTitle className="text-amber-900" data-testid="order-book-title">{order.book?.title ? `Printed copy of ${order.book.title}` : 'Printed book order'}</CardTitle>
             <Badge variant={order.status === 'cancelled' || order.status === 'refunded' ? 'secondary' : 'default'}>{ORDER_STATUS_LABELS[order.status]}</Badge>
           </div>
           <CardDescription>

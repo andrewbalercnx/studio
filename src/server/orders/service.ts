@@ -20,6 +20,7 @@ import { BadRequestError, ConflictError, PaymentRequiredError, ServiceUnavailabl
 import { loadOwned, type VerifiedUser } from '../http';
 import type { JobRunner, JobSpec } from '../jobs';
 import { releaseBookIn } from '../books/service';
+import { listBooks } from '../books/read';
 import { getRender, printOptions, startRender, type RenderView } from '../print/service';
 import { approvalNeededEmail, cancelledEmail, paidEmail, refundedEmail, shippedEmail, type SendEmail } from './emails';
 import { submitSpec } from './jobs';
@@ -65,9 +66,14 @@ async function sendAll(deps: OrderDeps, messages: Array<{ to: string; subject: s
 // Views
 // ---------------------------------------------------------------------------
 
+/** The Book an order prints, as its row shows it. */
+export type OrderBook = { title: string | null; coverUrl: string | null };
+
 export type OrderView = {
   id: string;
   bookId: string;
+  /** The Book's title and cover (the parent's list and order page); null in admin views. */
+  book: OrderBook | null;
   layoutId: string;
   status: OrderStatus;
   quantity: number;
@@ -102,10 +108,11 @@ function iso(value: unknown): string | null {
   return null;
 }
 
-function viewOf(order: WithId<PrintOrderV2>, render: RenderView | null, creditsAvailable: number | null = null): OrderView {
+function viewOf(order: WithId<PrintOrderV2>, render: RenderView | null, creditsAvailable: number | null = null, book: OrderBook | null = null): OrderView {
   return {
     id: order.id,
     bookId: order.bookId,
+    book,
     layoutId: order.layoutId,
     status: order.status,
     quantity: order.quantity,
@@ -272,15 +279,17 @@ export async function getOrder(deps: OrderDeps, user: VerifiedUser, orderId: str
   const order = await printOrders.using(deps.db).require(orderId);
   const render = await getRender(deps.db, user, order.bookId, order.renderId).catch(() => null);
   const credits = order.status === 'awaiting_payment' ? (await checkAllowance(deps.db, 'print_credit', order.ownerUid, order.childId, deps.now())).remaining : null;
-  return viewOf(order, render, credits);
+  const book = (await listBooks(deps.db, user, { childId: order.childId })).find((b) => b.id === order.bookId);
+  return viewOf(order, render, credits, book ? { title: book.title, coverUrl: book.coverUrl } : null);
 }
 
 /** The family's orders, newest first (server-sorted). */
 export async function listOrders(deps: OrderDeps, user: VerifiedUser): Promise<OrderView[]> {
-  const orders = await printOrders.using(deps.db).listByOwner(user.uid);
+  const [orders, family] = await Promise.all([printOrders.using(deps.db).listByOwner(user.uid), listBooks(deps.db, user)]);
+  const byId = new Map(family.map((b) => [b.id, { title: b.title, coverUrl: b.coverUrl }]));
   return orders
     .filter((o) => o.schemaVersion === 2)
-    .map((o) => viewOf(o, null))
+    .map((o) => viewOf(o, null, null, byId.get(o.bookId) ?? null))
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 }
 

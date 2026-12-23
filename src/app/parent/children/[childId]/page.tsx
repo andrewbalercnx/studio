@@ -231,7 +231,7 @@ export default function ChildPage() {
           <Link href={`/parent/storybooks/${child.id}`} className="inline-flex items-center gap-1 text-link hover:underline">
             <BookOpen className="h-4 w-4" /> {plural(counts.books, 'book', 'books')} →
           </Link>
-          <Link href={`/child/${child.id}/stories`} className="inline-flex items-center gap-1 text-link hover:underline">
+          <Link href={`/parent/children/${child.id}/stories`} className="inline-flex items-center gap-1 text-link hover:underline" data-testid="child-stories-link">
             <Sparkles className="h-4 w-4" /> {plural(counts.stories, 'story', 'stories')} →
           </Link>
           {counts.hidden > 0 && (

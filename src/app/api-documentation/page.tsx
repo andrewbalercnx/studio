@@ -74,8 +74,6 @@ const API_ROUTES = {
     { method: 'POST', path: '/api/tts', description: 'Generate text-to-speech' },
   ],
   user: [
-    { method: 'GET', path: '/api/user/shipping-address', description: 'Get saved shipping address' },
-    { method: 'PUT', path: '/api/user/shipping-address', description: 'Save shipping address' },
     { method: 'GET', path: '/api/user/email-prefs', description: 'Parent: the email switches (asks, daily books, weekly summary)' },
     { method: 'PUT', path: '/api/user/email-prefs', description: 'Parent: turn an email on or off' },
   ],

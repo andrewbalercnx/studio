@@ -54,6 +54,8 @@ const nextConfig: NextConfig = {
     return [
       { source: '/kids', destination: '/child', permanent: true },
       { source: '/kids/:path*', destination: '/child', permanent: true },
+      // The parent's stories list lives on each child's page now (/parent/children/{id}/stories).
+      { source: '/stories', destination: '/parent', permanent: true },
     ];
   },
   async headers() {

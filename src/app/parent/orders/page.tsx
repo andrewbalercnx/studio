@@ -2,13 +2,13 @@
 
 /**
  * Parent: the family's printed book orders (slice 5.6), newest first from
- * `GET /api/orders`, each opening its order page to pay, follow or cancel it;
+ * `GET /api/orders`, each row naming its Book with its cover and title, each opening its order page to pay, follow or cancel it;
  * then the support tickets. Status labels only; the server decides the status
  * and which actions are possible.
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, LoaderCircle, PackageCheck } from 'lucide-react';
+import { BookOpen, ChevronRight, LoaderCircle, PackageCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -63,9 +63,18 @@ export default function ParentOrdersPage() {
             <ul className="divide-y">
               {orders.map((order) => (
                 <li key={order.id}>
-                  <Link href={`/orders/${encodeURIComponent(order.id)}`} className="flex items-center justify-between gap-3 py-3 hover:bg-muted/40">
-                    <div className="min-w-0">
-                      <p className="font-medium">
+                  <Link href={`/orders/${encodeURIComponent(order.id)}`} className="flex items-center justify-between gap-3 py-3 hover:bg-muted/40" data-testid="order-row">
+                    {order.book?.coverUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- Storage download URLs
+                      <img src={order.book.coverUrl} alt="" className="h-16 w-12 shrink-0 rounded object-cover shadow-sm" />
+                    ) : (
+                      <span className="flex h-16 w-12 shrink-0 items-center justify-center rounded bg-sun-tint">
+                        <BookOpen className="h-5 w-5 text-muted-foreground" />
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium" data-testid="order-row-title">{order.book?.title ?? 'Untitled book'}</p>
+                      <p className="text-sm">
                         {order.quantity} {order.quantity === 1 ? 'copy' : 'copies'} · {formatMoney(order.amountMinor, order.currency)}
                       </p>
                       <p className="text-xs text-muted-foreground">

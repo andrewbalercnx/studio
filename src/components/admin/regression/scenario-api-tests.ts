@@ -301,6 +301,25 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_PARENT_ACCOUNT', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_PARENT_BOOKS — the Books tab: anonymous 401, three shelves whose counts match their
+  // lengths, and a 404 for a child that is not the caller's.
+  try {
+      const anonymous = await globalThis.fetch('/api/parent/books', { cache: 'no-store' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const res = await authFetch('/api/parent/books', { cache: 'no-store' });
+      const body = await res.json();
+      const shelves = body?.data;
+      const keys = ['toCheck', 'making', 'ready'] as const;
+      if (!res.ok || !shelves?.counts || keys.some((k) => !Array.isArray(shelves[k]) || shelves[k].length !== shelves.counts[k])) {
+          throw new Error(`unexpected response ${res.status}: ${JSON.stringify(body).slice(0, 200)}`);
+      }
+      const stranger = await authFetch('/api/parent/books?childId=not-a-child-of-yours', { cache: 'no-store' });
+      if (stranger.status !== 404) throw new Error(`unknown child: expected 404, got ${stranger.status}`);
+      updateTestResult('API_PARENT_BOOKS', { status: 'PASS', message: `To check ${shelves.counts.toCheck}, making ${shelves.counts.making}, ready ${shelves.counts.ready}.` });
+  } catch (e: any) {
+      updateTestResult('API_PARENT_BOOKS', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_PEOPLE_RULES — a child needs an age (400 AGE_REQUIRED) and a character's photo needs
   // the consent tick (400 CONSENT_REQUIRED). Both are refused before anything is written.
   try {

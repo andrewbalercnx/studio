@@ -18,6 +18,29 @@
 
 ### 2026-12-23
 
+#### `#196` - Books and orders for parents
+
+**Type**: Feature (parent UX), Removal (unused `/api/user/shipping-address`, `AddressSelector`, `/stories`)
+
+**Summary**: The Books tab puts the family's Books on three shelves, To check, Making and Ready, decided
+and counted on the server. Orders name their Book with its cover and title. The order form starts from
+the saved address and says that ordering makes the Book final. A finished Book's page shows three steps
+(Check it, Read it together, Print it), with Share kept after "Looks good". A child's stories open inside
+the parent app. The delete dialog says one true thing about undo.
+
+**Changes**:
+- New `GET /api/parent/books` (`src/server/parent-home/books.ts`, `shelfOf`, `shelve`), `ParentBooks` type, `api.parent.books`, regression `API_PARENT_BOOKS`, unit tests.
+- `ParentHomeBook.coverUrl`; shared `ParentBookRow` (`src/components/parent/parent-book-row.tsx`) on Home and Books; the "Order" button opens the order itself.
+- `src/components/parent/book-shelves.tsx`; `/parent/storybooks` and `/parent/storybooks/{childId}` show the shelves.
+- `OrderView.book` (title, cover) in `listOrders` and `getOrder`; order rows and the order page name the Book.
+- Order form: default saved address filled in; "Ordering makes this book final" replaces the old unlock promise.
+- `BookSteps` on the parent Book page.
+- New `/parent/children/{childId}/stories`; the child page links there; `/stories` removed and redirected to `/parent`.
+- `DeleteButton`: "You can undo this for 10 seconds…" (`UNDO_SECONDS`, shared with the Undo banner).
+- Removed: `GET`/`PUT /api/user/shipping-address` and `AddressSelector`, both unused.
+- e2e: `order.spec.ts` checks the steps, the final-book sentence, the order's title and the Ready shelf; `parent-tabs.spec.ts` checks the empty Books tab and the parent stories list.
+- Follow-up: #194 (print blocker and order total from the server).
+
 #### `#193` - One reader for books and stories, and the book wait
 
 **Type**: Feature (child UX), Refactor (Book lists off the client SDK)
