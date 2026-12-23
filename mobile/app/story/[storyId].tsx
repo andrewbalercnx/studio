@@ -12,6 +12,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApiClient, type BookListItem, type StoryView } from '../../src/contexts/ApiClientContext';
 import { bookStatusLabel } from '../../src/lib/books';
+import { colors, font } from '../../src/theme';
 
 /**
  * Read a finished Story (GET /api/stories/{id}: title and text with names
@@ -51,7 +52,7 @@ export default function StoryScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#7c6ae0" />
+        <ActivityIndicator size="large" color={colors.primaryText} />
         <Text style={styles.loadingText}>Loading story...</Text>
       </View>
     );
@@ -150,24 +151,24 @@ export default function StoryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: '#5b4ba0',
+    color: colors.primaryText,
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
     padding: 40,
   },
   errorIcon: {
@@ -176,20 +177,20 @@ const styles = StyleSheet.create({
   },
   errorTitle: {
     fontSize: 20,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#374151',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.ink,
     marginBottom: 24,
   },
   backButton: {
-    backgroundColor: '#7c6ae0',
+    backgroundColor: colors.primary,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
   },
   backButtonText: {
-    color: '#ffffff',
+    color: colors.onPrimary,
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
+    fontWeight: '600', fontFamily: font.bold,
   },
   header: {
     flexDirection: 'row',
@@ -198,7 +199,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: 'rgba(255, 255, 255, 0.8)',
     borderBottomWidth: 1,
-    borderBottomColor: '#ede7fb',
+    borderBottomColor: colors.primaryLight,
   },
   headerBackButton: {
     paddingVertical: 8,
@@ -206,8 +207,8 @@ const styles = StyleSheet.create({
   },
   headerBackText: {
     fontSize: 16,
-    color: '#7c6ae0',
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
+    color: colors.primaryText,
+    fontWeight: '600', fontFamily: font.bold,
   },
   headerSpacer: {
     flex: 1,
@@ -237,8 +238,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.heading,
+    color: colors.ink,
     textAlign: 'center',
     marginBottom: 20,
   },
@@ -258,10 +259,10 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
     borderWidth: 2,
-    borderColor: '#7c6ae0',
+    borderColor: colors.primary,
   },
   audioButtonPlaying: {
-    backgroundColor: '#7c6ae0',
+    backgroundColor: colors.primary,
   },
   audioButtonIcon: {
     fontSize: 24,
@@ -269,8 +270,8 @@ const styles = StyleSheet.create({
   },
   audioButtonText: {
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#7c6ae0',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.primaryText,
   },
   storyTextContainer: {
     backgroundColor: '#ffffff',
@@ -286,7 +287,7 @@ const styles = StyleSheet.create({
   paragraph: {
     fontSize: 18,
     lineHeight: 28,
-    color: '#374151',
+    color: colors.ink,
     marginBottom: 16,
   },
   actionsContainer: {
@@ -294,8 +295,8 @@ const styles = StyleSheet.create({
   },
   booksHeading: {
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.ink,
     marginBottom: 8,
   },
   actionButton: {
@@ -312,12 +313,12 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   actionButtonPrimary: {
-    backgroundColor: '#10b981',
+    backgroundColor: colors.success,
   },
   actionButtonSecondary: {
     backgroundColor: '#ffffff',
     borderWidth: 2,
-    borderColor: '#7c6ae0',
+    borderColor: colors.primary,
   },
   actionButtonIcon: {
     fontSize: 24,
@@ -325,31 +326,31 @@ const styles = StyleSheet.create({
   },
   actionButtonTextPrimary: {
     fontSize: 18,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#ffffff',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.onPrimary,
   },
   actionButtonTextSecondary: {
     fontSize: 18,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#7c6ae0',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.primaryText,
   },
   generatingContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 16,
-    backgroundColor: '#ede7fb',
+    backgroundColor: colors.primaryLight,
     borderRadius: 16,
   },
   generatingText: {
     fontSize: 16,
-    color: '#4b3b86',
+    color: colors.ink,
     marginLeft: 12,
   },
   storybookButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#10b981',
+    backgroundColor: colors.leaf,
     borderRadius: 16,
     padding: 12,
     shadowColor: '#000',
@@ -381,17 +382,17 @@ const styles = StyleSheet.create({
   },
   storybookButtonTitle: {
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#ffffff',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.onPrimary,
   },
   storybookButtonSubtitle: {
     fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: colors.ink,
     marginTop: 2,
   },
   storybookButtonArrow: {
     fontSize: 24,
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: colors.ink,
     marginLeft: 8,
   },
 });

@@ -13,6 +13,7 @@ import { PinPrompt } from '../src/components/pin-prompt';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/contexts/AuthContext';
 import { useChild } from '../src/contexts/ChildContext';
+import { colors, font } from '../src/theme';
 
 export default function SelectChildScreen() {
   const router = useRouter();
@@ -43,7 +44,7 @@ export default function SelectChildScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#7c6ae0" />
+        <ActivityIndicator size="large" color={colors.primaryText} />
         <Text style={styles.loadingText}>Loading your children...</Text>
       </View>
     );
@@ -84,7 +85,7 @@ export default function SelectChildScreen() {
             >
               {selecting === item.id ? (
                 <View style={styles.avatarPlaceholder}>
-                  <ActivityIndicator color="#7c6ae0" />
+                  <ActivityIndicator color={colors.primaryText} />
                 </View>
               ) : item.likeness?.avatar ? (
                 <Image
@@ -118,19 +119,19 @@ export default function SelectChildScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
     paddingTop: 60,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: '#5b4ba0',
+    color: colors.primaryText,
   },
   header: {
     paddingHorizontal: 24,
@@ -138,13 +139,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.heading,
+    color: colors.ink,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 16,
-    color: '#5b4ba0',
+    color: colors.primaryText,
     textAlign: 'center',
     marginTop: 8,
   },
@@ -171,7 +172,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   childCardSelected: {
-    borderColor: '#7c6ae0',
+    borderColor: colors.primary,
   },
   avatar: {
     width: 80,
@@ -183,20 +184,20 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#ede7fb',
+    backgroundColor: colors.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
   },
   avatarInitial: {
     fontSize: 32,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.bold,
+    color: colors.ink,
   },
   childName: {
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#374151',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.ink,
     textAlign: 'center',
   },
   emptyContainer: {
@@ -211,23 +212,23 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 20,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#374151',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.ink,
     marginBottom: 8,
   },
   emptySubtext: {
     fontSize: 16,
-    color: '#6b7280',
+    color: colors.inkSoft,
     textAlign: 'center',
   },
   signOutButton: {
     paddingVertical: 16,
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#ede7fb',
+    borderTopColor: colors.primaryLight,
   },
   signOutText: {
     fontSize: 16,
-    color: '#dc2626',
+    color: colors.danger,
   },
 });

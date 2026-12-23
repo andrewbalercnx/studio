@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChild } from '../src/contexts/ChildContext';
 import { useApiClient, type StoryView } from '../src/contexts/ApiClientContext';
+import { colors, font } from '../src/theme';
 
 type Story = StoryView;
 
@@ -50,13 +51,13 @@ export default function StoriesScreen() {
   const getStatusInfo = (story: Story) => {
     switch (story.status) {
       case 'complete':
-        return { text: 'Story ready', color: '#7c6ae0', icon: '📖' };
+        return { text: 'Story ready', color: colors.primaryText, icon: '📖' };
       case 'finishing':
-        return { text: 'Finishing touches…', color: '#7c6ae0', icon: '⏳' };
+        return { text: 'Finishing touches…', color: colors.primaryText, icon: '⏳' };
       case 'failed':
-        return { text: 'Got a bit stuck — tap to try again', color: '#5b4ba0', icon: '🧙' };
+        return { text: 'Got a bit stuck — tap to try again', color: colors.primaryText, icon: '🧙' };
       default:
-        return { text: 'Still being made — tap to keep going', color: '#6b7280', icon: '✏️' };
+        return { text: 'Still being made — tap to keep going', color: colors.inkSoft, icon: '✏️' };
     }
   };
 
@@ -105,7 +106,7 @@ export default function StoriesScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#7c6ae0" />
+        <ActivityIndicator size="large" color={colors.primaryText} />
         <Text style={styles.loadingText}>Loading stories...</Text>
       </View>
     );
@@ -147,7 +148,7 @@ export default function StoriesScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor="#7c6ae0"
+              tintColor={colors.primary}
             />
           }
         />
@@ -169,18 +170,18 @@ export default function StoriesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: '#5b4ba0',
+    color: colors.primaryText,
   },
   header: {
     flexDirection: 'row',
@@ -189,7 +190,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
-    borderBottomColor: '#ede7fb',
+    borderBottomColor: colors.primaryLight,
   },
   backButton: {
     paddingVertical: 8,
@@ -197,14 +198,14 @@ const styles = StyleSheet.create({
   },
   backText: {
     fontSize: 16,
-    color: '#7c6ae0',
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
+    color: colors.primaryText,
+    fontWeight: '600', fontFamily: font.bold,
   },
   headerTitle: {
     flex: 1,
     fontSize: 20,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.heading,
+    color: colors.ink,
     textAlign: 'center',
   },
   headerSpacer: {
@@ -250,13 +251,13 @@ const styles = StyleSheet.create({
   },
   storyTitle: {
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#1f2937',
+    fontWeight: '600', fontFamily: font.heading,
+    color: colors.ink,
     marginBottom: 4,
   },
   storySynopsis: {
     fontSize: 13,
-    color: '#6b7280',
+    color: colors.inkSoft,
     marginBottom: 8,
     lineHeight: 18,
   },
@@ -266,7 +267,7 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 13,
-    fontWeight: '500', fontFamily: 'PTSans_700Bold',
+    fontWeight: '500', fontFamily: font.bold,
   },
   emptyContainer: {
     flex: 1,
@@ -280,26 +281,26 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 20,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#374151',
+    fontWeight: '600', fontFamily: font.heading,
+    color: colors.ink,
     marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 16,
-    color: '#6b7280',
+    color: colors.inkSoft,
     textAlign: 'center',
     marginBottom: 24,
   },
   createButton: {
-    backgroundColor: '#7c6ae0',
+    backgroundColor: colors.primary,
     paddingHorizontal: 24,
     paddingVertical: 14,
     borderRadius: 12,
   },
   createButtonText: {
-    color: '#ffffff',
+    color: colors.onPrimary,
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
+    fontWeight: '600', fontFamily: font.bold,
   },
   floatingButton: {
     position: 'absolute',
@@ -308,7 +309,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#7c6ae0',
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',

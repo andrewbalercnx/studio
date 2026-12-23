@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Audio } from 'expo-av';
 import { useApiClient, kidSafeMessage, type BookReadView } from '../../src/contexts/ApiClientContext';
 import { isBookInProgress, progressLabel } from '../../src/lib/books';
+import { colors, font } from '../../src/theme';
 
 /** How often to check a Book that is still being made. */
 const POLL_MS = 4000;
@@ -100,7 +101,7 @@ export default function BookScreen() {
             </TouchableOpacity>
           </>
         ) : (
-          <ActivityIndicator size="large" color="#7c6ae0" />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         )}
       </View>
     );
@@ -189,8 +190,8 @@ export default function BookScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f1fb' },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, backgroundColor: '#f4f1fb' },
+  container: { flex: 1, backgroundColor: colors.background },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -198,21 +199,21 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
-    borderBottomColor: '#ede7fb',
+    borderBottomColor: colors.primaryLight,
   },
   backButton: { paddingVertical: 8, paddingRight: 16 },
-  backText: { fontSize: 16, color: '#7c6ae0', fontWeight: '600', fontFamily: 'PTSans_700Bold' },
-  headerTitle: { flex: 1, fontSize: 18, fontWeight: 'bold', fontFamily: 'PTSans_700Bold', color: '#4b3b86', textAlign: 'center' },
+  backText: { fontSize: 16, color: colors.primaryText, fontWeight: '600', fontFamily: font.bold },
+  headerTitle: { flex: 1, fontSize: 18, fontWeight: 'bold', fontFamily: font.heading, color: colors.ink, textAlign: 'center' },
   headerSpacer: { width: 60 },
   bigIcon: { fontSize: 56, marginBottom: 16 },
-  title: { fontSize: 20, fontWeight: 'bold', fontFamily: 'PTSans_700Bold', color: '#4b3b86', textAlign: 'center', marginBottom: 12 },
-  subtitle: { fontSize: 15, color: '#5b4ba0', textAlign: 'center', marginTop: 12, lineHeight: 21 },
-  progressTrack: { width: '80%', height: 12, borderRadius: 6, backgroundColor: '#ede7fb', overflow: 'hidden' },
-  progressFill: { height: 12, borderRadius: 6, backgroundColor: '#7c6ae0' },
+  title: { fontSize: 20, fontWeight: 'bold', fontFamily: font.heading, color: colors.ink, textAlign: 'center', marginBottom: 12 },
+  subtitle: { fontSize: 15, color: colors.primaryText, textAlign: 'center', marginTop: 12, lineHeight: 21 },
+  progressTrack: { width: '80%', height: 12, borderRadius: 6, backgroundColor: colors.primaryLight, overflow: 'hidden' },
+  progressFill: { height: 12, borderRadius: 6, backgroundColor: colors.primary },
   readerContent: { alignItems: 'center', padding: 16, paddingBottom: 24 },
   pageImage: { borderRadius: 16, backgroundColor: '#ffffff' },
-  missingImage: { justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#ede7fb', borderStyle: 'dashed' },
-  pageText: { fontSize: 20, lineHeight: 30, color: '#3a2e66', textAlign: 'center', marginTop: 20, paddingHorizontal: 8 },
+  missingImage: { justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: colors.primaryLight, borderStyle: 'dashed' },
+  pageText: { fontSize: 20, lineHeight: 30, color: colors.ink, textAlign: 'center', marginTop: 20, paddingHorizontal: 8 },
   pager: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -221,14 +222,14 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
-    borderTopColor: '#ede7fb',
+    borderTopColor: colors.primaryLight,
   },
-  pagerButton: { backgroundColor: '#7c6ae0', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 },
+  pagerButton: { backgroundColor: colors.primary, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 },
   pagerButtonDisabled: { opacity: 0.35 },
-  pagerButtonText: { color: '#ffffff', fontSize: 16, fontWeight: '600', fontFamily: 'PTSans_700Bold' },
-  pagerCount: { fontSize: 16, color: '#4b3b86', fontWeight: '600', fontFamily: 'PTSans_700Bold' },
-  primaryButton: { backgroundColor: '#7c6ae0', paddingHorizontal: 32, paddingVertical: 14, borderRadius: 12, marginTop: 8 },
-  primaryButtonText: { color: '#ffffff', fontSize: 16, fontWeight: '600', fontFamily: 'PTSans_700Bold' },
-  secondaryButton: { marginTop: 16, borderWidth: 2, borderColor: '#7c6ae0', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 12, backgroundColor: '#ffffff' },
-  secondaryButtonText: { color: '#7c6ae0', fontSize: 16, fontWeight: '600', fontFamily: 'PTSans_700Bold' },
+  pagerButtonText: { color: colors.onPrimary, fontSize: 16, fontWeight: '600', fontFamily: font.bold },
+  pagerCount: { fontSize: 16, color: colors.ink, fontWeight: '600', fontFamily: font.bold },
+  primaryButton: { backgroundColor: colors.primary, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 12, marginTop: 8 },
+  primaryButtonText: { color: colors.onPrimary, fontSize: 16, fontWeight: '600', fontFamily: font.bold },
+  secondaryButton: { marginTop: 16, borderWidth: 2, borderColor: colors.primary, paddingHorizontal: 24, paddingVertical: 10, borderRadius: 12, backgroundColor: '#ffffff' },
+  secondaryButtonText: { color: colors.primaryText, fontSize: 16, fontWeight: '600', fontFamily: font.bold },
 });

@@ -24,6 +24,7 @@ import {
   type StoryTurn,
   type StoryView,
 } from '../../src/contexts/ApiClientContext';
+import { colors, font } from '../../src/theme';
 
 /** Modes whose engine also takes a typed idea where it offers choices. */
 const RETRY_DELAYS_MS = [1500, 3000, 5000, 8000];
@@ -231,7 +232,7 @@ export default function PlayScreen() {
       <View style={styles.loadingContainer}>
         <View style={styles.avatarContainer}>{avatar}</View>
         <Text style={styles.loadingTitle}>Setting up your story...</Text>
-        <ActivityIndicator size="large" color="#7c6ae0" style={styles.spinner} />
+        <ActivityIndicator size="large" color={colors.primaryText} style={styles.spinner} />
       </View>
     );
   }
@@ -293,7 +294,7 @@ export default function PlayScreen() {
       <View style={styles.loadingContainer}>
         <View style={styles.avatarContainer}>{avatar}</View>
         <Text style={styles.loadingTitle}>Adding the finishing touches!</Text>
-        <ActivityIndicator size="large" color="#7c6ae0" style={styles.spinner} />
+        <ActivityIndicator size="large" color={colors.primaryText} style={styles.spinner} />
       </View>
     );
   }
@@ -343,7 +344,7 @@ export default function PlayScreen() {
             <Image source={{ uri: newcomer.avatarUrl }} style={styles.loadingAvatar} />
           ) : (
             <View style={styles.loadingAvatarPlaceholder}>
-              {waitingForAvatar ? <ActivityIndicator size="large" color="#7c6ae0" /> : <Text style={styles.loadingAvatarText}>{name.charAt(0).toUpperCase()}</Text>}
+              {waitingForAvatar ? <ActivityIndicator size="large" color={colors.primaryText} /> : <Text style={styles.loadingAvatarText}>{name.charAt(0).toUpperCase()}</Text>}
             </View>
           )}
           {!!newcomer?.description && <Text style={styles.introDescription}>{newcomer.description}</Text>}
@@ -395,7 +396,7 @@ export default function PlayScreen() {
 
         {sending || !prompt ? (
           <View style={styles.processingContainer}>
-            <ActivityIndicator size="large" color="#7c6ae0" />
+            <ActivityIndicator size="large" color={colors.primaryText} />
             <Text style={styles.processingText}>The storyteller is thinking...</Text>
           </View>
         ) : (
@@ -473,17 +474,17 @@ const styles = StyleSheet.create({
   keepRow: { flexDirection: 'row', gap: 32, marginTop: 24 },
   keepButton: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
   keepYes: { backgroundColor: '#fde2e7' },
-  keepNo: { backgroundColor: '#fff', borderWidth: 4, borderColor: '#e5ddff' },
+  keepNo: { backgroundColor: '#fff', borderWidth: 4, borderColor: colors.border },
   keepIcon: { fontSize: 44 },
   container: {
     flex: 1,
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
     padding: 40,
   },
   avatarContainer: {
@@ -494,27 +495,27 @@ const styles = StyleSheet.create({
     height: 120,
     borderRadius: 60,
     borderWidth: 4,
-    borderColor: '#7c6ae0',
+    borderColor: colors.primary,
   },
   loadingAvatarPlaceholder: {
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: '#ede7fb',
+    backgroundColor: colors.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 4,
-    borderColor: '#7c6ae0',
+    borderColor: colors.primary,
   },
   loadingAvatarText: {
     fontSize: 48,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.bold,
+    color: colors.ink,
   },
   loadingTitle: {
     fontSize: 20,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.ink,
     marginBottom: 16,
     textAlign: 'center',
   },
@@ -525,7 +526,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
     padding: 40,
   },
   errorIcon: {
@@ -534,33 +535,33 @@ const styles = StyleSheet.create({
   },
   errorTitle: {
     fontSize: 24,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.bold,
+    color: colors.ink,
     marginBottom: 8,
   },
   errorText: {
     fontSize: 16,
-    color: '#5b4ba0',
+    color: colors.primaryText,
     textAlign: 'center',
     marginBottom: 24,
   },
   retryButton: {
-    backgroundColor: '#7c6ae0',
+    backgroundColor: colors.primary,
     paddingHorizontal: 32,
     paddingVertical: 14,
     borderRadius: 12,
   },
   retryButtonText: {
-    color: '#ffffff',
+    color: colors.onPrimary,
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
+    fontWeight: '600', fontFamily: font.bold,
   },
   backLinkButton: {
     marginTop: 16,
     paddingVertical: 8,
   },
   backLinkText: {
-    color: '#4b3b86',
+    color: colors.ink,
     fontSize: 16,
   },
   header: {
@@ -578,7 +579,7 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     fontSize: 24,
-    color: '#9ca3af',
+    color: colors.inkFaint,
   },
   progress: {
     flex: 1,
@@ -590,13 +591,13 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: '#e5e7eb',
+    backgroundColor: colors.border,
   },
   progressDotFilled: {
-    backgroundColor: '#10b981',
+    backgroundColor: colors.success,
   },
   progressDotActive: {
-    backgroundColor: '#7c6ae0',
+    backgroundColor: colors.primary,
     transform: [{ scale: 1.2 }],
   },
   headerSpacer: {
@@ -629,7 +630,7 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: '#ede7fb',
+    backgroundColor: colors.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 4,
@@ -637,8 +638,8 @@ const styles = StyleSheet.create({
   },
   avatarInitial: {
     fontSize: 40,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.bold,
+    color: colors.ink,
   },
   processingContainer: {
     alignItems: 'center',
@@ -646,7 +647,7 @@ const styles = StyleSheet.create({
   },
   processingText: {
     fontSize: 18,
-    color: '#4b3b86',
+    color: colors.ink,
     marginTop: 16,
   },
   questionContainer: {
@@ -662,8 +663,8 @@ const styles = StyleSheet.create({
   },
   questionText: {
     fontSize: 22,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#1f2937',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.ink,
     textAlign: 'center',
     lineHeight: 32,
   },
@@ -682,17 +683,17 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
     borderWidth: 2,
-    borderColor: '#e5e7eb',
+    borderColor: colors.border,
     marginBottom: 12,
   },
   choiceLabel: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#7c6ae0',
-    color: '#ffffff',
+    backgroundColor: colors.primary,
+    color: colors.onPrimary,
     fontSize: 16,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
+    fontWeight: 'bold', fontFamily: font.bold,
     textAlign: 'center',
     lineHeight: 36,
     marginRight: 16,
@@ -701,16 +702,16 @@ const styles = StyleSheet.create({
   choiceText: {
     flex: 1,
     fontSize: 18,
-    color: '#374151',
+    color: colors.ink,
     lineHeight: 24,
   },
   choiceButtonOn: {
-    borderColor: '#7c6ae0',
-    backgroundColor: '#faf7ff',
+    borderColor: colors.primary,
+    backgroundColor: colors.paper,
   },
   progressText: {
     fontSize: 14,
-    color: '#4b3b86',
+    color: colors.ink,
   },
   textInputContainer: {
     marginTop: 12,
@@ -720,7 +721,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 16,
     borderWidth: 2,
-    borderColor: '#ede7fb',
+    borderColor: colors.primaryLight,
     padding: 16,
     fontSize: 18,
     minHeight: 80,
@@ -737,8 +738,8 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   introBadge: {
-    backgroundColor: '#ede7fb',
-    color: '#4b3b86',
+    backgroundColor: colors.primaryLight,
+    color: colors.ink,
     fontSize: 13,
     paddingHorizontal: 12,
     paddingVertical: 4,
@@ -747,19 +748,19 @@ const styles = StyleSheet.create({
   },
   introTitle: {
     fontSize: 28,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.bold,
+    color: colors.ink,
     textAlign: 'center',
   },
   introDescription: {
     fontSize: 18,
-    color: '#374151',
+    color: colors.ink,
     textAlign: 'center',
     lineHeight: 26,
   },
   introHint: {
     fontSize: 13,
-    color: '#5b4ba0',
+    color: colors.primaryText,
     textAlign: 'center',
   },
   noOptionsContainer: {
@@ -768,7 +769,7 @@ const styles = StyleSheet.create({
   },
   noOptionsText: {
     fontSize: 16,
-    color: '#6b7280',
+    color: colors.inkSoft,
     marginBottom: 16,
   },
 });

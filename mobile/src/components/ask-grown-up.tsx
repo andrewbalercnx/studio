@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useApiClient, type AskKind, type AskView } from '../contexts/ApiClientContext';
+import { colors, font } from '../theme';
 
 const SAID: Record<AskView['status'], string> = {
   open: 'We told your grown-up. They will look soon!',
@@ -41,7 +42,7 @@ export function AskGrownUp({ childId, kind }: { childId: string; kind: AskKind }
     <View style={styles.box}>
       <Text style={styles.title}>{kind === 'books' ? 'No more books for now' : 'No more stories for now'}</Text>
       <TouchableOpacity style={styles.button} onPress={ask} disabled={sending} testID="ask-grown-up" accessibilityRole="button">
-        {sending ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>✋ Ask a grown-up</Text>}
+        {sending ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonText}>✋ Ask a grown-up</Text>}
       </TouchableOpacity>
       {state === 'failed' && <Text style={styles.failed}>That didn&apos;t work. Try again in a moment.</Text>}
     </View>
@@ -50,9 +51,9 @@ export function AskGrownUp({ childId, kind }: { childId: string; kind: AskKind }
 
 const styles = StyleSheet.create({
   box: { alignItems: 'center', paddingHorizontal: 20, marginBottom: 16, gap: 10 },
-  title: { fontSize: 18, fontFamily: 'PTSans_700Bold', color: '#4b3b86', textAlign: 'center' },
-  button: { backgroundColor: '#f59e0b', borderRadius: 16, paddingVertical: 14, paddingHorizontal: 28, minWidth: 220, alignItems: 'center' },
-  buttonText: { color: '#ffffff', fontSize: 18, fontFamily: 'PTSans_700Bold' },
-  said: { fontSize: 18, fontFamily: 'PTSans_700Bold', color: '#92400e', textAlign: 'center', paddingHorizontal: 20, marginBottom: 16 },
-  failed: { fontSize: 14, color: '#92400e', textAlign: 'center' },
+  title: { fontSize: 18, fontFamily: font.heading, color: colors.ink, textAlign: 'center' },
+  button: { backgroundColor: colors.primary, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 28, minWidth: 220, alignItems: 'center' },
+  buttonText: { color: colors.onPrimary, fontSize: 18, fontFamily: font.bold },
+  said: { fontSize: 18, fontFamily: font.bold, color: colors.primaryText, textAlign: 'center', paddingHorizontal: 20, marginBottom: 16 },
+  failed: { fontSize: 14, color: colors.primaryText, textAlign: 'center' },
 });
