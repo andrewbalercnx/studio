@@ -191,14 +191,14 @@ export default function PlayScreen() {
   };
 
   const handleCancel = () => {
-    Alert.alert('Leave Story?', 'You can keep it for later — it waits in My Stories.', [
+    Alert.alert('Leave Story?', 'Keep it for later in My Stories, or put it away. A grown-up can give it back.', [
       { text: 'Keep Playing', style: 'cancel' },
       { text: 'Keep for later', onPress: () => router.back() },
       {
-        text: 'Stop the story',
+        text: 'Put it away',
         style: 'destructive',
         onPress: async () => {
-          if (storyId) await apiClient.stories.abandon(storyId).catch((e) => console.error('Error stopping story:', e));
+          if (storyId) await apiClient.stories.hide(storyId).catch((e) => console.error('Error hiding story:', e));
           router.back();
         },
       },
@@ -298,18 +298,15 @@ export default function PlayScreen() {
     );
   }
 
-  if (story.status === 'failed' || story.status === 'abandoned') {
-    const failed = story.status === 'failed';
+  if (story.status === 'failed') {
     return (
       <View style={styles.errorContainer}>
-        <Text style={styles.errorIcon}>{failed ? '🧙' : '🌙'}</Text>
-        <Text style={styles.errorTitle}>{failed ? 'Your story got a bit stuck' : 'This story was stopped'}</Text>
-        {failed && <Text style={styles.errorText}>Don&apos;t worry — your story is safe. Let&apos;s try finishing it again!</Text>}
-        {failed && (
-          <TouchableOpacity style={styles.retryButton} onPress={retryFinish} disabled={sending}>
-            <Text style={styles.retryButtonText}>Try Again</Text>
-          </TouchableOpacity>
-        )}
+        <Text style={styles.errorIcon}>🧙</Text>
+        <Text style={styles.errorTitle}>Your story got a bit stuck</Text>
+        <Text style={styles.errorText}>Don&apos;t worry — your story is safe. Let&apos;s try finishing it again!</Text>
+        <TouchableOpacity style={styles.retryButton} onPress={retryFinish} disabled={sending}>
+          <Text style={styles.retryButtonText}>Try Again</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.backLinkButton} onPress={() => router.back()}>
           <Text style={styles.backLinkText}>Go Back</Text>
         </TouchableOpacity>

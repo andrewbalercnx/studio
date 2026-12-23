@@ -158,7 +158,7 @@ export const initialTests: TestResult[] = [
   { id: 'DATA_AUTH_PARENT_CHILDREN', name: 'Auth: Parent Child Access', status: 'PENDING', message: '' },
   { id: 'DATA_AUTH_WRITER_CONFIGS', name: 'Auth: Writer Config Access', status: 'PENDING', message: '' },
   { id: 'API_BOOKS_V3_AUTH', name: 'API: /api/manuscripts + /api/books + print renders (Auth + Not Found)', status: 'PENDING', message: '' },
-  { id: 'API_STORIES_V3_AUTH', name: 'API: /api/stories + turns/abandon/finish (Auth + Not Found)', status: 'PENDING', message: '' },
+  { id: 'API_STORIES_V3_AUTH', name: 'API: /api/stories + turns/hide/unhide/delete/finish (Auth + Not Found)', status: 'PENDING', message: '' },
   { id: 'API_STORIES_READ', name: 'API: GET /api/stories, /api/stories/{id}, /api/creation-modes (Auth + shape)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_AI_COSTS', name: 'API: /api/admin/ai-costs and …/pricing (admin only, read)', status: 'PENDING', message: '' },
   { id: 'API_ADMIN_USER_ROLES', name: 'API: /api/admin/users/roles (claims list, self-demotion refused)', status: 'PENDING', message: '' },

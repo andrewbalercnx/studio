@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { BookOpen, ChevronDown, LoaderCircle, Pause, Play, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronDown, EyeOff, LoaderCircle, Pause, Play, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -234,6 +234,11 @@ export default function ChildPage() {
           <Link href={`/child/${child.id}/stories`} className="inline-flex items-center gap-1 text-link hover:underline">
             <Sparkles className="h-4 w-4" /> {plural(counts.stories, 'story', 'stories')} →
           </Link>
+          {counts.hidden > 0 && (
+            <Link href={`/parent/children/${child.id}/hidden`} className="inline-flex items-center gap-1 text-primary hover:underline" data-testid="child-hidden-stories">
+              <EyeOff className="h-4 w-4" /> {plural(counts.hidden, 'hidden story', 'hidden stories')} →
+            </Link>
+          )}
         </div>
       </Section>
 

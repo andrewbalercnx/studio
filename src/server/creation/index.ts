@@ -4,13 +4,17 @@
  * See docs/architecture/target/slices/5.3-creation-server.md.
  */
 import { getFeatureFlag } from '@/lib/feature-flags.server';
+import { readPersonaFromRequest } from '@/lib/persona.server';
+import { firebaseBlobStore } from '../books/media';
 import { getDb } from '../data/db';
 import { getJobRunner } from '../jobs';
 import { defaultEngineDeps, defaultTurnVoiceDeps } from './deps';
+import type { HiddenStoryDeps } from './hide';
 import type { CreationServiceDeps } from './service';
 
 export * from './service';
 export * from './views';
+export { hideStory, unhideStory, deleteStory, listHiddenStoriesForChild, type HiddenStoryDeps, type HiddenStoryView } from './hide';
 export { ageInYears } from './context';
 export { getStoryMusic, type StoryMusicView } from './music';
 export { STORY_FINISH_KIND, registerCreationJobs, finishSpec } from './finish';
@@ -32,4 +36,16 @@ export async function getCreationServiceDeps(): Promise<CreationServiceDeps> {
 /** Firestore for the read routes (no engines or job runner needed). */
 export async function getCreationReadDb() {
   return getDb();
+}
+
+/** Hiding, unhiding and deleting Stories (hide.ts): grown-up checks read the child-mode persona cookie. */
+export async function getHiddenStoryDeps(): Promise<HiddenStoryDeps> {
+  return {
+    db: await getDb(),
+    activeChildPersona: async (user) => {
+      const persona = await readPersonaFromRequest();
+      return persona && persona.uid === user.uid ? persona.childId : null;
+    },
+    blobs: firebaseBlobStore,
+  };
 }

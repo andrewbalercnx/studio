@@ -232,7 +232,7 @@ export async function seedCompleteStory(opts: {
     allowance: null,
     error: null,
     completedAt: now,
-    abandonedAt: null,
+    hiddenAt: null,
     [REGRESSION_FIELD]: true,
     createdAt: now,
     updatedAt: now,

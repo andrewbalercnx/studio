@@ -130,7 +130,7 @@ export async function POST(request: Request) {
       allowance: null,
       error: null,
       completedAt: FieldValue.serverTimestamp(),
-      abandonedAt: null,
+      hiddenAt: null,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });

@@ -1,12 +1,13 @@
 // ============================================================================
-// Story creation (slice 5.4): POST /api/stories, /turns, /abandon, /finish
+// Story creation (slice 5.4): POST /api/stories, /turns, /hide, /unhide, /finish,
+// DELETE /api/stories/{id}, GET /api/stories/hidden
 // and the read routes GET /api/stories, GET /api/stories/{id},
 // GET /api/creation-modes. Routes answer { ok: true, data } or
 // { ok: false, error: { code, message } }.
 // ============================================================================
 
 export type CreationModeId = 'wizard' | 'freeplay' | 'guided' | 'friends' | 'adventure';
-export type StoryStatus = 'creating' | 'finishing' | 'complete' | 'abandoned' | 'failed';
+export type StoryStatus = 'creating' | 'finishing' | 'complete' | 'failed';
 export type TurnExpects = 'choice' | 'text' | 'castPick';
 
 /** A way to make a story, presented kid-safely (GET /api/creation-modes). */
@@ -56,6 +57,9 @@ export type StoryView = {
    */
   newFriends: StoryNewFriend[];
 };
+
+/** A Story the child put away (GET /api/stories/hidden, grown-ups only). */
+export type HiddenStoryView = StoryView & { hiddenAt: string | null };
 
 export type StoryNewFriend = { id: string; displayName: string; avatarUrl: string | null };
 

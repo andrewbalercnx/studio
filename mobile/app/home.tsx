@@ -19,7 +19,7 @@ export default function HomeScreen() {
       apiClient
         .librarySummary()
         .then((summary) => {
-          if (!cancelled) setCounts((childProfile?.id && summary.byChild[childProfile.id]) || { stories: 0, books: 0 });
+          if (!cancelled) setCounts((childProfile?.id && summary.byChild[childProfile.id]) || { stories: 0, books: 0, hidden: 0 });
         })
         .catch(() => undefined); // the cards still work without counts
       return () => {

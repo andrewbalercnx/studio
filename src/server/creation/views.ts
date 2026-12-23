@@ -3,7 +3,7 @@
  * every text rendered as the child reads it (names, no cast tokens), its cast
  * with names and avatars, and its turns as the play screens need them.
  *
- *   GET /api/stories?childId=…   listStoriesForChild  (newest first, abandoned left out)
+ *   GET /api/stories?childId=…   listStoriesForChild  (newest first, hidden left out)
  *   GET /api/stories/{storyId}   getStoryWithTurns
  *   GET /api/admin/stories?ownerUid=…  listStoriesForOwner (admin; whole family)
  *   GET /api/creation-modes      listChoosableModes
@@ -247,10 +247,10 @@ export function toTurnView(turn: StoryTurn, modeId?: string): StoryTurnReadView 
 // Queries
 // ---------------------------------------------------------------------------
 
-/** The child's Stories (the caller's child, persona scope applied), newest first. Abandoned ones are left out. */
+/** The child's Stories (the caller's child, persona scope applied), newest first. Hidden ones (put away by the child, hide.ts) are left out. */
 export async function listStoriesForChild(db: Firestore, user: VerifiedUser, childId: string): Promise<StoryView[]> {
   const { ownerUid } = await requireOwnChild(db, user, childId);
-  return listStoryViews(db, ownerUid, childId);
+  return listStoryViews(db, ownerUid, { childId });
 }
 
 /** The caller's child (persona scope applied); 400 without an id, 404 when missing or soft-deleted. */
@@ -279,7 +279,7 @@ export async function listChoosableModesForChild(db: Firestore, user: VerifiedUs
 
 /**
  * Every Story one family owns (admin tooling: no ownership check here, the
- * route is admin-only), newest first, abandoned ones left out. Same views as
+ * route is admin-only), newest first, hidden ones left out. Same views as
  * `listStoriesForChild`; the client groups them by `childId`.
  */
 export async function listStoriesForOwner(db: Firestore, ownerUid: string): Promise<StoryView[]> {
@@ -287,19 +287,30 @@ export async function listStoriesForOwner(db: Firestore, ownerUid: string): Prom
   return listStoryViews(db, ownerUid);
 }
 
-async function listStoryViews(db: Firestore, ownerUid: string, childId?: string): Promise<StoryView[]> {
+/**
+ * A family's (or one child's) Stories, newest first. By default the hidden ones
+ * are left out (every child's list); `hidden: true` lists only those, each with
+ * when it was put away (the grown-up's list, hide.ts).
+ */
+export async function listStoryViews(db: Firestore, ownerUid: string, options: { childId?: string; hidden: true }): Promise<(StoryView & { hiddenAt: string | null })[]>;
+export async function listStoryViews(db: Firestore, ownerUid: string, options?: { childId?: string; hidden?: false }): Promise<StoryView[]>;
+export async function listStoryViews(db: Firestore, ownerUid: string, options: { childId?: string; hidden?: boolean } = {}): Promise<StoryView[]> {
+  const hidden = options.hidden === true;
   let q = db.collection('stories').where('ownerUid', '==', ownerUid);
-  if (childId) q = q.where('childId', '==', childId);
+  if (options.childId) q = q.where('childId', '==', options.childId);
   const snapshot = await q.get();
   const repo = stories.using(db);
   const found = snapshot.docs
     .filter((doc) => isTargetStory(doc.data()))
     .map((doc) => repo.parse(doc))
-    .filter((story) => story.status !== 'abandoned')
+    .filter((story) => Boolean(story.hiddenAt) === hidden)
     .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
   if (found.length === 0) return [];
   const people = await loadPeople(db, ownerUid);
-  return found.map((story) => toStoryView(story, people));
+  return found.map((story) => {
+    const view = toStoryView(story, people);
+    return hidden ? { ...view, hiddenAt: story.hiddenAt?.toDate?.().toISOString() ?? null } : view;
+  });
 }
 
 /** One of the caller's Stories (persona scope applied) and its turns, in order. */

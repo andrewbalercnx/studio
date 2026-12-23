@@ -168,7 +168,7 @@ export async function parentHome(db: Firestore, user: Pick<VerifiedUser, 'uid'>,
 
   const sortedChildren = [...children].sort((a, b) => a.displayName.localeCompare(b.displayName));
   const homeChildren: ParentHomeChild[] = sortedChildren.map((child) => {
-    const counts = summary.byChild[child.id] ?? { stories: 0, books: 0 };
+    const counts = summary.byChild[child.id] ?? { stories: 0, books: 0, hidden: 0 };
     const skip = new Set(dismissed[child.id] ?? []);
     const next = child.paused ? undefined : openSteps(child, characters, hasFamilyVoice, counts.books).find((kind) => !skip.has(kind));
     return {

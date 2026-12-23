@@ -37,6 +37,8 @@ export type StoryDoc = {
   status: StoryStatus;
   turnCount: number;
   error: { code: string; message: string } | null;
+  /** Set when the child put the story away (their ✕). */
+  hiddenAt?: Timestamp | null;
   createdAt?: Timestamp;
 };
 

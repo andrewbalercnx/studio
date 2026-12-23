@@ -77,16 +77,22 @@ describe('the transport', () => {
 
 describe('the areas call their routes', () => {
   it('stories', async () => {
-    const { client, calls } = setup(ok({ stories: [{ id: 'st_1' }] }), ok({ story: { id: 'st_1' }, turns: [] }), ok({}), ok({}));
+    const { client, calls } = setup(ok({ stories: [{ id: 'st_1' }] }), ok({ story: { id: 'st_1' }, turns: [] }), ok({}), ok({}), ok({}), ok({}), ok({ stories: [] }));
     expect(await client.stories.list('c 1')).toEqual([{ id: 'st_1' }]);
     expect((await client.stories.get('st_1')).story.id).toBe('st_1');
-    await client.stories.abandon('st_1');
+    await client.stories.hide('st_1');
     await client.stories.retryFinish('st_1');
+    await client.stories.unhide('st_1');
+    await client.stories.remove('st_1');
+    expect(await client.stories.listHidden('c 1')).toEqual([]);
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       'GET https://app.test/api/stories?childId=c+1',
       'GET https://app.test/api/stories/st_1',
-      'POST https://app.test/api/stories/st_1/abandon',
+      'POST https://app.test/api/stories/st_1/hide',
       'POST https://app.test/api/stories/st_1/finish',
+      'POST https://app.test/api/stories/st_1/unhide',
+      'DELETE https://app.test/api/stories/st_1',
+      'GET https://app.test/api/stories/hidden?childId=c+1',
     ]);
   });
 

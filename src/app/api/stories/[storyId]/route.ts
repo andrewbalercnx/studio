@@ -1,4 +1,4 @@
-import { getCreationReadDb, getStoryWithTurns } from '@/server/creation';
+import { deleteStory, getCreationReadDb, getHiddenStoryDeps, getStoryWithTurns } from '@/server/creation';
 import { withRoute } from '@/server/http';
 
 /**
@@ -11,4 +11,15 @@ import { withRoute } from '@/server/http';
 export const GET = withRoute<'user', undefined, { storyId: string }>(
   { auth: 'user', name: 'stories.get' },
   async ({ user, params }) => getStoryWithTurns(await getCreationReadDb(), user, params.storyId)
+);
+
+/**
+ * DELETE /api/stories/{storyId} — a grown-up deletes an unfinished Story, its
+ * turns, their spoken clips and the story-made characters nobody kept. A
+ * finishing or complete Story is kept with its book (409 STORY_HAS_BOOK).
+ * 403 PARENT_ONLY in child mode. Response: `{ ok: true, data: { storyId, deleted: true } }`.
+ */
+export const DELETE = withRoute<'user', undefined, { storyId: string }>(
+  { auth: 'user', name: 'stories.delete' },
+  async ({ user, params }) => deleteStory(await getHiddenStoryDeps(), user, params.storyId)
 );

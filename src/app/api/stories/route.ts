@@ -28,7 +28,7 @@ export const POST = withRoute({ auth: 'user', body: CreateStoryBody, name: 'stor
 
 /**
  * GET /api/stories?childId=… — the child's Stories (slice 5.4), newest first,
- * abandoned ones left out. The child must be the caller's (persona scope
+ * hidden ones left out. The child must be the caller's (persona scope
  * applies). Every text is rendered with names; `status` is the server's.
  * Response: `{ ok: true, data: { stories: StoryView[] } }`.
  */

@@ -26,6 +26,7 @@ import type {
   CreateOrderRequest,
   CreateStoryRequest,
   CreationModeView,
+  HiddenStoryView,
   LibrarySummary,
   OrderSettings,
   OrderStatus,
@@ -87,15 +88,23 @@ function storiesApi(t: Transport) {
      */
     sendTurn: (storyId: string, input: ChildInput, idempotencyKey: string) =>
       t.call<StoryTurnResult>('POST', `/stories/${seg(storyId)}/turns`, { input, idempotencyKey }),
-    abandon: (storyId: string) => t.call<{ storyId: string; status: StoryStatus }>('POST', `/stories/${seg(storyId)}/abandon`),
+    /** The child's ✕: put the Story away. It leaves the child's lists until a grown-up unhides or deletes it. */
+    hide: (storyId: string) => t.call<{ storyId: string; hidden: true }>('POST', `/stories/${seg(storyId)}/hide`),
+    /** Grown-up only (403 PARENT_ONLY in child mode): give a hidden Story back to the child. */
+    unhide: (storyId: string) => t.call<{ storyId: string; hidden: false }>('POST', `/stories/${seg(storyId)}/unhide`),
+    /** Grown-up only: delete an unfinished Story. 409 STORY_HAS_BOOK for a finishing or complete one. */
+    remove: (storyId: string) => t.call<{ storyId: string; deleted: true }>('DELETE', `/stories/${seg(storyId)}`),
+    /** Grown-up only: the Stories this child put away, newest first. */
+    listHidden: async (childId: string): Promise<HiddenStoryView[]> =>
+      (await t.call<{ stories: HiddenStoryView[] }>('GET', `/stories/hidden${query({ childId })}`)).stories,
     /** A Story that failed while finishing goes back to finishing. */
     retryFinish: (storyId: string) => t.call<{ storyId: string; status: StoryStatus }>('POST', `/stories/${seg(storyId)}/finish`),
-    /** The child's Stories, newest first (abandoned ones left out), names resolved on the server. */
+    /** The child's Stories, newest first (hidden ones left out), names resolved on the server. */
     list: async (childId: string): Promise<StoryView[]> => (await t.call<{ stories: StoryView[] }>('GET', `/stories${query({ childId })}`)).stories,
     get: (storyId: string) => t.call<{ story: StoryView; turns: StoryTurnView[] }>('GET', `/stories/${seg(storyId)}`),
     /** The background track to loop while the Story is being made, and the child's `musicEnabled` preference. */
     music: (storyId: string) => t.call<StoryMusicView>('GET', `/stories/${seg(storyId)}/music`),
-    /** Admin: one family's Stories, every child, newest first (abandoned ones left out). */
+    /** Admin: one family's Stories, every child, newest first (hidden ones left out). */
     adminList: async (ownerUid: string): Promise<StoryView[]> =>
       (await t.call<{ stories: StoryView[] }>('GET', `/admin/stories${query({ ownerUid })}`)).stories,
   };

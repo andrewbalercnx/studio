@@ -9,7 +9,7 @@ import { useUser } from '@/firebase/auth/use-user';
 import { authFetch } from '@/lib/auth-fetch';
 import type { LibraryCounts, LibrarySummary } from '@/lib/library/types';
 
-const ZERO: LibraryCounts = { stories: 0, books: 0 };
+const ZERO: LibraryCounts = { stories: 0, books: 0, hidden: 0 };
 
 export function useLibrarySummary() {
   const { user } = useUser();
