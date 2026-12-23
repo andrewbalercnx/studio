@@ -77,6 +77,13 @@ export async function listBooks(
     )
   );
 
+  // Page 1 is the cover: one read per Book, so a list shows each Book's picture.
+  const covers = new Map<string, string | null>(
+    await Promise.all(
+      found.map(async (book): Promise<[string, string | null]> => [book.id, (await bookPages.using(db).of(book.id).get('1'))?.artUrl ?? null])
+    )
+  );
+
   return found
     .map((book) => ({
       id: book.id,
@@ -85,6 +92,7 @@ export async function listBooks(
       styleId: book.styleId,
       status: book.status,
       title: titles.get(book.manuscriptId) ?? null,
+      coverUrl: covers.get(book.id) ?? null,
       art: artOf(book),
       isReady: isReadableStatus(book.status),
       checked: book.checkedAt !== null,

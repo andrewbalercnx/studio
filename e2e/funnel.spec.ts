@@ -156,9 +156,17 @@ test.describe('parent activation funnel @funnel', () => {
     await expect(storyCard).toBeVisible({ timeout: 30_000 });
     await expect(storyCard).toHaveAttribute('data-story-status', 'complete');
     await storyCard.getByRole('link', { name: 'Read Story' }).click();
+    // The one reader: a title page, then a paragraph a page (split on the server), then "The end!".
     await expect(page.getByRole('heading', { name: STORY_TITLE })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Next page' }).click();
     await expect(page.getByTestId('story-text')).toContainText(CHILD_NAME);
     await expect(page.getByTestId('story-text')).not.toContainText('[[cast:');
+    await expect(page.getByTestId('reader-page-label')).toHaveText(/^Page 1 of [2-9]$/);
+    for (let i = 0; i < 8 && (await page.getByTestId('reader-end').count()) === 0; i++) {
+      await page.getByRole('button', { name: 'Next page' }).click();
+    }
+    await expect(page.getByTestId('reader-end')).toContainText('The end!');
+    await expect(page.getByRole('link', { name: 'Read the picture book' })).toBeVisible();
   });
 });
 

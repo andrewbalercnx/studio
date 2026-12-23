@@ -1,11 +1,14 @@
 'use client';
 
 /**
- * Progress of a Book while the server makes it. Everything shown comes from
+ * Progress of a Book while the server makes it ("5 pictures done, 7 to go"), with the story to
+ * read meanwhile in the child app. Everything shown comes from
  * the Book and Manuscript documents the job runner writes (status, art rollup);
  * the page only watches, so closing it changes nothing.
  */
-import { LoaderCircle } from 'lucide-react';
+import Link from 'next/link';
+import { BookOpen, LoaderCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { bookProgress, type BookCastSheetDoc, type BookPageDoc, type ManuscriptDoc } from '@/lib/books/types';
 
@@ -19,10 +22,13 @@ export function BookProgress({
   manuscript,
   pages,
   castSheets,
+  storyHref,
 }: {
   manuscript: ManuscriptDoc | null;
   pages: BookPageDoc[];
   castSheets: BookCastSheetDoc[];
+  /** Something to do while waiting: read the story the Book is made from. */
+  storyHref?: string;
 }) {
   const progress = bookProgress({ manuscriptStatus: manuscript?.status, pages, castSheets });
   const copy = STAGE_COPY[progress.stage];
@@ -30,7 +36,7 @@ export function BookProgress({
     progress.stage === 'characters' && progress.total
       ? `${progress.done} of ${progress.total} characters ready`
       : progress.stage === 'pages' && progress.total
-        ? `page ${Math.min(progress.done! + 1, progress.total)} of ${progress.total}`
+        ? `${progress.done} ${progress.done === 1 ? 'picture' : 'pictures'} done, ${progress.total - progress.done!} to go`
         : null;
 
   return (
@@ -49,6 +55,14 @@ export function BookProgress({
           Your book keeps getting made even if you close this page.
         </p>
       </div>
+      {storyHref && (
+        <Button asChild size="lg" className="h-14 rounded-2xl bg-sky text-ink hover:bg-sky-edge" data-testid="book-wait-read-story">
+          <Link href={storyHref}>
+            <BookOpen className="mr-2 h-5 w-5" />
+            Read your story while you wait
+          </Link>
+        </Button>
+      )}
     </div>
   );
 }

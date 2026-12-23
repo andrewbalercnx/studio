@@ -46,7 +46,15 @@ function printBlocker(book: BookDoc): string | null {
   return null;
 }
 
-export function BookView({ bookId, parent, admin = false }: { bookId: string; parent?: BookViewParentControls; admin?: boolean }) {
+/** The child app's extras: Read to me as the child left it, and the story to read while the Book is made. */
+export type BookViewChildOptions = {
+  readToMe?: boolean;
+  onReadToMeChange?: (on: boolean) => void;
+  /** Where the Story is read, for "Read your story while you wait". */
+  storyHref?: (storyId: string) => string;
+};
+
+export function BookView({ bookId, parent, admin = false, child }: { bookId: string; parent?: BookViewParentControls; admin?: boolean; child?: BookViewChildOptions }) {
   const { toast } = useToast();
   const { data: book, loading: bookLoading } = useBook(bookId);
   const { pages } = useBookPages(book ? bookId : null);
@@ -127,9 +135,9 @@ export function BookView({ bookId, parent, admin = false }: { bookId: string; pa
   } else if (book.status === 'failed' && !parent) {
     body = <BookFailed manuscriptFailed={false} />;
   } else if (isReadableStatus(book.status) || (book.status === 'failed' && parent)) {
-    body = <BookReader title={title} pages={pages} words={words} onRetryPage={retryPage} onSaveWords={saveWords} locked={locked} />;
+    body = <BookReader title={title} pages={pages} words={words} onRetryPage={retryPage} onSaveWords={saveWords} locked={locked} readToMe={child?.readToMe} onReadToMeChange={child?.onReadToMeChange} />;
   } else {
-    body = <BookProgress manuscript={manuscript} pages={pages} castSheets={castSheets} />;
+    body = <BookProgress manuscript={manuscript} pages={pages} castSheets={castSheets} storyHref={child?.storyHref?.(book.storyId)} />;
   }
 
   return (

@@ -18,6 +18,24 @@
 
 ### 2026-12-23
 
+#### `#193` - One reader for books and stories, and the book wait
+
+**Type**: Feature (child UX), Refactor (Book lists off the client SDK)
+
+**Summary**: Books and Stories open in one reader with three large buttons (back, Read to me, next),
+swipe and arrow keys, and a "The end!" page. Read to me reads the page and turns it, and starts as the
+child left it. Stories are paged on the server, one paragraph a page. While a Book is made the child
+sees "5 pictures done, 7 to go" and can read the story meanwhile; the child app has no "Draw again".
+
+**Changes**:
+- `src/components/reader/page-reader.tsx` (new): the reader; `BookReader` and `StoryReader` rebuilt on it.
+- `StoryView.pages` and `readerPages` (`src/server/creation/views.ts`, max 420 characters a page), with tests.
+- `BookListItem.coverUrl`; `useBooks` reads `GET /api/books` and asks again every 8 s while a Book is being made; the client listener on `books` and the unused `useBookPage` are gone.
+- `BookProgress`: pictures done and to go, "Read your story while you wait" in the child app.
+- Child Book page keeps Read to me through `PATCH /api/children/{id}` (`autoReadAloud`).
+- `e2e/funnel.spec.ts` reads the story page by page to "The end!".
+- Docs: API (`pages`, `coverUrl`), SYSTEM_DESIGN §1a and §3.
+
 #### `#192` - Parent app with four tabs
 
 **Type**: Feature (parent UX), Removal (header Account menu)
