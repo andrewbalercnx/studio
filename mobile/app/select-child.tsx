@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { PinPrompt } from '../src/components/pin-prompt';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/contexts/AuthContext';
 import { useChild } from '../src/contexts/ChildContext';
@@ -18,6 +19,7 @@ export default function SelectChildScreen() {
   const { signOut } = useAuth();
   const { children, loading, setChild, childId } = useChild();
   const [selecting, setSelecting] = useState<string | null>(null);
+  const [askingPin, setAskingPin] = useState(false);
 
   const handleSelectChild = async (selectedChildId: string) => {
     setSelecting(selectedChildId);
@@ -31,22 +33,11 @@ export default function SelectChildScreen() {
     }
   };
 
-  const handleSignOut = () => {
-    Alert.alert(
-      'Sign Out',
-      'Are you sure you want to sign out?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign Out',
-          style: 'destructive',
-          onPress: async () => {
-            await signOut();
-            router.replace('/login');
-          },
-        },
-      ]
-    );
+  // Signing out needs the parent PIN, as on the web: a child holding the phone must not be able to.
+  const handleSignOut = async () => {
+    setAskingPin(false);
+    await signOut();
+    router.replace('/login');
   };
 
   if (loading) {
@@ -116,7 +107,8 @@ export default function SelectChildScreen() {
       )}
 
       {/* Sign Out Button */}
-      <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
+      <PinPrompt visible={askingPin} reason="to sign out" onUnlocked={handleSignOut} onCancel={() => setAskingPin(false)} />
+      <TouchableOpacity style={styles.signOutButton} onPress={() => setAskingPin(true)} testID="sign-out">
         <Text style={styles.signOutText}>Sign Out</Text>
       </TouchableOpacity>
     </View>

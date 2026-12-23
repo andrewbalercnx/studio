@@ -16,6 +16,24 @@
 
 ## Changes
 
+### 2026-12-24
+
+#### `#199` - Mobile door: the PIN to switch child and to sign out
+
+**Type**: Feature (mobile, parent PIN)
+
+**Summary**: On the mobile app, switching child and signing out now ask for the parent PIN, as the web app
+does (Andrew's decision that switching child needs the PIN; the rest of #180). Picking the first child after
+signing in still needs none.
+
+**Changes**:
+- New `mobile/src/components/pin-prompt.tsx`: the PIN box, checked by `POST /api/parent/verify-pin` with its lockout; a family with no PIN is let through.
+- `mobile/app/home.tsx`: the avatar ("Switch child") opens the PIN box before Who's reading.
+- `mobile/app/select-child.tsx`: Sign out opens the PIN box instead of a plain confirm.
+- `mobile/src/contexts/ChildContext.tsx`: the unused `requiresPin` and `verifyPinAndSwitch` removed.
+- Docs: SYSTEM_DESIGN §"Parent PIN guard".
+- Needs a new APK (EAS build on Andrew's machine) before phones get it.
+
 ### 2026-12-23
 
 #### `#198` - First run and trust
