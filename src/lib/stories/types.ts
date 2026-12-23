@@ -10,7 +10,7 @@
  * browser); these types mirror what the UI reads.
  */
 import type { Timestamp } from 'firebase/firestore';
-import type { CreationModeId, StoryStatus, TurnExpects } from '@storypic/shared-types';
+import type { CreationModeId, StoryStatus, TurnExpects, TurnNarration, TurnOptionPicture } from '@storypic/shared-types';
 
 /** The API's views (`GET /api/stories…`, the creation routes) are defined once, in `@storypic/shared-types`. */
 export type {
@@ -22,6 +22,9 @@ export type {
   StoryTurnView,
   StoryView,
   TurnExpects,
+  TurnIconKey,
+  TurnNarration,
+  TurnOptionPicture,
 } from '@storypic/shared-types';
 export { storyStatusLabel } from '@storypic/api-client';
 
@@ -37,7 +40,7 @@ export type StoryDoc = {
   createdAt?: Timestamp;
 };
 
-export type TurnOption = { id: string; display: string; preselected?: boolean };
+export type TurnOption = { id: string; display: string; preselected?: boolean; picture?: TurnOptionPicture | null };
 
 /** `stories/{storyId}/turns/{index}`. */
 export type TurnDoc = {
@@ -55,6 +58,8 @@ export type TurnDoc = {
   inputDisplay: string | null;
   /** Characters this turn created: the play screen introduces them before the prompt. Absent on turns stored before the field existed. */
   introducedCast?: string[];
+  /** The prompt and options read aloud (while "Read to me" is on). Absent on turns stored before the field existed. */
+  narration?: TurnNarration | null;
 };
 
 /** Modes whose turns took typed text before turns carried `acceptsText` (same rule as the server's `toTurnView`). */

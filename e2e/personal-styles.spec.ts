@@ -122,6 +122,7 @@ test.describe('personal picture styles @personal-styles', () => {
     await page.waitForURL(/\/kids\/create\/st_[0-9a-f]+$/, { timeout: 30_000 });
     for (let q = 0; q < WIZARD_FIXTURE.questions.length; q++) {
       await expect(page.getByTestId('story-prompt')).toHaveText(WIZARD_FIXTURE.questions[q], { timeout: 30_000 });
+      // Spoken choices are off (the default): one tap chooses.
       await page.getByTestId('story-option').first().click();
     }
 

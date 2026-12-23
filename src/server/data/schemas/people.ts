@@ -25,6 +25,8 @@ export const childSchema = z.object({
   ...profileFields,
   preferredVoiceId: z.string().nullable().default(null),
   autoReadAloud: z.boolean().default(true),
+  /** Spoken story choices: each question and choice is read aloud while making a story. Off until a parent turns it on. */
+  spokenTurns: z.boolean().default(false),
   /** Background music while making a story (default on). */
   musicEnabled: z.boolean().default(true),
   /**
@@ -75,6 +77,7 @@ export const editableProfileSchema = z.object({
 export const editableChildSchema = editableProfileSchema.extend({
   preferredVoiceId: z.string().trim().min(1).max(80).nullable(),
   autoReadAloud: z.boolean(),
+  spokenTurns: z.boolean(),
   musicEnabled: z.boolean(),
   paused: z.boolean(),
 });

@@ -44,6 +44,7 @@ import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import { ChildAvatarAnimation } from '@/components/child/child-avatar-animation';
 import { CharacterIntroduction } from './character-introduction';
+import { PictureTurn } from './picture-turn';
 import { KeepFriend } from './keep-friend';
 import type { StoryNewFriend } from '@storypic/shared-types';
 import { api, kidSafeMessage, StoryPicApiError, type ChildInput } from '@/lib/api';
@@ -343,6 +344,9 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
     }
 
     const shown = (animatingTurn ?? prompt)!;
+    // A choice between options is a picture turn: big cards a child who cannot read can play.
+    const optionCount = shown.options?.length ?? 0;
+    const pictureTurn = optionCount > 0 && (shown.expects ?? 'choice') === 'choice';
 
     return (
       <div className="min-h-screen flex flex-col">
@@ -372,25 +376,41 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
         </header>
 
         <main className="flex-1 flex flex-col items-center justify-center px-4 pb-8">
-          <div className="w-full max-w-md space-y-6">
-            <div className="text-center space-y-2" style={choiceAnimation.promptStyle}>
-              <div className="text-5xl mb-4">{EMOJIS[Math.floor(shown.index / 2) % EMOJIS.length]}</div>
-              <h1 className="text-2xl font-bold text-ink leading-tight whitespace-pre-line" data-testid="story-prompt">
-                {shown.promptDisplay}
-              </h1>
+          {pictureTurn ? (
+            <div className="w-full max-w-5xl space-y-6">
+              <PictureTurn
+                key={shown.index}
+                turn={shown}
+                child={{ displayName: child?.displayName, avatar: child?.likeness?.avatar ?? null }}
+                disabled={pending || choiceAnimation.running}
+                onChoose={(optionId) => submitChoice(shown, optionId)}
+                optionStyle={choiceAnimation.optionStyle}
+                promptStyle={choiceAnimation.promptStyle}
+              />
+              {acceptsText(shown, story.modeId) && (
+                <div className="mx-auto w-full max-w-md" style={choiceAnimation.promptStyle}>
+                  <TurnInput
+                    key={shown.index}
+                    turn={shown}
+                    heroId={story.childId}
+                    textOnly
+                    disabled={pending || choiceAnimation.running}
+                    onSubmit={(input) => submit(shown.index, input)}
+                  />
+                </div>
+              )}
             </div>
-            <TurnInput
-              key={shown.index}
-              turn={shown}
-              heroId={story.childId}
-              freeText={acceptsText(shown, story.modeId)}
-              disabled={pending || choiceAnimation.running}
-              onSubmit={(input) => submit(shown.index, input)}
-              onChoose={(optionId) => submitChoice(shown, optionId)}
-              optionStyle={choiceAnimation.optionStyle}
-              freeTextStyle={choiceAnimation.promptStyle}
-            />
-          </div>
+          ) : (
+            <div className="w-full max-w-md space-y-6">
+              <div className="text-center space-y-2" style={choiceAnimation.promptStyle}>
+                <div className="text-5xl mb-4">{EMOJIS[Math.floor(shown.index / 2) % EMOJIS.length]}</div>
+                <h1 className="text-2xl font-bold text-ink leading-tight whitespace-pre-line" data-testid="story-prompt">
+                  {shown.promptDisplay}
+                </h1>
+              </div>
+              <TurnInput key={shown.index} turn={shown} heroId={story.childId} disabled={pending} onSubmit={(input) => submit(shown.index, input)} />
+            </div>
+          )}
         </main>
 
         {shown.progress?.of ? (
@@ -437,25 +457,20 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
   );
 }
 
+/** What a child sends besides a picture choice: who comes along (castPick), or their own typed idea. */
 function TurnInput({
   turn,
   heroId,
-  freeText,
   disabled,
   onSubmit,
-  onChoose,
-  optionStyle,
-  freeTextStyle,
+  textOnly = false,
 }: {
   turn: TurnDoc;
   heroId: string;
-  freeText: boolean;
   disabled: boolean;
   onSubmit: (input: ChildInput) => void;
-  /** A picked option (runs the choice animation while it is sent). */
-  onChoose: (optionId: string) => void;
-  optionStyle: (optionId: string) => CSSProperties | undefined;
-  freeTextStyle?: CSSProperties;
+  /** Only the "Something else?" box beside a picture turn. */
+  textOnly?: boolean;
 }) {
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<Set<string>>(
@@ -486,6 +501,8 @@ function TurnInput({
       </Button>
     </form>
   );
+
+  if (textOnly) return textBox('Something else? Type your own idea');
 
   if (expects === 'castPick') {
     return (
@@ -539,30 +556,5 @@ function TurnInput({
     );
   }
 
-  if (expects === 'text') {
-    return textBox('Type your idea here…');
-  }
-
-  return (
-    <div className="space-y-3">
-      {options.map((option) => (
-        <button
-          key={option.id}
-          type="button"
-          data-testid="story-option"
-          disabled={disabled}
-          onClick={() => onChoose(option.id)}
-          style={optionStyle(option.id)}
-          className="w-full text-left p-5 rounded-2xl bg-white border-2 border-sun-line hover:border-sun-edge hover:shadow-lg active:scale-98 transition-all disabled:cursor-not-allowed"
-        >
-          <span className="text-lg text-ink leading-relaxed whitespace-normal">{option.display}</span>
-        </button>
-      ))}
-      {freeText && (
-        <div className="pt-3" style={freeTextStyle}>
-          {textBox('Something else? Type your own idea')}
-        </div>
-      )}
-    </div>
-  );
+  return textBox('Type your idea here…');
 }

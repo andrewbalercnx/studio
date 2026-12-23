@@ -93,6 +93,26 @@ export const childInputSchema = z.discriminatedUnion('kind', [
 ]);
 export type ChildInput = z.infer<typeof childInputSchema>;
 
+/** Icons a story choice can show when it names no cast member (clients map each key to a drawing). */
+export const TURN_ICON_KEYS = [
+  'animal', 'bird', 'boat', 'book', 'bug', 'cake', 'castle', 'cat', 'cave', 'cloud', 'crown', 'dog', 'door',
+  'dragon', 'fish', 'flower', 'food', 'friends', 'ghost', 'gift', 'hide', 'home', 'key', 'light', 'look', 'magic',
+  'map', 'moon', 'mountain', 'music', 'party', 'plane', 'rabbit', 'rain', 'robot', 'rocket', 'run', 'snow', 'star',
+  'sun', 'train', 'car', 'treasure', 'tree', 'water',
+] as const;
+export const turnIconKeySchema = z.enum(TURN_ICON_KEYS);
+export type TurnIconKey = z.infer<typeof turnIconKeySchema>;
+
+/**
+ * What a choice shows besides its words: the cast member it names (their avatar, when drawn), else an icon.
+ * Chosen on the server when the turn is recorded (creation/turn-pictures.ts).
+ */
+export const turnOptionPictureSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('cast'), castId: z.string().min(1), avatarUrl: z.string().nullable() }),
+  z.object({ kind: z.literal('icon'), icon: turnIconKeySchema }),
+]);
+export type TurnOptionPicture = z.infer<typeof turnOptionPictureSchema>;
+
 export const turnOptionSchema = z.object({
   id: z.string().min(1),
   /** With `[[cast:id]]` tokens. */
@@ -101,10 +121,20 @@ export const turnOptionSchema = z.object({
   display: z.string(),
   /** castPick turns: proposed by the mode. */
   preselected: z.boolean().default(false),
+  /** Null when nothing fits (the client draws only the card's colour and shape); absent on turns stored before it existed. */
+  picture: turnOptionPictureSchema.nullable().default(null),
 });
 export type TurnOption = z.infer<typeof turnOptionSchema>;
 
 export const TURN_EXPECTS = ['choice', 'text', 'castPick'] as const;
+
+export const turnNarrationSchema = z.object({
+  voiceId: z.string().min(1),
+  promptUrl: z.string().nullable(),
+  /** Option id → its clip. */
+  optionUrls: z.record(z.string().nullable()).default({}),
+});
+export type TurnNarration = z.infer<typeof turnNarrationSchema>;
 
 export const turnSchema = z.object({
   ...ownerFields,
@@ -128,6 +158,12 @@ export const turnSchema = z.object({
   addedCast: z.array(z.string().min(1)).default([]),
   /** castIds of the characters this turn created (a subset of `addedCast`): the play screens introduce them before the prompt. */
   introducedCast: z.array(z.string().min(1)).default([]),
+  /**
+   * The storyteller's voice for a prompt turn, made with the turn while the child's "Read to me" is on
+   * (creation/turn-voice.ts): the prompt and each option as MP3 URLs. A clip that could not be made is null;
+   * null when read-aloud is off or on turns stored before it existed.
+   */
+  narration: turnNarrationSchema.nullable().default(null),
   input: childInputSchema.nullable().default(null),
   /** The child's input as words (the chosen option's text, the typed text, the picked names). */
   inputDisplay: z.string().nullable().default(null),

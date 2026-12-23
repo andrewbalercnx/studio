@@ -51,6 +51,7 @@ export default function GuidedSetupPage() {
   const [about, setAbout] = useState<string | null>(null);
   const [friends, setFriends] = useState<CharacterView[]>([]);
   const [readAloud, setReadAloud] = useState(true);
+  const [spokenTurns, setSpokenTurns] = useState(false);
   const [voice, setVoice] = useState(DEFAULT_TTS_VOICE);
   const [busy, setBusy] = useState(false);
   const createKey = useRef(newIdempotencyKey());
@@ -115,7 +116,7 @@ export default function GuidedSetupPage() {
   const saveReading = () =>
     attempt(async () => {
       if (!child) return;
-      setChild(await api.people.update('child', child.id, { autoReadAloud: readAloud, preferredVoiceId: voice }));
+      setChild(await api.people.update('child', child.id, { autoReadAloud: readAloud, spokenTurns, preferredVoiceId: voice }));
       next();
     });
 
@@ -133,6 +134,7 @@ export default function GuidedSetupPage() {
     setAbout(null);
     setFriends([]);
     setReadAloud(true);
+    setSpokenTurns(false);
     setVoice(DEFAULT_TTS_VOICE);
     setStep('star');
   };
@@ -285,6 +287,13 @@ export default function GuidedSetupPage() {
             <label className="flex items-center justify-between gap-4">
               <span className="font-medium">Read to me</span>
               <Switch checked={readAloud} onCheckedChange={setReadAloud} aria-label="Read to me" />
+            </label>
+            <label className="flex items-center justify-between gap-4">
+              <span>
+                <span className="block font-medium">Spoken story choices</span>
+                <span className="block text-sm text-muted-foreground">While {name} makes a story, each question and choice is read out, so {name} can play before reading.</span>
+              </span>
+              <Switch checked={spokenTurns} onCheckedChange={setSpokenTurns} aria-label="Spoken story choices" data-testid="setup-spoken-turns" />
             </label>
             <div className="space-y-1">
               <Label>Narrator</Label>

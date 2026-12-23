@@ -45,7 +45,7 @@ describe('reading either shape', () => {
       avatar: null,
     });
     const child = normalize('child', 'c1', { ownerUid: 'p1', displayName: 'Emma', dateOfBirth: '2020-03-04T00:00:00Z', deletedAt: null });
-    expect(child).toMatchObject({ ownerUid: 'p1', displayName: 'Emma', dateOfBirth: '2020-03-04', deleted: false, autoReadAloud: true });
+    expect(child).toMatchObject({ ownerUid: 'p1', displayName: 'Emma', dateOfBirth: '2020-03-04', deleted: false, autoReadAloud: true, spokenTurns: false });
   });
 
   it('migrates the old fields once (the script)', () => {

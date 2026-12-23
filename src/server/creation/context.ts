@@ -22,6 +22,7 @@ import type { WithId } from '../data/repository';
 import type { CastMember, CreationModeId, StoryStatus, StoryTurn } from '../data/schemas/story';
 import { NotFoundError } from '../errors';
 import type { CreationMode } from './modes';
+import { DEFAULT_TTS_VOICE } from '@/lib/tts-config';
 import { storyNames } from './names';
 import { readingGuidance } from './reading';
 import { loadStoryType, type StoryTypeConfig } from './story-types';
@@ -32,6 +33,10 @@ export type CastPerson = {
   castId: string;
   ref: { kind: 'child' | 'character'; id: string };
   displayName: string;
+  /** How the narrator says the name, when the parent wrote it down. */
+  namePronunciation?: string | null;
+  /** The drawn avatar, once there is one (story choices show it). */
+  avatarUrl?: string | null;
   pronouns: string | null;
   description: string | null;
   likes: string[];
@@ -86,6 +91,8 @@ export type StoryContext = {
   childAge: number | null;
   /** The child's profile and preferences as prompt text (today's summarizeChildPreferences). */
   preferenceSummary: string;
+  /** The child's "Read to me" switch and narrator voice; absent where no child profile was read (the evaluation). */
+  readAloud?: { on: boolean; voiceId: string };
   mode: CreationMode;
   storyType: StoryTypeConfig | null;
   /** `systemConfig/prompts` global prefix when enabled, else ''. */
@@ -130,6 +137,8 @@ function personFrom(kind: 'child' | 'character', id: string, data: Raw, heroId: 
     castId: id,
     ref: { kind, id },
     displayName: str(data.displayName) ?? (kind === 'child' ? 'the child' : 'a friend'),
+    namePronunciation: str(data.namePronunciation),
+    avatarUrl: readLikeness(data).avatar,
     pronouns: str(data.pronouns),
     description: str(data.description),
     likes: strings(data.likes),
@@ -255,6 +264,10 @@ export async function buildStoryContext(
     roster: family.people,
     childAge: family.childAge,
     preferenceSummary: summarizePreferences(family.hero, family.heroData),
+    readAloud: {
+      on: family.heroData.spokenTurns === true,
+      voiceId: str(family.heroData.preferredVoiceId) ?? DEFAULT_TTS_VOICE,
+    },
     mode,
     storyType,
     globalPrefix: prefix.enabled && prefix.globalPrefix ? prefix.globalPrefix : '',

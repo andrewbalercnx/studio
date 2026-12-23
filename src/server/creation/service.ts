@@ -32,6 +32,8 @@ import {
   type CreationModeId,
   type Story,
   type StoryTurn,
+  type TurnNarration,
+  type TurnOptionPicture,
   type turnSchema,
 } from '../data/schemas/story';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, PaymentRequiredError } from '../errors';
@@ -46,6 +48,7 @@ import { withoutPersonalDetails } from './personal-details';
 import { loadCreationMode, modeAvailability, type CreationMode } from './modes';
 import { loadStoryType } from './story-types';
 import { extractCastIds } from './tokens';
+import { dressTurn, type TurnVoiceDeps } from './turn-voice';
 
 export type CreationServiceDeps = {
   db: Firestore;
@@ -56,6 +59,8 @@ export type CreationServiceDeps = {
   turnLeaseMs?: number;
   /** The `purchasing` flag for a family: child slots and the AI safety cap apply only while it is on. Absent: off. */
   purchasingOn?: (ownerUid: string) => Promise<boolean>;
+  /** Read-aloud for prompt turns (turn-voice.ts). Absent: turns get option pictures but no narration. */
+  voice?: TurnVoiceDeps;
 };
 
 const DEFAULT_TURN_LEASE_MS = 4 * 60_000;
@@ -83,7 +88,7 @@ export type TurnView = {
   kind: StoryTurn['kind'];
   prompt: string | null;
   promptDisplay: string | null;
-  options: Array<{ id: string; text: string; display: string; preselected: boolean }> | null;
+  options: Array<{ id: string; text: string; display: string; preselected: boolean; picture: TurnOptionPicture | null }> | null;
   expects: StoryTurn['expects'];
   /** Show a "type your own" box (with the options, or alone when `expects` is `text`). */
   acceptsText: boolean;
@@ -91,6 +96,8 @@ export type TurnView = {
   addedCast: string[];
   /** Characters this turn created: introduce them (name, avatar, description) before the prompt. */
   introducedCast: string[];
+  /** The prompt and options read aloud, while the child's "Read to me" is on. */
+  narration: TurnNarration | null;
 };
 
 export type StoryTurnResult = {
@@ -101,18 +108,22 @@ export type StoryTurnResult = {
   created: boolean;
 };
 
-function view(turn: Pick<StoryTurn, 'index' | 'kind' | 'prompt' | 'promptDisplay' | 'options' | 'expects' | 'acceptsText' | 'progress' | 'addedCast' | 'introducedCast'>): TurnView {
+function view(
+  turn: Pick<StoryTurn, 'index' | 'kind' | 'prompt' | 'promptDisplay' | 'options' | 'expects' | 'acceptsText' | 'progress' | 'addedCast' | 'introducedCast' | 'narration'>
+): TurnView {
   return {
     index: turn.index,
     kind: turn.kind,
     prompt: turn.prompt,
     promptDisplay: turn.promptDisplay,
-    options: turn.options?.map((o) => ({ id: o.id, text: o.text, display: o.display, preselected: o.preselected ?? false })) ?? null,
+    options:
+      turn.options?.map((o) => ({ id: o.id, text: o.text, display: o.display, preselected: o.preselected ?? false, picture: o.picture ?? null })) ?? null,
     expects: turn.expects,
     acceptsText: turn.acceptsText ?? turn.expects === 'text',
     progress: turn.progress,
     addedCast: turn.addedCast,
     introducedCast: turn.introducedCast,
+    narration: turn.narration ?? null,
   };
 }
 
@@ -363,6 +374,7 @@ export async function createStory(deps: CreationServiceDeps, user: VerifiedUser,
   const turn = await engine.start(ctx);
   if (isDone(turn as Turn | Done)) throw new ConflictError('The mode ended before it started', { code: 'MODE_ERROR' });
   const recorded = record(ctx, ctx.castMembers, turn, { index: 0, idempotencyKey: body.idempotencyKey });
+  recorded.reply = await dressTurn(deps.voice, ctx, recorded.reply);
 
   const outcome = await db.runTransaction(async (tx) => {
     const raced = await repo.getIn(tx, storyId);
@@ -408,6 +420,7 @@ function defaultsOf(reply: TurnData): StoryTurn {
     progress: null,
     addedCast: [],
     introducedCast: [],
+    narration: null,
     input: null,
     inputDisplay: null,
     idempotencyKey: null,
@@ -518,6 +531,7 @@ export async function submitTurn(deps: CreationServiceDeps, user: VerifiedUser, 
     );
     const result = await engineFor(deps, mode).respond(ctx, input);
     recorded = record(ctx, story.cast, result, { index: story.turnCount + 1, idempotencyKey: key });
+    recorded.reply = await dressTurn(deps.voice, ctx, recorded.reply);
   } catch (error) {
     await release();
     throw error;

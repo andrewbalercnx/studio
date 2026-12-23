@@ -16,7 +16,7 @@ import { readLikeness } from '../characters/entities';
 import type { Firestore, Timestamp } from 'firebase-admin/firestore';
 import { stories } from '../data/repositories';
 import type { WithId } from '../data/repository';
-import type { CreationModeId, Story, StoryStatus, StoryTurn } from '../data/schemas/story';
+import type { CreationModeId, Story, StoryStatus, StoryTurn, TurnNarration, TurnOptionPicture } from '../data/schemas/story';
 import { BadRequestError, NotFoundError } from '../errors';
 import { assertOwner, type VerifiedUser } from '../http';
 import { isTargetStory } from '../books/story-source';
@@ -69,7 +69,7 @@ export type StoryTurnReadView = {
   role: StoryTurn['role'];
   kind: StoryTurn['kind'];
   promptDisplay: string | null;
-  options: Array<{ id: string; display: string; preselected: boolean }> | null;
+  options: Array<{ id: string; display: string; preselected: boolean; picture: TurnOptionPicture | null }> | null;
   expects: StoryTurn['expects'];
   /** Show a "type your own" box. */
   acceptsText: boolean;
@@ -78,6 +78,8 @@ export type StoryTurnReadView = {
   addedCast: string[];
   /** Characters this turn created: introduce them before the prompt. */
   introducedCast: string[];
+  /** The prompt and options read aloud (while the child's "Read to me" was on when the turn was made). */
+  narration: TurnNarration | null;
 };
 
 export type CreationModeView = {
@@ -230,13 +232,14 @@ export function toTurnView(turn: StoryTurn, modeId?: string): StoryTurnReadView 
     role: turn.role,
     kind: turn.kind,
     promptDisplay: turn.promptDisplay,
-    options: turn.options?.map((o) => ({ id: o.id, display: o.display, preselected: o.preselected ?? false })) ?? null,
+    options: turn.options?.map((o) => ({ id: o.id, display: o.display, preselected: o.preselected ?? false, picture: o.picture ?? null })) ?? null,
     expects: turn.expects,
     acceptsText: turn.acceptsText ?? (turn.expects === 'text' || TEXT_BEFORE_ACCEPTS_TEXT.has(modeId ?? '')),
     progress: turn.progress,
     inputDisplay: turn.inputDisplay,
     addedCast: turn.addedCast,
     introducedCast: turn.introducedCast ?? [],
+    narration: turn.narration ?? null,
   };
 }
 

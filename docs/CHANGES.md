@@ -18,6 +18,35 @@
 
 ### 2026-12-22
 
+#### `#186` - Story turns a child who cannot read can play (#181)
+
+**Type**: Feature (creation)
+
+**Summary**: The pre-reader story turn, server and web. Each prompt turn carries a picture for
+each choice and, once a parent turns on the child's spoken story choices (`children.spokenTurns`,
+off by default, in the guided setup or on the child's page), the prompt and every option read aloud
+in the child's narrator voice, made with the turn and stored on it. Without it one tap chooses. On the web a choice turn is three
+picture cards; the question is read as it arrives, a tap reads a card and a second tap or "This
+one!" chooses. Turn narration spends no AI credits; each turn still counts toward the safety cap.
+
+**Changes**:
+- New `src/server/creation/turn-pictures.ts`: `pictureFor` (a named cast member with avatar, else an
+  icon from a fixed word table) and `iconFor`.
+- New `src/server/creation/turn-voice.ts`: `dressTurn`, run by `createStory` and `submitTurn` before
+  the commit; parallel clips through the harness (`story.turnVoice`), 12 s deadline per clip, null on
+  failure.
+- `turns.options[].picture` and `turns.narration` (schema, read views, `@storypic/shared-types`,
+  `src/lib/stories/types.ts`); `StoryContext.readAloud`; `CastPerson.namePronunciation`, `avatarUrl`.
+- `storage.rules`: `stories/{storyId}/**` read by `ownerUid`, no client writes.
+- Web: new `src/components/creation/picture-turn.tsx`, `turn-icon.tsx` and
+  `src/hooks/use-turn-voice.ts`; `story-play.tsx` draws every choice turn as a picture turn, and the
+  old text-only option list is removed. `children.spokenTurns` with switches in
+  `src/app/parent/setup/page.tsx` and on the child page. e2e `funnel` turns it on and chooses with
+  two taps; `personal-styles` leaves it off and chooses with one.
+- Docs: SCHEMA, API, SYSTEM_DESIGN §13.
+
+**Follow-up**: turn clips are not deleted with a story or child (with "Close account").
+
 #### `#184` - One warm palette for children and parents
 
 **Type**: Design (look and feel)
