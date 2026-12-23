@@ -10,15 +10,16 @@
  * before it uploads; the server refuses it otherwise (`CONSENT_REQUIRED`).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ImagePlus, LoaderCircle, RefreshCw, Trash2, User as UserIcon } from 'lucide-react';
+import { ChevronDown, LoaderCircle, RefreshCw, Trash2, User as UserIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useOutOfCreditsToast } from '@/components/purchases/out-of-credits';
-import { api, fileToDataUrl, likenessBusy, type LikenessPart, type PersonView } from '@/lib/api';
+import { PhotoPicker } from '@/components/parent/photo-picker';
+import { photoToDataUrl } from '@/lib/photo';
+import { api, likenessBusy, type LikenessPart, type PersonView } from '@/lib/api';
 
 const POLL_MS = 4_000;
 const MAX_PHOTOS = 10;
@@ -85,11 +86,10 @@ export function HowTheyLook({ person: initial, onChange }: { person: PersonView;
   );
 
   const isCharacter = person.kind === 'character';
-  const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
+  const handleFile = async (files: File[]) => {
+    const file = files[0];
     if (!file) return;
-    const dataUrl = await fileToDataUrl(file);
+    const dataUrl = await photoToDataUrl(file);
     await run('upload', () => api.people.addPhoto(person.kind, person.id, dataUrl, isCharacter ? consent : undefined), 'Photo added');
   };
 
@@ -148,10 +148,13 @@ export function HowTheyLook({ person: initial, onChange }: { person: PersonView;
       {photoIds.length < MAX_PHOTOS && (
         <div className="space-y-2">
           {isCharacter && <ConsentTick id={`consent-${person.id}`} checked={consent} onChange={setConsent} />}
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <ImagePlus className="h-4 w-4" /> {photoIds.length === 0 ? 'Add a photo' : 'Add another photo'}
-            <Input type="file" accept="image/*" onChange={handleFile} disabled={!!pending || (isCharacter && !consent)} className="max-w-xs cursor-pointer" data-testid="likeness-photo-input" />
-          </label>
+          <PhotoPicker
+            onFiles={(files) => void handleFile(files)}
+            disabled={!!pending || (isCharacter && !consent)}
+            chooseLabel={photoIds.length === 0 ? 'Choose from my photos' : 'Add from my photos'}
+            takeLabel={photoIds.length === 0 ? 'Take a photo' : 'Take another'}
+            testId="likeness-photo-input"
+          />
           {pending === 'upload' && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" /> Uploading…</p>
           )}

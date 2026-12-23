@@ -47,7 +47,18 @@ test.describe('child likeness @characters', () => {
     await expect(panel.getByText(/No photos yet/)).toBeVisible();
 
     // ── 2. A photo: appearance and portrait come from it ──
-    await panel.getByTestId('likeness-photo-input').setInputFiles({ name: 'pia.png', mimeType: 'image/png', buffer: PNG });
+    // On a phone "Take a photo" opens the rear camera and comes first; a desktop shows only the
+    // photo library. The phone run sends its photo through the camera input.
+    const touch = await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches);
+    const photoInput = touch ? 'likeness-photo-input-camera' : 'likeness-photo-input';
+    if (touch) {
+      await expect(panel.getByTestId('likeness-photo-input-take')).toBeVisible();
+      await expect(panel.getByTestId('likeness-photo-input-camera')).toHaveAttribute('capture', 'environment');
+    } else {
+      await expect(panel.getByTestId('likeness-photo-input-take')).toHaveCount(0);
+    }
+    await expect(panel.getByTestId('likeness-photo-input-choose')).toBeVisible();
+    await panel.getByTestId(photoInput).setInputFiles({ name: 'pia.png', mimeType: 'image/png', buffer: PNG });
     await expect(panel.getByAltText('Photo 1')).toBeVisible({ timeout: 30_000 });
     await expect(panel.getByTestId('likeness-appearance')).toBeVisible({ timeout: 45_000 });
     await expect(panel.getByTestId('likeness-portrait')).toBeVisible({ timeout: 45_000 });
