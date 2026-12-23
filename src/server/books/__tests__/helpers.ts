@@ -203,7 +203,7 @@ export function completeStory(input: { text: string; castIds?: string[]; title?:
     allowance: null,
     error: null,
     completedAt: stamp,
-    abandonedAt: null,
+    hiddenAt: null,
     createdAt: stamp,
     updatedAt: stamp,
   };

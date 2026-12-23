@@ -75,8 +75,6 @@ export function storyStatusLabel(status: StoryStatus): string {
       return 'Story ready';
     case 'failed':
       return 'Got a bit stuck';
-    case 'abandoned':
-      return 'Stopped';
   }
 }
 

@@ -12,9 +12,16 @@ vi.mock('@/server/http/auth', async (importOriginal) => {
 });
 
 let bench: import('./helpers').Bench;
+let childPersona: string | null = null;
+const deletedClips: string[] = [];
 vi.mock('@/server/creation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../index')>();
-  return { ...actual, getCreationServiceDeps: async () => bench.services };
+  return {
+    ...actual,
+    getCreationServiceDeps: async () => bench.services,
+    getCreationReadDb: async () => bench.db,
+    getHiddenStoryDeps: async () => ({ db: bench.db, activeChildPersona: async () => childPersona, blobs: { delete: async (path: string) => void deletedClips.push(path) } }),
+  };
 });
 
 import { Timestamp } from 'firebase-admin/firestore';
@@ -22,7 +29,11 @@ import { UnauthenticatedError } from '../../errors';
 import { stories } from '../../data/repositories';
 import { POST as createRoute } from '@/app/api/stories/route';
 import { POST as turnRoute } from '@/app/api/stories/[storyId]/turns/route';
-import { POST as abandonRoute } from '@/app/api/stories/[storyId]/abandon/route';
+import { POST as hideRoute } from '@/app/api/stories/[storyId]/hide/route';
+import { POST as unhideRoute } from '@/app/api/stories/[storyId]/unhide/route';
+import { DELETE as deleteRoute } from '@/app/api/stories/[storyId]/route';
+import { GET as hiddenRoute } from '@/app/api/stories/hidden/route';
+import { GET as listRoute } from '@/app/api/stories/route';
 import { POST as finishRoute } from '@/app/api/stories/[storyId]/finish/route';
 import { createBench, ledgerUsed, NOW, seed, user } from './helpers';
 import { ledgerWith } from '../../testing/free-plan';
@@ -51,6 +62,8 @@ beforeEach(async () => {
   enforcePersonaScope.mockResolvedValue({ ok: true, persona: null });
   verifyUserToken.mockReset();
   verifyUserToken.mockResolvedValue(user('p1'));
+  childPersona = null;
+  deletedClips.length = 0;
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   bench = createBench({ testMode: true });
@@ -63,10 +76,13 @@ describe('story routes: auth, ownership, persona', () => {
     const responses = await Promise.all([
       create({ childId: 'c1', modeId: 'wizard', idempotencyKey: 'route-key-0001' }),
       turn('s', choice('A', 'route-key-0002')),
-      call(abandonRoute(post('/api/stories/s/abandon'), params({ storyId: 's' }))),
+      call(hideRoute(post('/api/stories/s/hide'), params({ storyId: 's' }))),
+      call(unhideRoute(post('/api/stories/s/unhide'), params({ storyId: 's' }))),
+      call(deleteRoute(new Request('https://app.test/api/stories/s', { method: 'DELETE' }), params({ storyId: 's' }))),
+      call(hiddenRoute(new Request('https://app.test/api/stories/hidden?childId=c1'))),
       call(finishRoute(post('/api/stories/s/finish'), params({ storyId: 's' }))),
     ]);
-    expect(responses.map((r) => r.status)).toEqual([401, 401, 401, 401]);
+    expect(responses.map((r) => r.status)).toEqual([401, 401, 401, 401, 401, 401, 401]);
   });
 
   it('validate bodies (400), and report missing children, modes and stories (404)', async () => {
@@ -91,7 +107,7 @@ describe('story routes: auth, ownership, persona', () => {
     expect((await create({ childId: 'c1', modeId: 'wizard', idempotencyKey: 'route-key-0011' })).status).toBe(403);
     const storyId = own.body.data.storyId as string;
     expect((await turn(storyId, choice('A', 'route-key-0012'))).status).toBe(403);
-    expect((await call(abandonRoute(post(`/api/stories/${storyId}/abandon`), params({ storyId })))).status).toBe(403);
+    expect((await call(hideRoute(post(`/api/stories/${storyId}/hide`), params({ storyId })))).status).toBe(403);
   });
 
   it('apply the persona scope (403 PERSONA_SCOPE_MISMATCH) and give a child persona only modes enabled for kids', async () => {
@@ -168,16 +184,76 @@ describe('story routes: allowance and idempotency', () => {
   });
 });
 
-describe('abandon and finish', () => {
-  it('abandons a story being created (idempotent) and refuses turns afterwards', async () => {
+const hide = (storyId: string) => call(hideRoute(post(`/api/stories/${storyId}/hide`), params({ storyId })));
+const unhide = (storyId: string) => call(unhideRoute(post(`/api/stories/${storyId}/unhide`), params({ storyId })));
+const remove = (storyId: string) => call(deleteRoute(new Request(`https://app.test/api/stories/${storyId}`, { method: 'DELETE' }), params({ storyId })));
+const hiddenList = (childId: string) => call(hiddenRoute(new Request(`https://app.test/api/stories/hidden?childId=${childId}`)));
+const childList = (childId: string) => call(listRoute(new Request(`https://app.test/api/stories?childId=${childId}`)));
+
+describe('hidden stories', () => {
+  it("hides a story being made (idempotent): it leaves the child's list, refuses turns, charges nothing", async () => {
     const created = await create({ childId: 'c1', modeId: 'wizard', idempotencyKey: 'route-key-0028' });
     const storyId = created.body.data.storyId as string;
-    const abandon = () => call(abandonRoute(post(`/api/stories/${storyId}/abandon`), params({ storyId })));
-    expect(await abandon()).toMatchObject({ status: 200, body: { data: { status: 'abandoned' } } });
-    expect((await abandon()).status).toBe(200);
-    expect((await turn(storyId, choice('A', 'route-key-0029'))).body.error.code).toBe('STORY_NOT_CREATING');
+    expect(await hide(storyId)).toMatchObject({ status: 200, body: { data: { storyId, hidden: true } } });
+    expect((await hide(storyId)).status).toBe(200);
+    expect((await stories.using(bench.db).get(storyId))?.status).toBe('creating');
+    expect((await childList('c1')).body.data.stories).toEqual([]);
+    expect((await turn(storyId, choice('A', 'route-key-0029'))).body.error.code).toBe('STORY_HIDDEN');
     expect((await call(finishRoute(post(`/api/stories/${storyId}/finish`), params({ storyId })))).body.error.code).toBe('STORY_NOT_FAILED');
     await bench.drain();
-    expect(await ledgerUsed(bench.db)).toBe(0); // nothing charged for an abandoned story
+    expect(await ledgerUsed(bench.db)).toBe(0);
+  });
+
+  it('lets a grown-up list and unhide it, and the child carries on', async () => {
+    const created = await create({ childId: 'c1', modeId: 'wizard', idempotencyKey: 'route-key-0030' });
+    const storyId = created.body.data.storyId as string;
+    await hide(storyId);
+    const listed = await hiddenList('c1');
+    expect(listed.status).toBe(200);
+    expect(listed.body.data.stories).toHaveLength(1);
+    expect(listed.body.data.stories[0]).toMatchObject({ id: storyId, status: 'creating' });
+    expect(typeof listed.body.data.stories[0].hiddenAt).toBe('string');
+    expect(await unhide(storyId)).toMatchObject({ status: 200, body: { data: { hidden: false } } });
+    expect((await hiddenList('c1')).body.data.stories).toEqual([]);
+    expect((await childList('c1')).body.data.stories.map((s: { id: string }) => s.id)).toEqual([storyId]);
+    expect((await turn(storyId, choice('A', 'route-key-0031'))).status).toBe(201);
+  });
+
+  it('keeps unhide, delete and the hidden list from a child (403 PARENT_ONLY)', async () => {
+    const created = await create({ childId: 'c1', modeId: 'wizard', idempotencyKey: 'route-key-0032' });
+    const storyId = created.body.data.storyId as string;
+    await hide(storyId);
+    childPersona = 'c1';
+    for (const response of [await unhide(storyId), await remove(storyId), await hiddenList('c1')]) {
+      expect(response).toMatchObject({ status: 403, body: { error: { code: 'PARENT_ONLY' } } });
+    }
+    expect((await stories.using(bench.db).get(storyId))?.hiddenAt).toBeTruthy();
+  });
+
+  it('deletes an unfinished story with its turns, spoken clips and unkept story characters', async () => {
+    const created = await create({ childId: 'c1', modeId: 'wizard', idempotencyKey: 'route-key-0033' });
+    const storyId = created.body.data.storyId as string;
+    const [firstTurn] = (await bench.db.collection('stories').doc(storyId).collection('turns').get()).docs;
+    await firstTurn.ref.update({
+      narration: { voiceId: 'v', promptUrl: 'https://firebasestorage.googleapis.com/v0/b/x/o/stories%2Fs%2Fturns%2F0%2Fprompt-1.mp3?alt=media', optionUrls: {} },
+    });
+    await bench.db.collection('characters').doc('made').set({ ownerUid: 'p1', originStoryId: storyId, keep: null });
+    await bench.db.collection('characters').doc('kept').set({ ownerUid: 'p1', originStoryId: storyId, keep: 'kept' });
+    await hide(storyId);
+    expect(await remove(storyId)).toMatchObject({ status: 200, body: { data: { storyId, deleted: true } } });
+    expect((await bench.db.collection('stories').doc(storyId).get()).exists).toBe(false);
+    expect((await bench.db.collection('stories').doc(storyId).collection('turns').get()).size).toBe(0);
+    expect((await bench.db.collection('characters').doc('made').get()).exists).toBe(false);
+    expect((await bench.db.collection('characters').doc('kept').get()).exists).toBe(true);
+    expect(deletedClips).toEqual(['stories/s/turns/0/prompt-1.mp3']);
+    expect((await remove(storyId)).status).toBe(404);
+  });
+
+  it('refuses to hide or delete a finished story (it is kept with its book)', async () => {
+    const created = await create({ childId: 'c1', modeId: 'wizard', idempotencyKey: 'route-key-0034' });
+    const storyId = created.body.data.storyId as string;
+    await stories.using(bench.db).update(storyId, { status: 'complete' });
+    expect((await hide(storyId)).body.error.code).toBe('STORY_NOT_HIDEABLE');
+    expect((await remove(storyId)).body.error.code).toBe('STORY_HAS_BOOK');
   });
 });

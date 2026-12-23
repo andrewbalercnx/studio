@@ -1,5 +1,6 @@
 /** Story and Book counts (`GET /api/library/summary`), counted on the server as the lists count them. */
-export type LibraryCounts = { stories: number; books: number };
+/** `stories` leaves out the hidden ones, which `hidden` counts (only grown-ups see those). */
+export type LibraryCounts = { stories: number; books: number; hidden: number };
 
 export type LibrarySummary = {
   totals: LibraryCounts;

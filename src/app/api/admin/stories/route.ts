@@ -3,7 +3,7 @@ import { withRoute } from '@/server/http';
 
 /**
  * GET /api/admin/stories?ownerUid= — one family's Stories (`StoryView[]`,
- * every child), newest first, abandoned ones left out (admin only). Built
+ * every child), newest first, hidden ones left out (admin only). Built
  * with the same views as `GET /api/stories`.
  * Response: `{ ok: true, data: { stories: StoryView[] } }`.
  */

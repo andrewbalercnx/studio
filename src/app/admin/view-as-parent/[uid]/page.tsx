@@ -214,7 +214,7 @@ function StoriesTab({ stories, kids, loading }: { stories: StoryView[] | null; k
     );
   }
 
-  // Already newest first, abandoned ones left out (GET /api/admin/stories).
+  // Already newest first, hidden ones left out (GET /api/admin/stories).
   const visibleStories = stories || [];
 
   if (visibleStories.length === 0) {

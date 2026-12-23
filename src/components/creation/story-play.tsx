@@ -289,11 +289,12 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       );
     }
 
-    if (status === 'abandoned') {
+    if (story?.hiddenAt) {
       return (
         <Centered>
           <div className="text-5xl">🌙</div>
-          <h1 className="text-2xl font-bold text-ink">This story was stopped</h1>
+          <h1 className="text-2xl font-bold text-ink">This story is put away</h1>
+          <p className="text-ink/80">A grown-up can give it back to you.</p>
           <Button asChild className="bg-primary hover:bg-amber-edge text-primary-foreground">
             <Link href={homeHref}>Go Back Home</Link>
           </Button>
@@ -370,7 +371,7 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
               </p>
             )}
           </div>
-          <Button variant="ghost" size="icon" className="text-sun-text" aria-label="Stop this story" onClick={() => setConfirmStop(true)}>
+          <Button variant="ghost" size="icon" className="text-sun-text" aria-label="Put this story away" onClick={() => setConfirmStop(true)}>
             <X className="h-5 w-5" />
           </Button>
         </header>
@@ -424,9 +425,9 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
         <AlertDialog open={confirmStop} onOpenChange={setConfirmStop}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Stop making this story?</AlertDialogTitle>
+              <AlertDialogTitle>Put this story away?</AlertDialogTitle>
               <AlertDialogDescription>
-                You can also go back and keep it for later — it waits in My Stories.
+                It goes away from My Stories. A grown-up can give it back to you. To keep it for later instead, just go back.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -434,13 +435,13 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
               <AlertDialogAction
                 onClick={async () => {
                   try {
-                    await api.stories.abandon(storyId);
+                    await api.stories.hide(storyId);
                   } catch (err) {
-                    console.error('[StoryPlay] Abandon failed', err);
+                    console.error('[StoryPlay] Hide failed', err);
                   }
                 }}
               >
-                Stop the story
+                Put it away
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

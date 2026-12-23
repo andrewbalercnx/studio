@@ -1,8 +1,9 @@
 /**
  * How many Stories and Books a family has, in total and per child, counted the
  * way the lists show them (server-first: clients render these numbers, they do
- * not count). Stories: target Stories that are not abandoned (as
- * GET /api/stories lists them). Books: every Book (as the book lists show them).
+ * not count). Stories: target Stories that are not hidden (as
+ * GET /api/stories lists them); hidden: the ones a child put away (as
+ * GET /api/stories/hidden lists them). Books: every Book (as the book lists show them).
  * Picture Styles: not deleted (as /parent/styles lists them), only while the
  * `personal_styles` flag is on. Child slots: plan capacity and active children,
  * only while the `purchasing` flag is on.
@@ -17,7 +18,7 @@ export type { LibraryCounts, LibrarySummary };
 
 function bump(byChild: Record<string, LibraryCounts>, childId: unknown, field: keyof LibraryCounts): void {
   if (typeof childId !== 'string' || !childId) return;
-  (byChild[childId] ??= { stories: 0, books: 0 })[field] += 1;
+  (byChild[childId] ??= { stories: 0, books: 0, hidden: 0 })[field] += 1;
 }
 
 function millisOf(value: unknown): number {
@@ -38,12 +39,13 @@ export async function librarySummary(
     options.childSlots ? readChildSlots(db, ownerUid, new Date()) : null,
   ]);
   const byChild: Record<string, LibraryCounts> = {};
-  const totals: LibraryCounts = { stories: 0, books: 0 };
+  const totals: LibraryCounts = { stories: 0, books: 0, hidden: 0 };
   for (const doc of storySnap.docs) {
     const data = doc.data();
-    if (!isTargetStory(data) || data.status === 'abandoned' || millisOf(data.createdAt) < after) continue;
-    totals.stories += 1;
-    bump(byChild, data.childId, 'stories');
+    if (!isTargetStory(data) || millisOf(data.createdAt) < after) continue;
+    const field = data.hiddenAt ? 'hidden' : 'stories';
+    totals[field] += 1;
+    bump(byChild, data.childId, field);
   }
   for (const doc of bookSnap.docs) {
     const data = doc.data();

@@ -16,6 +16,40 @@
 
 ## Changes
 
+### 2026-12-23
+
+#### `#187` - Hidden stories: the child's ✕ puts a story away, a grown-up gives it back or deletes it
+
+**Type**: Feature (creation, parent)
+
+**Summary**: The child's ✕ on a story being made no longer ends it. It hides it: the story keeps its
+place, leaves every list and count the child sees, and refuses turns. Only a grown-up sees it, on
+"Stories {name} put away" (linked from the child's page as "N hidden stories →"), and only a
+grown-up gives it back (the child carries on where they stopped) or deletes it. A finished story
+cannot be deleted there: it stays with its book.
+
+**Changes**:
+- `stories.hiddenAt` replaces the `abandoned` status and `abandonedAt` (schema, shared types,
+  api-client `storyStatusLabel`, fixtures).
+- New `src/server/creation/hide.ts`: `hideStory`, `unhideStory`, `deleteStory` (turns, spoken clips,
+  unkept story characters, in one transaction), `listHiddenStoriesForChild`; grown-up only means no
+  child-mode persona. `submitTurn` refuses a hidden story (409 `STORY_HIDDEN`).
+- Routes: `POST /api/stories/{id}/hide` replaces `/abandon`; new `POST /api/stories/{id}/unhide`,
+  `DELETE /api/stories/{id}`, `GET /api/stories/hidden`. api-client `hide`, `unhide`, `remove`,
+  `listHidden`.
+- Library counts gain `hidden` (`GET /api/library/summary`).
+- Web: `story-play.tsx` ✕ hides ("Put this story away?"); new
+  `src/app/parent/children/[childId]/hidden/page.tsx`; the child page links to it. Mobile: the ✕
+  alert's "Put it away" hides.
+- Owner step: `scripts/hide-abandoned-stories.mjs` (dry run, then `--confirm --project <id>`) just
+  before this deploy, so old `abandoned` stories become hidden ones.
+- Tests: route tests for hide, unhide, delete, the hidden list and the grown-up check; summary and
+  client tests; the script's `hidePatch`. Regression `API_STORIES_V3_AUTH` covers the new routes.
+- Docs: SCHEMA, API, SYSTEM_DESIGN §13 "Hidden Stories".
+
+**Follow-up**: the mobile app has no parent screen for hidden stories (the web one serves both);
+mobile needs a new APK for the "Put it away" wording.
+
 ### 2026-12-22
 
 #### `#186` - Story turns a child who cannot read can play (#181)

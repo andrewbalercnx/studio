@@ -119,7 +119,7 @@ function finishHandler(getDeps: () => Promise<FinishDeps>): JobDefinition['run']
     const { storyId } = ctx.job.input as { storyId: string };
     const repo = stories.using(ctx.db);
     const story = await repo.get(storyId);
-    if (!story || story.status !== 'finishing') return; // complete already, abandoned, or failed and not retried
+    if (!story || story.status !== 'finishing') return; // complete already, or failed and not retried
     const deps = await getDeps();
 
     let title: string;

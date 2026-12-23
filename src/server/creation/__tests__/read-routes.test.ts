@@ -23,7 +23,9 @@ import { GET as getRoute } from '@/app/api/stories/[storyId]/route';
 import { GET as musicRoute } from '@/app/api/stories/[storyId]/music/route';
 import { GET as modesRoute } from '@/app/api/creation-modes/route';
 import { GET as adminListRoute } from '@/app/api/admin/stories/route';
-import { abandonStory, createStory, submitTurn } from '../service';
+import { createStory, submitTurn } from '../service';
+import { stories } from '../../data/repositories';
+import { Timestamp } from 'firebase-admin/firestore';
 import { createBench, key, seed, user } from './helpers';
 
 const p1 = user('p1');
@@ -72,11 +74,11 @@ describe('GET /api/stories and /api/stories/{id}', () => {
     expect((await read('missing')).body.error.code).toBe('STORY_NOT_FOUND');
   });
 
-  it("list the child's Stories newest first with names, leave abandoned ones out, and deny other families", async () => {
+  it("list the child's Stories newest first with names, leave hidden ones out, and deny other families", async () => {
     // The free tier has one story: start the others before one completes.
     const creating = await createStory(bench.services, p1, { childId: 'c1', modeId: 'wizard', idempotencyKey: key() });
-    const abandoned = await createStory(bench.services, p1, { childId: 'c1', modeId: 'wizard', idempotencyKey: key() });
-    await abandonStory(bench.services, p1, abandoned.storyId);
+    const hidden = await createStory(bench.services, p1, { childId: 'c1', modeId: 'wizard', idempotencyKey: key() });
+    await stories.using(bench.db).update(hidden.storyId, { hiddenAt: Timestamp.fromMillis(1) });
     const done = await finishedWizardStory();
 
     const response = await list('c1');
@@ -127,9 +129,9 @@ describe('GET /api/stories and /api/stories/{id}', () => {
 describe('GET /api/admin/stories', () => {
   const adminList = (ownerUid: string) => call(adminListRoute(get(`/api/admin/stories?ownerUid=${ownerUid}`)));
 
-  it("lists one family's Stories across its children for an admin, abandoned ones left out", async () => {
-    const abandoned = await createStory(bench.services, p1, { childId: 'c1', modeId: 'wizard', idempotencyKey: key() });
-    await abandonStory(bench.services, p1, abandoned.storyId);
+  it("lists one family's Stories across its children for an admin, hidden ones left out", async () => {
+    const hidden = await createStory(bench.services, p1, { childId: 'c1', modeId: 'wizard', idempotencyKey: key() });
+    await stories.using(bench.db).update(hidden.storyId, { hiddenAt: Timestamp.fromMillis(1) });
     const done = await finishedWizardStory();
     await bench.db.collection('stories').doc('legacy1').set({ parentUid: 'p1', childId: 'c1', storyText: 'Once.' });
 

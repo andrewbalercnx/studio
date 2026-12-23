@@ -65,7 +65,7 @@ async function digestFor(db: Firestore, uid: string, period: DigestPeriod, state
   if (week.totals.stories === 0 && week.totals.books === 0 && toCheck.length === 0) return { build: null, update: {} };
   const rows = [...children]
     .sort((a, b) => a.displayName.localeCompare(b.displayName))
-    .map((child) => ({ name: child.displayName, ...(week.byChild[child.id] ?? { stories: 0, books: 0 }) }));
+    .map((child) => ({ name: child.displayName, ...(week.byChild[child.id] ?? { stories: 0, books: 0, hidden: 0 }) }));
   const plan = { stories: remaining(lots, 'story_allowance', null, now), books: remaining(lots, 'storybook_allowance', null, now) };
   return { build: weeklySummaryEmail(rows, toCheck.length, plan), update: { weeklySentAt: now.toISOString() } };
 }

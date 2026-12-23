@@ -28,7 +28,7 @@ export default function StoriesScreen() {
   const loadStories = useCallback(async () => {
     if (!childId) return;
     try {
-      // Newest first, abandoned ones left out: the server's order and status.
+      // Newest first, hidden ones left out: the server's order and status.
       setStories(await apiClient.stories.list(childId));
     } catch (e) {
       console.error('Error loading stories:', e);

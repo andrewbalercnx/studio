@@ -1,5 +1,6 @@
 /** GET /api/library/summary (src/server/library/summary.ts), shared with the clients. */
-export type LibraryCounts = { stories: number; books: number };
+/** `stories` leaves out the hidden ones, which `hidden` counts (only grown-ups see those). */
+export type LibraryCounts = { stories: number; books: number; hidden: number };
 
 export type LibrarySummary = {
   totals: LibraryCounts;

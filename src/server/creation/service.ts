@@ -4,7 +4,7 @@
  *
  *   createStory   POST /api/stories                 child + mode + allowance check → Story + first turn
  *   submitTurn    POST /api/stories/{id}/turns      input → reply (or done → finishing + story.finish)
- *   abandonStory  POST /api/stories/{id}/abandon
+ *   hideStory     POST /api/stories/{id}/hide (hide.ts: unhide, delete)
  *   retryFinish   POST /api/stories/{id}/finish     failed → finishing (new story.finish job);
  *                                                     finishing → re-dispatch its job if still queued
  *
@@ -437,7 +437,7 @@ function engineFor(deps: CreationServiceDeps, mode: CreationMode): CreationModeE
  * The caller's target Story (owner + persona). A legacy `stories` document
  * (today's flows) is not a Story these routes act on: 404, not a schema error.
  */
-async function loadOwnedStory(db: Firestore, user: VerifiedUser, storyId: string): Promise<WithId<Story>> {
+export async function loadOwnedStory(db: Firestore, user: VerifiedUser, storyId: string): Promise<WithId<Story>> {
   if (!storyId || storyId.includes('/')) throw new BadRequestError('Missing story id');
   const snapshot = await db.collection('stories').doc(storyId).get();
   if (!snapshot.exists || !isTargetStory(snapshot.data())) {
@@ -483,6 +483,7 @@ export async function submitTurn(deps: CreationServiceDeps, user: VerifiedUser, 
     if (story.status !== 'creating') {
       throw new ConflictError('This story is not being created any more', { code: 'STORY_NOT_CREATING', details: { status: story.status } });
     }
+    if (story.hiddenAt) throw new ConflictError('This story was put away', { code: 'STORY_HIDDEN' });
     const nowMs = nowOf(deps).getTime();
     if (story.pendingTurn && story.pendingTurn.leaseUntil.toMillis() > nowMs) {
       if (story.pendingTurn.idempotencyKey === key) {
@@ -597,22 +598,8 @@ export async function submitTurn(deps: CreationServiceDeps, user: VerifiedUser, 
 }
 
 // ---------------------------------------------------------------------------
-// POST /api/stories/{storyId}/abandon and /finish
+// POST /api/stories/{storyId}/finish
 // ---------------------------------------------------------------------------
-
-export async function abandonStory(deps: CreationServiceDeps, user: VerifiedUser, storyId: string): Promise<{ storyId: string; status: Story['status'] }> {
-  const repo = stories.using(deps.db);
-  await loadOwnedStory(deps.db, user, storyId);
-  return deps.db.runTransaction(async (tx) => {
-    const story = await repo.requireIn(tx, storyId);
-    if (story.status === 'abandoned') return { storyId, status: story.status };
-    if (story.status !== 'creating') {
-      throw new ConflictError('Only a story being created can be abandoned', { code: 'STORY_NOT_CREATING', details: { status: story.status } });
-    }
-    await repo.updateIn(tx, storyId, { status: 'abandoned', pendingTurn: null, abandonedAt: FieldValue.serverTimestamp() });
-    return { storyId, status: 'abandoned' as const };
-  });
-}
 
 export async function retryFinish(deps: CreationServiceDeps, user: VerifiedUser, storyId: string): Promise<{ storyId: string; status: Story['status'] }> {
   const repo = stories.using(deps.db);

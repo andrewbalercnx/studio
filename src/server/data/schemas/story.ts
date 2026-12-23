@@ -7,7 +7,7 @@ export const creationModeIdSchema = z.enum(CREATION_MODE_IDS);
 export type CreationModeId = z.infer<typeof creationModeIdSchema>;
 
 /** Story lifecycle (pipeline.md). */
-export const STORY_STATUSES = ['creating', 'finishing', 'complete', 'abandoned', 'failed'] as const;
+export const STORY_STATUSES = ['creating', 'finishing', 'complete', 'failed'] as const;
 export const storyStatusSchema = z.enum(STORY_STATUSES);
 export type StoryStatus = z.infer<typeof storyStatusSchema>;
 
@@ -76,7 +76,8 @@ export const storySchema = z.object({
     .default(null),
   error: z.object({ code: z.string(), message: z.string() }).nullable().default(null),
   completedAt: timestampSchema.nullable().default(null),
-  abandonedAt: timestampSchema.nullable().default(null),
+  /** Set when the child put the story away (their ✕): it leaves the child's lists; a grown-up unhides or deletes it. */
+  hiddenAt: timestampSchema.nullable().default(null),
   ...stampFields,
 });
 export type Story = z.infer<typeof storySchema>;
