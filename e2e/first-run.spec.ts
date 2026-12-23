@@ -94,4 +94,22 @@ test.describe('first run and trust @first-run', () => {
     await dialog.getByRole('button', { name: 'Unlock' }).click();
     await expect(home).toBeVisible({ timeout: 30_000 });
   });
+
+  test('changing the PIN in Settings needs the current PIN', async ({ page }) => {
+    test.setTimeout(120_000);
+    account = await signUpNewParent(page, 'change-pin');
+    await page.goto('/parent/settings');
+    const current = page.getByLabel('Current PIN');
+    await expect(current).toBeVisible({ timeout: 30_000 });
+
+    await current.fill('9999');
+    await page.getByLabel('New PIN', { exact: true }).fill('1357');
+    await page.getByLabel('Confirm New PIN').fill('1357');
+    await page.getByRole('button', { name: 'Change PIN' }).click();
+    await expect(page.getByText('That is not your current PIN.').first()).toBeVisible({ timeout: 15_000 });
+
+    await current.fill(account.pin);
+    await page.getByRole('button', { name: 'Change PIN' }).click();
+    await expect(page.getByText('Your PIN has been changed').first()).toBeVisible({ timeout: 15_000 });
+  });
 });

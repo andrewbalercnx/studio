@@ -89,11 +89,11 @@ export default function SignUpPage() {
       });
 
       if (!pinResponse.ok) {
-          const errorResult = await pinResponse.json();
+          const errorResult = await pinResponse.json().catch(() => null);
           // This is a soft failure; the user is created but PIN isn't. They can set it later.
           toast({
             title: 'Warning: Could not set PIN',
-            description: errorResult.message || 'Please try setting your PIN from the settings page.',
+            description: errorResult?.error?.message || 'Please try setting your PIN from the settings page.',
             variant: 'destructive',
           });
           toast({ title: 'Account created successfully!' });

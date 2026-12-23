@@ -168,7 +168,7 @@ export const initialTests: TestResult[] = [
   { id: 'API_PARENT_HOME', name: 'API: /api/parent/home (auth + shape, dismiss 400/404)', status: 'PENDING', message: '' },
   { id: 'API_PARENT_ACCOUNT', name: 'API: /api/parent/account (auth + plan line)', status: 'PENDING', message: '' },
   { id: 'API_FREE_PLAN', name: 'API: /api/free-plan (public free offer)', status: 'PENDING', message: '' },
-  { id: 'API_RESET_PIN', name: 'API: /api/parent/reset-pin (auth + PIN format)', status: 'PENDING', message: '' },
+  { id: 'API_SET_PIN', name: 'API: /api/parent/set-pin (auth + PIN format)', status: 'PENDING', message: '' },
   { id: 'API_PARENT_BOOKS', name: 'API: /api/parent/books (auth + shelves + child scope)', status: 'PENDING', message: '' },
   { id: 'API_PEOPLE_RULES', name: 'API: /api/children age required, character photo consent (writes nothing)', status: 'PENDING', message: '' },
   { id: 'API_PLANS', name: 'API: /api/plans, /change and /add-ons (auth, shape, body validation; subscribes to nothing)', status: 'PENDING', message: '' },

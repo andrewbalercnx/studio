@@ -33,7 +33,7 @@ export function PinForm({ onPinVerified, onOpenChange }: { onPinVerified: () => 
   const [isSettingPin, setIsSettingPin] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const { toast } = useToast();
-  // "Forgot your PIN?": the account password, then a new PIN (POST /api/parent/reset-pin).
+  // "Forgot your PIN?": the account password, then a new PIN (POST /api/parent/set-pin after a fresh sign-in).
   const [forgot, setForgot] = useState(false);
   const [password, setPassword] = useState('');
   const [resetError, setResetError] = useState<string | null>(null);
@@ -111,9 +111,9 @@ export function PinForm({ onPinVerified, onOpenChange }: { onPinVerified: () => 
         cache: 'no-store',
         body: JSON.stringify({ pin }),
       });
-      const result = await response.json();
-      if (!response.ok || !result.ok) {
-        throw new Error(result?.message || 'Failed to set PIN');
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok) {
+        throw new Error(result?.error?.message || 'Failed to set PIN');
       }
       toast({ title: 'PIN created!' });
       setPin('');
@@ -191,7 +191,7 @@ export function PinForm({ onPinVerified, onOpenChange }: { onPinVerified: () => 
         return;
       }
       const idToken = await user.getIdToken(true);
-      const response = await fetch('/api/parent/reset-pin', {
+      const response = await fetch('/api/parent/set-pin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
         cache: 'no-store',

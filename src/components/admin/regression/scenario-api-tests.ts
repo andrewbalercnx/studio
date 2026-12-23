@@ -334,16 +334,16 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_FREE_PLAN', { status: 'ERROR', message: e.message });
   }
 
-  // Test: API_RESET_PIN — "Forgot your PIN?": anonymous 401 and a PIN that is not 4 digits 400.
-  // (A real reset needs a password sign-in in the last five minutes, so it is not run here.)
+  // Test: API_SET_PIN — anonymous 401 and a PIN that is not 4 digits 400. (Replacing a real PIN is
+  // not run here: it would change the tester's own PIN.)
   try {
-      const anonymous = await globalThis.fetch('/api/parent/reset-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: '1234' }) });
+      const anonymous = await globalThis.fetch('/api/parent/set-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: '1234' }) });
       if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
-      const bad = await authFetch('/api/parent/reset-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: '12' }) });
+      const bad = await authFetch('/api/parent/set-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: '12' }) });
       if (bad.status !== 400) throw new Error(`short PIN: expected 400, got ${bad.status}`);
-      updateTestResult('API_RESET_PIN', { status: 'PASS', message: 'Refuses anonymous callers and a PIN that is not 4 digits.' });
+      updateTestResult('API_SET_PIN', { status: 'PASS', message: 'Refuses anonymous callers and a PIN that is not 4 digits.' });
   } catch (e: any) {
-      updateTestResult('API_RESET_PIN', { status: 'ERROR', message: e.message });
+      updateTestResult('API_SET_PIN', { status: 'ERROR', message: e.message });
   }
 
   // Test: API_PEOPLE_RULES — a child needs an age (400 AGE_REQUIRED) and a character's photo needs
