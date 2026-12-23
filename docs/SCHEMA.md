@@ -105,6 +105,7 @@ Documents are in the target shape: `ownerUid` and a normalised `likeness` object
 | `namePronunciation` | string | No | Phonetic pronunciation for TTS |
 | `preferredVoiceId` | string | No | Preferred TTS voice ID (default: Alice `Xb7hH8MSUJpSbSDYk0k2`) |
 | `autoReadAloud` | boolean | No | Enable TTS for stories (story creation & reader) |
+| `spokenTurns` | boolean | No | Spoken story choices: each story question and choice is read aloud while making a story (`turns.narration`). Default false; only a parent turns it on (guided setup, child page) |
 | `musicEnabled` | boolean | No | Enable background music during story creation (default: true). Set from the music button on the play view through `PATCH /api/children/{id}` |
 | `paused` | boolean | No | Set by the parent (`PATCH /api/children/{id}`) when the family has more children than its `child_slots`: a paused child keeps everything made but cannot start a new Story, and takes no slot. Read as `false` when absent. Enforced only while the `purchasing` flag is on |
 | `waitingAnimationId` | string \| null | No | What plays while the storyteller writes the next question: a `waitingAnimations` id, `own` (the child's own dance, a paid-plan feature while `purchasing` is on), or null for the default. Set through `PUT /api/children/{id}/waiting-animations`; which one plays is decided on the server |
@@ -224,7 +225,7 @@ The creation conversation, server-written. Doc id = `index` zero-padded (`0000`,
 | `progress` | `{ step, of }` \| null | |
 | `addedCast` | string[] | castIds that joined with this turn |
 | `introducedCast` | string[] | castIds of characters this turn created (subset of `addedCast`); the play screens introduce them before the prompt. Default `[]` |
-| `narration` | `{ voiceId, promptUrl, optionUrls: { [optionId]: url \| null } }` \| null | A prompt turn read aloud in the child's narrator voice, made with the turn while `children.autoReadAloud` is on (`src/server/creation/turn-voice.ts`). MP3s in Storage at `stories/{storyId}/turns/{index}/{prompt\|option-<id>}-<uuid>.mp3`. A clip that failed or took over 12 s is null. Null when read-aloud is off, on `done` turns and on turns stored before it |
+| `narration` | `{ voiceId, promptUrl, optionUrls: { [optionId]: url \| null } }` \| null | A prompt turn read aloud in the child's narrator voice, made with the turn while `children.spokenTurns` is on (`src/server/creation/turn-voice.ts`). MP3s in Storage at `stories/{storyId}/turns/{index}/{prompt\|option-<id>}-<uuid>.mp3`. A clip that failed or took over 12 s is null. Null when read-aloud is off, on `done` turns and on turns stored before it |
 | `input`, `inputDisplay` | ChildInput \| null, string \| null | `{kind:'choice',optionId}` \| `{kind:'text',text}` \| `{kind:'castPick',castIds}`. Typed text is stored with personal details replaced by `[private detail]` (`src/server/creation/personal-details.ts`) |
 
 **Characters introduced by the AI** are created in `characters` with `origin: 'story'`,

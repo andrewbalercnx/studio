@@ -57,6 +57,12 @@ test.describe('parent activation funnel @funnel', () => {
 
     // ── 2. Parent creates a child (PIN guard if shown + create dialog) ──
     await createChildViaParentUI(page, account, CHILD_NAME);
+    // Spoken story choices are off until a parent turns them on, on the child's page.
+    await page.getByTestId('home-children').getByRole('link', { name: new RegExp(CHILD_NAME) }).first().click();
+    const spoken = page.getByTestId('child-spoken-turns');
+    await expect(spoken).toHaveAttribute('aria-checked', 'false', { timeout: 15_000 });
+    await spoken.click();
+    await expect(spoken).toHaveAttribute('aria-checked', 'true');
 
     // ── 3. Kids mode: lock to the new child ("who is playing") ──
     await lockKidsModeToChild(page, CHILD_NAME);
@@ -81,7 +87,7 @@ test.describe('parent activation funnel @funnel', () => {
       await expect(options).toHaveCount(3);
       // The options are rendered with names, never cast tokens.
       await expect(options.nth(1)).toContainText(CHILD_NAME);
-      // "Read to me" is on (the default), so the turn is read aloud: the first tap reads a card and
+      // Spoken story choices are on (turned on above), so the turn is read aloud: the first tap reads a card and
       // lifts it, and "This one!" chooses it. Two taps, so nothing is chosen by accident.
       if (q === 0) await expect(page.getByTestId('story-hear-prompt')).toBeVisible();
       await options.first().click();

@@ -139,7 +139,8 @@ describe('creation stores the dressed turn', () => {
     await seed(bench.db);
   });
 
-  it('writes pictures and narration on every prompt turn, and returns them', async () => {
+  it('writes pictures and narration on every prompt turn once the parent turned spoken choices on', async () => {
+    await bench.db.collection('children').doc('c1').update({ spokenTurns: true });
     const { deps } = voiceDeps();
     const services = { ...bench.services, voice: deps };
     const created = await createStory(services, user('p1'), { childId: 'c1', modeId: 'wizard', idempotencyKey: key() });
@@ -154,11 +155,11 @@ describe('creation stores the dressed turn', () => {
     if (next.turn.kind === 'prompt') expect(next.turn.narration?.promptUrl).toEqual(expect.stringContaining('/turns/2/prompt-'));
   });
 
-  it('makes no narration when the parent turned "Read to me" off', async () => {
-    await bench.db.collection('children').doc('c1').update({ autoReadAloud: false });
+  it('makes no narration until the parent turns spoken choices on (off by default), but still pictures', async () => {
     const { deps } = voiceDeps();
     const created = await createStory({ ...bench.services, voice: deps }, user('p1'), { childId: 'c1', modeId: 'wizard', idempotencyKey: key() });
     expect(created.turn.narration).toBeNull();
+    expect(created.turn.options?.every((o) => o.picture !== undefined)).toBe(true);
     expect(deps.tts).not.toHaveBeenCalled();
   });
 });

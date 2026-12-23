@@ -212,6 +212,18 @@ export default function ChildPage() {
           onVoiceSelect={(preferredVoiceId) => update({ preferredVoiceId }, 'Could not change the narrator')}
           onAutoReadAloudChange={(autoReadAloud) => update({ autoReadAloud }, 'Could not change reading aloud')}
         />
+        <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
+          <div className="space-y-0.5">
+            <Label htmlFor="spoken-turns" className="text-base font-medium">Spoken story choices</Label>
+            <p className="text-sm text-muted-foreground">While {name} makes a story, each question and choice is read out, so {name} can play before reading.</p>
+          </div>
+          <Switch
+            id="spoken-turns"
+            data-testid="child-spoken-turns"
+            checked={child.spokenTurns}
+            onCheckedChange={(spokenTurns) => update({ spokenTurns }, 'Could not change spoken story choices')}
+          />
+        </div>
       </Section>
 
       <Section title={`${name}’s books`} testId="child-books">

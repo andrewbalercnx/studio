@@ -6,7 +6,7 @@
  * whole and every client (the web reads `turns` with listeners, mobile reads the API) gets it at once:
  *
  *   - each option's picture (turn-pictures.ts);
- *   - while the child's "Read to me" is on (`children.autoReadAloud`, default on), the prompt and each
+ *   - while the parent has turned on spoken story choices (`children.spokenTurns`, default off), the prompt and each
  *     option read aloud in the child's narrator voice, made in parallel, stored as MP3s under
  *     `stories/{storyId}/turns/{index}/`, and their URLs written on the turn (`turn.narration`).
  *

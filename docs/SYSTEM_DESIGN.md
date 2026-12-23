@@ -1028,8 +1028,8 @@ POST /api/stories/{id}/finish    failed → finishing (new job)
 - **A turn a child who cannot read can play** (`src/server/creation/turn-voice.ts`,
   `turn-pictures.ts`): after the engine replies and before the turn is committed, `dressTurn` gives
   each option a picture (the first cast member it names other than the hero, with their avatar; else
-  an icon from a fixed word table; else none) and, while the child's "Read to me" (`autoReadAloud`,
-  on by default) is on, reads the prompt and every option aloud in the child's narrator voice:
+  an icon from a fixed word table; else none) and, while the parent has turned on the child's spoken
+  story choices (`spokenTurns`, off by default; guided setup and the child page), reads the prompt and every option aloud in the child's narrator voice:
   parallel ElevenLabs calls through the harness (`narration` purpose, flow `story.turnVoice`), stored
   in Storage, URLs written on the turn (`narration`). Rationale: the turn is stored whole, so the web
   (which reads turns with listeners) and mobile (which reads the API) play it at once with no second

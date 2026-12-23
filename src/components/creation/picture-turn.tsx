@@ -5,7 +5,7 @@
  * picture cards, each in its own colour with its own shape (circle, triangle, star), so "the blue one"
  * works for a child who knows no letters.
  *
- * While the turn carries narration (the child's "Read to me" is on; decided on the server):
+ * While the turn carries narration (the parent turned on spoken story choices; decided on the server):
  *   - the question is read aloud as the turn arrives, the word being read lit up;
  *   - tapping a card reads it aloud and lifts it, and the others dim;
  *   - tapping it again, or the big "This one!" under it, chooses it. Two taps, so nothing is

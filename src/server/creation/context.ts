@@ -265,7 +265,7 @@ export async function buildStoryContext(
     childAge: family.childAge,
     preferenceSummary: summarizePreferences(family.hero, family.heroData),
     readAloud: {
-      on: family.heroData.autoReadAloud !== false,
+      on: family.heroData.spokenTurns === true,
       voiceId: str(family.heroData.preferredVoiceId) ?? DEFAULT_TTS_VOICE,
     },
     mode,
