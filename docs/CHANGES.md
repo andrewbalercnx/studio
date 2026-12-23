@@ -41,7 +41,6 @@ the parent app. The delete dialog says one true thing about undo.
 - e2e: `order.spec.ts` checks the steps, the final-book sentence, the order's title and the Ready shelf; `parent-tabs.spec.ts` checks the empty Books tab and the parent stories list.
 - Follow-up: #194 (print blocker and order total from the server).
 
-
 #### `#189` - Firestore restore-and-check script
 
 **Type**: Tooling (operations)
@@ -52,6 +51,7 @@ every linked document and storage file without a hard-coded schema, and can copy
 missing. `docs/RECOVERY.md` is the runbook.
 
 **Created**: `scripts/recovery/restore-check.mjs`, `scripts/recovery/restore-check.test.mjs`, `docs/RECOVERY.md`
+
 #### `#193` - One reader for books and stories, and the book wait
 
 **Type**: Feature (child UX), Refactor (Book lists off the client SDK)
