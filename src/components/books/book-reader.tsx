@@ -1,15 +1,16 @@
 'use client';
 
 /**
- * Reader for a Book from the server pipeline: the cover, then one story page
- * at a time with its picture (`books/{id}/pages`), its words and narration
- * (`manuscripts/{id}/pages`). A partial Book is readable; a page whose picture
- * failed shows a placeholder and, for a parent, a retry button.
+ * A Book from the server pipeline in the one reader (`PageReader`): the cover, then one story page
+ * at a time with its picture (`books/{id}/pages`), its words and narration (`manuscripts/{id}/pages`),
+ * then "The end!". A partial Book is readable; a page whose picture failed shows a placeholder and,
+ * for a parent, a retry button. A parent may also change a page's words.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ImageOff, LoaderCircle, Pencil, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ImageOff, LoaderCircle, Pencil, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { PageReader, type ReaderPage } from '@/components/reader/page-reader';
 import { pageArtState, type BookPageDoc, type ManuscriptPageDoc } from '@/lib/books/types';
 import { cssAspectRatio } from '@/lib/books/format';
 
@@ -26,36 +27,78 @@ export type BookReaderProps = {
   onSaveWords?: (pageNumber: number, text: string) => Promise<void>;
   /** True while the Book is locked (no retries, no word changes). */
   locked?: boolean;
+  /** Read to me starts on (the child's `autoReadAloud`); the reader keeps the choice from then on. */
+  readToMe?: boolean;
+  /** Remember the reader's Read to me choice. */
+  onReadToMeChange?: (on: boolean) => void;
+  /** Shown under "The end!". */
+  endActions?: ReactNode;
 };
 
-export function BookReader({ title, pages, words, onRetryPage, onSaveWords, locked }: BookReaderProps) {
-  const [index, setIndex] = useState(0);
+export function BookReader({ title, pages, words, onRetryPage, onSaveWords, locked, readToMe: startReading = false, onReadToMeChange, endActions }: BookReaderProps) {
+  const [readToMe, setReadToMe] = useState(startReading);
   const [retrying, setRetrying] = useState<number | null>(null);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ pageNumber: number; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const wordsByPage = useMemo(() => new Map(words.map((w) => [w.pageNumber, w])), [words]);
   // On screen: the covers and the story pages (the title and end pages are for print).
   const shown = useMemo(() => pages.filter((p) => p.kind === 'cover' || p.kind === 'story' || p.kind === 'back'), [pages]);
-  const storyCount = useMemo(() => shown.filter((p) => p.kind === 'story').length, [shown]);
-  const page = shown[Math.min(index, Math.max(shown.length - 1, 0))];
-  const pageWords = page?.manuscriptPage ? wordsByPage.get(page.manuscriptPage) : undefined;
+  const storyCount = shown.filter((p) => p.kind === 'story').length;
 
-  // Stop narration when the page changes or the reader closes; an unsaved word change is dropped.
-  useEffect(() => {
-    setDraft(null);
-    setSaveError(null);
-    return () => {
-      audioRef.current?.pause();
-      audioRef.current = null;
-      setPlaying(false);
+  const retry = async (pageNumber: number) => {
+    if (!onRetryPage) return;
+    setRetrying(pageNumber);
+    try {
+      await onRetryPage(pageNumber);
+    } finally {
+      setRetrying(null);
+    }
+  };
+
+  const readerPages: ReaderPage[] = shown.map((page) => {
+    const art = pageArtState(page);
+    const isCover = page.kind === 'cover' || page.kind === 'back';
+    const pageWords = page.manuscriptPage ? wordsByPage.get(page.manuscriptPage) : undefined;
+    return {
+      key: String(page.pageNumber),
+      text: isCover ? null : pageWords?.text ?? '',
+      audioUrl: isCover ? null : pageWords?.narrationUrl ?? null,
+      label: page.kind === 'back' ? 'Back cover' : isCover ? 'Cover' : `Page ${page.manuscriptPage} of ${storyCount}`,
+      picture: (
+        <div className="relative w-full overflow-hidden rounded-2xl border-4 border-sun-line bg-sun-tint shadow-lg" style={{ aspectRatio: cssAspectRatio() }}>
+          {art === 'done' ? (
+            // eslint-disable-next-line @next/next/no-img-element -- art URLs are Storage download URLs (or TEST_MODE data URLs)
+            <img src={page.artUrl!} alt={isCover ? title : `Picture for page ${page.manuscriptPage}`} className="h-full w-full object-cover" />
+          ) : art === 'failed' ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+              <ImageOff className="h-12 w-12 text-primary" />
+              <p className="text-ink">This picture didn&apos;t come out.</p>
+              {onRetryPage && !locked && (
+                <Button onClick={() => retry(page.pageNumber)} disabled={retrying !== null} variant="outline">
+                  {retrying === page.pageNumber ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
+                  Draw this picture again
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sun-text">
+              <LoaderCircle className="h-10 w-10 animate-spin" />
+              <p>Drawing this picture…</p>
+            </div>
+          )}
+          {isCover && (
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4">
+              <h1 className="text-center text-2xl font-bold text-white drop-shadow sm:text-3xl">{title}</h1>
+            </div>
+          )}
+        </div>
+      ),
     };
-  }, [index]);
+  });
 
-  if (!page) {
+  if (readerPages.length === 0) {
     return (
       <div className="flex items-center justify-center py-16">
         <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
@@ -63,40 +106,13 @@ export function BookReader({ title, pages, words, onRetryPage, onSaveWords, lock
     );
   }
 
-  const art = pageArtState(page);
-  const isCover = page.kind === 'cover' || page.kind === 'back';
-
-  const toggleNarration = () => {
-    if (!pageWords?.narrationUrl) return;
-    if (playing) {
-      audioRef.current?.pause();
-      setPlaying(false);
-      return;
-    }
-    const audio = new Audio(pageWords.narrationUrl);
-    audio.onended = () => setPlaying(false);
-    audio.onerror = () => setPlaying(false);
-    audioRef.current = audio;
-    audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-  };
-
-  const retry = async () => {
-    if (!onRetryPage) return;
-    setRetrying(page.pageNumber);
-    try {
-      await onRetryPage(page.pageNumber);
-    } finally {
-      setRetrying(null);
-    }
-  };
-
   const saveWords = async () => {
-    if (!onSaveWords || draft === null) return;
+    if (!onSaveWords || !editing) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await onSaveWords(page.pageNumber, draft);
-      setDraft(null);
+      await onSaveWords(editing.pageNumber, editing.text);
+      setEditing(null);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Those words could not be saved.');
     } finally {
@@ -104,45 +120,17 @@ export function BookReader({ title, pages, words, onRetryPage, onSaveWords, lock
     }
   };
 
-  return (
-    <div className="flex flex-col items-center gap-4 w-full max-w-2xl mx-auto px-4 pb-8" data-testid="book-reader">
-      <div className="relative w-full rounded-2xl overflow-hidden bg-sun-tint border-4 border-sun-line shadow-lg" style={{ aspectRatio: cssAspectRatio() }}>
-        {art === 'done' ? (
-          // eslint-disable-next-line @next/next/no-img-element -- art URLs are Storage download URLs (or TEST_MODE data URLs)
-          <img src={page.artUrl!} alt={isCover ? title : `Picture for page ${page.manuscriptPage}`} className="h-full w-full object-cover" />
-        ) : art === 'failed' ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
-            <ImageOff className="h-12 w-12 text-primary" />
-            <p className="text-ink">This picture didn&apos;t come out.</p>
-            {onRetryPage && !locked && (
-              <Button onClick={retry} disabled={retrying !== null} variant="outline">
-                {retrying === page.pageNumber ? (
-                  <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <RotateCcw className="mr-2 h-4 w-4" />
-                )}
-                Draw this picture again
-              </Button>
-            )}
-          </div>
-        ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sun-text">
-            <LoaderCircle className="h-10 w-10 animate-spin" />
-            <p>Drawing this picture…</p>
-          </div>
-        )}
-        {isCover && (
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4">
-            <h1 className="text-2xl sm:text-3xl font-bold text-white text-center drop-shadow">{title}</h1>
-          </div>
-        )}
-      </div>
-
-      {!isCover && draft !== null && (
-        <div className="w-full flex flex-col gap-2" data-testid="book-words-editor">
+  const pageExtra = (reader: ReaderPage, index: number) => {
+    const page = shown[index];
+    if (!page || reader.text === null || !onSaveWords || locked) return null;
+    const pageWords = page.manuscriptPage ? wordsByPage.get(page.manuscriptPage) : undefined;
+    if (!pageWords) return null;
+    if (editing?.pageNumber === page.pageNumber) {
+      return (
+        <div className="flex w-full flex-col gap-2" data-testid="book-words-editor">
           <Textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            value={editing.text}
+            onChange={(e) => setEditing({ pageNumber: page.pageNumber, text: e.target.value })}
             rows={5}
             className="text-lg"
             aria-label={`Words for page ${page.manuscriptPage}`}
@@ -151,67 +139,39 @@ export function BookReader({ title, pages, words, onRetryPage, onSaveWords, lock
           <p className="text-sm text-muted-foreground">Saving reads this page aloud again with the new words.</p>
           {saveError && <p className="text-sm text-destructive">{saveError}</p>}
           <div className="flex gap-2">
-            <Button onClick={saveWords} disabled={saving || draft.trim() === ''} data-testid="book-words-save">
+            <Button onClick={saveWords} disabled={saving || editing.text.trim() === ''} data-testid="book-words-save">
               {saving && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
               Save
             </Button>
-            <Button variant="outline" onClick={() => setDraft(null)} disabled={saving}>
+            <Button variant="outline" onClick={() => setEditing(null)} disabled={saving}>
               Cancel
             </Button>
           </div>
         </div>
-      )}
+      );
+    }
+    return (
+      <Button variant="outline" size="sm" className="self-end" onClick={() => { setSaveError(null); setEditing({ pageNumber: page.pageNumber, text: pageWords.text }); }} data-testid="book-words-edit">
+        <Pencil className="mr-2 h-4 w-4" />
+        Change the words
+      </Button>
+    );
+  };
 
-      {!isCover && draft === null && (
-        <div className="w-full flex items-start gap-3">
-          <p className="flex-1 text-lg sm:text-xl leading-relaxed text-ink" data-testid="book-page-text">
-            {pageWords?.text ?? ''}
-          </p>
-          {onSaveWords && !locked && pageWords && (
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setDraft(pageWords.text)}
-              aria-label="Change the words"
-              data-testid="book-words-edit"
-            >
-              <Pencil className="h-5 w-5" />
-            </Button>
-          )}
-          {pageWords?.narrationUrl && (
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={toggleNarration}
-              aria-label={playing ? 'Stop reading aloud' : 'Read this page aloud'}
-            >
-              {playing ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-            </Button>
-          )}
-        </div>
-      )}
-
-      <div className="flex w-full items-center justify-between">
-        <Button
-          variant="outline"
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
-          disabled={index === 0}
-          aria-label="Previous page"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </Button>
-        <span className="text-sm text-ink">
-          {page.kind === 'back' ? 'Back cover' : isCover ? 'Cover' : `Page ${page.manuscriptPage} of ${storyCount}`}
-        </span>
-        <Button
-          variant="outline"
-          onClick={() => setIndex((i) => Math.min(shown.length - 1, i + 1))}
-          disabled={index >= shown.length - 1}
-          aria-label="Next page"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </Button>
-      </div>
+  return (
+    <div className="w-full" data-testid="book-reader">
+      <PageReader
+        pages={readerPages}
+        readToMe={readToMe}
+        onReadToMeChange={(on) => {
+          setReadToMe(on);
+          onReadToMeChange?.(on);
+        }}
+        pageExtra={pageExtra}
+        editing={editing !== null}
+        endActions={endActions}
+        textTestId="book-page-text"
+      />
     </div>
   );
 }

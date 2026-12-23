@@ -45,6 +45,8 @@ export type StoryView = {
   synopsis: string | null;
   /** The finished text; null while the Story is being created. */
   text: string | null;
+  /** The finished text a page at a time, one paragraph a page, for the reader; empty until finished. */
+  pages: string[];
   cast: StoryCastView[];
   turnCount: number;
   error: { code: string; message: string } | null;

@@ -12,6 +12,8 @@ export type BookListItem = {
   styleId: string;
   status: BookStatus;
   title: string | null;
+  /** The cover picture (page 1), once drawn; null before. */
+  coverUrl: string | null;
   art: { total: number; done: number; failed: number };
   /** Server-derived: the Book can be opened in the reader. */
   isReady: boolean;

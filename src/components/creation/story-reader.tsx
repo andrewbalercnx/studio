@@ -1,24 +1,24 @@
 'use client';
 
 /**
- * Read a finished Story (slice 5.4), shared by the kids PWA and the web child
- * shell. The words come from `GET /api/stories/{id}` with names resolved on
- * the server; "Read to Me" uses the browser's voice. The Story's Books (server
- * status) and "make a book" sit underneath.
+ * Read a finished Story in the one reader (`PageReader`): a title page, then one page at a time as
+ * the server splits it (`StoryView.pages`, one paragraph a page, names resolved), then "The end!"
+ * with the Story's Books and "make a book". Read to me uses the browser's voice and turns the pages.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ChevronRight, LoaderCircle, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, ChevronRight, LoaderCircle, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useStoryView } from '@/hooks/use-stories';
 import { useBooks } from '@/hooks/use-books';
-import { isReadableStatus } from '@/lib/books/types';
+import { PageReader, type ReaderPage } from '@/components/reader/page-reader';
 
 export type StoryReaderProps = {
   storyId: string;
   /** The child whose story this should be (a story of another child reads as "not found"). */
   childId: string;
+  /** Read to me starts on (the child's `autoReadAloud`). */
   autoReadAloud?: boolean;
   /** Remember the child's read-aloud preference. */
   onAutoReadChange?: (enabled: boolean) => void;
@@ -32,41 +32,32 @@ export type StoryReaderProps = {
 export function StoryReader({ storyId, childId, autoReadAloud, onAutoReadChange, backHref, bookHref, createBookHref, playHref }: StoryReaderProps) {
   const { story, loading, error, reload } = useStoryView(storyId);
   const { books } = useBooks({ storyId });
-  const [isReading, setIsReading] = useState(false);
-  const autoStarted = useRef(false);
+  const [readToMe, setReadToMe] = useState<boolean | null>(null);
+  const reading = readToMe ?? autoReadAloud === true;
 
-  const stop = useCallback(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
-    setIsReading(false);
-  }, []);
-
-  const read = useCallback(() => {
-    if (isReading) {
-      stop();
-      onAutoReadChange?.(false);
-      return;
-    }
-    if (!story?.text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    onAutoReadChange?.(true);
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(`${story.title ?? ''}. ${story.text}`);
-    utterance.rate = 0.9;
-    utterance.pitch = 1.1;
-    utterance.onend = () => setIsReading(false);
-    utterance.onerror = () => setIsReading(false);
-    setIsReading(true);
-    window.speechSynthesis.speak(utterance);
-  }, [isReading, story, stop, onAutoReadChange]);
-
-  useEffect(() => {
-    if (autoReadAloud && story?.text && !autoStarted.current) {
-      autoStarted.current = true;
-      const timer = setTimeout(() => read(), 500);
-      return () => clearTimeout(timer);
-    }
-  }, [autoReadAloud, story?.text, read]);
-
-  useEffect(() => stop, [stop]);
+  const title = story?.title || 'Your Story';
+  const pages = useMemo<ReaderPage[]>(() => {
+    if (!story) return [];
+    const cover: ReaderPage = {
+      key: 'title',
+      text: null,
+      label: 'Cover',
+      picture: (
+        <div className="flex w-full flex-col items-center gap-4 rounded-2xl border-4 border-sun-line bg-sun-tint px-6 py-12 text-center shadow-lg">
+          <h1 className="font-kid text-3xl font-bold text-ink">{title}</h1>
+          <div className="flex -space-x-3">
+            {story.cast.slice(0, 4).map((member) => (
+              <Avatar key={member.castId} className="h-14 w-14 border-4 border-white">
+                {member.avatarUrl ? <AvatarImage src={member.avatarUrl} alt={member.displayName} /> : null}
+                <AvatarFallback className="bg-sun text-ink">{member.displayName.charAt(0)}</AvatarFallback>
+              </Avatar>
+            ))}
+          </div>
+        </div>
+      ),
+    };
+    return [cover, ...story.pages.map((text, i) => ({ key: String(i + 1), text, label: `Page ${i + 1} of ${story.pages.length}` }))];
+  }, [story, title]);
 
   if (loading) {
     return (
@@ -99,7 +90,7 @@ export function StoryReader({ storyId, childId, autoReadAloud, onAutoReadChange,
     );
   }
 
-  if (story.status !== 'complete' || !story.text) {
+  if (story.status !== 'complete' || story.pages.length === 0) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-4 gap-4 text-center">
         <div className="text-5xl">✏️</div>
@@ -116,74 +107,44 @@ export function StoryReader({ storyId, childId, autoReadAloud, onAutoReadChange,
     );
   }
 
-  const title = story.title || 'Your Story';
+  const endActions = (
+    <div className="flex w-full max-w-sm flex-col gap-3">
+      {books.map((book) => (
+        <Link key={book.id} href={bookHref(book.id)} className="flex items-center gap-3 rounded-2xl bg-leaf p-3 shadow-md transition-colors hover:bg-leaf-edge">
+          <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-white/30 text-2xl">📚</span>
+          <span className="flex-1 truncate text-left font-semibold text-ink">
+            {book.isReady ? 'Read the picture book' : book.status === 'failed' ? 'Book got stuck' : 'Book being made…'}
+          </span>
+          <ChevronRight className="h-6 w-6 flex-shrink-0 text-ink/80" />
+        </Link>
+      ))}
+      <Link href={createBookHref} className="flex items-center justify-center gap-2 rounded-2xl border-2 border-sun-edge bg-white p-4 shadow-md transition-colors hover:bg-sun-tint">
+        <Sparkles className="h-5 w-5 text-primary" />
+        <span className="text-lg font-semibold text-sun-text">{books.length > 0 ? 'Make another book' : 'Make a picture book'}</span>
+      </Link>
+    </div>
+  );
+
   return (
     <div className="min-h-screen flex flex-col bg-cream">
-      <header className="sticky top-0 z-50 px-4 py-3 flex items-center justify-between bg-white/80 backdrop-blur border-b border-sun-line">
+      <header className="px-4 py-3">
         <Button asChild variant="ghost" size="icon" className="text-sun-text">
           <Link href={backHref} aria-label="Back to Stories">
             <ArrowLeft className="h-5 w-5" />
           </Link>
         </Button>
-        <div className="flex -space-x-2">
-          {story.cast.slice(0, 3).map((member) => (
-            <Avatar key={member.castId} className="h-8 w-8 border-2 border-white">
-              {member.avatarUrl ? <AvatarImage src={member.avatarUrl} alt={member.displayName} /> : null}
-              <AvatarFallback className="bg-sun text-ink text-xs">{member.displayName.charAt(0)}</AvatarFallback>
-            </Avatar>
-          ))}
-        </div>
-        <Button variant={isReading ? 'default' : 'secondary'} size="sm" onClick={read} className={isReading ? 'bg-primary hover:bg-amber-edge text-primary-foreground' : ''}>
-          {isReading ? (
-            <>
-              <VolumeX className="mr-1 h-4 w-4" />
-              Stop
-            </>
-          ) : (
-            <>
-              <Volume2 className="mr-1 h-4 w-4" />
-              Read to Me
-            </>
-          )}
-        </Button>
       </header>
-
-      <main className="flex-1 px-4 py-6 max-w-2xl mx-auto w-full">
-        <h1 className="text-2xl font-bold text-ink text-center mb-6">{title}</h1>
-        <div className="space-y-4" data-testid="story-text">
-          {story.text.split(/\n\s*\n/).map((paragraph, index) => (
-            <p key={index} className="text-lg text-ink leading-relaxed">
-              {paragraph}
-            </p>
-          ))}
-        </div>
-
-        <div className="mt-8 pt-6 border-t border-sun-line space-y-3">
-          {books.map((book) => (
-            <Link
-              key={book.id}
-              href={bookHref(book.id)}
-              className="flex items-center gap-3 p-3 bg-leaf rounded-2xl shadow-md hover:bg-leaf-edge transition-colors"
-            >
-              <div className="w-14 h-14 rounded-lg bg-white/30 flex items-center justify-center">
-                <span className="text-2xl">📚</span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-ink font-semibold truncate">
-                  {isReadableStatus(book.status) ? 'Read Picture Book' : book.status === 'failed' ? 'Book got stuck' : 'Book being made…'}
-                </div>
-              </div>
-              <ChevronRight className="h-6 w-6 text-ink/80 flex-shrink-0" />
-            </Link>
-          ))}
-          <Link
-            href={createBookHref}
-            className="flex items-center justify-center gap-2 p-4 bg-white border-2 border-sun-edge rounded-2xl shadow-md hover:bg-sun-tint transition-colors"
-          >
-            <Sparkles className="h-5 w-5 text-primary" />
-            <span className="text-sun-text font-semibold text-lg">{books.length > 0 ? 'Create Another Book' : 'Create Picture Book'}</span>
-          </Link>
-        </div>
+      <main className="flex-1 py-2">
+        <PageReader
+          pages={pages}
+          readToMe={reading}
+          onReadToMeChange={(on) => {
+            setReadToMe(on);
+            onAutoReadChange?.(on);
+          }}
+          endActions={endActions}
+          textTestId="story-text"
+        />
       </main>
     </div>
   );

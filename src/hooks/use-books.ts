@@ -8,13 +8,13 @@
  * the rules can prove every result is the caller's. Writes go through the API
  * (`src/lib/books/api.ts`).
  */
-import { useMemo, useState, useCallback, useRef } from 'react';
-import { collection, doc, query, where, type QueryConstraint } from 'firebase/firestore';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { collection, doc, query, where } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useUser } from '@/firebase/auth/use-user';
 import { useCollection, useDocument } from '@/lib/firestore-hooks';
 import type { BookCastSheetDoc, BookDoc, BookPageDoc, ManuscriptDoc, ManuscriptPageDoc } from '@/lib/books/types';
-import { api, ChoiceKeys, type CreateBookResponse } from '@/lib/api';
+import { api, ChoiceKeys, type BookListItem, type CreateBookResponse } from '@/lib/api';
 
 function byPageNumber<T extends { pageNumber: number }>(items: T[] | null): T[] {
   return items ? [...items].sort((a, b) => a.pageNumber - b.pageNumber) : [];
@@ -61,18 +61,6 @@ export function useBookCastSheets(bookId: string | null | undefined) {
   return { castSheets: result.data ?? [], loading: result.loading || !uid, error: result.error };
 }
 
-/** One page of a Book (e.g. the cover, page 1). */
-export function useBookPage(bookId: string | null | undefined, pageNumber: number) {
-  const firestore = useFirestore();
-  const { user } = useUser();
-  const uid = user?.uid;
-  const ref = useMemo(
-    () => (firestore && bookId && uid ? doc(firestore, 'books', bookId, 'pages', String(pageNumber)) : null),
-    [firestore, bookId, pageNumber, uid]
-  );
-  return useDocument<BookPageDoc>(ref);
-}
-
 /** `manuscripts/{manuscriptId}`. */
 export function useManuscript(manuscriptId: string | null | undefined) {
   const firestore = useFirestore();
@@ -102,31 +90,48 @@ export function useManuscriptPages(manuscriptId: string | null | undefined) {
   return { pages, loading: result.loading || !uid, error: result.error };
 }
 
+/** How often a list with a Book still being made asks again. */
+export const BOOK_LIST_POLL_MS = 8_000;
+
 /**
- * The signed-in family's Books, optionally for one child or one story, newest
- * first. Status comes from the server (`book.status`); nothing is derived here.
+ * The signed-in family's Books, optionally for one child or one story, newest first, from
+ * `GET /api/books` (status, title and cover decided on the server). While any Book is still being
+ * made the list asks again every few seconds, so "Being made" turns into "Ready to read".
  */
 export function useBooks(filter: { childId?: string | null; storyId?: string | null } = {}) {
-  const firestore = useFirestore();
   const { user, loading: userLoading } = useUser();
-  const uid = user?.uid;
   const { childId, storyId } = filter;
-  const q = useMemo(() => {
-    if (!firestore || !uid) return null;
-    const constraints: QueryConstraint[] = [where('ownerUid', '==', uid)];
-    if (childId) constraints.push(where('childId', '==', childId));
-    if (storyId) constraints.push(where('storyId', '==', storyId));
-    return query(collection(firestore, 'books'), ...constraints);
-  }, [firestore, uid, childId, storyId]);
-  const result = useCollection<BookDoc>(q);
-  const books = useMemo(
-    () =>
-      result.data
-        ? [...result.data].sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
-        : [],
-    [result.data]
-  );
-  return { books, loading: userLoading || (!!uid && result.loading), error: result.error };
+  const [books, setBooks] = useState<BookListItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    api.books
+      .list({ ...(childId ? { childId } : {}), ...(storyId ? { storyId } : {}) })
+      .then((list) => {
+        if (!live) return;
+        setBooks(list);
+        setError(null);
+      })
+      .catch((err) => live && setError(err instanceof Error ? err : new Error(String(err))))
+      .finally(() => live && setLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [user, childId, storyId, version]);
+
+  const making = books.some((b) => b.status === 'draft' || b.status === 'illustrating');
+  useEffect(() => {
+    if (!making) return;
+    const timer = setTimeout(() => setVersion((v) => v + 1), BOOK_LIST_POLL_MS);
+    return () => clearTimeout(timer);
+  }, [making, books]);
+
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  return { books, loading: userLoading || (!!user && loading), error, reload };
 }
 
 /**

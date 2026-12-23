@@ -46,6 +46,8 @@ export type StoryView = {
   synopsis: string | null;
   /** The finished text with names; null while the Story is being created. */
   text: string | null;
+  /** The text a page at a time for the reader: one paragraph a page (`readerPages`). */
+  pages: string[];
   cast: StoryCastView[];
   turnCount: number;
   error: { code: string; message: string } | null;
@@ -156,6 +158,33 @@ async function loadPeople(db: Firestore, ownerUid: string): Promise<Map<string, 
  * the model proposed may still use another token form, which is resolved
  * within the owner's family first (an unknown id reads as "a friend").
  */
+/**
+ * The reader's pages: one paragraph a page (paragraphs are split on blank lines). A paragraph
+ * longer than `MAX_PAGE_CHARS` is split at sentence ends, so no page is a wall of words; a single
+ * sentence longer than that stays whole. Pure.
+ */
+export const MAX_PAGE_CHARS = 420;
+export function readerPages(text: string | null): string[] {
+  if (!text) return [];
+  const pages: string[] = [];
+  for (const paragraph of text.split(/\n\s*\n/).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+    if (paragraph.length <= MAX_PAGE_CHARS) {
+      pages.push(paragraph);
+      continue;
+    }
+    let page = '';
+    for (const sentence of paragraph.match(/[^.!?]+[.!?]+["'”’)]*\s*|[^.!?]+$/g) ?? [paragraph]) {
+      if (page && (page + sentence).trim().length > MAX_PAGE_CHARS) {
+        pages.push(page.trim());
+        page = '';
+      }
+      page += sentence;
+    }
+    if (page.trim()) pages.push(page.trim());
+  }
+  return pages;
+}
+
 export function renderForReader(text: string | null | undefined, people: Map<string, Person>, heroId: string): string | null {
   if (text === null || text === undefined) return null;
   const resolve = (raw: string): string | null => {
@@ -204,6 +233,7 @@ export function toStoryView(story: WithId<Story>, people: Map<string, Person>): 
       description: renderForReader(person?.description, people, story.childId),
     };
   });
+  const text = renderForReader(story.text, people, story.childId);
   return {
     id: story.id,
     childId: story.childId,
@@ -212,7 +242,8 @@ export function toStoryView(story: WithId<Story>, people: Map<string, Person>): 
     status: story.status,
     title: renderForReader(story.title, people, story.childId),
     synopsis: renderForReader(story.synopsis, people, story.childId),
-    text: renderForReader(story.text, people, story.childId),
+    text,
+    pages: readerPages(text),
     cast,
     turnCount: story.turnCount,
     error: story.error,
