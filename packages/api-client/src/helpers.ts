@@ -58,6 +58,17 @@ export function kidSafeMessage(error: unknown): string {
         return 'The storyteller needs a little breather. Let’s try again!';
       case 'STORY_NOT_CREATING':
         return 'This story is already finished!';
+      case 'STORY_HIDDEN':
+        return 'This story is put away. A grown-up can give it back.';
+      case 'AI_SAFETY_CAP':
+        return 'The storyteller has told lots of stories and needs a rest. Your story is saved, so come back a bit later!';
+      case 'CHILD_PAUSED':
+        return 'Making new things is paused for now. Ask a grown-up!';
+      case 'STYLE_SUSPENDED':
+      case 'STYLE_NOT_FOUND':
+        return 'That look is resting right now. Pick another one!';
+      case 'STORY_NOT_READY':
+        return 'Your story is still getting ready. Try again in a moment!';
     }
     if (error.status === 503) return 'The storyteller needs a little breather. Let’s try again!';
   }

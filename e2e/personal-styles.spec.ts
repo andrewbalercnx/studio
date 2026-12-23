@@ -134,6 +134,7 @@ test.describe('personal picture styles @personal-styles', () => {
     await expect(page.getByText(SEED.imageStyleTitle)).toBeVisible();
     await expect(page.getByRole('img', { name: 'Robin crayons' })).toBeVisible({ timeout: 15_000 });
     await page.getByText('Robin crayons').click();
+    await page.getByTestId('book-make').click();
 
     // ── 4. The Book is made in the family style ──
     await page.waitForURL(/\/kids\/book\/bk_[0-9a-f]+$/, { timeout: 30_000 });

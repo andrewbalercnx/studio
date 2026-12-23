@@ -18,6 +18,26 @@
 
 ### 2026-12-23
 
+#### `#190` - Nothing lost by one tap: pick a look, then "Make my book!"
+
+**Type**: Feature (child UX)
+
+**Summary**: A child's tap on a book look now only picks it; a large "Make my book!" button makes the
+book, so a stray tap no longer spends a book from the plan. Every kid error screen in story-making
+has "Go home". At the AI safety cap the story offers no endless "Try again", and with the plan used
+up mid-story the child gets "Ask a grown-up".
+
+**Changes**:
+- `src/components/books/book-chooser.tsx`: style tiles toggle `aria-pressed`; sticky "Make my book!"
+  (`book-make`); creation errors go through `kidSafeMessage` with a Go home button instead of a raw
+  toast.
+- `src/components/creation/story-play.tsx`: the turn error card gains Go home; no retry for
+  `AI_SAFETY_CAP`, `ENTITLEMENT_LIMIT`, `STORY_HIDDEN`; `AskGrownUp` for `ENTITLEMENT_LIMIT`.
+- `kidSafeMessage` (`@storypic/api-client`): words for `AI_SAFETY_CAP`, `STORY_HIDDEN`, `CHILD_PAUSED`,
+  `STYLE_SUSPENDED`/`STYLE_NOT_FOUND`, `STORY_NOT_READY`.
+- e2e `funnel` (checks the tap only picks), `personal-styles` and the probe goals press "Make my book!".
+- Docs: SYSTEM_DESIGN §13.
+
 #### `#188` - Remove the admin Cleanup page
 
 **Type**: Removal (admin)

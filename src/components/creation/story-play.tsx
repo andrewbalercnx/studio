@@ -46,6 +46,7 @@ import { ChildAvatarAnimation } from '@/components/child/child-avatar-animation'
 import { CharacterIntroduction } from './character-introduction';
 import { PictureTurn } from './picture-turn';
 import { KeepFriend } from './keep-friend';
+import { AskGrownUp } from '@/components/asks/ask-grown-up';
 import type { StoryNewFriend } from '@storypic/shared-types';
 import { api, kidSafeMessage, StoryPicApiError, type ChildInput } from '@/lib/api';
 import { useBackgroundMusic } from '@/hooks/use-background-music';
@@ -96,7 +97,8 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
   const { data: story, loading: storyLoading, error: storyError } = useStoryDoc(storyId);
   const { turns, loading: turnsLoading } = useStoryTurns(storyId);
   const { send, pending } = useSendTurn(storyId);
-  const [error, setError] = useState<{ message: string; retry: (() => void) | null } | null>(null);
+  /** `ask`: the plan ran out mid-story, so the child asks a grown-up instead of trying again. */
+  const [error, setError] = useState<{ message: string; retry: (() => void) | null; ask?: boolean } | null>(null);
   const [lastInput, setLastInput] = useState<{ promptIndex: number; input: ChildInput } | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
   const [retryingFinish, setRetryingFinish] = useState(false);
@@ -207,9 +209,11 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       if (result) setAnsweredIndex((current) => Math.max(current, promptIndex));
     } catch (err) {
       console.error('[StoryPlay] Turn failed', err);
-      const conflict = err instanceof StoryPicApiError && (err.code === 'TURN_CONFLICT' || err.code === 'STORY_NOT_CREATING');
+      const code = err instanceof StoryPicApiError ? err.code : null;
       // A conflict means the listeners already show (or will show) the newest turn: no retry of the old answer.
-      setError({ message: kidSafeMessage(err), retry: conflict ? null : () => submit(promptIndex, input) });
+      // At the safety cap or with the plan used up, trying again cannot help: the child goes home or asks.
+      const noRetry = code === 'TURN_CONFLICT' || code === 'STORY_NOT_CREATING' || code === 'STORY_HIDDEN' || code === 'AI_SAFETY_CAP' || code === 'ENTITLEMENT_LIMIT';
+      setError({ message: kidSafeMessage(err), retry: noRetry ? null : () => submit(promptIndex, input), ask: code === 'ENTITLEMENT_LIMIT' });
     }
   };
 
@@ -310,17 +314,23 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
               <div className="text-5xl mb-2" role="img" aria-label="sleepy wizard">
                 🧙💤
               </div>
-              <CardTitle className="text-ink">The storyteller needs a moment!</CardTitle>
+              <CardTitle className="text-ink">{error.ask ? 'No stories left for now' : 'The storyteller needs a moment!'}</CardTitle>
               <CardDescription className="text-sun-text">{error.message}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {error.ask && <AskGrownUp childId={story.childId} kind="stories" />}
               {error.retry && (
                 <Button className="w-full bg-primary hover:bg-amber-edge text-primary-foreground" disabled={pending} onClick={error.retry}>
                   Try Again
                 </Button>
               )}
-              <Button variant="ghost" className="w-full" onClick={() => setError(null)}>
-                {error.retry ? 'Back to the question' : 'Show me the question'}
+              {!error.ask && (
+                <Button variant="ghost" className="w-full" onClick={() => setError(null)}>
+                  {error.retry ? 'Back to the question' : 'Show me the question'}
+                </Button>
+              )}
+              <Button asChild variant="outline" className="w-full" data-testid="story-error-home">
+                <Link href={homeHref}>Go home</Link>
               </Button>
             </CardContent>
           </Card>

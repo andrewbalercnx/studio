@@ -4,19 +4,20 @@
  * The child's two choices once a story is finished (ADR-0011): what kind of
  * book (the Form) and how it looks (the Style). Choosing a Style creates the
  * Book with `POST /api/books`; length and density default from the Form on
- * the server. Used by the kids PWA and the web child shell.
+ * the server. Tapping a look only picks it: the Book (which spends one from
+ * the plan) is made by the large "Make my book!" button, so nothing is spent
+ * by a stray tap. Used by the kids PWA and the web child shell.
  */
 import { useState } from 'react';
 import Image from 'next/image';
-import { ArrowLeft, Book, Check, LoaderCircle, Palette } from 'lucide-react';
+import { ArrowLeft, Book, Check, Home, LoaderCircle, Palette, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { useToast } from '@/hooks/use-toast';
 import { useCreateBook } from '@/hooks/use-books';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 import { PrivatePicture } from '@/components/private-picture';
-import { StoryPicApiError, type BookStyleChoice } from '@/lib/api';
+import { kidSafeMessage, StoryPicApiError, type BookStyleChoice } from '@/lib/api';
 import { AskGrownUp } from '@/components/asks/ask-grown-up';
 import { useBookCatalog, type FormOption } from './use-book-catalog';
 
@@ -31,36 +32,33 @@ export type BookChooserProps = {
 };
 
 export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooserProps) {
-  const { toast } = useToast();
   const { forms, styles, familyCount, loading, error } = useBookCatalog(childId);
   const { createBook, pending } = useCreateBook();
   const [form, setForm] = useState<FormOption | null>(null);
   const [chosenStyleId, setChosenStyleId] = useState<string | null>(null);
   const [outOfBooks, setOutOfBooks] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
 
   const familyStyles = styles.slice(0, familyCount);
   const curatedStyles = styles.slice(familyCount);
 
-  const chooseStyle = async (style: BookStyleChoice) => {
-    if (!form || pending) return;
-    setChosenStyleId(style.id);
+  const chosenStyle = styles.find((style) => style.id === chosenStyleId) ?? null;
+
+  const makeBook = async () => {
+    if (!form || !chosenStyle || pending) return;
+    setFailed(null);
     try {
-      const result = await createBook({ storyId, formId: form.id, styleId: style.id });
+      const result = await createBook({ storyId, formId: form.id, styleId: chosenStyle.id });
       // Funnel: Book creation started (ids only, no PII).
-      track(ANALYTICS_EVENTS.storybookGenerationStarted, { bookId: result.bookId, outputTypeId: form.id, styleId: style.id });
+      track(ANALYTICS_EVENTS.storybookGenerationStarted, { bookId: result.bookId, outputTypeId: form.id, styleId: chosenStyle.id });
       onCreated(result.bookId);
     } catch (err) {
       console.error('[BookChooser] Could not create the book', err);
-      setChosenStyleId(null);
       if (err instanceof StoryPicApiError && err.code === 'ENTITLEMENT_LIMIT') {
         setOutOfBooks(err.message);
         return;
       }
-      toast({
-        title: 'Oops!',
-        description: err instanceof Error ? err.message : 'We could not start your book. Please try again.',
-        variant: 'destructive',
-      });
+      setFailed(kidSafeMessage(err));
     }
   };
 
@@ -93,9 +91,14 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 p-4 text-center">
         <span className="text-5xl" role="img" aria-label="books">📚</span>
         <p className="text-ink">{error} Let&apos;s try again!</p>
-        <Button className="bg-primary hover:bg-amber-edge text-primary-foreground" onClick={() => window.location.reload()}>
-          Try Again
-        </Button>
+        <div className="flex gap-3">
+          <Button className="bg-primary hover:bg-amber-edge text-primary-foreground" onClick={() => window.location.reload()}>
+            Try Again
+          </Button>
+          <Button variant="outline" onClick={onExit}>
+            <Home className="mr-2 h-4 w-4" /> Go home
+          </Button>
+        </div>
       </div>
     );
   }
@@ -149,7 +152,10 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
     return (
       <button
         key={style.id}
-        onClick={() => chooseStyle(style)}
+        type="button"
+        data-testid="book-style"
+        aria-pressed={chosen}
+        onClick={() => setChosenStyleId(style.id)}
         disabled={pending}
         className={cn(
           'relative flex flex-col items-center gap-2 transition-all hover:scale-105 active:scale-95',
@@ -197,7 +203,11 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
           className="text-sun-text"
           aria-label="Back"
           disabled={pending}
-          onClick={() => setForm(null)}
+          onClick={() => {
+            setForm(null);
+            setChosenStyleId(null);
+            setFailed(null);
+          }}
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>
@@ -211,7 +221,7 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
           <div className="text-center space-y-2">
             <Palette className="h-12 w-12 mx-auto text-sun-text" />
             <h1 className="text-2xl font-bold text-ink">Pick Your Art Style</h1>
-            <p className="text-sun-text">Tap the picture you like best!</p>
+            <p className="text-sun-text">Tap the look you like best, then make your book!</p>
           </div>
           {familyStyles.length > 0 && (
             <section className="space-y-3">
@@ -234,6 +244,30 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
           )}
         </div>
       </main>
+      {chosenStyle && (
+        <footer className="sticky bottom-0 bg-cream/95 px-4 pb-6 pt-3 backdrop-blur">
+          <div className="mx-auto max-w-lg space-y-3">
+            {failed && (
+              <div className="space-y-2 text-center" role="alert">
+                <p className="text-ink" data-testid="book-make-error">{failed}</p>
+                <Button variant="outline" onClick={onExit}>
+                  <Home className="mr-2 h-4 w-4" /> Go home
+                </Button>
+              </div>
+            )}
+            <Button
+              type="button"
+              data-testid="book-make"
+              disabled={pending}
+              onClick={makeBook}
+              className="h-16 w-full rounded-2xl bg-go text-xl font-bold text-white shadow-[0_6px_0_hsl(var(--go-edge))] hover:bg-go active:translate-y-1 active:shadow-[0_2px_0_hsl(var(--go-edge))]"
+            >
+              {pending ? <LoaderCircle className="mr-2 h-6 w-6 animate-spin" /> : <Sparkles className="mr-2 h-6 w-6" />}
+              Make my book!
+            </Button>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }
