@@ -1,4 +1,6 @@
 'use client';
+
+import Link from 'next/link';
 /* eslint-disable @next/next/no-img-element -- Storage token URLs, not optimisable */
 
 /**
@@ -209,6 +211,13 @@ export default function GuidedSetupPage() {
             )}
             {busy && <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin" /> Uploading…</p>}
             <p className="text-xs text-muted-foreground">No photo? {name} is imagined from what you tell us next.</p>
+            <p className="text-xs text-muted-foreground" data-testid="setup-photo-ai-notice">
+              Only your family sees these photos in StoryPic. Google&apos;s Gemini looks at them to describe {name} and to draw {name}
+              into the pictures; for a moving avatar, fal.ai animates the drawn portrait, never the photos.{' '}
+              <Link href="/privacy#processors" className="underline" target="_blank">
+                How we handle photos
+              </Link>
+            </p>
             <div className="flex justify-between">
               <Button type="button" variant="outline" onClick={back} disabled={busy}>Back</Button>
               <div className="flex gap-2">

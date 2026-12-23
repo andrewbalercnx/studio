@@ -4,7 +4,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { initFirebaseAdminApp } from '@/firebase/admin/app';
 import { readBearerToken } from '@/server/http/auth';
 import { auth } from 'firebase-admin';
-import { randomBytes, scryptSync } from 'crypto';
+import { pinFields } from '@/server/parent-pin/pin';
 
 type UnauthorizedReason = 'MISSING_TOKEN' | 'INVALID_TOKEN';
 
@@ -24,14 +24,6 @@ async function resolveUserId(request: Request): Promise<{ uid: string } | { erro
     return { error: 'INVALID_TOKEN' };
   }
 }
-
-const SALT_BYTE_LENGTH = 16;
-const KEY_LENGTH = 64;
-
-function derivePinHash(pin: string, salt: string): string {
-  return scryptSync(pin, salt, KEY_LENGTH).toString('hex');
-}
-
 
 export async function POST(request: Request) {
   try {
@@ -56,13 +48,9 @@ export async function POST(request: Request) {
     const firestore = getFirestore();
     const userRef = firestore.collection('users').doc(userId);
 
-    const salt = randomBytes(SALT_BYTE_LENGTH).toString('hex');
-    const pinHash = derivePinHash(pin, salt);
-
     // Using `set` with `merge: true` is safer as it won't overwrite the whole doc
     await userRef.set({
-      pinHash,
-      pinSalt: salt,
+      ...pinFields(pin),
       pinUpdatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
 

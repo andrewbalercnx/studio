@@ -19,6 +19,8 @@ import { useFirestore } from '@/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { Label } from '@/components/ui/label';
+import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
+import { authErrorMessage } from '@/lib/auth-errors';
 
 
 export function PinForm({ onPinVerified, onOpenChange }: { onPinVerified: () => void, onOpenChange: (open: boolean) => void }) {
@@ -31,6 +33,11 @@ export function PinForm({ onPinVerified, onOpenChange }: { onPinVerified: () => 
   const [isSettingPin, setIsSettingPin] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const { toast } = useToast();
+  // "Forgot your PIN?": the account password, then a new PIN (POST /api/parent/reset-pin).
+  const [forgot, setForgot] = useState(false);
+  const [password, setPassword] = useState('');
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [isResetting, setIsResetting] = useState(false);
 
   const hasPinSetup = !!userProfile?.pinHash;
   const pinInputRef = useRef<HTMLInputElement>(null);
@@ -165,6 +172,47 @@ export function PinForm({ onPinVerified, onOpenChange }: { onPinVerified: () => 
     }
   };
 
+  const handleResetPin = async () => {
+    setResetError(null);
+    if (!user?.email) {
+      setResetError('This account has no email and password. Sign out and in again, or contact us.');
+      return;
+    }
+    if (pin.length !== 4 || pin !== confirmPin) {
+      setResetError(pin.length !== 4 ? 'The new PIN is 4 digits.' : 'The two PINs are not the same.');
+      return;
+    }
+    setIsResetting(true);
+    try {
+      try {
+        await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+      } catch (error: any) {
+        setResetError(authErrorMessage(error?.code));
+        return;
+      }
+      const idToken = await user.getIdToken(true);
+      const response = await fetch('/api/parent/reset-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        cache: 'no-store',
+        body: JSON.stringify({ pin }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok) {
+        setResetError(result?.error?.message ?? 'The new PIN could not be saved. Please try again.');
+        return;
+      }
+      toast({ title: 'New PIN saved' });
+      setPin('');
+      setConfirmPin('');
+      setPassword('');
+      setForgot(false);
+      onPinVerified();
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   if (isFetchingProfile) {
     return (
       <Dialog open onOpenChange={onOpenChange}>
@@ -237,6 +285,56 @@ export function PinForm({ onPinVerified, onOpenChange }: { onPinVerified: () => 
     );
   }
 
+  if (forgot) {
+    const pinBox = (id: string, label: string, value: string, onChange: (v: string) => void) => (
+      <div className="space-y-2">
+        <Label htmlFor={id}>{label}</Label>
+        <Input
+          id={id}
+          type="password"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          maxLength={4}
+          value={value}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
+          placeholder="****"
+          className="text-center tracking-[1rem]"
+          autoComplete="off"
+          disabled={isResetting}
+        />
+      </div>
+    );
+    return (
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent data-path-recording-ui data-testid="pin-forgot">
+          <DialogHeader>
+            <DialogTitle>Set a new PIN</DialogTitle>
+            <DialogDescription>
+              Enter the password you sign in with, then choose a new 4-digit PIN.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="forgot-password">Password</Label>
+              <Input id="forgot-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isResetting} />
+            </div>
+            {pinBox('forgot-new-pin', 'New PIN', pin, setPin)}
+            {pinBox('forgot-confirm-pin', 'Confirm new PIN', confirmPin, setConfirmPin)}
+            {resetError && <p className="text-sm text-destructive" role="alert">{resetError}</p>}
+          </div>
+          <DialogFooter className="flex flex-col gap-2">
+            <Button onClick={handleResetPin} disabled={isResetting || !password} className="w-full" data-testid="pin-forgot-save">
+              {isResetting ? <LoaderCircle className="animate-spin" /> : 'Save new PIN'}
+            </Button>
+            <Button variant="ghost" onClick={() => { setForgot(false); setResetError(null); setPin(''); setConfirmPin(''); }} disabled={isResetting}>
+              Back
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent data-path-recording-ui>
@@ -262,9 +360,18 @@ export function PinForm({ onPinVerified, onOpenChange }: { onPinVerified: () => 
           disabled={isVerifying}
         />
       </div>
-      <DialogFooter>
+      <DialogFooter className="flex flex-col gap-2 sm:flex-col">
         <Button onClick={handleSubmit} disabled={isVerifying} className="w-full">
           {isVerifying ? <LoaderCircle className="animate-spin" /> : 'Unlock'}
+        </Button>
+        <Button
+          variant="link"
+          className="w-full"
+          onClick={() => { setPin(''); setConfirmPin(''); setForgot(true); }}
+          disabled={isVerifying}
+          data-testid="pin-forgot-link"
+        >
+          Forgot your PIN?
         </Button>
       </DialogFooter>
     </DialogContent>

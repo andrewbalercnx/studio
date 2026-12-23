@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import Link from 'next/link';
 import { safeNext, withNext } from '@/lib/safe-next';
+import { authErrorMessage } from '@/lib/auth-errors';
 
 /** Our own reset email (POST /api/auth/password-reset): its link opens /auth/action on this site. */
 async function requestPasswordReset(email: string): Promise<void> {
@@ -26,25 +27,6 @@ async function requestPasswordReset(email: string): Promise<void> {
     const error = new Error(body?.error?.message ?? `HTTP ${response.status}`) as Error & { status?: number };
     error.status = response.status;
     throw error;
-  }
-}
-
-/** Firebase sign-in errors in plain words. Wrong email and wrong password read the same on purpose. */
-function signInErrorMessage(code: string | undefined): string {
-  switch (code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-    case 'auth/invalid-email':
-      return 'The email or password is incorrect. Check them, or use "Forgot password?" to set a new one.';
-    case 'auth/too-many-requests':
-      return 'Too many attempts. Wait a few minutes, or use "Forgot password?".';
-    case 'auth/user-disabled':
-      return 'This account has been disabled. Please contact us.';
-    case 'auth/network-request-failed':
-      return 'We could not reach the server. Check your connection and try again.';
-    default:
-      return 'Something went wrong. Please try again.';
   }
 }
 
@@ -80,7 +62,7 @@ export default function LoginPage() {
     } catch (error: any) {
       toast({
         title: 'Sign-in failed',
-        description: signInErrorMessage(error?.code),
+        description: authErrorMessage(error?.code),
         variant: 'destructive',
       });
     } finally {

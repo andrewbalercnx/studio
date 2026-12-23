@@ -18,6 +18,27 @@
 
 ### 2026-12-23
 
+#### `#197` - First run and trust
+
+**Type**: Feature (first run, parent PIN)
+
+**Summary**: The landing page says what the free plan gives, from the server. Signup goes straight to
+adding the first child, says what the PIN is for, and words its errors as login does. The photo step names
+who handles the photos and links to the privacy page. "Forgot your PIN?" in the PIN box checks the account
+password, then sets a new PIN and clears any lockout. The Google line on the photo step waits on the paid-tier
+check (decision 7).
+
+**Changes**:
+- New public `GET /api/free-plan` (`src/server/entitlements/free-offer.ts`, `freeOfferOf`), shown on the landing page.
+- New `POST /api/parent/reset-pin` (`src/server/parent-pin/pin.ts`: `pinFields`, `signedInRecently`, `resetPin`); `set-pin` shares the hashing.
+- `PinForm`: "Forgot your PIN?" (password, new PIN twice).
+- `src/lib/auth-errors.ts`: one Firebase error map for login, signup and the password check.
+- Signup: lands on `/parent/setup` (a `next` still wins), PIN explanation.
+- Setup photo step: processors notice with a link to `/privacy#processors`.
+- Regression `API_FREE_PLAN`, `API_RESET_PIN`; unit tests; `e2e/first-run.spec.ts`; the e2e signup helper and funnel expect the setup page after signup.
+- Docs: API, SYSTEM_DESIGN §1 and "Parent PIN guard", SCHEMA.
+- Follow-up: #195 (changing an existing PIN should need the current PIN or the password).
+
 #### `#196` - Books and orders for parents
 
 **Type**: Feature (parent UX), Removal (unused `/api/user/shipping-address`, `AddressSelector`, `/stories`)

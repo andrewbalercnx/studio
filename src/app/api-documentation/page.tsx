@@ -13,6 +13,7 @@ import { LoaderCircle, FileText, Database, Server, ShieldAlert } from 'lucide-re
 const API_ROUTES = {
   parent: [
     { method: 'POST', path: '/api/parent/set-pin', description: 'Set or update parent PIN' },
+    { method: 'POST', path: '/api/parent/reset-pin', description: 'Forgot your PIN: set a new PIN after a fresh password sign-in' },
     { method: 'POST', path: '/api/parent/verify-pin', description: 'Verify parent PIN' },
   ],
   children: [

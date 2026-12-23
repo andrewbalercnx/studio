@@ -320,6 +320,32 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_PARENT_BOOKS', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_FREE_PLAN — the landing page's free offer: open without signing in, offer null or its
+  // counts and line.
+  try {
+      const res = await globalThis.fetch('/api/free-plan', { cache: 'no-store' });
+      const body = await res.json();
+      const offer = body?.data?.offer;
+      if (!res.ok || !(offer === null || (typeof offer?.text === 'string' && typeof offer?.stories === 'number' && typeof offer?.books === 'number'))) {
+          throw new Error(`unexpected response ${res.status}: ${JSON.stringify(body).slice(0, 200)}`);
+      }
+      updateTestResult('API_FREE_PLAN', { status: 'PASS', message: offer ? offer.text : 'No free plan offers stories or books.' });
+  } catch (e: any) {
+      updateTestResult('API_FREE_PLAN', { status: 'ERROR', message: e.message });
+  }
+
+  // Test: API_RESET_PIN — "Forgot your PIN?": anonymous 401 and a PIN that is not 4 digits 400.
+  // (A real reset needs a password sign-in in the last five minutes, so it is not run here.)
+  try {
+      const anonymous = await globalThis.fetch('/api/parent/reset-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: '1234' }) });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const bad = await authFetch('/api/parent/reset-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: '12' }) });
+      if (bad.status !== 400) throw new Error(`short PIN: expected 400, got ${bad.status}`);
+      updateTestResult('API_RESET_PIN', { status: 'PASS', message: 'Refuses anonymous callers and a PIN that is not 4 digits.' });
+  } catch (e: any) {
+      updateTestResult('API_RESET_PIN', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_PEOPLE_RULES — a child needs an age (400 AGE_REQUIRED) and a character's photo needs
   // the consent tick (400 CONSENT_REQUIRED). Both are refused before anything is written.
   try {

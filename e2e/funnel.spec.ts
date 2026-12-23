@@ -49,10 +49,9 @@ test.describe('parent activation funnel @funnel', () => {
   test('signup → create child → play a story → book (Form + Style) → book ready → read', async ({ page }) => {
     test.setTimeout(240_000);
 
-    // ── 1. Signup (creates account + PIN, lands on Who's reading) ──
-    // No placeholder child is seeded any more (W1-C); a fresh account is asked for a first child.
+    // ── 1. Signup (creates account + PIN, lands straight on adding the first child) ──
     account = await signUpNewParent(page, 'funnel');
-    await expect(page.getByRole('link', { name: 'Add a child' })).toBeVisible();
+    await expect(page).toHaveURL(/\/parent\/setup$/);
 
     // ── 2. Parent creates a child (PIN guard if shown + create dialog) ──
     await createChildViaParentUI(page, account, CHILD_NAME);
