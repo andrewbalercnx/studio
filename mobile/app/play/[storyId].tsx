@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Audio } from 'expo-av';
 import { useChild } from '../../src/contexts/ChildContext';
 import { WaitingAnimation } from '../../src/components/waiting-animation';
+import { PictureTurn } from '../../src/components/picture-turn';
 import {
   useApiClient,
   ApiError,
@@ -401,9 +402,11 @@ export default function PlayScreen() {
           </View>
         ) : (
           <>
-            <View style={styles.questionContainer}>
-              <Text style={styles.questionText}>{prompt.promptDisplay}</Text>
-            </View>
+            {expects !== 'choice' && (
+              <View style={styles.questionContainer}>
+                <Text style={styles.questionText}>{prompt.promptDisplay}</Text>
+              </View>
+            )}
 
             {expects === 'castPick' ? (
               <View style={styles.choicesContainer}>
@@ -435,13 +438,14 @@ export default function PlayScreen() {
               </View>
             ) : (
               <View style={styles.choicesContainer}>
-                {expects === 'choice' &&
-                  options.map((option) => (
-                    <TouchableOpacity key={option.id} style={styles.choiceButton} onPress={() => send(prompt.index, { kind: 'choice', optionId: option.id })}>
-                      <Text style={styles.choiceLabel}>{option.id.length <= 2 ? option.id : '•'}</Text>
-                      <Text style={styles.choiceText}>{option.display}</Text>
-                    </TouchableOpacity>
-                  ))}
+                {expects === 'choice' && (
+                  <PictureTurn
+                    key={prompt.index}
+                    turn={prompt}
+                    disabled={sending}
+                    onChoose={(optionId) => send(prompt.index, { kind: 'choice', optionId })}
+                  />
+                )}
                 {(expects === 'text' || prompt?.acceptsText) && (
                   <View style={styles.textInputContainer}>
                     <TextInput

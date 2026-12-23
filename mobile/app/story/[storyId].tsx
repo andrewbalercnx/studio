@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import * as Speech from 'expo-speech';
 import {
   View,
   Text,
@@ -12,12 +13,18 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApiClient, type BookListItem, type StoryView } from '../../src/contexts/ApiClientContext';
 import { bookStatusLabel } from '../../src/lib/books';
+import { useChild } from '../../src/contexts/ChildContext';
+import { Icon } from '../../src/components/brand';
 import { colors, font } from '../../src/theme';
 
 /**
  * Read a finished Story (GET /api/stories/{id}: title and text with names
  * resolved on the server), see the Books made from it (GET /api/books?storyId)
  * and make a new one. A Story still being made opens the play screen.
+ *
+ * Read to me reads the Story aloud a page at a time (`StoryView.pages`, split on the server), lighting
+ * up the page being read, in the phone's voice. It starts on when the child's "Read to me"
+ * (`autoReadAloud`) is on, as in the web reader.
  */
 export default function StoryScreen() {
   const router = useRouter();
@@ -27,10 +34,41 @@ export default function StoryScreen() {
   const [story, setStory] = useState<StoryView | null>(null);
   const [books, setBooks] = useState<BookListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const { childProfile } = useChild();
+  const [readToMe, setReadToMe] = useState<boolean | null>(null);
+  const [reading, setReading] = useState(0);
+  const run = useRef(0);
 
   useEffect(() => {
     loadStory();
   }, [storyId]);
+
+  const pages = story?.status === 'complete' && story.text ? (story.pages.length > 0 ? story.pages : story.text.split(/\n\s*\n/)) : [];
+  const readingOn = (readToMe ?? childProfile?.autoReadAloud === true) && pages.length > 0;
+
+  // Read the current page, then go on to the next; stop after the last one.
+  useEffect(() => {
+    Speech.stop();
+    if (!readingOn) return;
+    const mine = ++run.current;
+    const text = pages[reading];
+    if (text === undefined) {
+      setReadToMe(false);
+      setReading(0);
+      return;
+    }
+    Speech.speak(text, {
+      rate: 0.9,
+      pitch: 1.1,
+      onDone: () => {
+        if (run.current === mine) setReading((i) => i + 1);
+      },
+    });
+    return () => {
+      run.current += 1;
+      Speech.stop();
+    };
+  }, [readingOn, reading, pages.length]);
 
   const loadStory = async () => {
     if (!storyId) return;
@@ -112,11 +150,22 @@ export default function StoryScreen() {
         {/* Title */}
         <Text style={styles.title}>{title}</Text>
 
-        {/* Story Text */}
+        <TouchableOpacity
+          style={[styles.readToMe, readingOn && styles.readToMeOn]}
+          onPress={() => setReadToMe(!readingOn)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: readingOn }}
+          testID="story-read-to-me"
+        >
+          <Icon name="sound" size={24} color={colors.onPrimary} />
+          <Text style={styles.readToMeText}>{readingOn ? 'Stop reading' : 'Read to me'}</Text>
+        </TouchableOpacity>
+
+        {/* Story Text, a page at a time as the server splits it */}
         <View style={styles.storyTextContainer}>
-          {story.text.split(/\n\s*\n/).map((paragraph, index) => (
-            <Text key={index} style={styles.paragraph}>
-              {paragraph}
+          {pages.map((page, index) => (
+            <Text key={index} style={[styles.paragraph, readingOn && index === reading && styles.paragraphReading]}>
+              {page}
             </Text>
           ))}
         </View>
@@ -149,6 +198,23 @@ export default function StoryScreen() {
 }
 
 const styles = StyleSheet.create({
+  readToMe: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    gap: 10,
+    minHeight: 56,
+    paddingHorizontal: 24,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
+    borderBottomWidth: 5,
+    borderBottomColor: colors.primaryEdge,
+    marginBottom: 16,
+  },
+  readToMeOn: { backgroundColor: colors.sun, borderBottomColor: colors.sunEdge },
+  readToMeText: { fontSize: 18, fontFamily: font.heading, color: colors.onPrimary },
+  paragraphReading: { backgroundColor: colors.primaryLight, borderRadius: 8 },
   container: {
     flex: 1,
     backgroundColor: colors.background,

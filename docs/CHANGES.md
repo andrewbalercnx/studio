@@ -18,6 +18,22 @@
 
 ### 2026-12-24
 
+#### `#200` - Mobile catch-up: warm palette, spoken story turns, Read to me
+
+**Type**: Feature (mobile)
+
+**Summary**: The mobile app takes the web's warm palette and Baloo 2 headings (#183), plays the
+picture-led spoken story turn the web got in #186, and reads a finished Story aloud.
+
+**Changes**:
+- `mobile/src/theme.ts`: the web's values (Cream, Paper, Ink, Amber, Sun, Sky, Leaf); every screen names a theme colour instead of a hex value; Ink on Amber replaces white on lavender; the splash is Cream.
+- Baloo 2 headings (`@expo-google-fonts/baloo-2`, `font.heading`).
+- New `mobile/src/components/picture-turn.tsx` and `mobile/src/lib/turn-voice.ts` (narration clips through `expo-av`, the phone's voice through the new `expo-speech` when a clip is missing); the play screen uses it for every choice turn.
+- `mobile/app/story/[storyId].tsx`: Read to me over `StoryView.pages`.
+- Docs: SYSTEM_DESIGN §14.
+- Needs a new APK (EAS build on Andrew's machine).
+- Fixes #183 once the APK is on `/install`.
+
 #### `#199` - Mobile door: the PIN to switch child and to sign out
 
 **Type**: Feature (mobile, parent PIN)
