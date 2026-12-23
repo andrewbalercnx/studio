@@ -10,7 +10,7 @@ import {
 } from './helpers/emulator';
 import {
   createChildViaParentUI,
-  lockKidsModeToChild,
+  openChildAppAs,
   passParentPinGuardIfPresent,
   signUpNewParent,
   type ParentAccount,
@@ -78,9 +78,10 @@ test.describe('accessibility scans @a11y', () => {
 
     test('who-is-playing page', async ({ page }, testInfo) => {
       account = await signUpNewParent(page, 'a11y-who');
-      // No placeholder child is seeded at signup anymore (W1-C): the page
-      // shows the "Add your first child" first-run prompt.
-      await expect(page.getByText('Add your first child').first()).toBeVisible();
+      // No placeholder child is seeded at signup anymore (W1-C): Who's reading
+      // asks a grown-up to add one.
+      await page.goto('/child');
+      await expect(page.getByRole('link', { name: 'Add a child' })).toBeVisible({ timeout: 30_000 });
       await runAxe(page, testInfo, 'who-is-playing');
     });
 
@@ -88,8 +89,8 @@ test.describe('accessibility scans @a11y', () => {
       await seedCatalog();
       account = await signUpNewParent(page, 'a11y-create');
       await createChildViaParentUI(page, account, 'Ellie A11y');
-      await lockKidsModeToChild(page, 'Ellie A11y');
-      await page.goto('/kids/create');
+      await openChildAppAs(page, 'Ellie A11y');
+      await page.getByTestId('home-new-story').click();
       await expect(page.getByText(SEED.generatorName)).toBeVisible({ timeout: 30_000 });
       await runAxe(page, testInfo, 'story-creation');
     });
@@ -101,9 +102,9 @@ test.describe('accessibility scans @a11y', () => {
       const childId = await findChildId(account.uid, 'Ellie A11y');
       const { storyId } = await seedCompleteStory({ ownerUid: account.uid, childId });
       await seedReadyBook({ storyId });
-      await lockKidsModeToChild(page, 'Ellie A11y');
+      await openChildAppAs(page, 'Ellie A11y');
 
-      await page.getByText('My Books').click();
+      await page.getByTestId('home-my-books').click();
       await page.getByText(SEED.storyTitle).click({ timeout: 30_000 });
       await expect(page.getByTestId('book-reader')).toBeVisible({ timeout: 30_000 });
       await runAxe(page, testInfo, 'book-view');

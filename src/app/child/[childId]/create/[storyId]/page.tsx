@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useCallback, useEffect } from 'react';
+import { use, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoaderCircle } from 'lucide-react';
 import { useUser } from '@/firebase/auth/use-user';
@@ -14,11 +14,8 @@ export default function ChildPlayStoryPage({ params }: { params: Promise<{ child
   const router = useRouter();
   const { toast } = useToast();
   const { user, loading: userLoading } = useUser();
-  const { activeChildId, setActiveChildId, activeChildProfile } = useAppContext();
+  const { activeChildProfile } = useAppContext();
 
-  useEffect(() => {
-    if (childId && childId !== activeChildId) setActiveChildId(childId);
-  }, [childId, activeChildId, setActiveChildId]);
 
   const onComplete = useCallback(
     (id: string) => {

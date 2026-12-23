@@ -2,7 +2,7 @@ import { test, expect } from 'playwright/test';
 import { cleanupFunnelAccount, seedCatalog } from './helpers/emulator';
 import {
   createChildViaParentUI,
-  lockKidsModeToChild,
+  openChildAppAs,
   signUpNewParent,
   type ParentAccount,
 } from './helpers/flows';
@@ -51,9 +51,9 @@ test.describe('visual regression @visual', () => {
       // through the UI with the same display name the committed kids-home
       // baselines were captured with, so they remain valid.
       await createChildViaParentUI(page, account, 'My First Child');
-      await lockKidsModeToChild(page, 'My First Child');
+      await openChildAppAs(page, 'My First Child');
 
-      await expect(page.getByText('Create New Story')).toBeVisible();
+      await expect(page.getByTestId('home-new-story')).toBeVisible();
       await expect(page).toHaveScreenshot('kids-home.png', {
         fullPage: true,
         // Mask the avatar (remote picsum image, varies per child id).

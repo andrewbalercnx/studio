@@ -2,7 +2,7 @@
 
 import { ErrorFallback } from '@/components/analytics/error-fallback';
 
-// Child-facing error boundary for the kids PWA — age-appropriate messaging. Reports to PostHog.
+// Child-facing error boundary for the child app: age-appropriate messaging. Reports to PostHog.
 export default function KidsError({
   error,
   reset,

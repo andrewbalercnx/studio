@@ -51,7 +51,7 @@ export default function Header() {
   const purchasing = useFeatureFlag('purchasing').enabled;
   const personalStyles = useFeatureFlag('personal_styles').enabled;
   const { user, idTokenResult } = useUser();
-  const { roleMode, switchToParentMode, setActiveChildId, activeChildId, startWizard } = useAppContext();
+  const { roleMode, switchToParentMode, activeChildId, startWizard } = useAppContext();
   const { isParentGuardValidated, requestParentAccess } = useParentGuard();
   const wizardTargetDiagnostics = useWizardTargetDiagnosticsOptional();
   const pathRecording = usePathRecordingOptional();
@@ -115,12 +115,10 @@ export default function Header() {
     });
   };
 
-  // Switch to a different child: clear the pinned child so the logo/nav stop
-  // returning to the previously-selected child, then show the "Who is playing?"
-  // selector. Previously this was only reachable by reloading the site root URL.
+  // Switch to a different child: Who's reading keeps the active child, so picking another one asks
+  // for the PIN there.
   const handleSwitchChild = () => {
-    setActiveChildId(null);
-    router.push('/');
+    router.push('/child');
   };
 
   const handleToggleRecording = () => {

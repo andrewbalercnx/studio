@@ -2,7 +2,7 @@ import { test, expect } from 'playwright/test';
 import { cleanupFunnelAccount } from './helpers/emulator';
 import {
   createChildViaParentUI,
-  lockKidsModeToChild,
+  openChildAppAs,
   passParentPinGuardIfPresent,
   signUpNewParent,
   type ParentAccount,
@@ -14,11 +14,11 @@ import {
  *  1. Reload grace — a hard reload inside the unexpired 5-minute guard window
  *     must NOT re-prompt for the PIN (fix for probe finding
  *     `pin-guard--grace-lost-on-full-reload`; docs/testing/pin-guard.md §4).
- *  2. Persona cookie — locking the kids PWA to a child sets the signed
+ *  2. Persona cookie — opening the child app as a child sets the signed
  *     httpOnly `storypic.persona` cookie that the generation chokepoints
  *     enforce server-side.
  *  3. The parent console clears that cookie (it is parent use, even on a
- *     device locked to a child), and kids mode sets it again on return.
+ *     device in child mode), and the child app sets it again on return.
  */
 
 const PERSONA_COOKIE_NAME = 'storypic.persona';
@@ -50,10 +50,10 @@ test.describe('PIN guard grace + persona cookie', () => {
     await expect(page.getByText('Enter Parent PIN')).toHaveCount(0);
   });
 
-  test('locking kids mode to a child sets the signed persona cookie', async ({ page, context }) => {
+  test('opening the child app as a child sets the signed persona cookie', async ({ page, context }) => {
     account = await signUpNewParent(page, 'persona-cookie');
     await createChildViaParentUI(page, account, 'Cookie Kid');
-    await lockKidsModeToChild(page, 'Cookie Kid');
+    await openChildAppAs(page, 'Cookie Kid');
 
     // The persona sync is fire-and-forget; poll the browser cookie jar.
     await expect
@@ -72,10 +72,10 @@ test.describe('PIN guard grace + persona cookie', () => {
     expect(cookie?.value).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
   });
 
-  test('the parent console clears the persona cookie and kids mode sets it again', async ({ page, context }) => {
+  test('the parent console clears the persona cookie and the child app sets it again', async ({ page, context }) => {
     account = await signUpNewParent(page, 'persona-parent');
     await createChildViaParentUI(page, account, 'Return Kid');
-    await lockKidsModeToChild(page, 'Return Kid');
+    await openChildAppAs(page, 'Return Kid');
     const personaCookie = async () =>
       (await context.cookies()).find((c) => c.name === PERSONA_COOKIE_NAME)?.value ?? '';
     await expect.poll(personaCookie, { timeout: 15_000 }).not.toBe('');
@@ -84,8 +84,7 @@ test.describe('PIN guard grace + persona cookie', () => {
     await passParentPinGuardIfPresent(page, account.pin, page.getByRole('link', { name: 'Add a child' }));
     await expect.poll(personaCookie, { timeout: 15_000 }).toBe('');
 
-    await page.goto('/kids');
-    await expect(page.getByText('Welcome back')).toBeVisible({ timeout: 30_000 });
+    await openChildAppAs(page, 'Return Kid');
     await expect.poll(personaCookie, { timeout: 15_000 }).not.toBe('');
   });
 });

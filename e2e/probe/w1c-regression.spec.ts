@@ -8,7 +8,7 @@ import {
 } from '../helpers/emulator';
 import {
   createChildViaParentUI,
-  lockKidsModeToChild,
+  openChildAppAs,
   signUpNewParent,
   type ParentAccount,
 } from '../helpers/flows';
@@ -66,7 +66,7 @@ const CHECKS: Record<string, CheckDef> = {
       'Look for a way to switch children in the header',
       'Click "Switch child"',
     ],
-    suggestedFix: 'Keep a "Switch child" nav button in child mode routing to "Who is playing?".',
+    suggestedFix: 'Keep a "Switch child" nav button in child mode routing to Who\'s reading.',
   },
   'W1C-4': {
     id: 'W1C-4',
@@ -85,11 +85,11 @@ const CHECKS: Record<string, CheckDef> = {
     id: 'W1C-5',
     title: 'Story-method chooser hides model jargon and badges one recommended option',
     severity: 'medium',
-    surface: '/kids/create',
+    surface: '/child/{childId}/create',
     category: 'labelling',
     reproSteps: [
       'Seed a generator stored with model jargon ("Gemini Free", model names in description)',
-      'Open /kids/create as a locked child',
+      'Open the child app\'s story chooser as a child',
       'Inspect the generator cards',
     ],
     suggestedFix:
@@ -112,7 +112,7 @@ const CHECKS: Record<string, CheckDef> = {
     id: 'W1C-7',
     title: 'Wizard waits are clearly narrated (expectation-setting progress copy)',
     severity: 'low',
-    surface: '/kids/create (wizard)',
+    surface: '/child/{childId}/create (wizard)',
     category: 'feedback',
     reproSteps: [
       'As a locked child, open story creation and pick the Story Wizard',
@@ -186,7 +186,7 @@ test.describe('W1-C probe-finding regression checks @probe', () => {
     try {
       await expect(playAs).toBeVisible({ timeout: 10_000 });
       await playAs.click();
-      await expect(page.getByText('Welcome back')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole('heading', { name: 'Hi, Ezra Probe!' })).toBeVisible({ timeout: 15_000 });
     } catch {
       pass2 = false;
       detail2 = 'no working "Hand over to <child>" action on the child card';
@@ -204,7 +204,7 @@ test.describe('W1-C probe-finding regression checks @probe', () => {
       try {
         await expect(switchChild).toBeVisible({ timeout: 10_000 });
         await switchChild.click();
-        await expect(page.getByText('Who is playing?')).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByRole('heading', { name: /who['’]s reading/i })).toBeVisible({ timeout: 15_000 });
       } catch {
         pass3 = false;
         detail3 = 'no working "Switch child" control in child-mode navigation';
@@ -246,8 +246,8 @@ test.describe('W1-C probe-finding regression checks @probe', () => {
     try {
       account = await signUpNewParent(page, 'probe-w1c5');
       await createChildViaParentUI(page, account, 'Ezra Probe');
-      await lockKidsModeToChild(page, 'Ezra Probe');
-      await page.goto('/kids/create');
+      await openChildAppAs(page, 'Ezra Probe');
+      await page.getByTestId('home-new-story').click();
       await expect(page.getByText(SEED.generatorName)).toBeVisible({ timeout: 30_000 });
       // The jargon generator renders under its kid-friendly presentation name.
       await expect(page.getByText('Free Play')).toBeVisible({ timeout: 15_000 });
@@ -334,8 +334,8 @@ test.describe('W1-C probe-finding regression checks @probe', () => {
     await seedCatalog();
     account = await signUpNewParent(page, 'probe-w1c7');
     await createChildViaParentUI(page, account, 'Ezra Probe');
-    await lockKidsModeToChild(page, 'Ezra Probe');
-    await page.getByText('Create New Story').click();
+    await openChildAppAs(page, 'Ezra Probe');
+    await page.getByTestId('home-new-story').click();
     await expect(
       page.getByRole('heading', { name: 'How do you want to create your story?' }),
     ).toBeVisible({ timeout: 30_000 });

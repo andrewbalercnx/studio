@@ -1,6 +1,6 @@
 import { test, expect } from 'playwright/test';
 import { SEED, WIZARD_FIXTURE, cleanupAdminUser, cleanupFunnelAccount, createAdminUser, emulatorFirestore, seedCatalog } from './helpers/emulator';
-import { createChildViaParentUI, lockKidsModeToChild, passParentPinGuardIfPresent, signUpNewParent, type ParentAccount } from './helpers/flows';
+import { createChildViaParentUI, openChildAppAs, passParentPinGuardIfPresent, signUpNewParent, type ParentAccount } from './helpers/flows';
 
 /**
  * @personal-styles — Sprints 2 to 4 of docs/sprints/personal-styles/PLAN.md,
@@ -115,11 +115,11 @@ test.describe('personal picture styles @personal-styles', () => {
     await page.waitForURL(/\/parent\/styles$/, { timeout: 15_000 });
     await expect(page.getByText('Robin crayons')).toBeVisible({ timeout: 15_000 });
 
-    // ── 2. Kids mode: play the wizard to a finished story ──
-    await lockKidsModeToChild(page, childName);
-    await page.getByText('Create New Story').click();
+    // ── 2. The child app: play the wizard to a finished story ──
+    await openChildAppAs(page, childName);
+    await page.getByTestId('home-new-story').click();
     await page.getByTestId('mode-card').filter({ hasText: SEED.generatorName }).click();
-    await page.waitForURL(/\/kids\/create\/st_[0-9a-f]+$/, { timeout: 30_000 });
+    await page.waitForURL(/\/child\/[^/]+\/create\/st_[0-9a-f]+$/, { timeout: 30_000 });
     for (let q = 0; q < WIZARD_FIXTURE.questions.length; q++) {
       await expect(page.getByTestId('story-prompt')).toHaveText(WIZARD_FIXTURE.questions[q], { timeout: 30_000 });
       // Spoken choices are off (the default): one tap chooses.
@@ -137,7 +137,7 @@ test.describe('personal picture styles @personal-styles', () => {
     await page.getByTestId('book-make').click();
 
     // ── 4. The Book is made in the family style ──
-    await page.waitForURL(/\/kids\/book\/bk_[0-9a-f]+$/, { timeout: 30_000 });
+    await page.waitForURL(/\/child\/[^/]+\/book\/bk_[0-9a-f]+$/, { timeout: 30_000 });
     await expect(page.getByTestId('book-reader')).toBeVisible({ timeout: 90_000 });
     const bookId = page.url().split('/').pop()!;
     const book = (await emulatorFirestore().collection('books').doc(bookId).get()).data();

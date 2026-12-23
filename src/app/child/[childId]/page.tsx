@@ -1,126 +1,105 @@
 'use client';
 
-import { use, useEffect } from 'react';
-import { useUser } from '@/firebase/auth/use-user';
-import { useStoryList } from '@/hooks/use-stories';
-import { useBooks } from '@/hooks/use-books';
-import { isReadableStatus } from '@/lib/books/types';
-import { useAppContext } from '@/hooks/use-app-context';
-import { LoaderCircle, BookOpen, Sparkles, BookText } from 'lucide-react';
+/**
+ * A child's home in the one child app: their picture and name, then three big cards. "My stories"
+ * and "My books" show how many there are, counted on the server (`GET /api/library/summary`, the
+ * way the lists count them), and each card is the link to its list. "Not {name}?" goes back to
+ * Who's reading, which needs no PIN.
+ */
+import { use } from 'react';
 import Link from 'next/link';
+import { BookOpen, Library, LoaderCircle, Sparkles } from 'lucide-react';
+import { useUser } from '@/firebase/auth/use-user';
+import { useAppContext } from '@/hooks/use-app-context';
+import { plural, useLibrarySummary } from '@/hooks/use-library-summary';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { DashboardNavCard } from '@/components/child/dashboard-nav-card';
+import { cn } from '@/lib/utils';
 
-export default function ChildDashboardPage({ params }: { params: Promise<{ childId: string }> }) {
-  const resolvedParams = use(params);
-  const routeChildId = resolvedParams.childId;
+function HomeCard({ href, icon, tint, title, line, testId, wizTarget }: { href: string; icon: React.ReactNode; tint: string; title: string; line: string; testId: string; wizTarget: string }) {
+  return (
+    <Link href={href} data-testid={testId} data-wiz-target={wizTarget} className="flex items-center gap-4 rounded-3xl border-2 border-sun-line bg-white p-5 transition-all hover:border-sun-edge hover:shadow-lg active:scale-98">
+      <span className={cn('flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-ink', tint)}>{icon}</span>
+      <span className="flex-1">
+        <span className="block text-xl font-bold text-ink">{title}</span>
+        <span className="block text-sun-text">{line}</span>
+      </span>
+    </Link>
+  );
+}
+
+export default function ChildHomePage({ params }: { params: Promise<{ childId: string }> }) {
+  const { childId } = use(params);
   const { user, loading: userLoading } = useUser();
-  const {
-    activeChildId,
-    setActiveChildId,
-    activeChildProfile,
-    activeChildProfileLoading,
-  } = useAppContext();
+  const { activeChildProfile, activeChildProfileLoading } = useAppContext();
+  const { summary, forChild } = useLibrarySummary();
 
-  // Sync route childId with app context
-  useEffect(() => {
-    if (routeChildId && routeChildId !== activeChildId) {
-      setActiveChildId(routeChildId);
-    }
-  }, [routeChildId, activeChildId, setActiveChildId]);
-
-  // The child's Stories from the server (finished ones counted).
-  const { stories, loading: storiesLoading } = useStoryList(user ? activeChildId : null);
-  const storiesCount = stories.filter((story) => story.status === 'complete').length;
-
-  // Books ready to read, by the server's status (new Book pipeline).
-  const { books, loading: booksCountLoading } = useBooks({ childId: activeChildId });
-  const completedBooksCount = books.filter((book) => isReadableStatus(book.status)).length;
 
   if (userLoading || activeChildProfileLoading) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center">
-        <LoaderCircle className="h-12 w-12 animate-spin text-link" />
+      <div className="min-h-screen flex items-center justify-center bg-cream">
+        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="container mx-auto px-4 py-12 text-center">
-        <Card className="max-w-md mx-auto">
-          <CardHeader>
-            <CardTitle>Let's Sign In</CardTitle>
-            <CardDescription>A parent needs to sign in again.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild>
-              <Link href="/login">Sign In</Link>
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-cream p-4 text-center">
+        <p className="text-sun-text">A grown-up needs to sign in again.</p>
+        <Button asChild>
+          <Link href="/login">Grown-up sign in</Link>
+        </Button>
       </div>
     );
   }
 
   if (!activeChildProfile) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center space-y-4">
-        <BookOpen className="mx-auto h-12 w-12 text-muted-foreground" />
-        <h2 className="text-2xl font-semibold">We couldn't find that child.</h2>
-        <p className="text-muted-foreground">
-          Ask your grown-up to choose a profile from the parent section.
-        </p>
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-cream p-4 text-center">
+        <BookOpen className="h-12 w-12 text-sun-text" />
+        <h1 className="text-2xl font-bold text-ink">We couldn&apos;t find you here.</h1>
+        <Button asChild>
+          <Link href="/child">Who&apos;s reading?</Link>
+        </Button>
       </div>
     );
   }
 
+  const counts = forChild(childId);
+  const name = activeChildProfile.displayName;
   return (
-    <div className="min-h-[calc(100vh-56px)] bg-cream">
-      <div className="container mx-auto px-4 py-10 space-y-10">
-        {/* Welcome Section */}
-        <div className="text-center space-y-2">
-          <p className="text-sm uppercase tracking-wide text-muted-foreground">Welcome back</p>
-          <h1 className="text-4xl font-headline">{activeChildProfile.displayName}</h1>
-          <p className="text-muted-foreground">What would you like to do today?</p>
-        </div>
-
-        {/* Navigation Cards */}
-        <div className="grid gap-6 md:grid-cols-3 max-w-4xl mx-auto">
-          <DashboardNavCard
-            title="New Story"
-            description="Create a magical new adventure"
-            icon={<Sparkles className="h-8 w-8" />}
-            href={`/child/${activeChildId}/create`}
-            data-wiz-target="child-new-story"
-          />
-
-          <DashboardNavCard
-            title="My Stories"
-            description="Read your finished stories"
-            icon={<BookText className="h-8 w-8" />}
-            href={`/child/${activeChildId}/stories`}
-            badge={storiesCount}
-            data-wiz-target="child-my-stories"
-          />
-
-          <DashboardNavCard
-            title="My Books"
-            description="View your illustrated books"
-            icon={<BookOpen className="h-8 w-8" />}
-            href={`/child/${activeChildId}/books`}
-            badge={completedBooksCount}
-            data-wiz-target="child-my-books"
-          />
-        </div>
-
-        {/* Loading indicator for counts */}
-        {(storiesLoading || booksCountLoading) && (
-          <div className="text-center text-muted-foreground text-sm">
-            Loading your library...
-          </div>
-        )}
+    <div className="min-h-screen bg-cream px-4 py-8">
+      <div className="mx-auto max-w-md space-y-6">
+        <header className="flex flex-col items-center text-center">
+          <Avatar className="h-24 w-24 border-4 border-white shadow-lg">
+            {activeChildProfile.likeness.avatar ? <AvatarImage src={activeChildProfile.likeness.avatar} alt="" /> : null}
+            <AvatarFallback className="bg-sun text-3xl font-bold text-ink">{name.charAt(0).toUpperCase()}</AvatarFallback>
+          </Avatar>
+          <h1 className="mt-3 font-kid text-3xl font-bold text-ink">Hi, {name}!</h1>
+          <Link href="/child" className="mt-1 text-sm text-sun-text underline-offset-4 hover:underline" data-testid="not-me">
+            Not {name}?
+          </Link>
+        </header>
+        <HomeCard href={`/child/${childId}/create`} testId="home-new-story" wizTarget="child-new-story" tint="bg-primary" icon={<Sparkles className="h-8 w-8" />} title="New story" line="Start a new adventure!" />
+        <HomeCard
+          href={`/child/${childId}/stories`}
+          testId="home-my-stories"
+          wizTarget="child-my-stories"
+          tint="bg-sky"
+          icon={<Library className="h-8 w-8" />}
+          title="My stories"
+          line={summary ? `${plural(counts.stories, 'story', 'stories')} →` : 'My stories →'}
+        />
+        <HomeCard
+          href={`/child/${childId}/books`}
+          testId="home-my-books"
+          wizTarget="child-my-books"
+          tint="bg-leaf"
+          icon={<BookOpen className="h-8 w-8" />}
+          title="My books"
+          line={summary ? `${plural(counts.books, 'book', 'books')} →` : 'My books →'}
+        />
       </div>
     </div>
   );

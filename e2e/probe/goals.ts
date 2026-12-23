@@ -85,7 +85,7 @@ export const REACH_FINISHED_BOOK: GoalDef = {
     await drv.fill('choose a parent PIN', E2E_PIN, { label: '4-Digit Parent PIN' });
     await drv.fill('confirm the PIN', E2E_PIN, { label: 'Confirm PIN' });
     await drv.click('submit signup', { role: 'button', name: 'Sign Up' });
-    await drv.see('land on the family home screen', { text: 'Who is playing?' });
+    await drv.see('land on the family home screen', { role: 'heading', name: /who['’]s reading/i });
     rec.markFunnelStep(ANALYTICS_EVENTS.signupCompleted);
     ctx.state.uid = await findUidByEmail(email);
 
@@ -118,13 +118,13 @@ export const REACH_FINISHED_BOOK: GoalDef = {
     await drv.see('reach the photo step', { text: `Add a photo of ${CHILD_NAME}` });
     rec.markFunnelStep(ANALYTICS_EVENTS.childCreated);
 
-    // ── Enter the kids surface as that child ──
-    await drv.goto('open the kids app', '/kids/setup');
-    await drv.click('choose who is playing', { role: 'button', name: new RegExp(CHILD_NAME, 'i') });
-    await drv.see('land on the kids home', { text: 'Welcome back' });
+    // ── Enter the child app as that child ──
+    await drv.goto('open the child app', '/child');
+    await drv.click('choose who is reading', { role: 'button', name: new RegExp(CHILD_NAME, 'i') });
+    await drv.see('land on the child home', { role: 'heading', name: `Hi, ${CHILD_NAME}!` });
 
     // ── Story creation entry ──
-    await drv.click('start a new story', { text: 'Create New Story' });
+    await drv.click('start a new story', { text: 'New story' });
     await drv.see('see the story-method chooser', {
       role: 'heading',
       name: 'How do you want to create your story?',
@@ -159,16 +159,16 @@ export const REACH_FINISHED_BOOK: GoalDef = {
 };
 
 /**
- * Goal 2 — the retention journey: a returning child re-opens the kids PWA on
+ * Goal 2 — the retention journey: a returning child re-opens the child app on
  * a shared device and reads an existing book. Preconditions (account, child,
  * finished book) are seeded outside the budget; the recorded run starts at
- * the kids profile chooser.
+ * Who's reading.
  */
 export const READ_EXISTING_BOOK: GoalDef = {
   id: 'read-existing-book',
   title: 'Returning child reads an existing book',
   description:
-    'From the kids profile chooser, reach an already-finished book and start reading it.',
+    'From Who’s reading, reach an already-finished book and start reading it.',
   prepare: async (ctx) => {
     await seedCatalog();
     const account = await signUpNewParent(ctx.page, `probe-prep-${ctx.tag}`);
@@ -180,10 +180,10 @@ export const READ_EXISTING_BOOK: GoalDef = {
   },
   run: async (ctx) => {
     const { drv } = ctx;
-    await drv.goto('open the kids app', '/kids/setup');
-    await drv.click('choose who is playing', { role: 'button', name: new RegExp(CHILD_NAME, 'i') });
-    await drv.see('land on the kids home', { text: 'Welcome back' });
-    await drv.click('open my books', { text: 'My Books' });
+    await drv.goto('open the child app', '/child');
+    await drv.click('choose who is reading', { role: 'button', name: new RegExp(CHILD_NAME, 'i') });
+    await drv.see('land on the child home', { role: 'heading', name: `Hi, ${CHILD_NAME}!` });
+    await drv.click('open my books', { text: 'My books' });
     await drv.see('see the bookshelf', { role: 'heading', name: 'My Books' });
     await drv.click('open the book', { text: SEED.storyTitle });
     await drv.see('see the cover', { role: 'heading', name: SEED.storyTitle });

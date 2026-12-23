@@ -81,7 +81,7 @@ test.describe('help wizard @help-wizard', () => {
     await gone.getByRole('button', { name: 'Skip step' }).click();
     const last = page.getByRole('dialog').filter({ hasText: 'Last step' });
     await expect(last).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Who is playing?')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: /who['’]s reading/i })).toBeVisible({ timeout: 30_000 });
 
     // Back to the missing step, then end the tour: it returns to where the tour started.
     await last.getByRole('button', { name: 'Previous' }).click();

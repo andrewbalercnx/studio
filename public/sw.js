@@ -1,9 +1,7 @@
 // StoryPic Kids Service Worker
-const CACHE_NAME = 'storypic-kids-v1';
+const CACHE_NAME = 'storypic-kids-v2';
 const STATIC_ASSETS = [
-  '/kids',
-  '/kids/create',
-  '/kids/stories',
+  '/child',
 ];
 
 // Install event - cache static assets
@@ -61,7 +59,7 @@ self.addEventListener('fetch', (event) => {
         .catch(() => {
           // Fallback to cache if network fails
           return caches.match(request).then((cachedResponse) => {
-            return cachedResponse || caches.match('/kids');
+            return cachedResponse || caches.match('/child');
           });
         })
     );
