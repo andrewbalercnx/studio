@@ -154,7 +154,7 @@ export default function PrivacyPage() {
         <li>Your account, children&apos;s profiles, photos, stories and books: until you delete them or close your account.</li>
         <li>Records of AI requests, kept to investigate problems: {LEGAL.aiLogRetentionDays} days.</li>
         <li>Order and payment records: six years, for tax.</li>
-        <li>Copies in our backups are deleted within 30 days of the original.</li>
+        <li>Deleted information stays in our recovery copies for up to 7 days, so that we can undo mistakes, and is then gone for good.</li>
       </ul>
 
       <h2>6. Your rights</h2>
