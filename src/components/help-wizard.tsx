@@ -260,7 +260,7 @@ export function HelpWizard() {
     // Avoid dumping the user back on an auth page (e.g. the startup wizard begins
     // right after signup, so returnUrl can be /signup or /login). Returning a
     // logged-in user there is alarming ("did I get logged out?"). Send them to
-    // the "Who is playing?" home screen instead.
+    // Who's reading (the root sends them there) instead.
     // Never return to a page that 404s either.
     const AUTH_ROUTES = ['/signup', '/login'];
     const returnUrl = activeWizard?.returnUrl;

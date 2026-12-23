@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useCallback, useEffect } from 'react';
+import { use, useCallback } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useUser } from '@/firebase/auth/use-user';
 import { useAppContext } from '@/hooks/use-app-context';
@@ -11,11 +11,8 @@ import { api } from '@/lib/api';
 export default function StoryReadPage({ params }: { params: Promise<{ childId: string; storyId: string }> }) {
   const { childId, storyId } = use(params);
   const { user, loading: userLoading } = useUser();
-  const { activeChildId, setActiveChildId, activeChildProfile } = useAppContext();
+  const { activeChildProfile } = useAppContext();
 
-  useEffect(() => {
-    if (childId && childId !== activeChildId) setActiveChildId(childId);
-  }, [childId, activeChildId, setActiveChildId]);
 
   // The child's read-aloud preference lives on the child profile, changed through the route.
   const persistAutoRead = useCallback(
@@ -42,7 +39,7 @@ export default function StoryReadPage({ params }: { params: Promise<{ childId: s
       autoReadAloud={activeChildProfile?.autoReadAloud}
       onAutoReadChange={persistAutoRead}
       backHref={`/child/${childId}/stories`}
-      bookHref={(bookId) => `/books/${bookId}`}
+      bookHref={(bookId) => `/child/${childId}/book/${bookId}`}
       createBookHref={`/child/${childId}/create-book/${storyId}`}
       playHref={`/child/${childId}/create/${storyId}`}
     />

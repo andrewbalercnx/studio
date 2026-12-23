@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect } from 'react';
+import { use } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoaderCircle } from 'lucide-react';
 import { useUser } from '@/firebase/auth/use-user';
@@ -16,11 +16,8 @@ export default function ChildCreateStoryPage({ params }: { params: Promise<{ chi
   const { childId } = use(params);
   const router = useRouter();
   const { user, loading: userLoading } = useUser();
-  const { activeChildId, setActiveChildId, activeChildProfile } = useAppContext();
+  const { activeChildProfile } = useAppContext();
 
-  useEffect(() => {
-    if (childId && childId !== activeChildId) setActiveChildId(childId);
-  }, [childId, activeChildId, setActiveChildId]);
 
   if (userLoading || !user) {
     return (

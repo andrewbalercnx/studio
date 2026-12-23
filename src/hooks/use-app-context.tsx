@@ -11,9 +11,16 @@ import { syncPersonaCookie } from '@/lib/persona-client';
 interface AppContextType {
   roleMode: AppRoleMode;
   activeChildId: string | null;
+  /** True once activeChildId has been read back from this device's storage. */
+  activeChildHydrated: boolean;
   activeChildProfile: ChildView | null;
   activeChildProfileLoading: boolean;
   setActiveChildId: (childId: string | null) => void;
+  /**
+   * Set the persona cookie again for the active child. The parent pages clear the cookie but keep
+   * the active child, so the child app calls this when it opens.
+   */
+  resyncPersona: () => void;
   switchToParentMode: () => void;
   activeWizard: ActiveWizard | null;
   startWizard: (wizardId: string) => void;
@@ -36,6 +43,10 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export function AppContextProvider({ children }: { children: React.ReactNode }) {
   const { user, idTokenResult, loading: userLoading } = useUser();
   const [activeChildId, setActiveChildIdState] = useState<string | null>(null);
+  const [activeChildHydrated, setActiveChildHydrated] = useState(false);
+  // The child whose persona cookie is being written. Their profile is read only once it is set:
+  // a read sent with another child's cookie is refused.
+  const [personaPendingFor, setPersonaPendingFor] = useState<string | null>(null);
   const [activeWizardState, setActiveWizardState] = useState<ActiveWizard | null>(null);
   const [notFoundPath, setNotFoundPath] = useState<string | null>(null);
 
@@ -74,7 +85,9 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
   // The active child through the API (`PersonView`, slice 6.2): the server checks the owner
   // (help-* tour samples are readable by anyone signed in). Wait until auth is fully ready.
   const authReady = !!user && !userLoading && !!idTokenResult;
-  const { person: activeChildProfile, loading: activeChildProfileLoading } = usePerson('child', authReady ? activeChildId : null);
+  const personaReady = personaPendingFor === null || personaPendingFor !== activeChildId;
+  const { person: activeChildProfile, loading: profileLoading } = usePerson('child', authReady && personaReady ? activeChildId : null);
+  const activeChildProfileLoading = profileLoading || !personaReady;
 
   useEffect(() => {
     const storedChildId = typeof window !== 'undefined' ? localStorage.getItem('activeChildId') : null;
@@ -82,6 +95,7 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
       setActiveChildIdState(storedChildId);
       console.debug('[AppContext] hydrated activeChildId from storage', storedChildId);
     }
+    setActiveChildHydrated(true);
   }, []);
 
   useEffect(() => {
@@ -105,9 +119,12 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
     }
     console.debug('[AppContext] setActiveChildId called with', childId);
     setActiveChildIdState(childId);
-    // Mirror the persona to the signed httpOnly cookie (fire-and-forget; no
-    // UX friction — chokepoints fail open when the cookie is missing).
-    void syncPersonaCookie(user, childId);
+    // Mirror the persona to the signed httpOnly cookie (chokepoints fail open when the cookie is
+    // missing). The new child's profile is read once it is written.
+    setPersonaPendingFor(childId);
+    void syncPersonaCookie(user, childId).finally(() =>
+      setPersonaPendingFor((pending) => (pending === childId ? null : pending))
+    );
     if (typeof window === 'undefined') return;
     if (childId) {
       localStorage.setItem('activeChildId', childId);
@@ -119,6 +136,10 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     console.debug('[AppContext] activeChildId now', activeChildId);
   }, [activeChildId]);
+
+  const resyncPersona = useCallback(() => {
+    if (user && activeChildId) void syncPersonaCookie(user, activeChildId);
+  }, [user, activeChildId]);
 
   const switchToParentMode = useCallback(() => {
     setActiveChildId(null);
@@ -150,9 +171,11 @@ export function AppContextProvider({ children }: { children: React.ReactNode }) 
   const value = {
     roleMode,
     activeChildId,
+    activeChildHydrated,
     activeChildProfile,
     activeChildProfileLoading,
     setActiveChildId,
+    resyncPersona,
     switchToParentMode,
     activeWizard: activeWizardState,
     startWizard,

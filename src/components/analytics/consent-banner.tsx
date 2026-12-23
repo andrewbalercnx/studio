@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 
 /**
  * Parent-facing analytics consent banner. Only appears when analytics is admin-enabled and consent
- * is still unset — and never on the child-facing `/kids/*` surfaces (the parent consents, not the
+ * is still unset — and never on the child-facing `/child/*` app (the parent consents, not the
  * child). Kept minimal so it doesn't dominate the top-of-funnel.
  */
 export function ConsentBanner() {
@@ -29,7 +29,7 @@ export function ConsentBanner() {
   if (!mounted) return null;
   if (!config.enableAnalytics) return null; // nothing to consent to yet
   if (consent !== 'unset') return null; // decision already made
-  if (pathname?.startsWith('/kids')) return null; // child surface — parent decides elsewhere
+  if (pathname?.startsWith('/child')) return null; // child surface: the parent decides elsewhere
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 p-4 shadow-lg backdrop-blur">

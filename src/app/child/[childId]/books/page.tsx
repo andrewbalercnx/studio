@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect } from 'react';
+import { use } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, BookOpen, LoaderCircle } from 'lucide-react';
 import { useUser } from '@/firebase/auth/use-user';
@@ -17,16 +17,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
  * sees them under Parent › Storybooks.
  */
 export default function MyBooksPage({ params }: { params: Promise<{ childId: string }> }) {
-  const { childId: routeChildId } = use(params);
+  const { childId } = use(params);
   const { user, loading: userLoading } = useUser();
-  const { activeChildId, setActiveChildId, activeChildProfile, activeChildProfileLoading } = useAppContext();
-  const { books, loading: booksLoading } = useBooks({ childId: activeChildId });
-
-  useEffect(() => {
-    if (routeChildId && routeChildId !== activeChildId) {
-      setActiveChildId(routeChildId);
-    }
-  }, [routeChildId, activeChildId, setActiveChildId]);
+  const { activeChildProfile, activeChildProfileLoading } = useAppContext();
+  const { books, loading: booksLoading } = useBooks({ childId });
 
   if (userLoading || activeChildProfileLoading) {
     return (
@@ -69,7 +63,7 @@ export default function MyBooksPage({ params }: { params: Promise<{ childId: str
       <div className="container mx-auto px-4 py-10 space-y-8">
         <div className="flex items-center gap-4">
           <Button asChild variant="ghost" size="icon">
-            <Link href={`/child/${activeChildId}`} aria-label="Back">
+            <Link href={`/child/${childId}`} aria-label="Back">
               <ArrowLeft className="h-5 w-5" />
             </Link>
           </Button>
@@ -86,7 +80,7 @@ export default function MyBooksPage({ params }: { params: Promise<{ childId: str
         ) : books.length > 0 ? (
           <div className="grid gap-6 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {books.map((book) => (
-              <BookCard key={book.id} book={book} href={`/books/${book.id}`} />
+              <BookCard key={book.id} book={book} href={`/child/${childId}/book/${book.id}`} />
             ))}
           </div>
         ) : (
@@ -98,7 +92,7 @@ export default function MyBooksPage({ params }: { params: Promise<{ childId: str
                 <p className="text-muted-foreground">Create a book from one of your stories to see it here.</p>
               </div>
               <Button asChild>
-                <Link href={`/child/${activeChildId}/stories`}>Go to My Stories</Link>
+                <Link href={`/child/${childId}/stories`}>Go to My Stories</Link>
               </Button>
             </CardContent>
           </Card>

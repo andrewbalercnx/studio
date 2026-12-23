@@ -18,6 +18,39 @@
 
 ### 2026-12-23
 
+#### `#191` - One child app
+
+**Type**: Feature (child app), Removal (kids PWA)
+
+**Summary**: The two child areas are now one. `/child` is "Who's reading?", every child page lives under
+`/child/{childId}`, and the `/kids/*` PWA is gone: `/kids` and `/kids/*` redirect to `/child`, which is
+also the installed app's start page. Switching to another child needs the parent PIN (Andrew's
+decision), whether the child taps another picture or follows a link.
+
+**Changes**:
+- `src/app/child/page.tsx`: Who's reading, big picture buttons; another child than the active one asks
+  for the PIN (`requestParentAccess`).
+- `src/app/child/[childId]/layout.tsx`: the switch guard for every page of one child; sets the persona
+  cookie again when the app opens (the parent pages clear it).
+- `src/app/child/[childId]/page.tsx`: the home: "Hi, {name}!", New story, My stories and My books with
+  their counts from `GET /api/library/summary`, each card the link to its list; "Not {name}?".
+- `src/app/child/[childId]/book/[bookId]/page.tsx`: the child's Book page (no grown-up controls),
+  replacing `/kids/book/{id}`; the child's lists, reader and chooser link there.
+- `src/app/child/layout.tsx`: service worker only, no install prompt (`PWAInstallPrompt` deleted).
+- `src/app/child/error.tsx`: the kid-safe error boundary, moved from `/kids`.
+- `src/hooks/use-app-context.tsx`: `activeChildHydrated`, `resyncPersona`; the active child's profile
+  is read only once its persona cookie is written.
+- `src/app/page.tsx`: the root sends a signed-in parent to `/child` (its own chooser is gone); admins
+  still go to `/admin`. The header's "Switch child" opens Who's reading without clearing the active
+  child.
+- The art tip (`tip-first-art`) is mounted on the child's book chooser.
+- Deleted: `src/app/kids/**`, `src/components/child/dashboard-nav-card.tsx`,
+  `src/components/pwa/pwa-install-prompt.tsx`. `public/manifest.json` and `public/sw.js` start at
+  `/child`; the consent banner stays off `/child`.
+- e2e: `openChildAppAs` replaces `lockKidsModeToChild`; a new hand-over test checks the PIN on a
+  switch by tap and by link. The visual baseline `kids-home` (darwin, report-only) is out of date.
+- Docs: SYSTEM_DESIGN §1a "The child app", §2, §3, persona cookie and PIN guard.
+
 #### `#190` - Nothing lost by one tap: pick a look, then "Make my book!"
 
 **Type**: Feature (child UX)

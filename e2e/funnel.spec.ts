@@ -2,7 +2,7 @@ import { test, expect } from 'playwright/test';
 import { SEED, WIZARD_FIXTURE, cleanupFunnelAccount, emulatorFirestore, seedCatalog } from './helpers/emulator';
 import {
   createChildViaParentUI,
-  lockKidsModeToChild,
+  openChildAppAs,
   signUpNewParent,
   type ParentAccount,
 } from './helpers/flows';
@@ -13,7 +13,7 @@ import {
  * Covers the activation funnel end-to-end against the Firebase emulator with
  * the TEST_MODE AI seam active on the server:
  *
- *   signup → parent creates child → kids mode → choose a creation mode →
+ *   signup → parent creates child → Who's reading → choose a creation mode →
  *   play the Story Wizard turn by turn (POST /api/stories, /turns) →
  *   story.finish → Story complete → choose Form + Style → POST /api/books →
  *   server pipeline → book ready → reader shows pages → My Stories / My Books
@@ -49,11 +49,10 @@ test.describe('parent activation funnel @funnel', () => {
   test('signup → create child → play a story → book (Form + Style) → book ready → read', async ({ page }) => {
     test.setTimeout(240_000);
 
-    // ── 1. Signup (creates account + PIN, lands on selector) ──
-    // No placeholder child is seeded any more (W1-C); a fresh account sees the
-    // one first-run prompt: the "Add your first child" empty state.
+    // ── 1. Signup (creates account + PIN, lands on Who's reading) ──
+    // No placeholder child is seeded any more (W1-C); a fresh account is asked for a first child.
     account = await signUpNewParent(page, 'funnel');
-    await expect(page.getByRole('link', { name: 'Add your first child' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Add a child' })).toBeVisible();
 
     // ── 2. Parent creates a child (PIN guard if shown + create dialog) ──
     await createChildViaParentUI(page, account, CHILD_NAME);
@@ -64,11 +63,12 @@ test.describe('parent activation funnel @funnel', () => {
     await spoken.click();
     await expect(spoken).toHaveAttribute('aria-checked', 'true');
 
-    // ── 3. Kids mode: lock to the new child ("who is playing") ──
-    await lockKidsModeToChild(page, CHILD_NAME);
+    // ── 3. The child app: pick the new child on "Who's reading?" ──
+    await openChildAppAs(page, CHILD_NAME);
 
     // ── 4. Choose how to make the story (server list: GET /api/creation-modes) ──
-    await page.getByText('Create New Story').click();
+    const childId = new URL(page.url()).pathname.split('/')[2];
+    await page.getByTestId('home-new-story').click();
     await expect(
       page.getByRole('heading', { name: 'How do you want to create your story?' }),
     ).toBeVisible({ timeout: 30_000 });
@@ -78,7 +78,7 @@ test.describe('parent activation funnel @funnel', () => {
     await wizardCard.click();
 
     // ── 5. Play: POST /api/stories made the Story; each answer is a turn ──
-    await page.waitForURL(/\/kids\/create\/st_[0-9a-f]+$/, { timeout: 30_000 });
+    await page.waitForURL(/\/child\/[^/]+\/create\/st_[0-9a-f]+$/, { timeout: 30_000 });
     const storyId = new URL(page.url()).pathname.split('/').pop()!;
     for (let q = 0; q < WIZARD_FIXTURE.questions.length; q++) {
       await expect(page.getByTestId('story-prompt')).toHaveText(WIZARD_FIXTURE.questions[q], { timeout: 30_000 });
@@ -105,25 +105,25 @@ test.describe('parent activation funnel @funnel', () => {
     // ── 6b. "Keep Captain Pickle as a friend?" before the book, for each character the story made.
     // The test-mode wizard makes no one up, so stand in for one the storyteller made, then come back.
     await addStoryMadeCharacter(storyId, account.uid, 'Captain Pickle');
-    await page.goto(`/kids/create/${storyId}`);
+    await page.goto(`/child/${childId}/create/${storyId}`);
     await expect(page.getByTestId('keep-friend-question')).toHaveText('Keep Captain Pickle as a friend?', { timeout: 60_000 });
     await page.getByTestId('keep-friend-yes').click();
     await expect
       .poll(async () => (await emulatorFirestore().collection('characters').doc(`${storyId}-pickle`).get()).data()?.keep, { timeout: 15_000 })
       .toBe('kept');
     await expect(page.getByRole('heading', { name: 'Choose Your Book Type' })).toBeVisible({ timeout: 60_000 });
-    await page.waitForURL(/\/kids\/create\/st_[0-9a-f]+\/style$/);
+    await page.waitForURL(/\/child\/[^/]+\/create-book\/st_[0-9a-f]+$/);
     await page.getByText(SEED.outputTypeLabel).click();
 
     await expect(page.getByRole('heading', { name: 'Pick Your Art Style' })).toBeVisible();
     // A tap only picks the look; nothing is made (or spent) until "Make my book!".
     await page.getByText(SEED.imageStyleTitle).click();
     await expect(page.getByTestId('book-style').filter({ hasText: SEED.imageStyleTitle })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page).toHaveURL(/\/style$/);
+    await expect(page).toHaveURL(/\/create-book\/st_[0-9a-f]+$/);
     await page.getByTestId('book-make').click();
 
     // ── 7. POST /api/books → the Book's page; the server makes the book ──
-    await page.waitForURL(/\/kids\/book\/bk_[0-9a-f]+$/, { timeout: 30_000 });
+    await page.waitForURL(/\/child\/[^/]+\/book\/bk_[0-9a-f]+$/, { timeout: 30_000 });
 
     // The page only watches books/{id} and the Manuscript. With TEST_MODE
     // fixtures the jobs finish in seconds and the reader replaces the
@@ -147,9 +147,11 @@ test.describe('parent activation funnel @funnel', () => {
     await expect(card.getByText('Ready to read')).toBeVisible();
 
     // ── 10. My Stories lists the Story as ready (GET /api/stories) and reads it ──
-    await page.goto('/kids');
-    await expect(page.getByText('Welcome back')).toBeVisible({ timeout: 30_000 });
-    await page.getByText('My Stories').click();
+    await page.goto(`/child/${childId}`);
+    // The home's count comes from the server (GET /api/library/summary) and links to the list.
+    await expect(page.getByTestId('home-my-books')).toContainText('1 book →', { timeout: 30_000 });
+    await expect(page.getByTestId('home-my-stories')).toContainText('1 story →');
+    await page.getByTestId('home-my-stories').click();
     const storyCard = page.getByTestId('story-card').filter({ hasText: STORY_TITLE });
     await expect(storyCard).toBeVisible({ timeout: 30_000 });
     await expect(storyCard).toHaveAttribute('data-story-status', 'complete');

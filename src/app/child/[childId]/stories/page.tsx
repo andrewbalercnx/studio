@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect } from 'react';
+import { use } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, BookOpen, LoaderCircle } from 'lucide-react';
 import { useUser } from '@/firebase/auth/use-user';
@@ -18,12 +18,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 export default function MyStoriesPage({ params }: { params: Promise<{ childId: string }> }) {
   const { childId } = use(params);
   const { user, loading: userLoading } = useUser();
-  const { activeChildId, setActiveChildId, activeChildProfile, activeChildProfileLoading } = useAppContext();
+  const { activeChildProfile, activeChildProfileLoading } = useAppContext();
   const { stories, loading: storiesLoading, error, reload } = useStoryList(user ? childId : null);
 
-  useEffect(() => {
-    if (childId && childId !== activeChildId) setActiveChildId(childId);
-  }, [childId, activeChildId, setActiveChildId]);
 
   if (userLoading || activeChildProfileLoading) {
     return (

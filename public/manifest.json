@@ -2,7 +2,7 @@
   "name": "StoryPic Kids",
   "short_name": "StoryPic",
   "description": "Create magical storybooks with AI! A fun and safe storytelling experience for children.",
-  "start_url": "/kids",
+  "start_url": "/child",
   "display": "standalone",
   "background_color": "#fef3c7",
   "theme_color": "#f59e0b",

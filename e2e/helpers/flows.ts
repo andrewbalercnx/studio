@@ -15,8 +15,8 @@ export type ParentAccount = {
 
 /**
  * Drive the real signup UI: creates the auth user, the users/{uid} profile and
- * sets the parent PIN, then lands on the "Who is playing?" page showing the
- * "Add your first child" empty state (signup no longer auto-seeds a placeholder
+ * sets the parent PIN, then lands on Who's reading (the root sends a signed-in parent there), which
+ * asks for a first child (signup no longer auto-seeds a placeholder
  * child — W1-C probe fix). Returns the new account incl. its emulator uid.
  *
  * Note: signup also primes the parent-PIN guard's 5-minute grace window, so
@@ -32,10 +32,10 @@ export async function signUpNewParent(page: Page, tag: string): Promise<ParentAc
   await page.getByLabel('Confirm PIN').fill(E2E_PIN);
   await page.getByRole('button', { name: 'Sign Up' }).click();
 
-  // Post-signup landing: the parent-mode "Who is playing?" selector. Race the
+  // Post-signup landing: Who's reading. Race the
   // failure toast so a signup error reports its actual message instead of a
   // bare timeout (seen rarely under heavy local test parallelism).
-  const whoIsPlaying = page.getByText('Who is playing?');
+  const whoIsPlaying = page.getByRole('heading', { name: /who['’]s reading/i });
   const failureToast = page.getByText('Sign-up failed');
   await expect(whoIsPlaying.or(failureToast).first()).toBeVisible({ timeout: 30_000 });
   if (await failureToast.isVisible()) {
@@ -119,17 +119,14 @@ export async function pickBirthday(page: Page, month: string, year: string): Pro
 }
 
 /**
- * Lock the kids PWA to a child via the "Choose Who's Playing" setup screen.
- * Ends on the kids home dashboard for that child.
+ * Open the child app as a child through "Who's reading?" (no child active yet, so no PIN).
+ * Ends on that child's home.
  */
-export async function lockKidsModeToChild(page: Page, childName: string): Promise<void> {
-  await page.goto('/kids/setup');
-  await expect(
-    page.getByRole('heading', { name: /choose who['’]s playing|switch profile/i }),
-  ).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: new RegExp(childName, 'i') }).click();
+export async function openChildAppAs(page: Page, childName: string): Promise<void> {
+  await page.goto('/child');
+  await expect(page.getByRole('heading', { name: /who['’]s reading/i })).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('whos-reading-child').filter({ hasText: childName }).click();
 
-  // Kids home for the locked child.
-  await expect(page.getByText('Welcome back')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: childName })).toBeVisible();
+  // The child's home.
+  await expect(page.getByRole('heading', { name: `Hi, ${childName}!` })).toBeVisible({ timeout: 30_000 });
 }

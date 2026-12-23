@@ -48,6 +48,14 @@ const nextConfig: NextConfig = {
   },
   // The MCP consent page must never be framed: a framed Allow button could be
   // clicked by a page the writer cannot see (clickjacking).
+  // The old kids app moved into the one child app (`/child`); installed apps and saved links land
+  // on Who's reading.
+  async redirects() {
+    return [
+      { source: '/kids', destination: '/child', permanent: true },
+      { source: '/kids/:path*', destination: '/child', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

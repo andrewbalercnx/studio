@@ -1,7 +1,7 @@
 import { test, expect } from 'playwright/test';
 import { FieldValue } from 'firebase-admin/firestore';
 import { cleanupFunnelAccount, emulatorFirestore, findChildId, SEED, seedCatalog } from './helpers/emulator';
-import { createChildViaParentUI, lockKidsModeToChild, passParentPinGuardIfPresent, signUpNewParent, type ParentAccount } from './helpers/flows';
+import { createChildViaParentUI, openChildAppAs, passParentPinGuardIfPresent, signUpNewParent, type ParentAccount } from './helpers/flows';
 
 /**
  * @asks — "Ask a grown-up" (PR 6 of the parent journey), against the emulator.
@@ -40,8 +40,8 @@ test.describe('ask a grown-up @asks', () => {
     await emulatorFirestore().collection('entitlementLedgers').doc(account.uid).set({ lots: FieldValue.arrayUnion(lot) }, { merge: true });
 
     // ── 1. The child runs out and asks ──
-    await lockKidsModeToChild(page, CHILD_NAME);
-    await page.getByText('Create New Story').click();
+    await openChildAppAs(page, CHILD_NAME);
+    await page.getByTestId('home-new-story').click();
     const wizardCard = page.getByTestId('mode-card').filter({ hasText: SEED.generatorName });
     await expect(wizardCard).toBeVisible({ timeout: 30_000 });
     await wizardCard.click();
