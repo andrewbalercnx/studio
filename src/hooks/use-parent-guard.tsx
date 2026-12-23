@@ -2,6 +2,7 @@
 'use client';
 
 import { createContext, useContext, useState, ReactNode, useMemo, useCallback, useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { PinForm } from '@/components/parent/pin-form';
 import { useUser } from '@/firebase/auth/use-user';
 import { useAppContext } from './use-app-context';
@@ -21,6 +22,18 @@ type ParentGuardContextType = {
   showPinModal: () => void;
   hidePinModal: () => void;
   validateGuard: () => void;
+  /**
+   * Ask for the PIN, then run `onGranted`. Inside the grace window it runs at once. If the PIN box is
+   * closed without the PIN, nothing runs: the lock uses this so a child stays in child mode.
+   */
+  requestParentAccess: (onGranted: () => void) => void;
+  /**
+   * Hand the device to a child: ends the grace window at once, so the lock asks for the PIN, and
+   * keeps the parent pages from prompting while the app leaves them. See useHandOver.
+   */
+  beginHandOver: () => void;
+  /** True from beginHandOver until the app has left the parent pages. */
+  handOverPending: boolean;
 };
 
 const ParentGuardContext = createContext<ParentGuardContextType | undefined>(undefined);
@@ -40,6 +53,15 @@ export function ParentGuardProvider({ children }: { children: ReactNode }) {
   const [isGuardHydrated, setIsGuardHydrated] = useState(false);
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const lockTimeoutRef = useRef<number | null>(null);
+  const onGrantedRef = useRef<(() => void) | null>(null);
+  const [handOverPending, setHandOverPending] = useState(false);
+  const pathname = usePathname() ?? '';
+  const inParentPages = pathname === '/parent' || pathname.startsWith('/parent/');
+
+  // A hand-over is done once the app has left the parent pages.
+  useEffect(() => {
+    if (handOverPending && !inParentPages) setHandOverPending(false);
+  }, [handOverPending, inParentPages]);
 
   const storageKey = useMemo(() => {
     if (!user) return null;
@@ -127,13 +149,40 @@ export function ParentGuardProvider({ children }: { children: ReactNode }) {
     return !!lastValidatedAt;
   }, [lastValidatedAt, roleMode]);
 
-  const showPinModal = useCallback(() => setIsPinModalOpen(true), []);
+  const showPinModal = useCallback(() => {
+    if (handOverPending) return;
+    setIsPinModalOpen(true);
+  }, [handOverPending]);
   const hidePinModal = useCallback(() => setIsPinModalOpen(false), []);
 
   const validateGuard = useCallback(() => {
     setLastValidatedAt(Date.now());
     hidePinModal();
+    const onGranted = onGrantedRef.current;
+    onGrantedRef.current = null;
+    onGranted?.();
   }, [hidePinModal]);
+
+  const onPinModalOpenChange = useCallback((open: boolean) => {
+    if (!open) onGrantedRef.current = null;
+    setIsPinModalOpen(open);
+  }, []);
+
+  const requestParentAccess = useCallback((onGranted: () => void) => {
+    if (isParentGuardValidated) {
+      onGranted();
+      return;
+    }
+    onGrantedRef.current = onGranted;
+    setIsPinModalOpen(true);
+  }, [isParentGuardValidated]);
+
+  const beginHandOver = useCallback(() => {
+    setHandOverPending(true);
+    onGrantedRef.current = null;
+    setIsPinModalOpen(false);
+    setLastValidatedAt(null);
+  }, []);
 
   const value = {
     isParentGuardValidated,
@@ -141,6 +190,9 @@ export function ParentGuardProvider({ children }: { children: ReactNode }) {
     showPinModal,
     hidePinModal,
     validateGuard,
+    requestParentAccess,
+    beginHandOver,
+    handOverPending,
   };
 
   // Log when the PIN modal should be shown
@@ -153,7 +205,7 @@ export function ParentGuardProvider({ children }: { children: ReactNode }) {
     <ParentGuardContext.Provider value={value}>
       {children}
       {shouldShowPinModal && (
-        <PinForm onPinVerified={validateGuard} onOpenChange={setIsPinModalOpen} />
+        <PinForm onPinVerified={validateGuard} onOpenChange={onPinModalOpenChange} />
       )}
     </ParentGuardContext.Provider>
   );

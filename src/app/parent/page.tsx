@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { UndoBanner } from '@/components/shared/DeleteWithUndo';
 import { useToast } from '@/hooks/use-toast';
-import { useAppContext } from '@/hooks/use-app-context';
+import { useHandOver } from '@/hooks/use-hand-over';
 import { useParentGuard } from '@/hooks/use-parent-guard';
 import { plural } from '@/hooks/use-library-summary';
 import { api, type ParentHome, type ParentHomeBook, type ParentHomeChild, type ParentHomeSuggestionKind } from '@/lib/api';
@@ -200,12 +200,8 @@ function Home() {
 }
 
 function ChildCard({ child, onNotNow }: { child: ParentHomeChild; onNotNow: () => void }) {
-  const router = useRouter();
-  const { setActiveChildId } = useAppContext();
-  const handOver = () => {
-    setActiveChildId(child.id);
-    router.push(`/child/${child.id}`);
-  };
+  const { handOver: handOverTo } = useHandOver();
+  const handOver = () => handOverTo(child.id);
   return (
     <Card data-testid={`home-child-${child.id}`}>
       <CardContent className="space-y-3 pt-6">
