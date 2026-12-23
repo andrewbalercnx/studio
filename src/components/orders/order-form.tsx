@@ -3,8 +3,9 @@
 /**
  * Order printed copies of a Book (slice 5.6) in the print template the parent
  * tied to it on the Book page, once its print pictures are ready, with
- * the number of copies and a UK address. Placing the order makes its print
- * files, which locks the Book.
+ * the number of copies and a UK address, filled from the family's default
+ * saved address. Placing the order makes its print files, which makes the Book
+ * final (a cancelled order frees it).
  * Every action asks for the parent PIN first through `requireGuard`.
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -17,6 +18,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { api, ChoiceKeys, formatMoney, type PrintOption } from '@/lib/api';
+import { authFetch } from '@/lib/auth-fetch';
+import type { SavedAddress } from '@/lib/types';
 
 const MAX_COPIES = 10;
 
@@ -32,6 +35,7 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
   const [layoutId, setLayoutId] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [address, setAddress] = useState<AddressForm>(EMPTY_ADDRESS);
+  const [fromSaved, setFromSaved] = useState(false);
   const [email, setEmail] = useState(defaultEmail ?? '');
   const [placing, setPlacing] = useState(false);
   const [keys] = useState(() => new ChoiceKeys());
@@ -51,6 +55,27 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
   useEffect(() => {
     if (defaultEmail && !email) setEmail(defaultEmail);
   }, [defaultEmail, email]);
+
+  // Start from the family's default saved address (the server marks it), so most orders are one tap.
+  useEffect(() => {
+    let live = true;
+    authFetch('/api/user/addresses')
+      .then((res) => res.json())
+      .then((data: { ok?: boolean; addresses?: SavedAddress[] }) => {
+        const saved = data.ok ? (data.addresses ?? []).find((a) => a.isDefault) ?? data.addresses?.[0] : undefined;
+        if (!live || !saved) return;
+        setAddress((current) =>
+          current.name || current.line1
+            ? current
+            : { name: saved.name, line1: saved.line1, line2: saved.line2 ?? '', city: saved.city, postalCode: saved.postalCode }
+        );
+        setFromSaved(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const option = options?.find((o) => o.layoutId === layoutId) ?? null;
   // One address only: autofill can append a second one to a prefilled box.
@@ -162,6 +187,14 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
       <Card>
         <CardHeader>
           <CardTitle className="text-amber-900">Delivery address (UK)</CardTitle>
+          {fromSaved && (
+            <CardDescription data-testid="order-address-saved">
+              Your saved address.{' '}
+              <Link href="/parent/settings" className="underline">
+                Change saved addresses
+              </Link>
+            </CardDescription>
+          )}
         </CardHeader>
         <CardContent className="space-y-3">
           {field('name', 'Name', 'name')}
@@ -198,7 +231,7 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
           )}
           <p className="flex items-start gap-2 text-sm text-muted-foreground">
             <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-            Ordering prints this exact book, so it will be locked. Once the print files are made you can unlock it to make changes, but that will need a new order.
+            Ordering makes this book final: its words and pictures can&apos;t be changed after this. If you cancel before it is printed, you can change it again.
           </p>
           <Button className="w-full" disabled={!complete || placing} onClick={place}>
             {placing ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}

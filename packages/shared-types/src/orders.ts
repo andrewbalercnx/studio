@@ -28,6 +28,8 @@ export type OrderAddress = {
 export type OrderView = {
   id: string;
   bookId: string;
+  /** The Book's title and cover, as the order's row shows it; null in admin views. */
+  book: { title: string | null; coverUrl: string | null } | null;
   layoutId: string;
   status: OrderStatus;
   quantity: number;

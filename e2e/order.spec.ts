@@ -47,8 +47,11 @@ test.describe('order a printed copy @order', () => {
     await page.goto(`/parent/books/${bookId}`);
     await passParentPinGuardIfPresent(page, account.pin, page.getByTestId('book-looks-good'));
     await expect(page.getByTestId('book-print')).toHaveCount(0);
+    const steps = page.getByTestId('book-steps');
+    await expect(steps.locator('[aria-current="step"]')).toContainText('Check it');
     await page.getByTestId('book-looks-good').click();
     await expect(page.getByTestId('book-print')).toBeVisible({ timeout: 30_000 });
+    await expect(steps.locator('[aria-current="step"]')).toContainText('Read it together');
     await expect(page.getByTestId('print-unavailable')).toContainText('Choose a size');
     const list = page.getByRole('radiogroup', { name: 'Print template' });
     if (await list.isVisible()) await list.getByRole('radio', { name: new RegExp(SEED.printLayoutName) }).click();
@@ -71,11 +74,13 @@ test.describe('order a printed copy @order', () => {
     await page.getByLabel('Town or city').fill('London');
     await page.getByLabel('Postcode').fill('SW1A 1AA');
     await expect(page.getByLabel('Email for order updates')).toHaveValue(account.email);
+    await expect(page.getByText('Ordering makes this book final')).toBeVisible();
     await page.getByRole('button', { name: 'Place order' }).click();
-    await passParentPinGuardIfPresent(page, account.pin, page.getByText('Printed book order'));
+    await passParentPinGuardIfPresent(page, account.pin, page.getByTestId('order-book-title'));
 
     // ── 3. The order page: print files made, then waiting for payment ──
     await page.waitForURL(/\/orders\/po_[0-9a-f]+$/, { timeout: 30_000 });
+    await expect(page.getByTestId('order-book-title')).toHaveText(`Printed copy of ${SEED.storyTitle}`);
     await expect(page.getByText('Waiting for payment').first()).toBeVisible({ timeout: 90_000 });
     await expect(page.getByRole('link', { name: /Pages \(PDF\)/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pay £19.99 by card' })).toBeVisible();
@@ -89,6 +94,15 @@ test.describe('order a printed copy @order', () => {
     // ── 5. The parent's orders list shows it ──
     await page.goto('/parent/orders');
     await passParentPinGuardIfPresent(page, account.pin, page.getByRole('heading', { name: 'Printed book orders' }));
-    await expect(page.getByRole('link', { name: /1 copy · £19\.99/ })).toBeVisible({ timeout: 30_000 });
+    const row = page.getByTestId('order-row').first();
+    await expect(row).toContainText('1 copy · £19.99', { timeout: 30_000 });
+    // The row names the Book it prints.
+    await expect(row.getByTestId('order-row-title')).toHaveText(SEED.storyTitle);
+
+    // ── 6. The Books tab: the checked, ordered Book is on Ready, counted on the server ──
+    await page.getByTestId('parent-tab-books').click();
+    await expect(page.getByTestId('shelf-ready-count')).toHaveText('1', { timeout: 30_000 });
+    await expect(page.getByTestId('shelf-toCheck-count')).toHaveText('0');
+    await expect(page.getByTestId('shelf-ready').getByTestId('parent-book-row')).toContainText(SEED.storyTitle);
   });
 });

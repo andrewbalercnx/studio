@@ -35,6 +35,17 @@ test.describe('parent tabs @parent-tabs', () => {
     await page.getByTestId('parent-tab-books').click();
     await page.waitForURL(/\/parent\/storybooks$/, { timeout: 15_000 });
     await expect(page.getByTestId('parent-tab-books')).toHaveAttribute('aria-current', 'page');
+    // No books yet: the shelves give way to one empty card.
+    await expect(page.getByText('No books yet')).toBeVisible({ timeout: 15_000 });
+
+    // A child's stories open inside the parent app, not the child app.
+    await page.getByTestId('parent-tab-home').click();
+    await page.getByRole('link', { name: /Tab Kid/ }).first().click();
+    await page.waitForURL(/\/parent\/children\/[^/]+$/, { timeout: 15_000 });
+    await page.getByTestId('child-stories-link').click();
+    await page.waitForURL(/\/parent\/children\/[^/]+\/stories$/, { timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /Tab Kid.s stories/ })).toBeVisible();
+    await expect(page.getByTestId('parent-tabs')).toBeVisible();
 
     await page.getByTestId('parent-tab-account').click();
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible({ timeout: 15_000 });

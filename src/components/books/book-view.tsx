@@ -54,6 +54,34 @@ export type BookViewChildOptions = {
   storyHref?: (storyId: string) => string;
 };
 
+/**
+ * The parent's three steps for a finished Book: check it, read it together, print it. Reading
+ * together is a step to show, not a gate: printing waits only on "Looks good".
+ */
+function BookSteps({ checked, printed }: { checked: boolean; printed: boolean }) {
+  const steps = [
+    { label: 'Check it', done: checked, now: !checked },
+    { label: 'Read it together', done: false, now: checked && !printed },
+    { label: 'Print it', done: printed, now: false },
+  ];
+  return (
+    <ol className="mx-auto flex max-w-2xl items-center gap-2 text-sm" data-testid="book-steps" aria-label="Steps for this book">
+      {steps.map((step, i) => (
+        <li key={step.label} className="flex flex-1 items-center gap-2" aria-current={step.now ? 'step' : undefined}>
+          <span
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 font-semibold ${
+              step.done ? 'border-leaf-edge bg-leaf text-ink' : step.now ? 'border-amber-edge bg-sun text-ink' : 'border-border text-muted-foreground'
+            }`}
+          >
+            {step.done ? <CheckCircle2 className="h-4 w-4" aria-label="done" /> : i + 1}
+          </span>
+          <span className={step.done || step.now ? 'font-medium text-ink' : 'text-muted-foreground'}>{step.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function BookView({ bookId, parent, admin = false, child }: { bookId: string; parent?: BookViewParentControls; admin?: boolean; child?: BookViewChildOptions }) {
   const { toast } = useToast();
   const { data: book, loading: bookLoading } = useBook(bookId);
@@ -143,6 +171,7 @@ export function BookView({ bookId, parent, admin = false, child }: { bookId: str
   return (
     <div className="w-full space-y-4">
       {body}
+      {parent && finished && <BookSteps checked={checked} printed={locked} />}
       {parent && finished && (
         <Card className="max-w-2xl mx-auto" data-testid="book-check-share">
           <CardContent className="flex flex-col gap-3 p-4">

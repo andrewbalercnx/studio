@@ -19,7 +19,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useHandOver } from '@/hooks/use-hand-over';
 import { useParentGuard } from '@/hooks/use-parent-guard';
 import { plural } from '@/hooks/use-library-summary';
-import { api, type ParentHome, type ParentHomeBook, type ParentHomeChild, type ParentHomeSuggestionKind } from '@/lib/api';
+import { ParentBookRow } from '@/components/parent/parent-book-row';
+import { api, type ParentHome, type ParentHomeChild, type ParentHomeSuggestionKind } from '@/lib/api';
 
 /** Where each suggestion is done: a section of the child's page. */
 const SUGGESTION_SECTION: Record<ParentHomeSuggestionKind, string> = {
@@ -31,13 +32,6 @@ const SUGGESTION_SECTION: Record<ParentHomeSuggestionKind, string> = {
   record_voice: 'child-reading',
 };
 
-const BOOK_ACTION: Record<ParentHomeBook['action'], { label: string; href: (book: ParentHomeBook) => string }> = {
-  read: { label: 'Open', href: (b) => `/parent/books/${b.id}` },
-  fix_pictures: { label: 'Draw again', href: (b) => `/parent/books/${b.id}` },
-  check: { label: 'Read and check', href: (b) => `/parent/books/${b.id}` },
-  print: { label: 'Print', href: (b) => `/books/${b.id}/order` },
-  order_details: { label: 'Order', href: () => '/parent/orders' },
-};
 
 export default function ParentHomePage() {
   // useSearchParams needs a Suspense boundary for the static build.
@@ -178,18 +172,7 @@ function Home() {
           ) : (
             <div className="divide-y rounded-lg border">
               {home.books.map((book) => (
-                <div key={book.id} className="flex flex-wrap items-center gap-3 p-3">
-                  <BookOpen className="h-5 w-5 text-muted-foreground" />
-                  <div className="flex-1">
-                    <p className="font-medium">{book.title ?? 'Untitled book'}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {book.childName ? `${book.childName} · ` : ''}{book.statusText}
-                    </p>
-                  </div>
-                  <Button asChild size="sm" variant={book.action === 'print' || book.action === 'check' ? 'default' : 'outline'}>
-                    <Link href={BOOK_ACTION[book.action].href(book)}>{BOOK_ACTION[book.action].label}</Link>
-                  </Button>
-                </div>
+                <ParentBookRow key={book.id} book={book} />
               ))}
             </div>
           )}

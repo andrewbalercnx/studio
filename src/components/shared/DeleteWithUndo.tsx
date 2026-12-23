@@ -21,6 +21,9 @@ export type DeletedItem = {
   type: 'child' | 'character' | 'storybook';
 };
 
+/** How long the Undo banner stays after a delete; the delete dialog says the same. */
+export const UNDO_SECONDS = 10;
+
 type DeleteWithUndoProps = {
   item: { id: string; name: string };
   itemType: 'child' | 'character' | 'storybook';
@@ -79,11 +82,8 @@ export function DeleteButton({
           </AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2 text-sm text-muted-foreground">
-              <p>
-                Are you sure you want to delete this {itemTypeLabel}? It will be hidden from your view.
-              </p>
-              <p className="text-destructive font-medium">
-                Only an administrator will be able to restore deleted items. Contact support if you need to recover this {itemTypeLabel}.
+              <p className="text-destructive font-medium" data-testid="delete-undo-sentence">
+                You can undo this for {UNDO_SECONDS} seconds after you delete. After that, only our support team can bring this {itemTypeLabel} back.
               </p>
             </div>
           </AlertDialogDescription>
@@ -113,7 +113,7 @@ export function UndoBanner({
   deletedItem,
   onUndo,
   onDismiss,
-  autoDismissMs = 10000, // 10 seconds default
+  autoDismissMs = UNDO_SECONDS * 1000,
 }: UndoBannerProps) {
   const [isUndoing, setIsUndoing] = useState(false);
   const [countdown, setCountdown] = useState(Math.ceil(autoDismissMs / 1000));

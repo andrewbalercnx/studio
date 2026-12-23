@@ -89,7 +89,7 @@ export function openSteps(child: Child, friends: Character[], hasFamilyVoice: bo
 /** Book status in a parent's words, from the Book and its latest live order. */
 export function bookView(book: BookListItem, childName: string | null, order: { id: string; status: string } | null): ParentHomeBook {
   const failedPictures = book.status === 'partial' || book.status === 'failed' ? book.art.failed : 0;
-  const base = { id: book.id, title: book.title, childId: book.childId, childName, failedPictures, createdAt: book.createdAt, orderId: null as string | null };
+  const base = { id: book.id, title: book.title, childId: book.childId, childName, coverUrl: book.coverUrl, failedPictures, createdAt: book.createdAt, orderId: null as string | null };
 
   if (order) {
     const status: ParentHomeBookStatus | null =
@@ -116,7 +116,7 @@ export function bookView(book: BookListItem, childName: string | null, order: { 
 }
 
 /** Orders still standing (not cancelled or refunded), newest per Book. */
-async function latestOrders(db: Firestore, ownerUid: string): Promise<Map<string, { id: string; status: string }>> {
+export async function latestOrders(db: Firestore, ownerUid: string): Promise<Map<string, { id: string; status: string }>> {
   // Only the three fields the card needs are read, so one malformed order cannot break the home.
   const snap = await db.collection(PRINT_ORDERS).where('ownerUid', '==', ownerUid).get();
   const byBook = new Map<string, { id: string; status: string; at: number }>();

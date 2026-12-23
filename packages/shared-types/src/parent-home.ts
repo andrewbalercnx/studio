@@ -61,6 +61,8 @@ export type ParentHomeBook = {
   title: string | null;
   childId: string;
   childName: string | null;
+  /** The cover picture once drawn; null before. */
+  coverUrl: string | null;
   status: ParentHomeBookStatus;
   /** The status as the card shows it, e.g. "Being drawn · 6 of 12 pictures". */
   statusText: string;
@@ -96,4 +98,16 @@ export type ParentHome = {
 /** The Account page's server part (`GET /api/parent/account`): the plan line, as on the home. */
 export type ParentAccount = {
   plan: ParentHomePlan;
+};
+
+/**
+ * The Books tab (`GET /api/parent/books`): the family's Books on three shelves, newest first, each
+ * counted on the server. To check: finished and not yet "Looks good", pictures to draw again, or not
+ * made. Making: still being drawn. Ready: checked, printing or printed.
+ */
+export type ParentBooks = {
+  counts: { toCheck: number; making: number; ready: number };
+  toCheck: ParentHomeBook[];
+  making: ParentHomeBook[];
+  ready: ParentHomeBook[];
 };
