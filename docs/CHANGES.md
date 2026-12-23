@@ -18,7 +18,7 @@
 
 ### 2026-12-23
 
-#### `#NN` - Privacy page: 7-day recovery copies
+#### `#197` - Privacy page: 7-day recovery copies
 
 **Type**: Content (legal)
 
