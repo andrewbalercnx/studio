@@ -9,8 +9,8 @@
  * `?purchase=<id>`; the page asks for that purchase until the webhook has
  * marked it paid, then refreshes the counts. After a plan Checkout it returns with
  * `?subscribed=1` and asks for the plan until the webhook has recorded it. Monthly add-ons (an
- * extra child) are added and taken off here (`PUT /api/plans/add-ons`). A gift code is used here
- * (`POST /api/gifts/redeem`); a plan given as a gift shows until when it runs.
+ * extra child) are added and taken off here (`PUT /api/plans/add-ons`). A plan given as a gift shows
+ * until when it runs; gift codes are used on the Account page.
  */
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -21,7 +21,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useEntitlementSummary } from '@/components/entitlements/entitlement-summary';
 import { useUser } from '@/firebase/auth/use-user';
 import { grantsText } from '@/lib/catalog/grants-text';
-import { RedeemGift } from '@/components/purchases/redeem-gift';
 import { api, formatMoney, type PlansView, type PurchaseView, type TopUpOffer, type TopUpOffers } from '@/lib/api';
 
 const POLL_MS = 2000;
@@ -300,17 +299,6 @@ function PlanSection({ refreshKey, waitForPlan, onPlan }: { refreshKey: number; 
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg">Have a gift code?</CardTitle>
-        <CardDescription>
-          {current ? 'Plan months given to a family already on a plan pay your next bills instead.' : 'Plan months start today, or when a gift plan you already have ends.'}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <RedeemGift onRedeemed={onPlan} />
       </CardContent>
     </Card>
     </>

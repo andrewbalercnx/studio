@@ -6,10 +6,11 @@
  * then the support tickets. Status labels only; the server decides the status
  * and which actions are possible.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, LoaderCircle, PackageCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SupportTickets } from '@/components/support/support-tickets';
 import { useUser } from '@/firebase/auth/use-user';
@@ -20,19 +21,26 @@ export default function ParentOrdersPage() {
   const [orders, setOrders] = useState<OrderView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!user) return;
+  const load = useCallback(() => {
+    setError(null);
     api.orders.list()
       .then(setOrders)
       .catch((err: Error) => setError(err.message));
-  }, [user]);
+  }, []);
+
+  useEffect(() => {
+    if (user) load();
+  }, [user, load]);
 
   return (
     <div className="container mx-auto max-w-3xl space-y-6 px-4 py-6">
       <h1 className="text-2xl font-bold">Printed book orders</h1>
 
       {error ? (
-        <p className="text-red-700">{error}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-destructive">{error}</p>
+          <Button size="sm" variant="outline" onClick={load}>Try again</Button>
+        </div>
       ) : !orders ? (
         <div className="flex justify-center py-12">
           <LoaderCircle className="h-8 w-8 animate-spin text-muted-foreground" />

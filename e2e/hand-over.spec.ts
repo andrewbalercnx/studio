@@ -5,7 +5,7 @@ import { createChildViaParentUI, passParentPinGuard, signUpNewParent, type Paren
 /**
  * @hand-over — issue #180: handing the device to a child locks the grown-up pages.
  *
- *   Hand over → the child's pages show the lock, no Account menu → /parent asks for the PIN →
+ *   Hand over → the child's pages show the lock, no grown-up chrome → /parent asks for the PIN →
  *   the lock asks too, and closing the PIN box leaves the child where they were →
  *   "See {name}'s app" keeps the PIN's grace window, so the lock goes straight back.
  * Switching to another child needs the PIN too, from Who's reading or by a link.

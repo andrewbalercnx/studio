@@ -8,6 +8,7 @@ import type {
   AskKind,
   AskView,
   EmailPrefs,
+  ParentAccount,
   ParentHome,
   ParentHomeSuggestionKind,
   AvatarSource,
@@ -233,6 +234,8 @@ function parentApi(t: Transport) {
   return {
     /** The parent home: what is waiting, each child with one suggestion, the newest Books, the plan line. */
     home: () => t.call<ParentHome>('GET', '/parent/home'),
+    /** The Account page: the plan line (stories and books left, when more come). */
+    account: () => t.call<ParentAccount>('GET', '/parent/account'),
     /** "Not now" on a child's suggestion: the home view moves on to the next step for that child. */
     dismissSuggestion: (childId: string, kind: ParentHomeSuggestionKind) => t.call<ParentHome>('POST', '/parent/home/dismiss', { childId, kind }),
   };

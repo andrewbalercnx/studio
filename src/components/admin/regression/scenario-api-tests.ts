@@ -285,6 +285,22 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_PARENT_HOME', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_PARENT_ACCOUNT — the Account page's plan line: anonymous 401, and the plan line's shape
+  // (left counts, refill date or null, the same text kind as the home's).
+  try {
+      const anonymous = await globalThis.fetch('/api/parent/account', { cache: 'no-store' });
+      if (anonymous.status !== 401) throw new Error(`anonymous: expected 401, got ${anonymous.status}`);
+      const res = await authFetch('/api/parent/account', { cache: 'no-store' });
+      const body = await res.json();
+      const plan = body?.data?.plan;
+      if (!res.ok || typeof plan?.text !== 'string' || typeof plan?.storiesLeft !== 'number' || !(plan.refillsOn === null || typeof plan.refillsOn === 'string')) {
+          throw new Error(`unexpected response ${res.status}: ${JSON.stringify(body).slice(0, 200)}`);
+      }
+      updateTestResult('API_PARENT_ACCOUNT', { status: 'PASS', message: `${plan.planName ?? 'Free allowance'}: ${plan.text}.` });
+  } catch (e: any) {
+      updateTestResult('API_PARENT_ACCOUNT', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_PEOPLE_RULES — a child needs an age (400 AGE_REQUIRED) and a character's photo needs
   // the consent tick (400 CONSENT_REQUIRED). Both are refused before anything is written.
   try {

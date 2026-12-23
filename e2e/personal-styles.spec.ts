@@ -45,9 +45,8 @@ test.describe('personal picture styles @personal-styles', () => {
     await page.goto('/parent/styles');
     const heading = page.getByRole('heading', { name: 'Your picture styles' });
     await passParentPinGuardIfPresent(page, account.pin, heading);
-    await page.locator('[data-wiz-target="header-user-menu"]').click();
-    await expect(page.getByRole('menuitem', { name: 'Your own picture styles' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    // The styles page sits under the Account tab.
+    await expect(page.getByTestId('parent-tab-account')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText('You have 0 of 3 styles.')).toBeVisible();
 
     // ── 1. Start a style ──
@@ -104,14 +103,14 @@ test.describe('personal picture styles @personal-styles', () => {
     const childName = 'Robin Test';
     await createChildViaParentUI(page, account, childName);
 
-    // ── 1. The parent makes a ready style; the Account menu leads back to the list ──
+    // ── 1. The parent makes a ready style; the Account tab leads back to the list ──
     await page.goto('/parent/styles');
     await passParentPinGuardIfPresent(page, account.pin, page.getByRole('heading', { name: 'Your picture styles' }));
     await makeReadyStyle(page, 'Robin crayons');
     await page.goto('/parent');
     await passParentPinGuardIfPresent(page, account.pin, page.getByTestId('parent-home'));
-    await page.locator('[data-wiz-target="header-user-menu"]').click();
-    await page.getByRole('menuitem', { name: 'Your own picture styles' }).click();
+    await page.getByTestId('parent-tab-account').click();
+    await page.getByTestId('account-styles').click();
     await page.waitForURL(/\/parent\/styles$/, { timeout: 15_000 });
     await expect(page.getByText('Robin crayons')).toBeVisible({ timeout: 15_000 });
 

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The web app's and kids PWA's instance of `@storypic/api-client` (Phase 6.1):
+ * The web app's instance of `@storypic/api-client` (Phase 6.1):
  * the same calls and types the mobile app uses, with the signed-in user's
  * Firebase ID token. Same-origin, so the persona cookie travels too.
  */
