@@ -18,6 +18,16 @@
 
 ### 2026-12-23
 
+#### `#189` - Firestore restore-and-check script
+
+**Type**: Tooling (operations)
+
+**Summary**: `scripts/recovery/restore-check.mjs` compares a recovered copy of Firestore (a PITR
+clone or restored backup) with the live database for a story, family, child, book or path, finds
+every linked document and storage file without a hard-coded schema, and can copy back what is
+missing. `docs/RECOVERY.md` is the runbook.
+
+**Created**: `scripts/recovery/restore-check.mjs`, `scripts/recovery/restore-check.test.mjs`, `docs/RECOVERY.md`
 #### `#193` - One reader for books and stories, and the book wait
 
 **Type**: Feature (child UX), Refactor (Book lists off the client SDK)
