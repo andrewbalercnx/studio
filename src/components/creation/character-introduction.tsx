@@ -64,28 +64,28 @@ export function CharacterIntroduction({ characterId, onContinue }: CharacterIntr
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <Card
-        className="w-full max-w-md bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-200"
+        className="w-full max-w-md bg-cream border-2 border-sun-line"
         data-testid="character-introduction"
       >
         <CardHeader className="text-center pb-2">
           <div className="flex justify-center mb-2">
-            <Badge variant="secondary" className="gap-1 bg-amber-100 text-amber-800">
+            <Badge variant="secondary" className="gap-1 bg-sun-tint text-ink">
               <UserPlus className="h-3 w-3" />
               New character
             </Badge>
           </div>
-          <CardTitle className="text-2xl text-amber-900 flex items-center justify-center gap-2">
-            <Sparkles className="h-5 w-5 text-amber-500" />
+          <CardTitle className="text-2xl text-ink flex items-center justify-center gap-2">
+            <Sparkles className="h-5 w-5 text-primary" />
             <span data-testid="character-introduction-name">Meet {displayName}!</span>
-            <Sparkles className="h-5 w-5 text-amber-500" />
+            <Sparkles className="h-5 w-5 text-primary" />
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-4">
           <div className="relative">
-            <Avatar className="h-32 w-32 border-4 border-amber-200 shadow-lg">
+            <Avatar className="h-32 w-32 border-4 border-sun-line shadow-lg">
               {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
-              <AvatarFallback className="text-4xl bg-amber-100 text-amber-700">
-                {avatarComing ? <HelpCircle className="h-16 w-16 text-amber-300" /> : displayName.charAt(0).toUpperCase()}
+              <AvatarFallback className="text-4xl bg-sun-tint text-sun-text">
+                {avatarComing ? <HelpCircle className="h-16 w-16 text-primary" /> : displayName.charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
             {avatarComing && (
@@ -98,12 +98,12 @@ export function CharacterIntroduction({ characterId, onContinue }: CharacterIntr
             )}
           </div>
           {typeLabel && (
-            <Badge variant="outline" className="text-sm border-amber-300 text-amber-800">
+            <Badge variant="outline" className="text-sm border-sun-line text-ink">
               {typeLabel}
             </Badge>
           )}
           {description && (
-            <p className="text-center text-amber-800 text-lg leading-relaxed" data-testid="character-introduction-description">
+            <p className="text-center text-ink text-lg leading-relaxed" data-testid="character-introduction-description">
               {description}
             </p>
           )}
@@ -113,13 +113,13 @@ export function CharacterIntroduction({ characterId, onContinue }: CharacterIntr
             size="lg"
             onClick={onContinue}
             disabled={!canContinue}
-            className="gap-2 bg-amber-500 hover:bg-amber-600 text-white text-lg"
+            className="gap-2 bg-primary hover:bg-amber-edge text-primary-foreground text-lg"
             data-testid="character-introduction-continue"
           >
             Continue the adventure
             <ArrowRight className="h-4 w-4" />
           </Button>
-          {avatarComing && <p className="text-xs text-amber-700">Wait a moment while we draw your new friend&apos;s picture…</p>}
+          {avatarComing && <p className="text-xs text-sun-text">Wait a moment while we draw your new friend&apos;s picture…</p>}
         </CardFooter>
       </Card>
     </div>

@@ -58,7 +58,7 @@ export function BookReader({ title, pages, words, onRetryPage, onSaveWords, lock
   if (!page) {
     return (
       <div className="flex items-center justify-center py-16">
-        <LoaderCircle className="h-8 w-8 animate-spin text-amber-500" />
+        <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -106,14 +106,14 @@ export function BookReader({ title, pages, words, onRetryPage, onSaveWords, lock
 
   return (
     <div className="flex flex-col items-center gap-4 w-full max-w-2xl mx-auto px-4 pb-8" data-testid="book-reader">
-      <div className="relative w-full rounded-2xl overflow-hidden bg-amber-50 border-4 border-amber-200 shadow-lg" style={{ aspectRatio: cssAspectRatio() }}>
+      <div className="relative w-full rounded-2xl overflow-hidden bg-sun-tint border-4 border-sun-line shadow-lg" style={{ aspectRatio: cssAspectRatio() }}>
         {art === 'done' ? (
           // eslint-disable-next-line @next/next/no-img-element -- art URLs are Storage download URLs (or TEST_MODE data URLs)
           <img src={page.artUrl!} alt={isCover ? title : `Picture for page ${page.manuscriptPage}`} className="h-full w-full object-cover" />
         ) : art === 'failed' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
-            <ImageOff className="h-12 w-12 text-amber-400" />
-            <p className="text-amber-800">This picture didn&apos;t come out.</p>
+            <ImageOff className="h-12 w-12 text-primary" />
+            <p className="text-ink">This picture didn&apos;t come out.</p>
             {onRetryPage && !locked && (
               <Button onClick={retry} disabled={retrying !== null} variant="outline">
                 {retrying === page.pageNumber ? (
@@ -126,7 +126,7 @@ export function BookReader({ title, pages, words, onRetryPage, onSaveWords, lock
             )}
           </div>
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-amber-700">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sun-text">
             <LoaderCircle className="h-10 w-10 animate-spin" />
             <p>Drawing this picture…</p>
           </div>
@@ -164,7 +164,7 @@ export function BookReader({ title, pages, words, onRetryPage, onSaveWords, lock
 
       {!isCover && draft === null && (
         <div className="w-full flex items-start gap-3">
-          <p className="flex-1 text-lg sm:text-xl leading-relaxed text-gray-900" data-testid="book-page-text">
+          <p className="flex-1 text-lg sm:text-xl leading-relaxed text-ink" data-testid="book-page-text">
             {pageWords?.text ?? ''}
           </p>
           {onSaveWords && !locked && pageWords && (
@@ -200,7 +200,7 @@ export function BookReader({ title, pages, words, onRetryPage, onSaveWords, lock
         >
           <ChevronLeft className="h-5 w-5" />
         </Button>
-        <span className="text-sm text-amber-800">
+        <span className="text-sm text-ink">
           {page.kind === 'back' ? 'Back cover' : isCover ? 'Cover' : `Page ${page.manuscriptPage} of ${storyCount}`}
         </span>
         <Button

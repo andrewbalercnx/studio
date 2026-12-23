@@ -32,16 +32,16 @@ export default function SharedBookPage({ params }: { params: Promise<{ shareId: 
   if (state.status === 'loading') {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <LoaderCircle className="h-10 w-10 animate-spin text-amber-500" />
+        <LoaderCircle className="h-10 w-10 animate-spin text-primary" />
       </div>
     );
   }
   if (state.status === 'missing') {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center" data-testid="share-missing">
-        <BookOpen className="h-12 w-12 text-amber-400" />
-        <h1 className="text-2xl font-bold text-amber-900">This book isn&apos;t shared any more</h1>
-        <p className="text-amber-800">Ask the family who sent it for a new link.</p>
+        <BookOpen className="h-12 w-12 text-primary" />
+        <h1 className="text-2xl font-bold text-ink">This book isn&apos;t shared any more</h1>
+        <p className="text-ink">Ask the family who sent it for a new link.</p>
       </div>
     );
   }
@@ -62,7 +62,7 @@ export default function SharedBookPage({ params }: { params: Promise<{ shareId: 
     .map((p) => ({ id: String(p.storyPage), ownerUid: '', pageNumber: p.storyPage!, text: p.text ?? '', narrationUrl: p.narrationUrl }));
 
   return (
-    <div className="min-h-screen bg-amber-50/40 py-6" data-testid="shared-book">
+    <div className="min-h-screen bg-sun-tint/40 py-6" data-testid="shared-book">
       <BookReader title={book.title} pages={pages} words={words} />
       <p className="text-center text-sm text-muted-foreground">Made with StoryPic</p>
     </div>

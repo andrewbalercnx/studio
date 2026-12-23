@@ -31,13 +31,13 @@ export default function ChildPlayStoryPage({ params }: { params: Promise<{ child
   if (userLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="bg-gradient-to-b from-amber-50 to-orange-50">
+    <div className="bg-cream">
       <StoryPlay storyId={storyId} child={activeChildProfile} homeHref={`/child/${childId}`} onComplete={onComplete} />
     </div>
   );

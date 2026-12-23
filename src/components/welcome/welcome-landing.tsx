@@ -31,18 +31,18 @@ export function WelcomeLanding() {
         {/* Soft brand wash behind the hero */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-primary/15 via-accent/10 to-background"
+          className="pointer-events-none absolute inset-0 -z-10 bg-cream"
         />
         <div className="container mx-auto px-4 py-16 sm:py-24">
           <div className="grid items-center gap-12 lg:grid-cols-2">
             <div className="text-center lg:text-left">
-              <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
+              <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-sm font-medium text-link">
                 <Sparkles className="h-4 w-4" />
                 Personalised storybooks for kids
               </span>
               <h1 className="mt-6 font-headline text-4xl font-bold leading-tight tracking-tight sm:text-5xl md:text-6xl">
                 Stories where your child is the{' '}
-                <span className="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+                <span className="text-link">
                   hero
                 </span>
               </h1>
@@ -69,9 +69,9 @@ export function WelcomeLanding() {
               <div className="relative">
                 <div
                   aria-hidden
-                  className="absolute inset-0 -z-10 scale-110 rounded-[2.5rem] bg-gradient-to-br from-primary/30 to-accent/30 blur-2xl"
+                  className="absolute inset-0 -z-10 scale-110 rounded-[2.5rem] bg-sun/50 blur-2xl"
                 />
-                <div className="flex h-56 w-56 items-center justify-center rounded-[2.5rem] bg-gradient-to-br from-primary to-accent text-white shadow-xl sm:h-72 sm:w-72">
+                <div className="flex h-56 w-56 items-center justify-center rounded-[2.5rem] bg-primary text-primary-foreground shadow-xl sm:h-72 sm:w-72">
                   <BookSparkMark className="h-28 w-28 sm:h-36 sm:w-36" />
                 </div>
               </div>
@@ -113,10 +113,10 @@ export function WelcomeLanding() {
               key={step}
               className="relative rounded-2xl border border-border bg-card p-6 text-center shadow-sm"
             >
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent text-white shadow-sm">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
                 <Icon className="h-7 w-7" />
               </div>
-              <div className="mt-4 text-sm font-semibold uppercase tracking-wide text-primary">
+              <div className="mt-4 text-sm font-semibold uppercase tracking-wide text-link">
                 Step {step}
               </div>
               <h3 className="mt-1 text-xl font-bold">{title}</h3>
@@ -174,7 +174,7 @@ export function WelcomeLanding() {
                 key={title}
                 className="rounded-2xl border border-border bg-card p-6 shadow-sm"
               >
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-link">
                   <Icon className="h-6 w-6" />
                 </div>
                 <h3 className="mt-4 text-lg font-bold">{title}</h3>
@@ -187,29 +187,29 @@ export function WelcomeLanding() {
 
       {/* ---------- Closing CTA ---------- */}
       <section className="container mx-auto px-4 py-20">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-accent px-6 py-14 text-center text-white shadow-lg sm:px-12">
+        <div className="relative overflow-hidden rounded-3xl bg-sun-tint border-2 border-sun-edge px-6 py-14 text-center text-ink shadow-lg sm:px-12">
           <div
             aria-hidden
-            className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl"
+            className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sun/40 blur-2xl"
           />
           <div className="relative">
             <BookSparkMark className="mx-auto h-14 w-14" />
             <h2 className="mt-5 font-headline text-3xl font-bold sm:text-4xl">
               Make their first story today
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-white/90">
+            <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
               It takes a couple of minutes to get started — and the smile when
               they see themselves on the page lasts a lot longer.
             </p>
             <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-              <Button asChild size="lg" variant="secondary" className="w-full px-8 sm:w-auto">
+              <Button asChild size="lg" className="w-full px-8 sm:w-auto">
                 <Link href="/signup">Get started free</Link>
               </Button>
               <Button
                 asChild
                 size="lg"
                 variant="outline"
-                className="w-full border-white/60 bg-transparent px-8 text-white hover:bg-white/15 hover:text-white sm:w-auto"
+                className="w-full bg-transparent px-8 sm:w-auto"
               >
                 <Link href="/login">I already have an account</Link>
               </Button>

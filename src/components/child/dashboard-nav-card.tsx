@@ -32,7 +32,7 @@ export function DashboardNavCard({
           'border-2 hover:shadow-xl',
           variant === 'default'
             ? 'border-primary/30 hover:border-primary bg-primary/5'
-            : 'border-gray-200 hover:border-gray-300'
+            : 'border-border hover:border-sun-line'
         )}
         data-wiz-target={wizTarget}
       >
@@ -41,7 +41,7 @@ export function DashboardNavCard({
             <div
               className={cn(
                 'p-4 rounded-2xl',
-                variant === 'default' ? 'bg-primary text-white' : 'bg-gray-100'
+                variant === 'default' ? 'bg-primary text-primary-foreground' : 'bg-muted'
               )}
             >
               {icon}

@@ -32,7 +32,7 @@ export default function MyStoriesPage() {
   if (userLoading || (roleMode === 'child' && activeChildId)) {
     return (
       <div className="h-screen w-screen flex items-center justify-center">
-        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-link" />
       </div>
     );
   }
@@ -80,7 +80,7 @@ export default function MyStoriesPage() {
       </div>
       {loading ? (
         <div className="flex justify-center py-16">
-          <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
+          <LoaderCircle className="h-8 w-8 animate-spin text-link" />
         </div>
       ) : error ? (
         <div className="text-center space-y-4 py-12">

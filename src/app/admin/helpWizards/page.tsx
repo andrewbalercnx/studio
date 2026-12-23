@@ -235,7 +235,7 @@ export default function AdminHelpWizardsPage() {
             <div className="flex items-center w-full">
               <AccordionTrigger className="flex-grow pr-4">
                 <div className="flex items-center gap-2">
-                    <BookOpen className="h-4 w-4 text-primary" />
+                    <BookOpen className="h-4 w-4 text-link" />
                     <span>{wizard.title}</span>
                     <Badge variant={wizard.status === 'live' ? 'default' : 'secondary'} className="ml-2">
                       {wizard.status}

@@ -58,7 +58,7 @@ export function BookView({ bookId, parent, admin = false }: { bookId: string; pa
   if (bookLoading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
@@ -67,7 +67,7 @@ export function BookView({ bookId, parent, admin = false }: { bookId: string; pa
     return (
       <div className="flex flex-col items-center gap-3 py-24 text-center">
         <span className="text-5xl" role="img" aria-label="books">📚</span>
-        <p className="text-amber-800">We couldn&apos;t find this book.</p>
+        <p className="text-ink">We couldn&apos;t find this book.</p>
       </div>
     );
   }
@@ -154,7 +154,7 @@ export function BookView({ bookId, parent, admin = false }: { bookId: string; pa
             ) : (
               <>
                 <p className="flex items-center gap-2 font-medium" data-testid="book-checked">
-                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  <CheckCircle2 className="h-4 w-4 text-leaf-text" />
                   Checked
                 </p>
                 {shareUrl ? (

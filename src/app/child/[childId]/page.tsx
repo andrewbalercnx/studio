@@ -41,7 +41,7 @@ export default function ChildDashboardPage({ params }: { params: Promise<{ child
   if (userLoading || activeChildProfileLoading) {
     return (
       <div className="h-screen w-screen flex items-center justify-center">
-        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-link" />
       </div>
     );
   }
@@ -77,7 +77,7 @@ export default function ChildDashboardPage({ params }: { params: Promise<{ child
   }
 
   return (
-    <div className="min-h-[calc(100vh-56px)] bg-gradient-to-b from-primary/10 to-background">
+    <div className="min-h-[calc(100vh-56px)] bg-cream">
       <div className="container mx-auto px-4 py-10 space-y-10">
         {/* Welcome Section */}
         <div className="text-center space-y-2">

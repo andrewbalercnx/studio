@@ -151,7 +151,7 @@ export function GeneratorCard({
                 <p>The Story Beats generator uses <strong>Story Types</strong> for prompts and music configuration.</p>
                 <p className="mt-2">
                   Each story type has its own prompts, arc steps, and background music.
-                  Visit the <a href="/admin/storyTypes" className="text-primary underline">Story Types</a> page to configure them.
+                  Visit the <a href="/admin/storyTypes" className="text-link underline">Story Types</a> page to configure them.
                 </p>
               </div>
             </div>

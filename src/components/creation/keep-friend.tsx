@@ -58,11 +58,11 @@ export function KeepFriend({ friends, onDone }: KeepFriendProps) {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-8 p-4 text-center" data-testid="keep-friend">
-      <Avatar className="h-40 w-40 border-4 border-amber-200 shadow-lg">
+      <Avatar className="h-40 w-40 border-4 border-sun-line shadow-lg">
         {friend.avatarUrl ? <AvatarImage src={friend.avatarUrl} alt={friend.displayName} className="object-cover" /> : null}
-        <AvatarFallback className="text-5xl bg-amber-100 text-amber-700">{friend.displayName.charAt(0).toUpperCase()}</AvatarFallback>
+        <AvatarFallback className="text-5xl bg-sun-tint text-sun-text">{friend.displayName.charAt(0).toUpperCase()}</AvatarFallback>
       </Avatar>
-      <h1 className="text-3xl font-bold text-amber-900" data-testid="keep-friend-question">
+      <h1 className="text-3xl font-bold text-ink" data-testid="keep-friend-question">
         Keep {friend.displayName} as a friend?
       </h1>
       <div className="flex gap-8">
@@ -81,11 +81,11 @@ export function KeepFriend({ friends, onDone }: KeepFriendProps) {
           variant="outline"
           disabled={sending}
           onClick={() => answer(false)}
-          className="h-24 w-24 rounded-full border-4 border-amber-300"
+          className="h-24 w-24 rounded-full border-4 border-sun-line"
           aria-label={`Wave goodbye to ${friend.displayName}`}
           data-testid="keep-friend-no"
         >
-          <Hand className="!h-12 !w-12 text-amber-600" />
+          <Hand className="!h-12 !w-12 text-sun-text" />
         </Button>
       </div>
     </div>

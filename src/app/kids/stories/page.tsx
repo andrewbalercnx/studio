@@ -29,8 +29,8 @@ export default function KidsStoriesPage() {
   // Loading state
   if (userLoading || loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-amber-50 to-orange-50">
-        <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+      <div className="min-h-screen flex items-center justify-center bg-cream">
+        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
@@ -38,14 +38,14 @@ export default function KidsStoriesPage() {
   // Error state — kid-safe and friendly, never technical
   if (error) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-amber-50 to-orange-50 p-4 gap-4">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-cream p-4 gap-4">
         <span className="text-6xl" role="img" aria-label="sleepy book">📖</span>
-        <h1 className="text-xl font-bold text-amber-900 text-center">
+        <h1 className="text-xl font-bold text-ink text-center">
           Your stories are hiding!
         </h1>
-        <p className="text-amber-700 text-center max-w-xs">We couldn&apos;t fetch your stories right now. Let&apos;s try again!</p>
+        <p className="text-sun-text text-center max-w-xs">We couldn&apos;t fetch your stories right now. Let&apos;s try again!</p>
         <div className="flex gap-3">
-          <Button className="bg-amber-500 hover:bg-amber-600" onClick={() => window.location.reload()}>
+          <Button className="bg-primary hover:bg-amber-edge text-primary-foreground" onClick={() => window.location.reload()}>
             Try Again
           </Button>
           <Button asChild variant="outline">
@@ -57,25 +57,25 @@ export default function KidsStoriesPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-amber-50 to-orange-50">
+    <div className="min-h-screen flex flex-col bg-cream">
       {/* Header with child avatar */}
-      <header className="px-4 py-4 flex items-center gap-3 border-b border-amber-200 bg-white/50">
+      <header className="px-4 py-4 flex items-center gap-3 border-b border-sun-line bg-white/50">
         <Link href="/kids">
-          <Button variant="ghost" size="icon" className="text-amber-700">
+          <Button variant="ghost" size="icon" className="text-sun-text">
             <ArrowLeft className="h-5 w-5" />
           </Button>
         </Link>
-        <Avatar className="h-10 w-10 border-2 border-amber-300">
+        <Avatar className="h-10 w-10 border-2 border-sun-line">
           {childProfile?.likeness.avatar ? (
             <AvatarImage src={childProfile.likeness.avatar} alt={childProfile.displayName} />
           ) : null}
-          <AvatarFallback className="bg-gradient-to-br from-amber-200 to-orange-300 text-amber-800 text-sm font-bold">
+          <AvatarFallback className="bg-sun text-ink text-sm font-bold">
             {childProfile?.displayName?.charAt(0).toUpperCase() || '?'}
           </AvatarFallback>
         </Avatar>
         <div className="flex-1">
-          <h1 className="text-xl font-bold text-amber-900">My Stories</h1>
-          <p className="text-sm text-amber-700">
+          <h1 className="text-xl font-bold text-ink">My Stories</h1>
+          <p className="text-sm text-sun-text">
             {childProfile?.displayName}'s creations
           </p>
         </div>
@@ -99,7 +99,7 @@ export default function KidsStoriesPage() {
           <Link href="/kids/create">
             <Button
               size="lg"
-              className="rounded-full w-14 h-14 bg-amber-500 hover:bg-amber-600 shadow-lg"
+              className="rounded-full w-14 h-14 bg-primary hover:bg-amber-edge text-primary-foreground shadow-lg"
             >
               <Sparkles className="h-6 w-6" />
             </Button>

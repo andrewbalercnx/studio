@@ -216,10 +216,10 @@ export default function ChildPage() {
 
       <Section title={`${name}’s books`} testId="child-books">
         <div className="flex flex-wrap gap-4">
-          <Link href={`/parent/storybooks/${child.id}`} className="inline-flex items-center gap-1 text-primary hover:underline">
+          <Link href={`/parent/storybooks/${child.id}`} className="inline-flex items-center gap-1 text-link hover:underline">
             <BookOpen className="h-4 w-4" /> {plural(counts.books, 'book', 'books')} →
           </Link>
-          <Link href={`/child/${child.id}/stories`} className="inline-flex items-center gap-1 text-primary hover:underline">
+          <Link href={`/child/${child.id}/stories`} className="inline-flex items-center gap-1 text-link hover:underline">
             <Sparkles className="h-4 w-4" /> {plural(counts.stories, 'story', 'stories')} →
           </Link>
         </div>

@@ -84,7 +84,7 @@ export default function KidsSetupPage() {
   if (userLoading || childrenLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
@@ -116,8 +116,8 @@ export default function KidsSetupPage() {
       <div className="min-h-screen flex items-center justify-center p-4">
         <Card className="w-full max-w-sm">
           <CardHeader className="text-center">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-amber-100 flex items-center justify-center">
-              <Shield className="h-8 w-8 text-amber-600" />
+            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-sun-tint flex items-center justify-center">
+              <Shield className="h-8 w-8 text-sun-text" />
             </div>
             <CardTitle className="text-2xl">Parent PIN Required</CardTitle>
             <CardDescription>
@@ -143,7 +143,7 @@ export default function KidsSetupPage() {
                   autoFocus
                 />
                 {pinError && (
-                  <p className="text-sm text-red-500 text-center">{pinError}</p>
+                  <p className="text-sm text-destructive text-center">{pinError}</p>
                 )}
               </div>
               <div className="flex gap-2">
@@ -181,16 +181,16 @@ export default function KidsSetupPage() {
             variant="ghost"
             size="icon"
             onClick={() => router.push('/kids')}
-            className="text-amber-700"
+            className="text-sun-text"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
         )}
         <div className="flex-1">
-          <h1 className="text-2xl font-bold text-amber-900">
+          <h1 className="text-2xl font-bold text-ink">
             {isLocked ? 'Switch Profile' : 'Choose Who\'s Playing'}
           </h1>
-          <p className="text-sm text-amber-700">
+          <p className="text-sm text-sun-text">
             {isLocked
               ? 'Select a different profile (requires parent PIN)'
               : 'Pick your profile to start creating stories'}
@@ -204,9 +204,9 @@ export default function KidsSetupPage() {
           {children.length === 0 ? (
             <Card className="text-center p-8">
               <CardContent>
-                <User className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+                <User className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                 <h3 className="text-lg font-semibold mb-2">No Profiles Yet</h3>
-                <p className="text-gray-600 mb-4">
+                <p className="text-muted-foreground mb-4">
                   A parent needs to create a child profile first.
                 </p>
                 <Button asChild>
@@ -224,13 +224,13 @@ export default function KidsSetupPage() {
                 <Card
                   className={`border-2 transition-all hover:shadow-lg active:scale-98 ${
                     childId === child.id
-                      ? 'border-amber-500 bg-amber-50'
-                      : 'border-amber-200 hover:border-amber-400 bg-white'
+                      ? 'border-sun-edge bg-sun-tint'
+                      : 'border-sun-line hover:border-sun-edge bg-white'
                   }`}
                 >
                   <CardContent className="flex items-center gap-4 p-4">
                     {/* Avatar */}
-                    <div className="flex-shrink-0 w-14 h-14 rounded-full bg-gradient-to-br from-amber-200 to-orange-300 flex items-center justify-center overflow-hidden">
+                    <div className="flex-shrink-0 w-14 h-14 rounded-full bg-sun flex items-center justify-center overflow-hidden">
                       {child.likeness.avatar ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -239,7 +239,7 @@ export default function KidsSetupPage() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <span className="text-2xl font-bold text-amber-700">
+                        <span className="text-2xl font-bold text-sun-text">
                           {child.displayName.charAt(0).toUpperCase()}
                         </span>
                       )}
@@ -247,11 +247,11 @@ export default function KidsSetupPage() {
 
                     {/* Name and status */}
                     <div className="flex-1">
-                      <h3 className="text-lg font-semibold text-gray-900">
+                      <h3 className="text-lg font-semibold text-ink">
                         {child.displayName}
                       </h3>
                       {childId === child.id && (
-                        <p className="text-sm text-amber-600 flex items-center gap-1">
+                        <p className="text-sm text-sun-text flex items-center gap-1">
                           <Check className="h-4 w-4" />
                           Currently selected
                         </p>
@@ -260,7 +260,7 @@ export default function KidsSetupPage() {
 
                     {/* Lock indicator */}
                     {childId === child.id && (
-                      <Lock className="h-5 w-5 text-amber-500" />
+                      <Lock className="h-5 w-5 text-primary" />
                     )}
                   </CardContent>
                 </Card>
@@ -272,11 +272,11 @@ export default function KidsSetupPage() {
 
       {/* Footer with parent mode option */}
       {isLocked && (
-        <footer className="px-4 py-4 border-t border-amber-200 bg-amber-50/50">
+        <footer className="px-4 py-4 border-t border-sun-line bg-sun-tint/50">
           <div className="max-w-md mx-auto">
             <Button
               variant="outline"
-              className="w-full text-amber-700 border-amber-300 hover:bg-amber-100"
+              className="w-full text-sun-text border-sun-line hover:bg-sun-tint"
               onClick={handleUnlock}
             >
               <Shield className="h-4 w-4 mr-2" />

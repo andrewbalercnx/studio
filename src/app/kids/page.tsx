@@ -32,7 +32,7 @@ export default function KidsHomePage() {
   if (isLoading || userLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
@@ -62,7 +62,7 @@ export default function KidsHomePage() {
   if (!isLocked || !childProfile) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
   }
@@ -72,16 +72,16 @@ export default function KidsHomePage() {
     <div className="min-h-screen flex flex-col">
       {/* Header with Avatar */}
       <header className="px-4 py-6 flex flex-col items-center">
-        <Avatar className="h-24 w-24 border-4 border-amber-300 shadow-lg">
+        <Avatar className="h-24 w-24 border-4 border-sun-line shadow-lg">
           {childProfile.likeness.avatar ? (
             <AvatarImage src={childProfile.likeness.avatar} alt={childProfile.displayName} />
           ) : null}
-          <AvatarFallback className="bg-gradient-to-br from-amber-200 to-orange-300 text-amber-800 text-3xl font-bold">
+          <AvatarFallback className="bg-sun text-ink text-3xl font-bold">
             {childProfile.displayName.charAt(0).toUpperCase()}
           </AvatarFallback>
         </Avatar>
-        <p className="text-sm text-amber-700 uppercase tracking-wide mt-3">Welcome back</p>
-        <h1 className="text-3xl font-bold text-amber-900 mt-1">
+        <p className="text-sm text-sun-text uppercase tracking-wide mt-3">Welcome back</p>
+        <h1 className="text-3xl font-bold text-ink mt-1">
           {childProfile.displayName}
         </h1>
       </header>
@@ -91,14 +91,14 @@ export default function KidsHomePage() {
         <div className="max-w-md mx-auto space-y-4">
           {/* Create New Story */}
           <Link href="/kids/create" className="block">
-            <Card className="border-2 border-amber-200 hover:border-amber-400 hover:shadow-lg transition-all active:scale-98 bg-white">
+            <Card className="border-2 border-sun-line hover:border-sun-edge hover:shadow-lg transition-all active:scale-98 bg-white">
               <CardContent className="flex items-center gap-4 p-6">
-                <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center">
-                  <Sparkles className="h-8 w-8 text-white" />
+                <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-primary flex items-center justify-center">
+                  <Sparkles className="h-8 w-8 text-ink" />
                 </div>
                 <div className="flex-1">
-                  <h2 className="text-xl font-bold text-gray-900">Create New Story</h2>
-                  <p className="text-gray-600 text-sm">Start a magical adventure!</p>
+                  <h2 className="text-xl font-bold text-ink">Create New Story</h2>
+                  <p className="text-muted-foreground text-sm">Start a magical adventure!</p>
                 </div>
               </CardContent>
             </Card>
@@ -106,14 +106,14 @@ export default function KidsHomePage() {
 
           {/* My Stories */}
           <Link href="/kids/stories" className="block">
-            <Card className="border-2 border-amber-200 hover:border-amber-400 hover:shadow-lg transition-all active:scale-98 bg-white">
+            <Card className="border-2 border-sun-line hover:border-sun-edge hover:shadow-lg transition-all active:scale-98 bg-white">
               <CardContent className="flex items-center gap-4 p-6">
-                <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center">
-                  <Library className="h-8 w-8 text-white" />
+                <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-sky flex items-center justify-center">
+                  <Library className="h-8 w-8 text-ink" />
                 </div>
                 <div className="flex-1">
-                  <h2 className="text-xl font-bold text-gray-900">My Stories</h2>
-                  <p className="text-gray-600 text-sm">See all your creations</p>
+                  <h2 className="text-xl font-bold text-ink">My Stories</h2>
+                  <p className="text-muted-foreground text-sm">See all your creations</p>
                 </div>
               </CardContent>
             </Card>
@@ -121,14 +121,14 @@ export default function KidsHomePage() {
 
           {/* My Books - completed illustrated storybooks */}
           <Link href="/kids/books" className="block">
-            <Card className="border-2 border-amber-200 hover:border-amber-400 hover:shadow-lg transition-all active:scale-98 bg-white">
+            <Card className="border-2 border-sun-line hover:border-sun-edge hover:shadow-lg transition-all active:scale-98 bg-white">
               <CardContent className="flex items-center gap-4 p-6">
-                <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-gradient-to-br from-green-400 to-teal-500 flex items-center justify-center">
-                  <BookOpen className="h-8 w-8 text-white" />
+                <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-leaf flex items-center justify-center">
+                  <BookOpen className="h-8 w-8 text-ink" />
                 </div>
                 <div className="flex-1">
-                  <h2 className="text-xl font-bold text-gray-900">My Books</h2>
-                  <p className="text-gray-600 text-sm">Read your illustrated books</p>
+                  <h2 className="text-xl font-bold text-ink">My Books</h2>
+                  <p className="text-muted-foreground text-sm">Read your illustrated books</p>
                 </div>
               </CardContent>
             </Card>
@@ -137,10 +137,10 @@ export default function KidsHomePage() {
       </main>
 
       {/* Footer with settings (for parent to change child) */}
-      <footer className="px-4 py-4 border-t border-amber-200 bg-amber-50/50">
+      <footer className="px-4 py-4 border-t border-sun-line bg-sun-tint/50">
         <div className="max-w-md mx-auto">
           <Link href="/kids/setup">
-            <Button variant="ghost" size="sm" className="w-full text-amber-700 hover:text-amber-900 hover:bg-amber-100">
+            <Button variant="ghost" size="sm" className="w-full text-sun-text hover:text-ink hover:bg-sun-tint">
               <Settings className="h-4 w-4 mr-2" />
               Parent Settings
             </Button>

@@ -137,7 +137,7 @@ export function PromptConfigEditor({
         <Label>Thematic Elements</Label>
         <div className="flex flex-wrap gap-2 mb-2">
           {config.thematicElements.map((theme, index) => (
-            <span key={index} className="inline-flex items-center gap-1 bg-primary/10 text-primary px-2 py-1 rounded text-sm">
+            <span key={index} className="inline-flex items-center gap-1 bg-primary/10 text-link px-2 py-1 rounded text-sm">
               {theme}
               <button onClick={() => handleRemoveTheme(index)} className="hover:text-destructive">
                 <X className="h-3 w-3" />

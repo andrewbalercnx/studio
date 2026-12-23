@@ -75,17 +75,17 @@ function Thinking({ title, detail, writing, child }: { title: string; detail: st
       {child?.animation || child?.avatar ? (
         <ChildAvatarAnimation avatarAnimationUrl={child.animation} avatarUrl={child.avatar} size="lg" />
       ) : writing ? (
-        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-amber-200 to-orange-300 flex items-center justify-center animate-pulse">
+        <div className="w-24 h-24 rounded-full bg-sun flex items-center justify-center animate-pulse">
           <span className="text-5xl" role="img" aria-label="writing">
             📝
           </span>
         </div>
       ) : (
-        <LoaderCircle className="h-16 w-16 text-amber-500 animate-spin" />
+        <LoaderCircle className="h-16 w-16 text-primary animate-spin" />
       )}
       <div className="space-y-2" data-testid="story-thinking">
-        <p className="text-xl text-amber-800 font-medium">{title}</p>
-        <p className="text-amber-600">{detail}</p>
+        <p className="text-xl text-ink font-medium">{title}</p>
+        <p className="text-sun-text">{detail}</p>
       </div>
     </Centered>
   );
@@ -187,7 +187,7 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       <Button
         variant="outline"
         size="icon"
-        className="fixed bottom-4 right-4 z-50 rounded-full bg-white/90 text-amber-700 border-amber-300 shadow"
+        className="fixed bottom-4 right-4 z-50 rounded-full bg-white/90 text-sun-text border-sun-line shadow"
         aria-label={musicOn ? 'Turn music off' : 'Turn music on'}
         aria-pressed={musicOn}
         data-testid="story-music-toggle"
@@ -229,7 +229,7 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
     if (storyLoading || (turnsLoading && !story)) {
       return (
         <Centered>
-          <LoaderCircle className="h-12 w-12 animate-spin text-amber-500" />
+          <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
         </Centered>
       );
     }
@@ -238,8 +238,8 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       return (
         <Centered>
           <div className="text-5xl">📖</div>
-          <h1 className="text-2xl font-bold text-amber-900">We couldn&apos;t find this story</h1>
-          <Button asChild className="bg-amber-500 hover:bg-amber-600">
+          <h1 className="text-2xl font-bold text-ink">We couldn&apos;t find this story</h1>
+          <Button asChild className="bg-primary hover:bg-amber-edge text-primary-foreground">
             <Link href={homeHref}>Go Back Home</Link>
           </Button>
         </Centered>
@@ -259,11 +259,11 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       return (
         <Centered>
           <div className="text-5xl">🧙💤</div>
-          <h1 className="text-2xl font-bold text-amber-900">Your story got a bit stuck</h1>
-          <p className="text-amber-700 max-w-sm">Don&apos;t worry — your story is safe. Let&apos;s try finishing it again!</p>
+          <h1 className="text-2xl font-bold text-ink">Your story got a bit stuck</h1>
+          <p className="text-sun-text max-w-sm">Don&apos;t worry — your story is safe. Let&apos;s try finishing it again!</p>
           <div className="flex gap-3">
             <Button
-              className="bg-amber-500 hover:bg-amber-600"
+              className="bg-primary hover:bg-amber-edge text-primary-foreground"
               disabled={retryingFinish}
               onClick={async () => {
                 setRetryingFinish(true);
@@ -283,7 +283,7 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
               <Link href={homeHref}>Go Home</Link>
             </Button>
           </div>
-          {error && <p className="text-sm text-amber-700">{error.message}</p>}
+          {error && <p className="text-sm text-sun-text">{error.message}</p>}
         </Centered>
       );
     }
@@ -292,8 +292,8 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       return (
         <Centered>
           <div className="text-5xl">🌙</div>
-          <h1 className="text-2xl font-bold text-amber-900">This story was stopped</h1>
-          <Button asChild className="bg-amber-500 hover:bg-amber-600">
+          <h1 className="text-2xl font-bold text-ink">This story was stopped</h1>
+          <Button asChild className="bg-primary hover:bg-amber-edge text-primary-foreground">
             <Link href={homeHref}>Go Back Home</Link>
           </Button>
         </Centered>
@@ -303,17 +303,17 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
     if (error) {
       return (
         <div className="min-h-screen flex items-center justify-center p-4">
-          <Card className="w-full max-w-sm text-center border-2 border-amber-200">
+          <Card className="w-full max-w-sm text-center border-2 border-sun-line">
             <CardHeader>
               <div className="text-5xl mb-2" role="img" aria-label="sleepy wizard">
                 🧙💤
               </div>
-              <CardTitle className="text-amber-900">The storyteller needs a moment!</CardTitle>
-              <CardDescription className="text-amber-700">{error.message}</CardDescription>
+              <CardTitle className="text-ink">The storyteller needs a moment!</CardTitle>
+              <CardDescription className="text-sun-text">{error.message}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {error.retry && (
-                <Button className="w-full bg-amber-500 hover:bg-amber-600" disabled={pending} onClick={error.retry}>
+                <Button className="w-full bg-primary hover:bg-amber-edge text-primary-foreground" disabled={pending} onClick={error.retry}>
                   Try Again
                 </Button>
               )}
@@ -348,25 +348,25 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       <div className="min-h-screen flex flex-col">
         {choiceAnimation.keyframes && <style dangerouslySetInnerHTML={{ __html: choiceAnimation.keyframes }} />}
         <header className="px-4 py-4 flex items-center gap-3">
-          <Button asChild variant="ghost" size="icon" className="text-amber-700">
+          <Button asChild variant="ghost" size="icon" className="text-sun-text">
             <Link href={homeHref} aria-label="Back">
               <ArrowLeft className="h-5 w-5" />
             </Link>
           </Button>
           <div className="flex-1 flex items-center justify-center gap-2">
-            <Avatar className="h-8 w-8 border-2 border-amber-300">
+            <Avatar className="h-8 w-8 border-2 border-sun-line">
               {child?.likeness?.avatar ? <AvatarImage src={child.likeness.avatar} alt={child.displayName ?? ''} /> : null}
-              <AvatarFallback className="bg-gradient-to-br from-amber-200 to-orange-300 text-amber-800 text-sm font-bold">
+              <AvatarFallback className="bg-sun text-ink text-sm font-bold">
                 {child?.displayName?.charAt(0).toUpperCase() || '?'}
               </AvatarFallback>
             </Avatar>
             {shown.progress && (
-              <p className="text-sm text-amber-700" data-testid="story-progress">
+              <p className="text-sm text-sun-text" data-testid="story-progress">
                 {shown.progress.of ? `Step ${shown.progress.step} of ${shown.progress.of}` : `Step ${shown.progress.step}`}
               </p>
             )}
           </div>
-          <Button variant="ghost" size="icon" className="text-amber-700" aria-label="Stop this story" onClick={() => setConfirmStop(true)}>
+          <Button variant="ghost" size="icon" className="text-sun-text" aria-label="Stop this story" onClick={() => setConfirmStop(true)}>
             <X className="h-5 w-5" />
           </Button>
         </header>
@@ -375,7 +375,7 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
           <div className="w-full max-w-md space-y-6">
             <div className="text-center space-y-2" style={choiceAnimation.promptStyle}>
               <div className="text-5xl mb-4">{EMOJIS[Math.floor(shown.index / 2) % EMOJIS.length]}</div>
-              <h1 className="text-2xl font-bold text-amber-900 leading-tight whitespace-pre-line" data-testid="story-prompt">
+              <h1 className="text-2xl font-bold text-ink leading-tight whitespace-pre-line" data-testid="story-prompt">
                 {shown.promptDisplay}
               </h1>
             </div>
@@ -396,7 +396,7 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
         {shown.progress?.of ? (
           <footer className="px-4 py-4 flex justify-center gap-1.5">
             {[...Array(shown.progress.of)].map((_, i) => (
-              <div key={i} className={cn('h-2 w-8 rounded-full transition-colors', i < shown.progress!.step ? 'bg-amber-500' : 'bg-amber-200')} />
+              <div key={i} className={cn('h-2 w-8 rounded-full transition-colors', i < shown.progress!.step ? 'bg-primary' : 'bg-sun')} />
             ))}
           </footer>
         ) : null}
@@ -477,10 +477,10 @@ function TurnInput({
         onChange={(event) => setText(event.target.value)}
         placeholder={placeholder}
         maxLength={500}
-        className="bg-white text-lg border-2 border-amber-200 rounded-2xl"
+        className="bg-white text-lg border-2 border-sun-line rounded-2xl"
         aria-label="Your idea"
       />
-      <Button type="submit" disabled={disabled || !text.trim()} className="w-full bg-amber-500 hover:bg-amber-600">
+      <Button type="submit" disabled={disabled || !text.trim()} className="w-full bg-primary hover:bg-amber-edge text-primary-foreground">
         <Send className="h-4 w-4 mr-2" />
         Send my idea
       </Button>
@@ -511,25 +511,25 @@ function TurnInput({
                 }
                 className={cn(
                   'flex items-center gap-2 p-4 rounded-2xl border-2 text-left transition-all',
-                  on ? 'border-amber-500 bg-amber-50' : 'border-amber-200 bg-white hover:border-amber-400',
+                  on ? 'border-sun-edge bg-sun-tint' : 'border-sun-line bg-white hover:border-sun-edge',
                   isHero && 'cursor-default'
                 )}
               >
                 <span
                   className={cn(
                     'flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-2',
-                    on ? 'border-amber-500 bg-amber-500 text-white' : 'border-amber-300'
+                    on ? 'border-amber-edge bg-primary text-primary-foreground' : 'border-sun-line'
                   )}
                 >
                   {on && <Check className="h-4 w-4" />}
                 </span>
-                <span className="text-gray-800 font-medium">{option.display}</span>
+                <span className="text-ink font-medium">{option.display}</span>
               </button>
             );
           })}
         </div>
         <Button
-          className="w-full bg-amber-500 hover:bg-amber-600 text-lg py-6"
+          className="w-full bg-primary hover:bg-amber-edge text-primary-foreground text-lg py-6"
           disabled={disabled}
           onClick={() => onSubmit({ kind: 'castPick', castIds: [...picked] })}
         >
@@ -553,9 +553,9 @@ function TurnInput({
           disabled={disabled}
           onClick={() => onChoose(option.id)}
           style={optionStyle(option.id)}
-          className="w-full text-left p-5 rounded-2xl bg-white border-2 border-amber-200 hover:border-amber-400 hover:shadow-lg active:scale-98 transition-all disabled:cursor-not-allowed"
+          className="w-full text-left p-5 rounded-2xl bg-white border-2 border-sun-line hover:border-sun-edge hover:shadow-lg active:scale-98 transition-all disabled:cursor-not-allowed"
         >
-          <span className="text-lg text-gray-800 leading-relaxed whitespace-normal">{option.display}</span>
+          <span className="text-lg text-ink leading-relaxed whitespace-normal">{option.display}</span>
         </button>
       ))}
       {freeText && (

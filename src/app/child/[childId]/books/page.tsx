@@ -31,7 +31,7 @@ export default function MyBooksPage({ params }: { params: Promise<{ childId: str
   if (userLoading || activeChildProfileLoading) {
     return (
       <div className="h-screen w-screen flex items-center justify-center">
-        <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
+        <LoaderCircle className="h-12 w-12 animate-spin text-link" />
       </div>
     );
   }
@@ -65,7 +65,7 @@ export default function MyBooksPage({ params }: { params: Promise<{ childId: str
   }
 
   return (
-    <div className="min-h-[calc(100vh-56px)] bg-gradient-to-b from-primary/10 to-background">
+    <div className="min-h-[calc(100vh-56px)] bg-cream">
       <div className="container mx-auto px-4 py-10 space-y-8">
         <div className="flex items-center gap-4">
           <Button asChild variant="ghost" size="icon">
@@ -81,7 +81,7 @@ export default function MyBooksPage({ params }: { params: Promise<{ childId: str
 
         {booksLoading ? (
           <div className="flex items-center justify-center py-16">
-            <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
+            <LoaderCircle className="h-8 w-8 animate-spin text-link" />
           </div>
         ) : books.length > 0 ? (
           <div className="grid gap-6 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
