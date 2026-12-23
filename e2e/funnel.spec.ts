@@ -119,7 +119,7 @@ test.describe('parent activation funnel @funnel', () => {
     // A tap only picks the look; nothing is made (or spent) until "Make my book!".
     await page.getByText(SEED.imageStyleTitle).click();
     await expect(page.getByTestId('book-style').filter({ hasText: SEED.imageStyleTitle })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page).toHaveURL(/\/style$/);
+    await expect(page).toHaveURL(/\/create-book\/st_[0-9a-f]+$/);
     await page.getByTestId('book-make').click();
 
     // ── 7. POST /api/books → the Book's page; the server makes the book ──
