@@ -104,12 +104,6 @@
       "description": "**Run Traces** aggregates all AI calls for a story session.\n\nFor each session, view:\n- All AI prompts and responses\n- Token counts and costs\n- Execution times\n- Error details\n\nEssential for debugging and cost optimization!"
     },
     {
-      "route": "/admin/cleanup",
-      "title": "Database Cleanup",
-      "position": "center-center",
-      "description": "The **Cleanup** page scans for orphaned data.\n\nCategories scanned:\n- Orphaned children/characters\n- Incomplete sessions (>24 hours)\n- Non-production users\n- Old AI logs (>30 days)\n- Deprecated collections\n\nSafely delete items to keep the database clean."
-    },
-    {
       "description": "The **System Configuration** section controls platform behavior.\n\n**Tools**: Database Manager, Upload JSON, Create Data\n\n**AI Prompts**: Global Prefix, Compile Prompt, Pagination Prompt, Prompt Configs\n\n**Story Generators**: Flow Selection, Seed Generators\n\n**Email**: Configuration and test emails\n\nChanges here affect all users!",
       "wizardTargetId": "admin-system-config",
       "position": "center-right",
