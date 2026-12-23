@@ -116,7 +116,11 @@ test.describe('parent activation funnel @funnel', () => {
     await page.getByText(SEED.outputTypeLabel).click();
 
     await expect(page.getByRole('heading', { name: 'Pick Your Art Style' })).toBeVisible();
+    // A tap only picks the look; nothing is made (or spent) until "Make my book!".
     await page.getByText(SEED.imageStyleTitle).click();
+    await expect(page.getByTestId('book-style').filter({ hasText: SEED.imageStyleTitle })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page).toHaveURL(/\/style$/);
+    await page.getByTestId('book-make').click();
 
     // ── 7. POST /api/books → the Book's page; the server makes the book ──
     await page.waitForURL(/\/kids\/book\/bk_[0-9a-f]+$/, { timeout: 30_000 });

@@ -206,6 +206,8 @@ describe('helpers', () => {
     expect(kidSafeMessage(new StoryPicApiError('model exploded', 'AI_UNAVAILABLE', 503))).not.toContain('model');
     expect(kidSafeMessage(new StoryPicApiError('Internal server error', 'INTERNAL', 500))).not.toContain('Internal');
     expect(kidSafeMessage(new Error('Firestore permission-denied'))).not.toContain('Firestore');
+    expect(kidSafeMessage(new StoryPicApiError('AI safety cap reached for hour', 'AI_SAFETY_CAP', 429))).toContain('come back a bit later');
+    expect(kidSafeMessage(new StoryPicApiError('Style suspended', 'STYLE_SUSPENDED', 409))).toBe('That look is resting right now. Pick another one!');
   });
 
   it('likenessBusy is true while any part is working', () => {

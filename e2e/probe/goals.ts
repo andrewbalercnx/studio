@@ -145,6 +145,7 @@ export const REACH_FINISHED_BOOK: GoalDef = {
     await drv.click('pick a book type', { text: SEED.outputTypeLabel });
     await drv.see('see the art-style chooser', { role: 'heading', name: 'Pick Your Art Style' });
     await drv.click('pick an art style', { text: SEED.imageStyleTitle });
+    await drv.click('make the book', { role: 'button', name: 'Make my book!' });
     rec.markFunnelStep(ANALYTICS_EVENTS.storybookGenerationStarted);
 
     // ── Wait while the server makes the book (progress UI → extra patience) ──
