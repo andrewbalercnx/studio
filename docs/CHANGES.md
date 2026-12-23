@@ -18,6 +18,24 @@
 
 ### 2026-12-23
 
+#### `#188` - Remove the admin Cleanup page
+
+**Type**: Removal (admin)
+
+**Summary**: The admin Cleanup page and `/api/admin/cleanup` are gone. The page did not look for
+unlinked items: it marked everything not owned by `parent@rcnx.io` for deletion, and a fault in its
+story check marked that account's stories too. Run on 2026-12-15, it deleted every story record and
+every other account's children and characters. If a clean-up tool is needed again it will be built
+fresh, scoped to items that are provably unlinked.
+
+**Changes**:
+- Deleted `src/app/admin/cleanup/page.tsx` and `src/app/api/admin/cleanup/route.ts` (GET scan, POST
+  delete selected, DELETE delete category). The shared helpers it imported (`ownerOf`, `listRoles`,
+  `deleteStorageObject`, `LEGAL`) have other callers and stay.
+- `src/app/admin/page.tsx`: the dashboard's Cleanup button and its unused `Eraser` icon import removed.
+- `src/data/helpwizard-admin-guide.json`: the "Database Cleanup" step removed.
+- `docs/API.md`, `docs/SYSTEM_DESIGN.md`, `docs/SCHEMA.md`: references to the page and route removed.
+
 #### `#187` - Hidden stories: the child's ✕ puts a story away, a grown-up gives it back or deletes it
 
 **Type**: Feature (creation, parent)

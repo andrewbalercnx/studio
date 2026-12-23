@@ -353,8 +353,8 @@ See `LegacyStoryWithOutput` type for field definitions.
 ### `printStoryBooks` (removed)
 
 Legacy print-ready storybook configurations, deleted with the legacy print code in slice 5.6b. No
-route reads or writes it; Firestore rules give clients no access; the trial-data reset and the admin
-cleanup scan still purge leftover documents.
+route reads or writes it; Firestore rules give clients no access; the trial-data reset still purges
+leftover documents.
 
 ---
 
