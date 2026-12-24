@@ -73,3 +73,19 @@ ${toCheck > 0 ? `<p>${n(toCheck, 'book is', 'books are')} waiting for you to che
     ),
   });
 }
+
+/** The one email a closing account gets (decision 6): when it goes, and how to keep it. */
+export function accountClosingEmail(deletesOn: Date) {
+  const day = deletesOn.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
+  return (baseUrl: string) => ({
+    subject: `Your StoryPic account will be deleted on ${day}`,
+    html: emailLayout(
+      'Your account is closing',
+      `<p>You asked us to close your StoryPic account. On ${escapeHtml(day)} we will delete your children's profiles, photos, voices, stories, books and styles, and your sign-in.</p>
+<p>We keep the records of your orders and payments, with your children's details taken out, for six years for tax.</p>
+<p>Changed your mind? Sign in before then and press "Keep my account".</p>
+<p><a href="${baseUrl}/parent/account">Keep my account</a></p>`,
+      baseUrl
+    ),
+  });
+}

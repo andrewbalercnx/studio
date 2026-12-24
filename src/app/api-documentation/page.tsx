@@ -14,6 +14,8 @@ const API_ROUTES = {
   parent: [
     { method: 'POST', path: '/api/parent/set-pin', description: 'Set the parent PIN; replacing one needs the current PIN or a fresh password sign-in' },
     { method: 'POST', path: '/api/parent/verify-pin', description: 'Verify parent PIN' },
+    { method: 'POST', path: '/api/parent/account/close', description: 'Close the account (fresh password sign-in): deleted after 30 days, orders and payments kept without child data' },
+    { method: 'DELETE', path: '/api/parent/account/close', description: 'Keep a closing account' },
   ],
   children: [
     { method: 'GET', path: '/api/children', description: "The family's children (bare array; ?view=person for PersonView)" },
@@ -109,6 +111,7 @@ const API_ROUTES = {
   ],
   webhook: [
     { method: 'POST', path: '/api/webhooks/mixam', description: 'Mixam order status webhook', webhook: true },
+    { method: 'POST', path: '/api/internal/account-closures/run', description: 'Cloud Scheduler: delete accounts whose 30 days of closing are over', webhook: true },
     { method: 'POST', path: '/api/internal/parent-emails/digest', description: 'Cloud Scheduler: the daily books email or the weekly summary', webhook: true },
   ],
 };

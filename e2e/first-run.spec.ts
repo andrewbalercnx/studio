@@ -112,4 +112,27 @@ test.describe('first run and trust @first-run', () => {
     await page.getByRole('button', { name: 'Change PIN' }).click();
     await expect(page.getByText('Your PIN has been changed').first()).toBeVisible({ timeout: 15_000 });
   });
+
+  test('closing the account needs the password, says when, and can be kept', async ({ page }) => {
+    test.setTimeout(120_000);
+    account = await signUpNewParent(page, 'close-account');
+    await page.goto('/parent/account');
+    await page.getByTestId('account-close-open').click({ timeout: 30_000 });
+
+    await page.getByLabel('Your password').fill('not-the-password');
+    await page.getByTestId('account-close-confirm').click();
+    await expect(page.getByTestId('account-close')).toContainText('incorrect', { timeout: 15_000 });
+
+    await page.getByLabel('Your password').fill(account.password);
+    await page.getByTestId('account-close-confirm').click();
+    const closing = page.getByTestId('account-closing');
+    await expect(closing).toContainText('Your account is closing', { timeout: 15_000 });
+    await expect(closing).toContainText('Order and payment records stay');
+
+    // Still closing after a reload: the server keeps it.
+    await page.reload();
+    await expect(page.getByTestId('account-closing')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('account-keep').click();
+    await expect(page.getByTestId('account-close-open')).toBeVisible({ timeout: 15_000 });
+  });
 });

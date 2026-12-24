@@ -185,6 +185,10 @@ export interface StripeGateway {
   schedulePriceChange(input: PriceChangeInput): Promise<SubscriptionSnapshot>;
   /** Drop a waiting plan change (release the schedule; the subscription carries on as it is). */
   releaseSchedule(subscriptionId: string): Promise<SubscriptionSnapshot>;
+  /** Stop the plan at the end of its paid month (`cancel`), or let it renew again; as the Customer Portal does. */
+  setCancelAtPeriodEnd(subscriptionId: string, cancel: boolean): Promise<SubscriptionSnapshot>;
+  /** End the plan now, with no refund (an account being deleted). A plan Stripe no longer has is no error. */
+  cancelSubscriptionNow(subscriptionId: string): Promise<void>;
   /**
    * Put a credit on the customer's Stripe balance, which pays their next invoices until it runs out
    * (a plan gift redeemed by a family already paying for a plan, G3). A negative amount takes credit
@@ -358,6 +362,17 @@ export async function createStripeGateway(env: Record<string, string | undefined
       if (scheduleId) await stripe.subscriptionSchedules.release(scheduleId);
       return snapshotOf(subscriptionId);
     },
+    async setCancelAtPeriodEnd(subscriptionId, cancel) {
+      await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: cancel });
+      return snapshotOf(subscriptionId);
+    },
+    async cancelSubscriptionNow(subscriptionId) {
+      try {
+        await stripe.subscriptions.cancel(subscriptionId);
+      } catch (e) {
+        if ((e as { code?: string }).code !== 'resource_missing') throw e;
+      }
+    },
     async creditBalance(input) {
       // A negative balance transaction is a credit the customer can spend on invoices.
       const made = await stripe.customers.createBalanceTransaction(
@@ -508,6 +523,17 @@ export class FakeStripeGateway implements StripeGateway {
     const sub = this.requireSubscription(subscriptionId);
     sub.schedule = null;
     return subscriptionSnapshot(sub)!;
+  }
+
+  async setCancelAtPeriodEnd(subscriptionId: string, cancel: boolean) {
+    const sub = this.requireSubscription(subscriptionId);
+    sub.cancel_at_period_end = cancel;
+    return subscriptionSnapshot(sub)!;
+  }
+
+  async cancelSubscriptionNow(subscriptionId: string) {
+    const sub = this.subscriptions.get(subscriptionId);
+    if (sub) sub.status = 'canceled';
   }
 
   async creditBalance(input: { customerId: string; amountMinor: number; currency: string; description: string; idempotencyKey: string }) {

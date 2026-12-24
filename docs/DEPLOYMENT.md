@@ -653,3 +653,24 @@ gcloud scheduler jobs create http parent-emails-weekly --project=$PROJECT --loca
 Check one with `gcloud scheduler jobs run parent-emails-daily --location=europe-west1 --project=$PROJECT`:
 the request log shows `{ period, families, sent, skipped }`. A second run the same day sends nothing.
 The ask, order and picture-style emails need no setup: they go out when the change happens.
+
+## 17. Closing accounts: the daily deletion run (one-time, owner)
+
+A closed account is deleted 30 days after the parent closes it, by
+`POST /api/internal/account-closures/run` with the job runner's OIDC token (§9). It needs
+`ELEVENLABS_API_KEY` (to delete a family's cloned voices) and Stripe (to end a plan still running).
+Create the Cloud Scheduler job once (as a project owner):
+
+```bash
+PROJECT=studio-6508342045-13669
+SA=storypic-jobs-invoker@$PROJECT.iam.gserviceaccount.com
+URL=https://storypic.rcnx.io/api/internal/account-closures/run
+AUD=https://storypic.rcnx.io/api/internal/jobs/run   # JOBS_OIDC_AUDIENCE, default JOBS_RUN_URL
+
+gcloud scheduler jobs create http account-closures-daily --project=$PROJECT --location=europe-west1 \
+  --schedule="0 3 * * *" --time-zone="Europe/London" --uri=$URL --http-method=POST \
+  --oidc-service-account-email=$SA --oidc-token-audience=$AUD
+```
+
+Check it with `gcloud scheduler jobs run account-closures-daily --location=europe-west1 --project=$PROJECT`:
+the request log shows `{ due, erased, failed }`; with no account past its 30 days, `due` is 0.

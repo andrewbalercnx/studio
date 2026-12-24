@@ -151,16 +151,21 @@ export default function PrivacyPage() {
 
       <h2>5. How long we keep it</h2>
       <ul>
-        <li>Your account, children&apos;s profiles, photos, stories and books: until you delete them or close your account.</li>
+        <li>
+          Your account, children&apos;s profiles, photos, voices, stories, books and styles: until you delete them or close your account. When
+          you close it, we keep everything for {LEGAL.closureGraceDays} days in case you change your mind, email you once to say when, and
+          then delete it.
+        </li>
         <li>Records of AI requests, kept to investigate problems: {LEGAL.aiLogRetentionDays} days.</li>
-        <li>Order and payment records: six years, for tax.</li>
+        <li>Order and payment records: six years, for tax, also after you close your account, with your children&apos;s details taken out.</li>
         <li>Deleted information stays in our recovery copies for up to 7 days, so that we can undo mistakes, and is then gone for good.</li>
       </ul>
 
       <h2>6. Your rights</h2>
       <p>
         You can ask to see, correct or delete the information we hold about you and your children, to have a copy of it, to object to how
-        we use it, or to withdraw consent. You can delete children, photos, voices, styles and books yourself in the parent area. For
+        we use it, or to withdraw consent. You can delete children, photos, voices, styles and books yourself in the parent area, and close
+        your account under Account. For
         anything else, email {LEGAL.privacyEmail}; we will reply within one month.
       </p>
       <p>

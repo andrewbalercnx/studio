@@ -55,6 +55,11 @@ export class FakeFirestore {
     return new FakeDocRef(this, path.slice(0, index), path.slice(index + 1));
   }
 
+  /** A document or collection and everything under it. */
+  async recursiveDelete(ref: FakeDocRef | FakeCollection): Promise<void> {
+    for (const key of [...this.store.keys()]) if (key === ref.path || key.startsWith(`${ref.path}/`)) this.store.delete(key);
+  }
+
   async getAll(...refs: FakeDocRef[]): Promise<FakeSnapshot[]> {
     return refs.map((ref) => this.snapshot(ref));
   }
@@ -214,7 +219,7 @@ export class FakeDocRef {
   }
 }
 
-type Filter = { field: string; op: '==' | 'in'; value: unknown };
+type Filter = { field: string; op: '==' | 'in' | '<='; value: unknown };
 
 export class FakeQuery {
   constructor(
@@ -223,8 +228,8 @@ export class FakeQuery {
     protected readonly filters: Filter[] = [],
     protected readonly max?: number
   ) {}
-  where(field: string, op: '==' | 'in', value: unknown): FakeQuery {
-    if (op !== '==' && op !== 'in') throw new Error(`FakeFirestore: unsupported operator ${op}`);
+  where(field: string, op: '==' | 'in' | '<=', value: unknown): FakeQuery {
+    if (op !== '==' && op !== 'in' && op !== '<=') throw new Error(`FakeFirestore: unsupported operator ${op}`);
     return new FakeQuery(this.db, this.path, [...this.filters, { field, op, value }], this.max);
   }
   limit(max: number): FakeQuery {
@@ -240,6 +245,7 @@ export class FakeQuery {
       .filter((snap) =>
         this.filters.every(({ field, op, value }) => {
           const actual = snap.get(field);
+          if (op === '<=') return actual !== undefined && actual !== null && typeof actual === typeof value && (actual as string | number) <= (value as string | number);
           return op === '==' ? actual === value : (value as unknown[]).includes(actual);
         })
       );
