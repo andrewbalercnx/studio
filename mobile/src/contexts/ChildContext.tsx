@@ -16,10 +16,8 @@ interface ChildContextType {
   childProfile: ChildProfile | null;
   children: ChildProfile[];
   loading: boolean;
-  requiresPin: boolean;
   setChild: (childId: string) => Promise<void>;
   clearChild: () => Promise<void>;
-  verifyPinAndSwitch: (pin: string, newChildId: string) => Promise<boolean>;
   refreshChildren: () => Promise<void>;
 }
 
@@ -35,7 +33,6 @@ export function ChildProvider({ children: childrenProp }: { children: ReactNode 
   const [childProfile, setChildProfile] = useState<ChildProfile | null>(null);
   const [childrenList, setChildrenList] = useState<ChildProfile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [requiresPin, setRequiresPin] = useState(false);
 
   // Load stored child ID and fetch children list when user is authenticated
   useEffect(() => {
@@ -99,12 +96,6 @@ export function ChildProvider({ children: childrenProp }: { children: ReactNode 
   }, [user, childId, apiClient]);
 
   const setChild = useCallback(async (newChildId: string) => {
-    // If already have a child selected, require PIN
-    if (childId && childId !== newChildId) {
-      setRequiresPin(true);
-      return;
-    }
-
     try {
       await SecureStore.setItemAsync(CHILD_ID_STORAGE_KEY, newChildId);
       setChildIdState(newChildId);
@@ -122,38 +113,17 @@ export function ChildProvider({ children: childrenProp }: { children: ReactNode 
       console.error('Error setting child:', e);
       throw e;
     }
-  }, [childId, childrenList, apiClient]);
+  }, [childrenList, apiClient]);
 
   const clearChild = useCallback(async () => {
     try {
       await SecureStore.deleteItemAsync(CHILD_ID_STORAGE_KEY);
       setChildIdState(null);
       setChildProfile(null);
-      setRequiresPin(false);
     } catch (e) {
       console.error('Error clearing child:', e);
     }
   }, []);
-
-  const verifyPinAndSwitch = useCallback(async (pin: string, newChildId: string): Promise<boolean> => {
-    try {
-      if (await apiClient.verifyPin(pin)) {
-        setRequiresPin(false);
-        await SecureStore.setItemAsync(CHILD_ID_STORAGE_KEY, newChildId);
-        setChildIdState(newChildId);
-
-        const profile = childrenList.find(c => c.id === newChildId);
-        if (profile) {
-          setChildProfile(profile);
-        }
-        return true;
-      }
-      return false;
-    } catch (e) {
-      console.error('Error verifying PIN:', e);
-      return false;
-    }
-  }, [childrenList, apiClient]);
 
   return (
     <ChildContext.Provider
@@ -162,10 +132,8 @@ export function ChildProvider({ children: childrenProp }: { children: ReactNode 
         childProfile,
         children: childrenList,
         loading,
-        requiresPin,
         setChild,
         clearChild,
-        verifyPinAndSwitch,
         refreshChildren,
       }}
     >

@@ -5,12 +5,14 @@ import { useChild } from '../src/contexts/ChildContext';
 import { useApiClient, type LibraryCounts } from '../src/contexts/ApiClientContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandMark, Icon } from '../src/components/brand';
+import { PinPrompt } from '../src/components/pin-prompt';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { childProfile, clearChild } = useChild();
   const apiClient = useApiClient();
   const [counts, setCounts] = useState<LibraryCounts | null>(null);
+  const [askingPin, setAskingPin] = useState(false);
 
   // How many stories and books this child has (server counts), refreshed on return.
   useFocusEffect(
@@ -28,13 +30,21 @@ export default function HomeScreen() {
     }, [apiClient, childProfile?.id])
   );
 
+  // Switching child needs the parent PIN (Andrew's decision, the same rule as the web app).
   const handleSwitchChild = async () => {
+    setAskingPin(false);
     await clearChild();
     router.replace('/select-child');
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <PinPrompt
+        visible={askingPin}
+        reason="to switch child"
+        onUnlocked={handleSwitchChild}
+        onCancel={() => setAskingPin(false)}
+      />
       {/* Brand strip */}
       <View style={styles.brandRow}>
         <BrandMark size={26} />
@@ -42,7 +52,13 @@ export default function HomeScreen() {
       </View>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.avatarButton} onPress={handleSwitchChild}>
+        <TouchableOpacity
+          style={styles.avatarButton}
+          onPress={() => setAskingPin(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Switch child"
+          testID="switch-child"
+        >
           {childProfile?.likeness?.avatar ? (
             <Image source={{ uri: childProfile.likeness.avatar }} style={styles.avatar} />
           ) : (
