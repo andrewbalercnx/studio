@@ -3,6 +3,7 @@ import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/contexts/AuthContext';
 import { useChild } from '../src/contexts/ChildContext';
+import { colors, font } from '../src/theme';
 
 export default function Index() {
   const router = useRouter();
@@ -30,7 +31,7 @@ export default function Index() {
         <Text style={styles.logo}>📚</Text>
         <Text style={styles.title}>StoryPic Kids</Text>
       </View>
-      <ActivityIndicator size="large" color="#7c6ae0" />
+      <ActivityIndicator size="large" color={colors.primaryText} />
       <Text style={styles.loadingText}>Loading...</Text>
     </View>
   );
@@ -41,7 +42,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
     padding: 20,
   },
   logoContainer: {
@@ -54,12 +55,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 32,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.heading,
+    color: colors.ink,
   },
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: '#5b4ba0',
+    color: colors.primaryText,
   },
 });

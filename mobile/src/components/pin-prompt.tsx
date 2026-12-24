@@ -83,7 +83,7 @@ export function PinPrompt({
               <Text style={styles.cancelText}>Cancel</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.button, styles.unlock]} onPress={check} disabled={checking} testID="pin-prompt-unlock">
-              {checking ? <ActivityIndicator color={colors.white} /> : <Text style={styles.unlockText}>Unlock</Text>}
+              {checking ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.unlockText}>Unlock</Text>}
             </TouchableOpacity>
           </View>
         </View>
@@ -95,7 +95,7 @@ export function PinPrompt({
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 24 },
   card: { backgroundColor: colors.surface, borderRadius: 20, padding: 24, gap: 12 },
-  title: { fontSize: 22, fontFamily: font.bold, color: colors.ink, textAlign: 'center' },
+  title: { fontSize: 22, fontFamily: font.heading, color: colors.ink, textAlign: 'center' },
   body: { fontSize: 16, fontFamily: font.regular, color: colors.inkSoft, textAlign: 'center' },
   input: {
     borderWidth: 1,
@@ -113,5 +113,5 @@ const styles = StyleSheet.create({
   cancel: { backgroundColor: colors.background },
   cancelText: { fontSize: 16, fontFamily: font.bold, color: colors.inkSoft },
   unlock: { backgroundColor: colors.primary },
-  unlockText: { fontSize: 16, fontFamily: font.bold, color: colors.white },
+  unlockText: { fontSize: 16, fontFamily: font.bold, color: colors.onPrimary },
 });

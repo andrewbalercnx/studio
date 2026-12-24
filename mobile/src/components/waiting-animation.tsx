@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Image, StyleSheet } from 'react-native';
 import { ResizeMode, Video } from 'expo-av';
 import { useApiClient } from '../contexts/ApiClientContext';
+import { colors } from '../theme';
 
 /** Files the library can hold that are videos; anything else (GIF, WebP, PNG) is shown as an image. */
 const VIDEO = /\.(mp4|webm|mov)(\?|$)/i;
@@ -39,5 +40,5 @@ export function WaitingAnimation({ childId, size, fallback }: { childId: string 
 }
 
 const styles = StyleSheet.create({
-  round: { overflow: 'hidden', backgroundColor: '#ede7fb' },
+  round: { overflow: 'hidden', backgroundColor: colors.primaryLight },
 });

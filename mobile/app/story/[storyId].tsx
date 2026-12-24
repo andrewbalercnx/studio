@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import * as Speech from 'expo-speech';
 import {
   View,
   Text,
@@ -12,11 +13,18 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApiClient, type BookListItem, type StoryView } from '../../src/contexts/ApiClientContext';
 import { bookStatusLabel } from '../../src/lib/books';
+import { useChild } from '../../src/contexts/ChildContext';
+import { Icon } from '../../src/components/brand';
+import { colors, font } from '../../src/theme';
 
 /**
  * Read a finished Story (GET /api/stories/{id}: title and text with names
  * resolved on the server), see the Books made from it (GET /api/books?storyId)
  * and make a new one. A Story still being made opens the play screen.
+ *
+ * Read to me reads the Story aloud a page at a time (`StoryView.pages`, split on the server), lighting
+ * up the page being read, in the phone's voice. It starts on when the child's "Read to me"
+ * (`autoReadAloud`) is on, as in the web reader.
  */
 export default function StoryScreen() {
   const router = useRouter();
@@ -26,10 +34,41 @@ export default function StoryScreen() {
   const [story, setStory] = useState<StoryView | null>(null);
   const [books, setBooks] = useState<BookListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const { childProfile } = useChild();
+  const [readToMe, setReadToMe] = useState<boolean | null>(null);
+  const [reading, setReading] = useState(0);
+  const run = useRef(0);
 
   useEffect(() => {
     loadStory();
   }, [storyId]);
+
+  const pages = story?.status === 'complete' && story.text ? (story.pages.length > 0 ? story.pages : story.text.split(/\n\s*\n/)) : [];
+  const readingOn = (readToMe ?? childProfile?.autoReadAloud === true) && pages.length > 0;
+
+  // Read the current page, then go on to the next; stop after the last one.
+  useEffect(() => {
+    Speech.stop();
+    if (!readingOn) return;
+    const mine = ++run.current;
+    const text = pages[reading];
+    if (text === undefined) {
+      setReadToMe(false);
+      setReading(0);
+      return;
+    }
+    Speech.speak(text, {
+      rate: 0.9,
+      pitch: 1.1,
+      onDone: () => {
+        if (run.current === mine) setReading((i) => i + 1);
+      },
+    });
+    return () => {
+      run.current += 1;
+      Speech.stop();
+    };
+  }, [readingOn, reading, pages.length]);
 
   const loadStory = async () => {
     if (!storyId) return;
@@ -51,7 +90,7 @@ export default function StoryScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#7c6ae0" />
+        <ActivityIndicator size="large" color={colors.primaryText} />
         <Text style={styles.loadingText}>Loading story...</Text>
       </View>
     );
@@ -111,11 +150,22 @@ export default function StoryScreen() {
         {/* Title */}
         <Text style={styles.title}>{title}</Text>
 
-        {/* Story Text */}
+        <TouchableOpacity
+          style={[styles.readToMe, readingOn && styles.readToMeOn]}
+          onPress={() => setReadToMe(!readingOn)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: readingOn }}
+          testID="story-read-to-me"
+        >
+          <Icon name="sound" size={24} color={colors.onPrimary} />
+          <Text style={styles.readToMeText}>{readingOn ? 'Stop reading' : 'Read to me'}</Text>
+        </TouchableOpacity>
+
+        {/* Story Text, a page at a time as the server splits it */}
         <View style={styles.storyTextContainer}>
-          {story.text.split(/\n\s*\n/).map((paragraph, index) => (
-            <Text key={index} style={styles.paragraph}>
-              {paragraph}
+          {pages.map((page, index) => (
+            <Text key={index} style={[styles.paragraph, readingOn && index === reading && styles.paragraphReading]}>
+              {page}
             </Text>
           ))}
         </View>
@@ -148,26 +198,43 @@ export default function StoryScreen() {
 }
 
 const styles = StyleSheet.create({
+  readToMe: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    gap: 10,
+    minHeight: 56,
+    paddingHorizontal: 24,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
+    borderBottomWidth: 5,
+    borderBottomColor: colors.primaryEdge,
+    marginBottom: 16,
+  },
+  readToMeOn: { backgroundColor: colors.sun, borderBottomColor: colors.sunEdge },
+  readToMeText: { fontSize: 18, fontFamily: font.heading, color: colors.onPrimary },
+  paragraphReading: { backgroundColor: colors.primaryLight, borderRadius: 8 },
   container: {
     flex: 1,
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: '#5b4ba0',
+    color: colors.primaryText,
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
     padding: 40,
   },
   errorIcon: {
@@ -176,20 +243,20 @@ const styles = StyleSheet.create({
   },
   errorTitle: {
     fontSize: 20,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#374151',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.ink,
     marginBottom: 24,
   },
   backButton: {
-    backgroundColor: '#7c6ae0',
+    backgroundColor: colors.primary,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
   },
   backButtonText: {
-    color: '#ffffff',
+    color: colors.onPrimary,
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
+    fontWeight: '600', fontFamily: font.bold,
   },
   header: {
     flexDirection: 'row',
@@ -198,7 +265,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: 'rgba(255, 255, 255, 0.8)',
     borderBottomWidth: 1,
-    borderBottomColor: '#ede7fb',
+    borderBottomColor: colors.primaryLight,
   },
   headerBackButton: {
     paddingVertical: 8,
@@ -206,8 +273,8 @@ const styles = StyleSheet.create({
   },
   headerBackText: {
     fontSize: 16,
-    color: '#7c6ae0',
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
+    color: colors.primaryText,
+    fontWeight: '600', fontFamily: font.bold,
   },
   headerSpacer: {
     flex: 1,
@@ -237,8 +304,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.heading,
+    color: colors.ink,
     textAlign: 'center',
     marginBottom: 20,
   },
@@ -258,10 +325,10 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
     borderWidth: 2,
-    borderColor: '#7c6ae0',
+    borderColor: colors.primary,
   },
   audioButtonPlaying: {
-    backgroundColor: '#7c6ae0',
+    backgroundColor: colors.primary,
   },
   audioButtonIcon: {
     fontSize: 24,
@@ -269,8 +336,8 @@ const styles = StyleSheet.create({
   },
   audioButtonText: {
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#7c6ae0',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.primaryText,
   },
   storyTextContainer: {
     backgroundColor: '#ffffff',
@@ -286,7 +353,7 @@ const styles = StyleSheet.create({
   paragraph: {
     fontSize: 18,
     lineHeight: 28,
-    color: '#374151',
+    color: colors.ink,
     marginBottom: 16,
   },
   actionsContainer: {
@@ -294,8 +361,8 @@ const styles = StyleSheet.create({
   },
   booksHeading: {
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.ink,
     marginBottom: 8,
   },
   actionButton: {
@@ -312,12 +379,12 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   actionButtonPrimary: {
-    backgroundColor: '#10b981',
+    backgroundColor: colors.success,
   },
   actionButtonSecondary: {
     backgroundColor: '#ffffff',
     borderWidth: 2,
-    borderColor: '#7c6ae0',
+    borderColor: colors.primary,
   },
   actionButtonIcon: {
     fontSize: 24,
@@ -325,31 +392,31 @@ const styles = StyleSheet.create({
   },
   actionButtonTextPrimary: {
     fontSize: 18,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#ffffff',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.onPrimary,
   },
   actionButtonTextSecondary: {
     fontSize: 18,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#7c6ae0',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.primaryText,
   },
   generatingContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 16,
-    backgroundColor: '#ede7fb',
+    backgroundColor: colors.primaryLight,
     borderRadius: 16,
   },
   generatingText: {
     fontSize: 16,
-    color: '#4b3b86',
+    color: colors.ink,
     marginLeft: 12,
   },
   storybookButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#10b981',
+    backgroundColor: colors.leaf,
     borderRadius: 16,
     padding: 12,
     shadowColor: '#000',
@@ -381,17 +448,17 @@ const styles = StyleSheet.create({
   },
   storybookButtonTitle: {
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#ffffff',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.onPrimary,
   },
   storybookButtonSubtitle: {
     fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: colors.ink,
     marginTop: 2,
   },
   storybookButtonArrow: {
     fontSize: 24,
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: colors.ink,
     marginLeft: 8,
   },
 });

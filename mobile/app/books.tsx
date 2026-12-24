@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChild } from '../src/contexts/ChildContext';
 import { useApiClient, type BookListItem } from '../src/contexts/ApiClientContext';
 import { bookStatusLabel } from '../src/lib/books';
+import { colors, font } from '../src/theme';
 
 /**
  * My Books: the active child's Books, newest first (GET /api/books?childId,
@@ -52,7 +53,7 @@ export default function BooksScreen() {
 
       {loading ? (
         <View style={styles.emptyContainer}>
-          <ActivityIndicator size="large" color="#7c6ae0" />
+          <ActivityIndicator size="large" color={colors.primaryText} />
         </View>
       ) : books.length === 0 ? (
         <View style={styles.emptyContainer}>
@@ -90,7 +91,7 @@ export default function BooksScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -99,7 +100,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
-    borderBottomColor: '#ede7fb',
+    borderBottomColor: colors.primaryLight,
   },
   backButton: {
     paddingVertical: 8,
@@ -107,14 +108,14 @@ const styles = StyleSheet.create({
   },
   backText: {
     fontSize: 16,
-    color: '#7c6ae0',
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
+    color: colors.primaryText,
+    fontWeight: '600', fontFamily: font.bold,
   },
   headerTitle: {
     flex: 1,
     fontSize: 20,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.heading,
+    color: colors.ink,
     textAlign: 'center',
   },
   headerSpacer: {
@@ -132,28 +133,28 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 20,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.heading,
+    color: colors.ink,
     marginBottom: 8,
     textAlign: 'center',
   },
   emptyText: {
     fontSize: 16,
-    color: '#5b4ba0',
+    color: colors.primaryText,
     textAlign: 'center',
     marginBottom: 24,
     lineHeight: 22,
   },
   createButton: {
-    backgroundColor: '#7c6ae0',
+    backgroundColor: colors.primary,
     paddingHorizontal: 32,
     paddingVertical: 14,
     borderRadius: 12,
   },
   createButtonText: {
-    color: '#ffffff',
+    color: colors.onPrimary,
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
+    fontWeight: '600', fontFamily: font.bold,
   },
   list: {
     padding: 16,
@@ -166,7 +167,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#ede7fb',
+    borderColor: colors.primaryLight,
   },
   cardIcon: {
     fontSize: 32,
@@ -177,17 +178,17 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 17,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: '600', fontFamily: font.heading,
+    color: colors.ink,
   },
   cardSubtitle: {
     fontSize: 14,
-    color: '#5b4ba0',
+    color: colors.primaryText,
     marginTop: 4,
   },
   cardArrow: {
     fontSize: 24,
-    color: '#7c6ae0',
+    color: colors.primaryText,
     marginLeft: 8,
   },
 });

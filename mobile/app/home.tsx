@@ -6,6 +6,7 @@ import { useApiClient, type LibraryCounts } from '../src/contexts/ApiClientConte
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandMark, Icon } from '../src/components/brand';
 import { PinPrompt } from '../src/components/pin-prompt';
+import { colors, font } from '../src/theme';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -82,7 +83,7 @@ export default function HomeScreen() {
           style={[styles.card, styles.createCard]}
           onPress={() => router.push('/create')}
         >
-          <View style={styles.cardIcon}><Icon name="create" size={42} color="#ffffff" /></View>
+          <View style={styles.cardIcon}><Icon name="create" size={42} color={colors.onPrimary} /></View>
           <Text style={styles.cardTitle}>Create a Story</Text>
           <Text style={styles.cardDescription}>
             Make your own magical adventure!
@@ -94,7 +95,7 @@ export default function HomeScreen() {
           style={[styles.card, styles.storiesCard]}
           onPress={() => router.push('/stories')}
         >
-          <View style={styles.cardIcon}><Icon name="stories" size={42} color="#ffffff" /></View>
+          <View style={styles.cardIcon}><Icon name="stories" size={42} color={colors.onPrimary} /></View>
           <Text style={styles.cardTitle}>My Stories</Text>
           <Text style={styles.cardDescription}>
             {counts ? `${counts.stories} ${counts.stories === 1 ? 'story' : 'stories'} to read →` : 'Read your amazing stories!'}
@@ -106,7 +107,7 @@ export default function HomeScreen() {
           style={[styles.card, styles.booksCard]}
           onPress={() => router.push('/books')}
         >
-          <View style={styles.cardIcon}><Icon name="library" size={42} color="#ffffff" /></View>
+          <View style={styles.cardIcon}><Icon name="library" size={42} color={colors.onPrimary} /></View>
           <Text style={styles.cardTitle}>My Books</Text>
           <Text style={styles.cardDescription}>
             {counts ? `${counts.books} picture ${counts.books === 1 ? 'book' : 'books'} →` : 'View your picture books!'}
@@ -120,7 +121,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
-    borderBottomColor: '#ede7fb',
+    borderBottomColor: colors.primaryLight,
   },
   avatarButton: {
     marginRight: 12,
@@ -139,34 +140,34 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 28,
     borderWidth: 3,
-    borderColor: '#ede7fb',
+    borderColor: colors.primaryLight,
   },
   avatarPlaceholder: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#ede7fb',
+    backgroundColor: colors.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 3,
-    borderColor: '#7c6ae0',
+    borderColor: colors.primary,
   },
   avatarInitial: {
     fontSize: 24,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.bold,
+    color: colors.ink,
   },
   headerText: {
     flex: 1,
   },
   greeting: {
     fontSize: 16,
-    color: '#4b3b86',
+    color: colors.ink,
   },
   name: {
     fontSize: 24,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.heading,
+    color: colors.ink,
   },
   content: {
     flex: 1,
@@ -185,13 +186,13 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   createCard: {
-    backgroundColor: '#7c6ae0',
+    backgroundColor: colors.primary,
   },
   storiesCard: {
-    backgroundColor: '#6e9bf0',
+    backgroundColor: colors.sky,
   },
   booksCard: {
-    backgroundColor: '#10b981',
+    backgroundColor: colors.leaf,
   },
   brandRow: {
     flexDirection: 'row',
@@ -204,20 +205,20 @@ const styles = StyleSheet.create({
   brandName: {
     fontSize: 16,
     fontWeight: 'bold',
-    fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontFamily: font.bold,
+    color: colors.ink,
   },
   cardIcon: {
     marginBottom: 12,
   },
   cardTitle: {
     fontSize: 24,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#ffffff',
+    fontWeight: 'bold', fontFamily: font.heading,
+    color: colors.onPrimary,
     marginBottom: 8,
   },
   cardDescription: {
     fontSize: 16,
-    color: 'rgba(255, 255, 255, 0.9)',
+    color: colors.ink,
   },
 });

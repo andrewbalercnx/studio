@@ -13,6 +13,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/contexts/AuthContext';
 import { BrandMark } from '../src/components/brand';
+import { colors, font } from '../src/theme';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -62,7 +63,7 @@ export default function LoginScreen() {
             <TextInput
               style={styles.input}
               placeholder="parent@example.com"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.inkFaint}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -79,7 +80,7 @@ export default function LoginScreen() {
             <TextInput
               style={styles.input}
               placeholder="Enter your password"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.inkFaint}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -96,7 +97,7 @@ export default function LoginScreen() {
             disabled={isLoading}
           >
             {isLoading ? (
-              <ActivityIndicator color="#ffffff" />
+              <ActivityIndicator color={colors.onPrimary} />
             ) : (
               <Text style={styles.buttonText}>Sign In</Text>
             )}
@@ -116,7 +117,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   content: {
     flex: 1,
@@ -132,12 +133,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.heading,
+    color: colors.ink,
   },
   subtitle: {
     fontSize: 16,
-    color: '#5b4ba0',
+    color: colors.primaryText,
     marginTop: 4,
   },
   form: {
@@ -155,38 +156,38 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#374151',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.ink,
     marginBottom: 6,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#d1d5db',
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 16,
-    color: '#111827',
-    backgroundColor: '#f9fafb',
+    color: colors.ink,
+    backgroundColor: colors.paper,
   },
   button: {
-    backgroundColor: '#7c6ae0',
+    backgroundColor: colors.primary,
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
   },
   buttonDisabled: {
-    backgroundColor: '#cfc2f5',
+    backgroundColor: colors.border,
   },
   buttonText: {
-    color: '#ffffff',
+    color: colors.onPrimary,
     fontSize: 16,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
+    fontWeight: '600', fontFamily: font.bold,
   },
   info: {
     textAlign: 'center',
-    color: '#4b3b86',
+    color: colors.ink,
     fontSize: 14,
     marginTop: 24,
     lineHeight: 20,

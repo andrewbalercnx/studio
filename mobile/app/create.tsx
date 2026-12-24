@@ -20,6 +20,7 @@ import {
   type CreationMode,
   type CreationModeId,
 } from '../src/contexts/ApiClientContext';
+import { colors, font } from '../src/theme';
 
 /**
  * Choose how to make a story. The list comes from GET /api/creation-modes;
@@ -98,22 +99,22 @@ export default function CreateScreen() {
   const getModeColor = (modeId: CreationModeId) => {
     switch (modeId) {
       case 'wizard':
-        return '#7c6ae0';
+        return colors.primary;
       case 'freeplay':
-        return '#7c6ae0';
+        return colors.primary;
       case 'guided':
-        return '#ef4444';
+        return colors.danger;
       case 'friends':
-        return '#10b981';
+        return colors.success;
       default:
-        return '#6e9bf0';
+        return colors.accent;
     }
   };
 
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#7c6ae0" />
+        <ActivityIndicator size="large" color={colors.primaryText} />
         <Text style={styles.loadingText}>Loading story options...</Text>
       </View>
     );
@@ -193,18 +194,18 @@ export default function CreateScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f4f1fb',
+    backgroundColor: colors.background,
   },
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: '#5b4ba0',
+    color: colors.primaryText,
   },
   header: {
     flexDirection: 'row',
@@ -213,7 +214,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
-    borderBottomColor: '#ede7fb',
+    borderBottomColor: colors.primaryLight,
   },
   backButton: {
     paddingVertical: 8,
@@ -221,14 +222,14 @@ const styles = StyleSheet.create({
   },
   backText: {
     fontSize: 16,
-    color: '#7c6ae0',
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
+    color: colors.primaryText,
+    fontWeight: '600', fontFamily: font.bold,
   },
   headerTitle: {
     flex: 1,
     fontSize: 20,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.heading,
+    color: colors.ink,
     textAlign: 'center',
   },
   headerSpacer: {
@@ -246,30 +247,30 @@ const styles = StyleSheet.create({
     borderRadius: 40,
     marginBottom: 12,
     borderWidth: 3,
-    borderColor: '#ede7fb',
+    borderColor: colors.primaryLight,
   },
   childAvatarPlaceholder: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#ede7fb',
+    backgroundColor: colors.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
   },
   childAvatarInitial: {
     fontSize: 32,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: 'bold', fontFamily: font.bold,
+    color: colors.ink,
   },
   childName: {
     fontSize: 18,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.ink,
   },
   sectionTitle: {
     fontSize: 16,
-    color: '#6b7280',
+    color: colors.inkSoft,
     paddingHorizontal: 20,
     marginBottom: 16,
   },
@@ -299,16 +300,16 @@ const styles = StyleSheet.create({
   },
   generatorName: {
     fontSize: 20,
-    fontWeight: 'bold', fontFamily: 'PTSans_700Bold',
-    color: '#1f2937',
+    fontWeight: 'bold', fontFamily: font.bold,
+    color: colors.ink,
     marginBottom: 8,
     textAlign: 'center',
   },
   recommended: {
     fontSize: 12,
-    fontWeight: '600', fontFamily: 'PTSans_700Bold',
-    color: '#4b3b86',
-    backgroundColor: '#f4f1fb',
+    fontWeight: '600', fontFamily: font.bold,
+    color: colors.ink,
+    backgroundColor: colors.background,
     paddingHorizontal: 10,
     paddingVertical: 2,
     borderRadius: 10,
@@ -317,14 +318,14 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 15,
-    color: '#5b4ba0',
+    color: colors.primaryText,
     paddingHorizontal: 20,
     marginBottom: 12,
     textAlign: 'center',
   },
   generatorDescription: {
     fontSize: 14,
-    color: '#6b7280',
+    color: colors.inkSoft,
     textAlign: 'center',
     lineHeight: 20,
   },

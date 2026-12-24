@@ -22,6 +22,7 @@ import {
   type BookStyleChoice,
 } from '../../src/contexts/ApiClientContext';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { colors, font } from '../../src/theme';
 
 /**
  * Turn a finished Story into a picture book (ADR-0011): the child picks a Form
@@ -100,7 +101,7 @@ export default function CreateBookScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#7c6ae0" />
+        <ActivityIndicator size="large" color={colors.primaryText} />
         <Text style={styles.loadingText}>Loading book choices...</Text>
       </View>
     );
@@ -176,7 +177,7 @@ export default function CreateBookScreen() {
           )}
           {chosen ? (
             <View style={styles.styleOverlay}>
-              {creating ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.styleCheck}>✓</Text>}
+              {creating ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.styleCheck}>✓</Text>}
             </View>
           ) : null}
         </View>
@@ -220,12 +221,12 @@ export default function CreateBookScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f1fb' },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f4f1fb' },
-  loadingText: { marginTop: 16, fontSize: 16, color: '#5b4ba0' },
-  errorContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f4f1fb', padding: 40 },
+  container: { flex: 1, backgroundColor: colors.background },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
+  loadingText: { marginTop: 16, fontSize: 16, color: colors.primaryText },
+  errorContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background, padding: 40 },
   errorIcon: { fontSize: 64, marginBottom: 16 },
-  errorTitle: { fontSize: 18, fontWeight: '600', fontFamily: 'PTSans_700Bold', color: '#374151', marginBottom: 24, textAlign: 'center' },
+  errorTitle: { fontSize: 18, fontWeight: '600', fontFamily: font.bold, color: colors.ink, marginBottom: 24, textAlign: 'center' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -233,23 +234,23 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: 'rgba(255, 255, 255, 0.8)',
     borderBottomWidth: 1,
-    borderBottomColor: '#ede7fb',
+    borderBottomColor: colors.primaryLight,
   },
   backButton: { paddingVertical: 8, paddingRight: 16 },
-  backText: { fontSize: 16, color: '#7c6ae0', fontWeight: '600', fontFamily: 'PTSans_700Bold' },
-  disabledText: { color: '#d1d5db' },
-  headerTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '600', fontFamily: 'PTSans_700Bold', color: '#4b3b86' },
+  backText: { fontSize: 16, color: colors.primaryText, fontWeight: '600', fontFamily: font.bold },
+  disabledText: { color: colors.border },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '600', fontFamily: font.heading, color: colors.ink },
   headerSpacer: { width: 60 },
   content: { flex: 1 },
   contentContainer: { padding: 20, paddingBottom: 40 },
   bigIcon: { fontSize: 48, textAlign: 'center', marginBottom: 8 },
-  title: { fontSize: 24, fontWeight: 'bold', fontFamily: 'PTSans_700Bold', color: '#4b3b86', textAlign: 'center', marginBottom: 4 },
-  subtitle: { fontSize: 16, color: '#5b4ba0', textAlign: 'center', marginBottom: 20 },
+  title: { fontSize: 24, fontWeight: 'bold', fontFamily: font.heading, color: colors.ink, textAlign: 'center', marginBottom: 4 },
+  subtitle: { fontSize: 16, color: colors.primaryText, textAlign: 'center', marginBottom: 20 },
   formCard: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
     borderWidth: 2,
-    borderColor: '#ede7fb',
+    borderColor: colors.primaryLight,
     padding: 18,
     marginBottom: 12,
     shadowColor: '#000',
@@ -258,9 +259,9 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
-  formTitle: { fontSize: 18, fontWeight: 'bold', fontFamily: 'PTSans_700Bold', color: '#1f2937' },
-  formDescription: { fontSize: 14, color: '#6b7280', marginTop: 4 },
-  groupTitle: { fontSize: 18, fontWeight: '700', fontFamily: 'PTSans_700Bold', color: '#3b2f7a', textAlign: 'center', marginTop: 8, marginBottom: 8 },
+  formTitle: { fontSize: 18, fontWeight: 'bold', fontFamily: font.bold, color: colors.ink },
+  formDescription: { fontSize: 14, color: colors.inkSoft, marginTop: 4 },
+  groupTitle: { fontSize: 18, fontWeight: '700', fontFamily: font.bold, color: colors.ink, textAlign: 'center', marginTop: 8, marginBottom: 8 },
   styleGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   styleItem: { width: '47%', alignItems: 'center', marginBottom: 20 },
   dimmed: { opacity: 0.5 },
@@ -270,19 +271,19 @@ const styles = StyleSheet.create({
     borderRadius: 60,
     overflow: 'hidden',
     borderWidth: 4,
-    borderColor: '#ede7fb',
+    borderColor: colors.primaryLight,
     backgroundColor: '#ffffff',
   },
-  styleThumbChosen: { borderColor: '#7c6ae0' },
+  styleThumbChosen: { borderColor: colors.primary },
   styleImage: { width: '100%', height: '100%' },
-  styleImagePlaceholder: { width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center', backgroundColor: '#f4f1fb' },
+  styleImagePlaceholder: { width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background },
   styleImagePlaceholderIcon: { fontSize: 36 },
   styleOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(245, 158, 11, 0.4)', justifyContent: 'center', alignItems: 'center' },
-  styleCheck: { fontSize: 44, color: '#ffffff', fontWeight: 'bold', fontFamily: 'PTSans_700Bold' },
-  styleTitle: { fontSize: 15, fontWeight: '600', fontFamily: 'PTSans_700Bold', color: '#1f2937', textAlign: 'center', marginTop: 8 },
-  createError: { fontSize: 15, color: '#5b4ba0', textAlign: 'center', marginBottom: 16 },
+  styleCheck: { fontSize: 44, color: colors.onPrimary, fontWeight: 'bold', fontFamily: font.bold },
+  styleTitle: { fontSize: 15, fontWeight: '600', fontFamily: font.bold, color: colors.ink, textAlign: 'center', marginTop: 8 },
+  createError: { fontSize: 15, color: colors.primaryText, textAlign: 'center', marginBottom: 16 },
   emptyCard: { backgroundColor: '#ffffff', borderRadius: 16, padding: 24, alignItems: 'center', marginTop: 12 },
-  emptyText: { fontSize: 15, color: '#6b7280' },
-  primaryButton: { backgroundColor: '#7c6ae0', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 },
-  primaryButtonText: { color: '#ffffff', fontSize: 16, fontWeight: '600', fontFamily: 'PTSans_700Bold' },
+  emptyText: { fontSize: 15, color: colors.inkSoft },
+  primaryButton: { backgroundColor: colors.primary, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 },
+  primaryButtonText: { color: colors.onPrimary, fontSize: 16, fontWeight: '600', fontFamily: font.bold },
 });
