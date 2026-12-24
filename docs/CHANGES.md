@@ -18,6 +18,14 @@
 
 ### 2026-12-23
 
+#### `#197` - Privacy page: 7-day recovery copies
+
+**Type**: Content (legal)
+
+**Summary**: Section 5 of the privacy page now says deleted information stays in recovery copies for up to
+7 days (Firestore point-in-time recovery and storage soft delete), replacing the 30-day backups line.
+
+**Changed**: `src/app/privacy/page.tsx`
 #### `#198` - First run and trust
 
 **Type**: Feature (first run, parent PIN)
