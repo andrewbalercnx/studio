@@ -13,7 +13,8 @@ import { useToast } from '@/hooks/use-toast';
 import { LoaderCircle, MapPin } from 'lucide-react';
 import { useEffect } from 'react';
 import type { UserProfile } from '@/lib/types';
-import { getAuth } from 'firebase/auth';
+import { EmailAuthProvider, getAuth, reauthenticateWithCredential } from 'firebase/auth';
+import { authErrorMessage } from '@/lib/auth-errors';
 import { AddressList } from '@/components/address';
 import { EmailSwitches } from '@/components/parent/email-switches';
 
@@ -34,6 +35,12 @@ export default function ParentSettingsPage() {
     return () => unsub();
   }, [user, firestore]);
 
+  // Replacing a PIN needs the current one, or the account password (checked by signing in again).
+  const hasPin = Boolean(userProfile?.pinHash);
+  const [currentPin, setCurrentPin] = useState('');
+  const [usePassword, setUsePassword] = useState(false);
+  const [password, setPassword] = useState('');
+
   const handleSetPin = async () => {
     if (pin.length !== 4) {
       toast({ title: 'PIN must be 4 digits', variant: 'destructive' });
@@ -43,31 +50,39 @@ export default function ParentSettingsPage() {
       toast({ title: 'PINs do not match', variant: 'destructive' });
       return;
     }
+    if (hasPin && !usePassword && currentPin.length !== 4) {
+      toast({ title: 'Enter your current PIN first', variant: 'destructive' });
+      return;
+    }
 
     setIsSaving(true);
     try {
-      const auth = getAuth();
-      const currentUser = auth.currentUser;
-      if (!currentUser) {
-        throw new Error("You must be logged in to set a PIN.");
+      const currentUser = getAuth().currentUser;
+      if (!currentUser) throw new Error('You must be logged in to set a PIN.');
+      if (hasPin && usePassword) {
+        if (!currentUser.email) throw new Error('This account has no password to check.');
+        try {
+          await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, password));
+        } catch (error: any) {
+          throw new Error(authErrorMessage(error?.code));
+        }
       }
-      const idToken = await currentUser.getIdToken();
-
+      const idToken = await currentUser.getIdToken(hasPin && usePassword);
       const response = await fetch('/api/parent/set-pin', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({ pin }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ pin, currentPin: hasPin && !usePassword ? currentPin : null }),
       });
-      const result = await response.json();
-      if (!response.ok || !result.ok) {
-        throw new Error(result.message || 'Failed to set PIN');
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok) {
+        throw new Error(result?.error?.message || 'Failed to set PIN');
       }
-      toast({ title: 'PIN has been set successfully!' });
+      toast({ title: hasPin ? 'Your PIN has been changed' : 'PIN has been set successfully!' });
       setPin('');
       setConfirmPin('');
+      setCurrentPin('');
+      setPassword('');
+      setUsePassword(false);
     } catch (error: any) {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
     } finally {
@@ -107,6 +122,32 @@ export default function ParentSettingsPage() {
               <p className="text-sm text-muted-foreground">
                 This 4-digit PIN is used to access parent-only sections of the app.
               </p>
+              {hasPin && !usePassword && (
+                <div className="space-y-2">
+                  <Label htmlFor="currentPin">Current PIN</Label>
+                  <Input
+                    id="currentPin"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={currentPin}
+                    onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, ''))}
+                    placeholder="****"
+                  />
+                  <button type="button" className="text-sm text-link underline" onClick={() => setUsePassword(true)} data-testid="settings-pin-use-password">
+                    Forgot it? Use your password instead
+                  </button>
+                </div>
+              )}
+              {hasPin && usePassword && (
+                <div className="space-y-2">
+                  <Label htmlFor="pinPassword">Your account password</Label>
+                  <Input id="pinPassword" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <button type="button" className="text-sm text-link underline" onClick={() => setUsePassword(false)}>
+                    Use your current PIN instead
+                  </button>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="pin">New PIN</Label>
                 <Input

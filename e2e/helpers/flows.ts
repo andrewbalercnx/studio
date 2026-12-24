@@ -32,12 +32,12 @@ export async function signUpNewParent(page: Page, tag: string): Promise<ParentAc
   await page.getByLabel('Confirm PIN').fill(E2E_PIN);
   await page.getByRole('button', { name: 'Sign Up' }).click();
 
-  // Post-signup landing: Who's reading. Race the
+  // Post-signup landing: guided setup of the first child. Race the
   // failure toast so a signup error reports its actual message instead of a
   // bare timeout (seen rarely under heavy local test parallelism).
-  const whoIsPlaying = page.getByRole('heading', { name: /who['’]s reading/i });
+  const setup = page.getByText(/who['’]s the star\?/i);
   const failureToast = page.getByText('Sign-up failed');
-  await expect(whoIsPlaying.or(failureToast).first()).toBeVisible({ timeout: 30_000 });
+  await expect(setup.or(failureToast).first()).toBeVisible({ timeout: 30_000 });
   if (await failureToast.isVisible()) {
     const toastText = await page.getByRole('region', { name: /notifications/i }).innerText();
     throw new Error(`Signup failed for ${email}: ${toastText.replace(/\s+/g, ' ').trim()}`);

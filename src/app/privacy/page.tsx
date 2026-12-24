@@ -81,7 +81,7 @@ export default function PrivacyPage() {
         models.
       </p>
 
-      <h2>3. Who processes it for us</h2>
+      <h2 id="processors">3. Who processes it for us</h2>
       <p>These companies process information on our behalf, under contract, only to provide their part of the service:</p>
       <ul>
         <li>

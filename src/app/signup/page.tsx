@@ -16,6 +16,10 @@ import { getAttribution } from '@/lib/analytics/attribution';
 import { useParentGuard } from '@/hooks/use-parent-guard';
 import Link from 'next/link';
 import { safeNext, withNext } from '@/lib/safe-next';
+import { authErrorMessage } from '@/lib/auth-errors';
+
+/** Where a new family starts: guided setup of their first child. */
+const FIRST_RUN = '/parent/setup';
 
 export default function SignUpPage() {
   const [email, setEmail] = useState('');
@@ -25,9 +29,11 @@ export default function SignUpPage() {
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
-  // After signing in, go back to where the visitor came from (e.g. a gift card link).
-  const [next, setNext] = useState('/');
-  useEffect(() => setNext(safeNext(window.location.search)), []);
+  // A new family goes straight to adding their first child; a visitor who came from somewhere
+  // (e.g. a gift card link) goes back there.
+  const [from, setFrom] = useState('/');
+  useEffect(() => setFrom(safeNext(window.location.search)), []);
+  const next = from === '/' ? FIRST_RUN : from;
   const auth = useAuth();
   const firestore = useFirestore();
   const { validateGuard } = useParentGuard();
@@ -83,11 +89,11 @@ export default function SignUpPage() {
       });
 
       if (!pinResponse.ok) {
-          const errorResult = await pinResponse.json();
+          const errorResult = await pinResponse.json().catch(() => null);
           // This is a soft failure; the user is created but PIN isn't. They can set it later.
           toast({
             title: 'Warning: Could not set PIN',
-            description: errorResult.message || 'Please try setting your PIN from the settings page.',
+            description: errorResult?.error?.message || 'Please try setting your PIN from the settings page.',
             variant: 'destructive',
           });
           toast({ title: 'Account created successfully!' });
@@ -107,7 +113,7 @@ export default function SignUpPage() {
     } catch (error: any) {
       toast({
         title: 'Sign-up failed',
-        description: error.message,
+        description: authErrorMessage(error?.code),
         variant: 'destructive',
       });
     } finally {
@@ -120,7 +126,7 @@ export default function SignUpPage() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Create an Account</CardTitle>
-          <CardDescription>Start your storytelling journey.</CardDescription>
+          <CardDescription>Next, you&apos;ll add your child and their photo.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -133,6 +139,10 @@ export default function SignUpPage() {
           </div>
            <div className="space-y-2">
             <Label htmlFor="pin">4-Digit Parent PIN</Label>
+            <p className="text-xs text-muted-foreground" id="pin-help" data-testid="signup-pin-help">
+              Your children use StoryPic on this device too. The PIN keeps the grown-up pages (spending, settings and
+              printing) for you: you type it to leave the children&apos;s app.
+            </p>
             <Input 
               id="pin" 
               type="text"
@@ -181,7 +191,7 @@ export default function SignUpPage() {
           </p>
           <p className="text-sm text-muted-foreground">
             Already have an account?{' '}
-            <Link href={withNext('/login', next)} className="text-link hover:underline">
+            <Link href={withNext('/login', from)} className="text-link hover:underline">
               Sign in
             </Link>
           </p>

@@ -18,6 +18,28 @@
 
 ### 2026-12-23
 
+#### `#198` - First run and trust
+
+**Type**: Feature (first run, parent PIN)
+
+**Summary**: The landing page says what the free plan gives, from the server. Signup goes straight to
+adding the first child, says what the PIN is for, and words its errors as login does. The photo step names
+who handles the photos and links to the privacy page. "Forgot your PIN?" in the PIN box checks the account
+password, then sets a new PIN and clears any lockout. Changing the PIN in Settings now needs the current PIN
+or the password (Andrew's decision on #195). The photo step also says Google does not use the photos to improve its products:
+Andrew confirmed the Gemini key is on the paid tier (decision 7).
+
+**Changes**:
+- New public `GET /api/free-plan` (`src/server/entitlements/free-offer.ts`, `freeOfferOf`), shown on the landing page.
+- `POST /api/parent/set-pin` on `withRoute` (`src/server/parent-pin/pin.ts`: `changePin`, `pinFields`, `signedInRecently`): replacing a PIN needs `currentPin` (wrong ones count toward the lockout) or a password sign-in under five minutes old. Fixes #195.
+- Settings: "Current PIN", or "Use your password instead".
+- `PinForm`: "Forgot your PIN?" (password, new PIN twice).
+- `src/lib/auth-errors.ts`: one Firebase error map for login, signup and the password check.
+- Signup: lands on `/parent/setup` (a `next` still wins), PIN explanation.
+- Setup photo step: processors notice with a link to `/privacy#processors`.
+- Regression `API_FREE_PLAN`, `API_SET_PIN`; unit tests; `e2e/first-run.spec.ts`; the e2e signup helper and funnel expect the setup page after signup.
+- Docs: API, SYSTEM_DESIGN §1 and "Parent PIN guard", SCHEMA.
+
 #### `#196` - Books and orders for parents
 
 **Type**: Feature (parent UX), Removal (unused `/api/user/shipping-address`, `AddressSelector`, `/stories`)

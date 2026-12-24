@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { BookSparkMark } from '@/components/icons';
@@ -18,12 +19,32 @@ import {
 
 /**
  * Public welcome / landing page shown at `/` to visitors who are not signed in.
- * It describes the product and routes prospects to sign-up (or sign-in).
+ * It describes the product, says what the free plan gives (`GET /api/free-plan`), and routes
+ * prospects to sign-up (or sign-in).
  * Signed-in users never see this — the root page renders the app instead.
  */
+/** The free plan's line from the server ("3 stories and 1 picture book free"); null until known or when there is none. */
+function useFreeOffer(): string | null {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch('/api/free-plan')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { data?: { offer?: { text?: string } | null } } | null) => {
+        if (live) setText(body?.data?.offer?.text ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  return text;
+}
+
 export function WelcomeLanding() {
   // The takedown link appears with the personal picture styles it is for.
   const personalStyles = useFeatureFlag('personal_styles');
+  const offer = useFreeOffer();
   return (
     <div className="flex flex-col">
       {/* ---------- Hero ---------- */}
@@ -59,8 +80,8 @@ export function WelcomeLanding() {
                   <Link href="/login">Sign in</Link>
                 </Button>
               </div>
-              <p className="mt-4 text-sm text-muted-foreground">
-                Free to start · No credit card needed
+              <p className="mt-4 text-sm text-muted-foreground" data-testid="landing-free-offer">
+                {offer ? `${offer.charAt(0).toUpperCase()}${offer.slice(1)}` : 'Free to start'} · No credit card needed
               </p>
             </div>
 
