@@ -98,7 +98,12 @@ export type ParentHome = {
 /** The Account page's server part (`GET /api/parent/account`): the plan line, as on the home. */
 export type ParentAccount = {
   plan: ParentHomePlan;
+  /** Set while the account is closing: everything is deleted on `deletesOn` unless the parent keeps it. */
+  closure: AccountClosure | null;
 };
+
+/** A closing account (`POST /api/parent/account/close`): 30 days to change your mind. ISO dates. */
+export type AccountClosure = { requestedAt: string; deletesOn: string };
 
 /**
  * The Books tab (`GET /api/parent/books`): the family's Books on three shelves, newest first, each

@@ -346,6 +346,21 @@ export async function runScenarioAndApiTests({ firestore, auth, updateTestResult
       updateTestResult('API_SET_PIN', { status: 'ERROR', message: e.message });
   }
 
+  // Test: API_ACCOUNT_CLOSE — anonymous 401 on close and on the daily run; the Account view says
+  // whether the account is closing. (Closing is not run here: it would close the tester's account.)
+  try {
+      const anonymous = await globalThis.fetch('/api/parent/account/close', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (anonymous.status !== 401) throw new Error(`anonymous close: expected 401, got ${anonymous.status}`);
+      const run = await globalThis.fetch('/api/internal/account-closures/run', { method: 'POST' });
+      if (run.status !== 401) throw new Error(`anonymous run: expected 401, got ${run.status}`);
+      const account = await authFetch('/api/parent/account', { cache: 'no-store' });
+      const body = await account.json().catch(() => null);
+      if (!account.ok || !body?.ok || !('closure' in (body.data ?? {}))) throw new Error(`account view: expected { plan, closure }, got ${account.status}`);
+      updateTestResult('API_ACCOUNT_CLOSE', { status: 'PASS', message: `Refuses anonymous callers; the account is ${body.data.closure ? 'closing' : 'not closing'}.` });
+  } catch (e: any) {
+      updateTestResult('API_ACCOUNT_CLOSE', { status: 'ERROR', message: e.message });
+  }
+
   // Test: API_PEOPLE_RULES — a child needs an age (400 AGE_REQUIRED) and a character's photo needs
   // the consent tick (400 CONSENT_REQUIRED). Both are refused before anything is written.
   try {

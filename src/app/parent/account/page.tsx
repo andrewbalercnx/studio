@@ -3,7 +3,8 @@
 /**
  * The Account tab: the plan line (what is left and when more comes, from `GET /api/parent/account`),
  * then everything about the account that is not one of the home's jobs: the plan and a gift code,
- * picture styles, PIN, addresses and emails, the app, help tours and signing out.
+ * picture styles, PIN, addresses and emails, the app, help tours, signing out, and closing the account
+ * (or keeping one that is closing).
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -19,7 +20,8 @@ import { useLiveHelpWizards } from '@/hooks/use-live-help-wizards';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { RedeemGift } from '@/components/purchases/redeem-gift';
-import { api, type ParentHomePlan } from '@/lib/api';
+import { CloseAccount } from '@/components/parent/close-account';
+import { api, type AccountClosure, type ParentHomePlan } from '@/lib/api';
 
 function Row({ href, label, line, testId }: { href: string; label: string; line?: string; testId: string }) {
   return (
@@ -43,12 +45,15 @@ export default function AccountPage() {
   const personalStyles = useFeatureFlag('personal_styles').enabled;
   const wizards = useLiveHelpWizards();
   const [plan, setPlan] = useState<ParentHomePlan | null>(null);
+  const [closure, setClosure] = useState<AccountClosure | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setPlan((await api.parent.account()).plan);
+      const account = await api.parent.account();
+      setPlan(account.plan);
+      setClosure(account.closure);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -72,6 +77,8 @@ export default function AccountPage() {
         <h1 className="text-2xl font-bold">Account</h1>
         {user?.email && <p className="text-sm text-muted-foreground">{user.email}</p>}
       </div>
+
+      {closure && <CloseAccount closure={closure} onChange={setClosure} />}
 
       <Card data-testid="account-plan">
         <CardHeader>
@@ -132,6 +139,8 @@ export default function AccountPage() {
       <Button variant="outline" className="w-full" onClick={handleSignOut} data-testid="account-sign-out">
         Sign out
       </Button>
+
+      {!closure && plan && <CloseAccount closure={null} onChange={setClosure} />}
     </div>
   );
 }

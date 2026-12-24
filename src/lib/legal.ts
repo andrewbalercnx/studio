@@ -21,4 +21,6 @@ export const LEGAL = {
   aiLogRetentionDays: 90,
   /** Years we keep the record of an upload statement after its Style is deleted. */
   uploadRecordYears: 6,
+  /** Days a closed account is kept before it is deleted (`src/server/account-closure`). */
+  closureGraceDays: 30,
 } as const;

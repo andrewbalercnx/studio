@@ -18,6 +18,27 @@
 
 ### 2026-12-24
 
+#### `#201` - Close account: 30 days to change your mind, then everything but orders and payments
+
+**Type**: Feature (parent account, privacy)
+
+**Summary**: A parent can close the account from the Account tab with their password (Andrew's decision 6).
+The account is kept for 30 days and one email says when it goes; "Keep my account" stops it. After that a
+daily run deletes the family's children, photos, voices, stories, books, styles and sign-in, and keeps the
+order and payment records with the child data taken out. The privacy page says the same.
+
+**Changes**:
+- New `src/server/account-closure/` (`closure.ts`, `erase.ts`, `index.ts`): `closeAccount` (password sign-in under five minutes old, `users.closure`, a renewing plan set to stop at the end of its paid month, one email), `keepAccount`, `eraseFamily`, `runClosures`.
+- New `POST`/`DELETE /api/parent/account/close` and internal `POST /api/internal/account-closures/run` (Cloud Scheduler, DEPLOYMENT.md §17); `GET /api/parent/account` gains `closure`; api-client `parent.closeAccount`, `parent.keepAccount`; shared type `AccountClosure`.
+- Stripe gateway: `setCancelAtPeriodEnd`, `cancelSubscriptionNow`.
+- New `src/components/parent/close-account.tsx` on the Account tab.
+- `firestore.rules`: `users.closure` is server-written; rules check added.
+- `LEGAL.closureGraceDays` (30), read by the server and the privacy page; privacy page §5 and §6 reworded.
+- `FakeFirestore` gains `<=` queries and `recursiveDelete`.
+- Tests: `src/server/account-closure/__tests__/account-closure.test.ts`; e2e in `first-run.spec.ts`; regression `API_ACCOUNT_CLOSE`.
+- Docs: API, SCHEMA (`users.closure`, `printOrders.erasedAt`), SYSTEM_DESIGN §21, DEPLOYMENT §17.
+- Owner step after merge: create the `account-closures-daily` Cloud Scheduler job (DEPLOYMENT.md §17).
+
 #### `#200` - Mobile catch-up: warm palette, spoken story turns, Read to me
 
 **Type**: Feature (mobile)
