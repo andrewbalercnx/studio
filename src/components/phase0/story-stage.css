@@ -160,7 +160,7 @@
 
 /* Keep the destination above the controls on narrow portrait screens.
    Reframe the existing distant plane without adding an image request. */
-@media (max-width: 767px) and (orientation: portrait) {
+@media (max-width: 1024px) and (orientation: portrait) {
   .sp-play:has(.paper-sky[data-setting]):has(.sp-question) {
     --vista: clamp(82px, 15svh, 142px);
     padding-top: var(--vista);
@@ -194,4 +194,81 @@
 @keyframes sp-question-fade { from { opacity: .72; } }
 .sp-play [data-testid='story-option-card']:has([aria-pressed='true']) {
   --tw-translate-y: 0px;
+}
+
+.sp-family .sp-play > .bg-cream { background: transparent; }
+.sp-family .sp-play > .min-h-screen { display: grid; align-content: center; }
+.sp-family .sp-play > .min-h-screen > div { width: 100%; }
+.sp-family [data-testid='parent-home'] {
+  padding: clamp(12px, 3vw, 28px);
+  background: #fffaf0f2;
+  border-radius: 28px;
+  box-shadow: var(--sp-shadow);
+}
+.sp-family [data-testid='home-children'] > div:first-child { flex-wrap: wrap; gap: 12px; }
+.sp-family [data-testid='whos-reading-child'] > span:first-child { max-width: 100%; height: auto; aspect-ratio: 1; }
+@media (max-width: 440px) {
+  .sp-family [data-testid='whos-reading-child'] { padding: 8px; }
+  .sp-family ul.grid { gap: 12px; }
+  .sp-family .max-w-2xl { padding: 12px; }
+}
+/* Opposing movement makes the depth visible while keeping the controls still. */
+.sp-play.paper-world .plane.woodland {
+  --reach: -15px;
+  --travel: 16px;
+  --period: 10s;
+  inset: -9%;
+}
+.sp-play.paper-world .plane.story-ferns {
+  --reach: 30px;
+  --travel: 18px;
+  --period: 8s;
+  inset-inline: -10%;
+  bottom: -2%;
+}
+
+/* Separate the portrait, open book and distant trees without moving tap targets. */
+.sp-home-art { perspective: 900px; pointer-events: none; }
+.sp-play.paper-world .plane.woodland {
+  mask-image: radial-gradient(ellipse 59% 86% at 50% 40%, transparent 17%, #0006 55%, black 92%);
+}
+.sp-play.paper-world .plane.paper-cloud {
+  left: 21%;
+  top: 23%;
+  --travel: 30px;
+  --period: 9s;
+  --reach: -20px;
+}
+.sp-play.paper-world .plane.cloud-right {
+  left: auto;
+  right: 20%;
+  top: 37%;
+  --travel: -24px;
+  --reach: -12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sp-home-art > * {
+    transition: translate 350ms ease-out;
+    animation: sp-home-drift 5s ease-in-out infinite alternate;
+  }
+  .sp-home-art > span {
+    --drift: -4px;
+    translate: calc(var(--view-x, 0) * -7px) calc(var(--view-y, 0) * -4px);
+  }
+  .sp-home-art > img {
+    --drift: 6px;
+    translate: calc(var(--view-x, 0) * 11px) calc(var(--view-y, 0) * 5px);
+  }
+  .sp-play[data-still='true'] .sp-home-art > * {
+    animation-play-state: paused;
+    transition: none;
+  }
+}
+@keyframes sp-home-drift {
+  from { transform: translateX(calc(-1 * var(--drift))); }
+  to { transform: translateX(var(--drift)) translateY(-3px); }
+}
+@media (max-width: 440px) {
+  .sp-family [data-testid^='home-child-'] > div > div:first-child { flex-wrap: wrap; }
+  .sp-family [data-testid^='home-child-'] > div > div:first-child > button { width: 100%; }
 }

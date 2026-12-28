@@ -43,3 +43,10 @@ export function StoryStage({ turns, through, children }: {
     </div>
   );
 }
+
+/** The profile picker and parent home share the same stationary controls and moving landscape. */
+export function FamilyStage({ children }: { children: ReactNode }) {
+  const active = useContext(Illustrated);
+  if (!active) return children;
+  return <div className="sp-family"><StoryStage turns={[]}>{children}</StoryStage></div>;
+}
