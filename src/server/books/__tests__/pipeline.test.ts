@@ -637,3 +637,23 @@ describe('personal Styles (ps_…)', () => {
     await expect(createBook(bench.services, p1, { storyId: 's1', formId: 'picture', styleId: 'ps_fake' })).rejects.toMatchObject({ code: 'STYLE_NOT_FOUND' });
   });
 });
+
+it('uses the parent reading preference for a new manuscript and preserves narration', async () => {
+  const pilot = await import('../../reading-pilot');
+  vi.spyOn(pilot, 'readingPilot').mockResolvedValueOnce(true);
+  await bench.db.collection('children').doc('c1').update({ readingLevel: 'growing' });
+  const book = await makeBook();
+  expect(await manuscripts.using(bench.db).require(book.manuscriptId)).toMatchObject({
+    readingLevel: 'growing', narration: { voiceId: 'voice-emma' },
+  });
+});
+
+it('ignores a stored preference outside the pilot', async () => {
+  const pilot = await import('../../reading-pilot');
+  vi.spyOn(pilot, 'readingPilot').mockResolvedValueOnce(false);
+  await bench.db.collection('children').doc('c1').update({ readingLevel: 'fluent' });
+  const book = await makeBook();
+  const manuscript = await manuscripts.using(bench.db).require(book.manuscriptId);
+  expect(manuscript.readingLevel).not.toBe('fluent');
+  expect(manuscript.length).toBe(12);
+});

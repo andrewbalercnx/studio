@@ -1,3 +1,4 @@
+import { validLevel } from '@/lib/reading-level';
 /**
  * Reading and writing Children and Characters (slice 6.3: the old fields are
  * gone). Every document was migrated to the target shape (`ownerUid` +
@@ -105,6 +106,7 @@ function profile(data: Raw, fallbackName: string) {
 export function normalizeChild(data: Raw): Child {
   return childSchema.parse({
     ...profile(data, 'the child'),
+    readingLevel: validLevel(data.readingLevel),
     preferredVoiceId: str(data.preferredVoiceId),
     autoReadAloud: data.autoReadAloud !== false,
     spokenTurns: data.spokenTurns === true,

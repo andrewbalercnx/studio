@@ -1,3 +1,4 @@
+import { readingPilot } from '../reading-pilot';
 /**
  * Children and Characters behind the routes (slice 5.7a). Every change and the
  * likeness jobs it needs are written in one transaction; jobs are dispatched
@@ -221,6 +222,9 @@ export async function createPerson(
 ): Promise<PersonView> {
   const { idempotencyKey, ...fields } = body;
   const parsed = (kind === 'child' ? editableChildSchema : editableCharacterSchema).partial().parse(fields);
+  if ('readingLevel' in parsed && !(await readingPilot(user.uid))) {
+    throw new BadRequestError('Reading preferences are unavailable', { code: 'READING_LEVEL_UNAVAILABLE' });
+  }
   if (!parsed.displayName) throw new BadRequestError('A name is needed', { code: 'NAME_REQUIRED' });
   if (kind === 'child') assertBirthDate(parsed.dateOfBirth, deps.now());
   const id = personIdFor(kind, user.uid, idempotencyKey);
@@ -256,6 +260,9 @@ export async function createPerson(
 /** Edit profile fields (allowlist). A changed description redraws an "imagined" avatar. */
 export async function updatePerson(deps: PeopleDeps, user: VerifiedUser, kind: PersonKind, id: string, patch: Partial<ChildInput & CharacterInput>): Promise<PersonView> {
   const parsed = (kind === 'child' ? editableChildSchema : editableCharacterSchema).partial().parse(patch);
+  if ('readingLevel' in parsed && !(await readingPilot(user.uid))) {
+    throw new BadRequestError('Reading preferences are unavailable', { code: 'READING_LEVEL_UNAVAILABLE' });
+  }
   if (Object.keys(parsed).length === 0) throw new BadRequestError('Nothing to change', { code: 'EMPTY_PATCH' });
   if (kind === 'child' && 'dateOfBirth' in parsed) assertBirthDate(parsed.dateOfBirth, deps.now());
   const { person } = await loadOwnedRaw(deps.db, user, kind, id);

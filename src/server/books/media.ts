@@ -31,6 +31,11 @@ export const firebaseBlobStore: BlobStore = {
   async save(storagePath, data, contentType, metadata = {}) {
     const { getStoryBucket } = await import('@/firebase/admin/storage');
     const bucket = await getStoryBucket();
+    // Keep demo photos and print proofs on the same emulator that stored them.
+    const emulator = process.env.FIREBASE_STORAGE_EMULATOR_HOST;
+    const origin = process.env.TEST_MODE === '1' && bucket.name.startsWith('demo-') && emulator
+      ? `http://${emulator}`
+      : 'https://firebasestorage.googleapis.com';
     const token = randomUUID();
     await bucket.file(storagePath).save(data, {
       contentType,
@@ -42,7 +47,7 @@ export const firebaseBlobStore: BlobStore = {
     });
     return {
       storagePath,
-      url: `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(storagePath)}?alt=media&token=${token}`,
+      url: `${origin}/v0/b/${bucket.name}/o/${encodeURIComponent(storagePath)}?alt=media&token=${token}`,
     };
   },
   async delete(storagePath) {

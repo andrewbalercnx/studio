@@ -1,3 +1,5 @@
+import { readingPilot } from '../reading-pilot';
+import { validLevel } from '@/lib/reading-level';
 /**
  * `StoryContext` (creation.md): built once per request by this module and
  * handed to the mode's engine. It holds the Story, its turns, the cast with
@@ -29,6 +31,7 @@ import { loadStoryType, type StoryTypeConfig } from './story-types';
 import { HERO_ALIASES, castToken, extractCastIds, normalizeModelText, renderCastTokens } from './tokens';
 
 export type CastPerson = {
+  readingLevel?: ReturnType<typeof validLevel>;
   /** = the document id (castId equals ref.id for every cast member). */
   castId: string;
   ref: { kind: 'child' | 'character'; id: string };
@@ -187,6 +190,8 @@ export async function loadFamilyRoster(
     db.collection('characters').where('ownerUid', '==', ownerUid).get(),
   ]);
   const hero = personFrom('child', childId, heroData, childId, now);
+  const level = validLevel(heroData.readingLevel);
+  if (level && await readingPilot(ownerUid)) hero.readingLevel = level;
   const people: CastPerson[] = [hero];
   for (const doc of siblings.docs) {
     const data = doc.data();
@@ -433,7 +438,7 @@ export function storyRuleLines(ctx: RulesContext, rulesFor: 'write' | 'rewrite')
       `- A new character you make up takes one of these names: ${madeUpNames(ctx).join(', ')}. Use each name once; a word for who they are may go before it (Captain, Baker, Granny). A name the child gives a character is kept as the child wrote it.`
     );
   }
-  lines.push(`- ${readingGuidance(ctx.childAge)}`);
+  lines.push(`- ${readingGuidance(ctx.childAge, ctx.hero.readingLevel)}`);
   return lines.join('\n');
 }
 

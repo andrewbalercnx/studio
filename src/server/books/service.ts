@@ -1,3 +1,5 @@
+import { readingPilot } from '../reading-pilot';
+import { readingAge, validLevel } from '@/lib/reading-level';
 /**
  * Book pipeline services behind the routes (foundations.md layering: route →
  * service → repositories / jobs). Every state change and the jobs it needs are
@@ -94,13 +96,16 @@ function shapeForReader(
 }
 
 /** The child's narration voice (their preference, else the default) and age, from an owner-scoped read. */
-async function childFacts(db: Firestore, story: { ownerUid: string; childId: string }, now: Date): Promise<{ voiceId: string; age: number | null }> {
+async function childFacts(db: Firestore, story: { ownerUid: string; childId: string }, now: Date): Promise<{ voiceId: string; age: number | null; level: string | null }> {
   const snapshot = await db.collection('children').doc(story.childId).get();
   const data = snapshot.data();
   const owned = snapshot.exists && data?.ownerUid === story.ownerUid;
+  const preference = owned ? validLevel(data?.readingLevel) : null;
+  const level = preference && await readingPilot(story.ownerUid) ? preference : null;
   return {
     voiceId: owned && typeof data?.preferredVoiceId === 'string' && data.preferredVoiceId ? data.preferredVoiceId : DEFAULT_TTS_VOICE,
-    age: owned ? ageInYears(data?.dateOfBirth, now) : null,
+    level,
+    age: owned ? readingAge(level, ageInYears(data?.dateOfBirth, now)) : null,
   };
 }
 
@@ -182,11 +187,11 @@ export async function createManuscript(
 ): Promise<CreateManuscriptResult> {
   const story = await loadOwnedStory(deps.db, user, body.storyId);
   const form = await loadChoosableForm(deps.db, user, body.formId);
-  const { voiceId, age } = await childFacts(deps.db, story, (deps.now ?? (() => new Date()))());
+  const { voiceId, age, level } = await childFacts(deps.db, story, (deps.now ?? (() => new Date()))());
   const shape = shapeForReader(form, body, { age, text: story.text });
 
   const outcome = await deps.db.runTransaction(async (tx) => {
-    const plan = await planManuscriptIn(tx, deps.db, story, form, shape, voiceId);
+    const plan = await planManuscriptIn(tx, deps.db, story, level ? { ...form, readingLevel: level } : form, shape, voiceId);
     const pending = await deps.runner.enqueueInTransaction(tx, plan.specs);
     await plan.write(tx);
     return { plan, pending };
@@ -267,6 +272,7 @@ export async function createBook(deps: BookServiceDeps, user: VerifiedUser, body
     story = owned;
     form = await loadChoosableForm(db, user, body.formId);
     const facts = await childFacts(db, owned, now());
+    if (facts.level) form = { ...form, readingLevel: facts.level };
     shape = shapeForReader(form, body, { age: facts.age, text: owned.text }, layout);
     manuscriptId = manuscriptIdFor(story.storyId, form.formId, shape);
     voiceId = facts.voiceId;

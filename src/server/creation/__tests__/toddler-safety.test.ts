@@ -61,3 +61,14 @@ describe('the review and revision read the story type rules', () => {
     expect(reviewPrompt(ctx(6), [], 'A story.')).not.toContain('STORY TYPE RULES');
   });
 });
+
+it('changes language while preserving the actual age for safety', () => {
+  const child = ctx(2);
+  child.hero = { ...child.hero, readingLevel: 'confident' };
+  for (const pass of ['write', 'rewrite'] as const) {
+    const rules = storyRuleLines(child, pass);
+    expect(rules).toContain('About 12 words per sentence');
+    expect(rules).toContain(TODDLER_FOOD_RULE);
+    expect(rules).not.toContain('10-year-old');
+  }
+});
