@@ -1,5 +1,6 @@
 'use client';
 import { useContext } from 'react';
+import { SelectedBook, type Edition } from './selected-book';
 import { Illustrated } from '@/components/phase0/theme';
 
 /**
@@ -35,6 +36,20 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
   const [loadError, setLoadError] = useState<string | null>(null);
   const [chosen, setChosen] = useState(false);
   const pilot = useContext(Illustrated);
+  const [edition, setEdition] = useState<Edition | null>(null);
+  useEffect(() => {
+    if (!pilot) return;
+    let live = true;
+    api.books.get(bookId).then(book => {
+      if (live && book.id === bookId) setEdition({
+        id: book.id, title: book.title, createdAt: book.createdAt,
+        coverUrl: book.pages.find(page => page.kind === 'cover')?.artUrl ?? null,
+      });
+    }).catch(() => {
+      if (live) setLoadError('Could not verify the selected book. Reload this page to try again.');
+    });
+    return () => { live = false; };
+  }, [bookId, pilot]);
   const [layoutId, setLayoutId] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [address, setAddress] = useState<AddressForm>(EMPTY_ADDRESS);
@@ -108,7 +123,7 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
   };
 
   if (loadError) return <p className="py-12 text-center text-amber-800">{loadError}</p>;
-  if (!options) {
+  if (!options || (pilot && edition?.id !== bookId)) {
     return (
       <div className="flex justify-center py-24">
         <LoaderCircle className="h-10 w-10 animate-spin text-amber-500" />
@@ -148,6 +163,7 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
       <Card>
         <CardHeader>
           <CardTitle className="text-amber-900">{pilot ? '1. Your printed book' : 'Print template'}</CardTitle>
+          {pilot && edition && <SelectedBook book={edition} />}
           <CardDescription>
             The price includes UK delivery.{' '}
             <Link href={`/parent/books/${encodeURIComponent(bookId)}`} className="underline">
@@ -229,6 +245,7 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
       <Card>
         <CardContent className="space-y-3 p-4">
           {pilot && <h2 className="font-semibold">3. Review your order</h2>}
+          {pilot && edition && <SelectedBook book={edition} />}
           {pilot && option && <p className="text-sm">{quantity} × {option.name} · UK delivery included</p>}
           {option?.price && (
             <p className="flex justify-between text-lg font-semibold text-amber-900">

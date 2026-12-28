@@ -5,7 +5,7 @@ import { Illustrated } from '@/components/phase0/theme';
 import { useState } from 'react';
 import { levels, validLevel, type Level } from '@/lib/reading-level';
 
-const examples = {
+export const examples = {
   together: ['Read together', 'A little fox. A big moon.'],
   first: ['First words', 'The fox looks up. The moon is bright.'],
   growing: ['Growing reader', 'The fox follows a bright moon through the trees.'],

@@ -116,6 +116,7 @@ test.describe('new family to print @family-print', () => {
     await btn('See all children').click();
     await page.locator('a[href^="/parent/children/"]').filter({ hasText: CHILD_NAME }).first().click();
     await expect(level).toHaveValue('growing');
+    const profileUrl = page.url().split('#')[0];
     const shortcuts = page.getByRole('navigation', { name: 'Profile shortcuts' });
     await expect(shortcuts.getByRole('link')).toHaveCount(6);
     await shortcuts.getByText('Reading level & voice').click();
@@ -261,6 +262,12 @@ test.describe('new family to print @family-print', () => {
     await page.waitForURL(new RegExp(`/books/${bookId}/order$`));
     const format = page.getByRole('radio', { name: new RegExp(SEED.printLayoutName) });
     await expect(format).toBeVisible({ timeout: 30_000 });
+    const editions = page.getByTestId('selected-book');
+    await expect(editions).toHaveCount(2);
+    for (const edition of await editions.all()) {
+      await expect(edition).toContainText(STORY_TITLE);
+      await expect(edition).toContainText(bookId.slice(-6));
+    }
     await shot('19-format');
     await expect(format).toContainText('£19.99');
     await format.click();
@@ -296,5 +303,33 @@ test.describe('new family to print @family-print', () => {
       expect(response.ok()).toBeTruthy();
       expect((await response.body()).subarray(0, 5).toString()).toBe('%PDF-');
     }
+
+    await page.goto(profileUrl);
+    const openReview = btn('Read-only review');
+    await passParentPinGuardIfPresent(page, account.pin, openReview);
+    const writes: string[] = [];
+    page.on('request', req => {
+      const path = new URL(req.url()).pathname;
+      if (/^\/api\/(books|children|characters|orders|people|user)(\/|$)/.test(path) &&
+          (req.method() !== 'GET' || path.includes('/addresses'))) writes.push(path);
+    });
+    await openReview.click();
+    const review = page.locator('#family-review');
+    await expect(review).toContainText('Current level · Growing reader');
+    await expect(review.locator('dd')).toHaveCount(5);
+    await expect(review.locator('input, select, textarea, form')).toHaveCount(0);
+    await expect(review.getByText('£19.99 including UK delivery')).toBeVisible();
+    await expect(review.locator('section[aria-live]')).toContainText(STORY_TITLE);
+    await expect(review.locator('section[aria-live]')).toContainText(bookId.slice(-6));
+    await shot('22-review');
+    await page.emulateMedia({ media: 'print' });
+    await expect(review.getByRole('button')).toHaveCount(0);
+    await expect(review.getByTestId('selected-book').last()).toBeVisible();
+    await expect(page.getByTestId('parent-tabs')).toBeHidden();
+    if (process.env.JOURNEY_SCREENSHOTS) await page.pdf({ path: info.outputPath('review.pdf'), format: 'A4' });
+    await page.emulateMedia({ media: 'screen' });
+    expect(writes).toEqual([]);
+    await btn('Exit review').click();
+    await expect(level).toHaveValue('growing');
   });
 });
