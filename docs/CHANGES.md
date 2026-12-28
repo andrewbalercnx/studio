@@ -18,6 +18,10 @@
 
 ### 2026-12-28
 
+#### `#204` - Parent pilot reading preferences and print review
+
+The illustrated account can set a per-child reading level during setup or from the child profile. Language targets and new book layouts follow the preference while age safety rules continue to use the birthday. Parent setup, order review and PDF proof links share the pilot styling. Public signup remains unchanged.
+
 #### `#203` - Illustrated pilot motion and mobile layouts
 
 The existing single-account pilot now has layered scenery on the profile picker and parent home, independent book and portrait movement, and more visible destinations on portrait tablets. Buttons stay in place. Pause and reduced motion remain available. No changes to pilot eligibility.

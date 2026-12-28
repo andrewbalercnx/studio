@@ -1,3 +1,4 @@
+import { readingAge, type Level } from '@/lib/reading-level';
 /**
  * Reading level by age: the guidance every story prompt carries, and the
  * deterministic measures that check it (used by the simplify pass in
@@ -95,12 +96,12 @@ export function readingTarget(age: number | null): { wordsPerSentence: number; m
 }
 
 /** The reading-level instruction every story prompt carries. */
-export function readingGuidance(age: number | null): string {
-  const t = readingTarget(age);
+export function readingGuidance(age: number | null, level?: Level | null): string {
+  const t = readingTarget(readingAge(level, age));
   // "an 8-year-old", "an 11-year-old", "an 18-year-old": the number is said starting with a vowel.
   const article = age !== null && (age === 8 || age === 11 || age === 18 || String(age).startsWith('8')) ? 'an' : 'a';
   const who = age === null ? 'a young child' : age === 0 ? 'a baby' : `${article} ${age}-year-old`;
-  return `READING LEVEL: write to be ${t.audience} ${who}. About ${t.wordsPerSentence} words per sentence on average, and no sentence over ${t.maxSentenceWords} words; ${t.words}. Do not stack adjectives ("an ancient, jewel-encrusted chest" → "an old chest covered in jewels"). This applies to questions and choices as well as the story.`;
+  return `READING LEVEL: write to be ${level ? 'suit the reading ability selected by the parent' : `${t.audience} ${who}`}. About ${t.wordsPerSentence} words per sentence on average, and no sentence over ${t.maxSentenceWords} words; ${t.words}. Do not stack adjectives ("an ancient, jewel-encrusted chest" → "an old chest covered in jewels"). This applies to questions and choices as well as the story.`;
 }
 
 /**

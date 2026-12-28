@@ -1,4 +1,6 @@
 'use client';
+import { useContext } from 'react';
+import { Illustrated } from '@/components/phase0/theme';
 
 /**
  * One print order for the parent (slice 5.6): status and timeline, the proof
@@ -22,6 +24,7 @@ function when(iso: string): string {
 }
 
 export function OrderDetail({ orderId, justPaid, requireGuard }: { orderId: string; justPaid: boolean; requireGuard: () => boolean }) {
+  const pilot = useContext(Illustrated);
   const { toast } = useToast();
   const [order, setOrder] = useState<OrderView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,11 +74,33 @@ export function OrderDetail({ orderId, justPaid, requireGuard }: { orderId: stri
 
   const proofs = order.render?.status === 'ready' ? order.render.files.filter((f) => f.url) : [];
 
+  const proofAndDelivery = (
+    <>
+      {proofs.length > 0 && (
+        <div className={pilot ? 'flex flex-wrap gap-2 rounded-2xl bg-teal-50 p-4 text-sm' : 'flex flex-wrap gap-3 text-sm'}>
+          {pilot ? <p className="w-full font-semibold text-teal-950">{order.actions.canPay ? 'Check your proofs before paying' : 'Your print proofs'}</p> : <span className="text-muted-foreground">Proof:</span>}
+          {proofs.map((f) => (
+            <a key={f.role} href={f.url!} target="_blank" rel="noreferrer" className={pilot ? 'inline-flex min-h-11 items-center gap-1 rounded-xl border border-teal-200 bg-white px-3 text-teal-900 underline' : 'inline-flex items-center gap-1 text-amber-700 underline'}>
+              <FileText className="h-3 w-3" /> {f.role === 'cover' ? 'Cover' : 'Pages'} (PDF)
+            </a>
+          ))}
+        </div>
+      )}
+
+      <div className="text-sm text-amber-900">
+        <p className="font-medium">Delivering to</p>
+        <p>
+          {order.shippingAddress.name}, {order.shippingAddress.line1}
+          {order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}, {order.shippingAddress.city} {order.shippingAddress.postalCode}
+        </p>
+      </div>
+    </>
+  );
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between gap-2">
+          <div className={pilot ? 'flex flex-wrap items-center justify-between gap-2' : 'flex items-center justify-between gap-2'}>
             <CardTitle className="text-amber-900" data-testid="order-book-title">{order.book?.title ? `Printed copy of ${order.book.title}` : 'Printed book order'}</CardTitle>
             <Badge variant={order.status === 'cancelled' || order.status === 'refunded' ? 'secondary' : 'default'}>{ORDER_STATUS_LABELS[order.status]}</Badge>
           </div>
@@ -96,6 +121,7 @@ export function OrderDetail({ orderId, justPaid, requireGuard }: { orderId: stri
             </p>
           )}
 
+          {pilot && proofAndDelivery}
           {order.actions.canPay && (
             <div className="space-y-2">
               <Button className="w-full" disabled={!!busy} onClick={() => run('card', async () => void (window.location.href = (await api.orders.checkout(order.id)).url))}>
@@ -124,26 +150,8 @@ export function OrderDetail({ orderId, justPaid, requireGuard }: { orderId: stri
             </Button>
           )}
 
-          {proofs.length > 0 && (
-            <div className="flex flex-wrap gap-3 text-sm">
-              <span className="text-muted-foreground">Proof:</span>
-              {proofs.map((f) => (
-                <a key={f.role} href={f.url!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-amber-700 underline">
-                  <FileText className="h-3 w-3" /> {f.role === 'cover' ? 'Cover' : 'Pages'} (PDF)
-                </a>
-              ))}
-            </div>
-          )}
-
-          <div className="text-sm text-amber-900">
-            <p className="font-medium">Delivering to</p>
-            <p>
-              {order.shippingAddress.name}, {order.shippingAddress.line1}
-              {order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}, {order.shippingAddress.city} {order.shippingAddress.postalCode}
-            </p>
-          </div>
-
-          <ol className="space-y-1 border-l-2 border-amber-200 pl-4 text-sm">
+          {!pilot && proofAndDelivery}
+          <ol className={pilot ? 'space-y-1 border-l-2 border-teal-200 pl-4 text-sm' : 'space-y-1 border-l-2 border-amber-200 pl-4 text-sm'}>
             {order.timeline.map((entry, i) => (
               <li key={`${entry.status}-${i}`}>
                 <span className="font-medium text-amber-900">{ORDER_STATUS_LABELS[entry.status]}</span>{' '}

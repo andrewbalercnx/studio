@@ -1,3 +1,4 @@
+import { levels } from '@/lib/reading-level';
 import { z } from 'zod';
 import { likenessSchema } from './likeness';
 
@@ -23,6 +24,7 @@ const profileFields = {
 
 export const childSchema = z.object({
   ...profileFields,
+  readingLevel: z.enum(levels).nullable().optional(),
   preferredVoiceId: z.string().nullable().default(null),
   autoReadAloud: z.boolean().default(true),
   /** Spoken story choices: each question and choice is read aloud while making a story. Off until a parent turns it on. */
@@ -75,6 +77,7 @@ export const editableProfileSchema = z.object({
 });
 
 export const editableChildSchema = editableProfileSchema.extend({
+  readingLevel: z.enum(levels).nullable(),
   preferredVoiceId: z.string().trim().min(1).max(80).nullable(),
   autoReadAloud: z.boolean(),
   spokenTurns: z.boolean(),

@@ -132,3 +132,35 @@ video:not([controls])::-webkit-media-controls-panel {
   opacity: 0 !important;
   pointer-events: none !important;
 }
+
+/* Parent pilot only */
+[data-scene="parent"] {
+[data-testid="guided-setup"] > .bg-card, .family-checkout .bg-card {
+  border: 1px solid #e9e1cc;
+  border-radius: 1.4rem;
+  box-shadow: 0 5px 0 #ecdfc680, 0 15px 35px #39321e0a;
+  color: #132344;
+}
+.family-ribbon {
+  background: linear-gradient(90deg,#fffbefee,#fffaf0fa 35%,#fffaf0ed), url('/phase0/forest.webp') center / cover;
+  border: 1px solid #e9e1cc;
+  text-align: center;
+  color: #132344;
+  border-radius: 1.1rem;
+  padding: .9rem;
+}
+.family-checkout { background: linear-gradient(#edf8f6,#fffaf1 24rem); padding-bottom: 4rem; }
+.family-checkout .text-amber-900 { color: #132344; }
+.reading-choice { background: #edf8f5; color: #164743; padding: 1rem; border-radius: 1rem; display:grid; gap:.55rem; }
+.reading-choice select { background:white; border:1px solid #6c9993; border-radius:.75rem; padding:.65rem; width:100%; min-width:0; }
+:is(.family-checkout,[data-testid="guided-setup"]) :is(input:not([type=file]),select) { min-height:44px; border-radius:.75rem; }
+:is(.family-checkout,[data-testid="guided-setup"]) button.bg-primary:not([role="checkbox"]):not([role="switch"]) {
+  background:#096862; color:white; min-height:44px; border-radius:.85rem; box-shadow:0 3px 0 #064742;
+}
+:is(.family-checkout,[data-testid="guided-setup"]) button.bg-primary:not([role="checkbox"]):not([role="switch"]):hover { background:#054c49; }
+
+.container:has(> [data-testid="guided-setup"]) { padding-bottom:2rem; }
+.container:has(> [data-testid="guided-setup"]) + [data-testid="parent-tabs"] { position:static; }
+[data-testid="guided-setup"] [data-testid="photo-consent"] { height:1.25rem; width:1.25rem; min-height:0; }
+[data-testid="guided-setup"] label:has([data-testid="photo-consent"]) { min-height:44px; }
+}

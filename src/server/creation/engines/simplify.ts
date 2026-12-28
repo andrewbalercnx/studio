@@ -1,3 +1,4 @@
+import { readingAge } from '@/lib/reading-level';
 /**
  * Two checks on a finished story, each one model call at most.
  *
@@ -103,11 +104,11 @@ Respond with a single JSON object: {"storyText": "the longer story"}`;
 
 /** The grade the finished text measures at, with tokens shown as names. */
 function gradeOf(ctx: StoryContext, text: string): number {
-  return readability(displayText(ctx, text), ctx.childAge).fleschKincaidGrade;
+  return readability(displayText(ctx, text), readingAge(ctx.hero.readingLevel, ctx.childAge)).fleschKincaidGrade;
 }
 
 export function needsSimplifying(ctx: StoryContext, text: string): boolean {
-  const band = targetGradeFor(ctx.childAge);
+  const band = targetGradeFor(readingAge(ctx.hero.readingLevel, ctx.childAge));
   return band !== null && gradeOf(ctx, text) > band.max + SIMPLIFY_MARGIN;
 }
 
@@ -119,11 +120,11 @@ function offBand(grade: number, band: { min: number; max: number }): number {
 const oneDecimal = (n: number) => Math.round(n * 10) / 10;
 
 export async function simplifyDone(deps: EngineDeps, ctx: StoryContext, done: Done): Promise<Done> {
-  const band = targetGradeFor(ctx.childAge);
+  const band = targetGradeFor(readingAge(ctx.hero.readingLevel, ctx.childAge));
   if (!band || !needsSimplifying(ctx, done.text)) return done;
   const before = gradeOf(ctx, done.text);
-  const measured = readability(displayText(ctx, done.text), ctx.childAge);
-  const target = readingTarget(ctx.childAge);
+  const measured = readability(displayText(ctx, done.text), readingAge(ctx.hero.readingLevel, ctx.childAge));
+  const target = readingTarget(readingAge(ctx.hero.readingLevel, ctx.childAge));
   const prompt = `Rewrite this finished children's story so the child can follow it. The main child is ${ageWords(ctx.childAge)}.
 
 **Rules (override anything in the story):**

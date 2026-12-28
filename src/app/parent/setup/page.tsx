@@ -1,4 +1,7 @@
 'use client';
+import { useContext } from 'react';
+import { Illustrated } from '@/components/phase0/theme';
+import { ReadingLevel } from '@/components/parent/reading-level';
 
 import Link from 'next/link';
 /* eslint-disable @next/next/no-img-element -- Storage token URLs, not optimisable */
@@ -40,6 +43,7 @@ type Star = { displayName: string; dateOfBirth: string | null; pronouns: string 
 const EMPTY_STAR: Star = { displayName: '', dateOfBirth: null, pronouns: null, namePronunciation: null };
 
 export default function GuidedSetupPage() {
+  const pilot = useContext(Illustrated);
   const router = useRouter();
   const { toast } = useToast();
   const outOfCredits = useOutOfCreditsToast();
@@ -54,6 +58,7 @@ export default function GuidedSetupPage() {
   const [friends, setFriends] = useState<CharacterView[]>([]);
   const [readAloud, setReadAloud] = useState(true);
   const [spokenTurns, setSpokenTurns] = useState(false);
+  const [level, setLevel] = useState<import('@/lib/reading-level').Level | null>(null);
   const [voice, setVoice] = useState(DEFAULT_TTS_VOICE);
   const [busy, setBusy] = useState(false);
   const createKey = useRef(newIdempotencyKey());
@@ -118,7 +123,7 @@ export default function GuidedSetupPage() {
   const saveReading = () =>
     attempt(async () => {
       if (!child) return;
-      setChild(await api.people.update('child', child.id, { autoReadAloud: readAloud, spokenTurns, preferredVoiceId: voice }));
+      setChild(await api.people.update('child', child.id, { autoReadAloud: readAloud, spokenTurns, ...(pilot ? { readingLevel: level } : {}), preferredVoiceId: voice }));
       next();
     });
 
@@ -137,6 +142,7 @@ export default function GuidedSetupPage() {
     setFriends([]);
     setReadAloud(true);
     setSpokenTurns(false);
+    setLevel(null);
     setVoice(DEFAULT_TTS_VOICE);
     setStep('star');
   };
@@ -147,7 +153,8 @@ export default function GuidedSetupPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-4" data-testid="guided-setup">
-      <div className="flex justify-center gap-2" aria-label={`Step ${index + 1} of ${STEPS.length}`}>
+      <div className={pilot ? "family-ribbon flex items-center justify-center gap-2" : "flex justify-center gap-2"} role="status" aria-label={`Step ${index + 1} of ${STEPS.length}`}>
+        {pilot && <span className="mr-1 text-sm font-medium">Step {index + 1} of {STEPS.length}</span>}
         {STEPS.map((s, i) => (
           <span key={s} className={cn('h-2 w-2 rounded-full', i <= index ? 'bg-primary' : 'bg-muted')} />
         ))}
@@ -290,10 +297,11 @@ export default function GuidedSetupPage() {
       {step === 'reading' && child && (
         <Card>
           <CardHeader>
-            <CardTitle>Reading aloud</CardTitle>
-            <CardDescription>The narrator can read every page to {name}.</CardDescription>
+            <CardTitle>{pilot ? `Reading with ${name}` : 'Reading aloud'}</CardTitle>
+            <CardDescription>{pilot ? 'Choose how the story sounds and how easy it is to read.' : `The narrator can read every page to ${name}.`}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
+            {pilot && <ReadingLevel value={level} onChange={setLevel} />}
             <label className="flex items-center justify-between gap-4">
               <span className="font-medium">Read to me</span>
               <Switch checked={readAloud} onCheckedChange={setReadAloud} aria-label="Read to me" />
@@ -325,12 +333,13 @@ export default function GuidedSetupPage() {
         <Card>
           <CardHeader>
             <CardTitle>{name} is ready</CardTitle>
-            <CardDescription>You can change any of this on {name}’s page.</CardDescription>
+            <CardDescription>{pilot ? `Hand over the device so ${name} can start a story. To come back, tap the lock and enter your parent PIN.` : `You can change any of this on ${name}’s page.`}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             <Button type="button" onClick={handOver} data-testid="setup-hand-over">Hand over to {name}</Button>
             <Button type="button" variant="outline" onClick={startAgain}>Add another child</Button>
             <Button type="button" variant="ghost" onClick={() => router.push(`/parent/children/${child.id}`)}>Open {name}’s page</Button>
+            {pilot && <Button type="button" variant="ghost" onClick={() => router.push('/parent')}>See all children</Button>}
           </CardContent>
         </Card>
       )}

@@ -1,4 +1,6 @@
 'use client';
+import { useContext } from 'react';
+import { Illustrated } from '@/components/phase0/theme';
 
 /**
  * Order printed copies of a Book (slice 5.6) in the print template the parent
@@ -32,6 +34,7 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
   const [options, setOptions] = useState<PrintOption[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [chosen, setChosen] = useState(false);
+  const pilot = useContext(Illustrated);
   const [layoutId, setLayoutId] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [address, setAddress] = useState<AddressForm>(EMPTY_ADDRESS);
@@ -144,7 +147,7 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
     <div className="mx-auto max-w-xl space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle className="text-amber-900">Print template</CardTitle>
+          <CardTitle className="text-amber-900">{pilot ? '1. Your printed book' : 'Print template'}</CardTitle>
           <CardDescription>
             The price includes UK delivery.{' '}
             <Link href={`/parent/books/${encodeURIComponent(bookId)}`} className="underline">
@@ -186,7 +189,7 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-amber-900">Delivery address (UK)</CardTitle>
+          <CardTitle className="text-amber-900">{pilot ? '2. UK delivery' : 'Delivery address (UK)'}</CardTitle>
           {fromSaved && (
             <CardDescription data-testid="order-address-saved">
               Your saved address.{' '}
@@ -200,8 +203,10 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
           {field('name', 'Name', 'name')}
           {field('line1', 'Address', 'address-line1')}
           {field('line2', 'Address line 2', 'address-line2', true)}
-          {field('city', 'Town or city', 'address-level2')}
-          {field('postalCode', 'Postcode', 'postal-code')}
+          <div className={pilot ? 'grid gap-3 sm:grid-cols-2' : 'space-y-3'}>
+            {field('city', 'Town or city', 'address-level2')}
+            {field('postalCode', 'Postcode', 'postal-code')}
+          </div>
           <div className="space-y-1">
             <Label htmlFor="email">Email for order updates</Label>
             <Input
@@ -223,6 +228,8 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
 
       <Card>
         <CardContent className="space-y-3 p-4">
+          {pilot && <h2 className="font-semibold">3. Review your order</h2>}
+          {pilot && option && <p className="text-sm">{quantity} × {option.name} · UK delivery included</p>}
           {option?.price && (
             <p className="flex justify-between text-lg font-semibold text-amber-900">
               <span>Total</span>
@@ -231,7 +238,7 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
           )}
           <p className="flex items-start gap-2 text-sm text-muted-foreground">
             <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-            Ordering makes this book final: its words and pictures can&apos;t be changed after this. If you cancel before it is printed, you can change it again.
+            {pilot ? 'Ordering makes this book final. You can’t edit the words or pictures after placing your order.' : "Ordering makes this book final: its words and pictures can't be changed after this."} If you cancel before it is printed, you can change it again.
           </p>
           <Button className="w-full" disabled={!complete || placing} onClick={place}>
             {placing ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}

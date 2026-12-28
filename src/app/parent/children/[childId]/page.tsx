@@ -1,4 +1,5 @@
 'use client';
+import { ReadingLevel } from '@/components/parent/reading-level';
 
 /**
  * One page per child: about them, how they look, who is in their world, reading aloud, and their
@@ -193,6 +194,7 @@ export default function ChildPage() {
       <World child={child} siblings={siblings} />
 
       <Section title="Reading aloud" testId="child-reading">
+        <ReadingLevel value={child.readingLevel} onChange={readingLevel => update({ readingLevel }, 'Could not save the reading level')} />
         <div className="space-y-1">
           <Label>Does the narrator say {name}’s name right?</Label>
           <NameCheck

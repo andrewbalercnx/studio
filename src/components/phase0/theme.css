@@ -288,7 +288,7 @@
 [data-scene='parent'] [data-testid='parent-home'] [data-testid='home-waiting'].bg-card {
   background-color: #fff3ce;
 }
-[data-scene='parent'] [data-testid='guided-setup'] :is(input:not([type=checkbox]), button:not([role=switch])) {
+[data-scene='parent'] [data-testid='guided-setup'] :is(input:not([type=checkbox]), button:not([role=switch]):not([role=checkbox])) {
   min-height: 44px;
 }
 [data-scene]:is([data-scene='forest'], [data-scene='meadow']):not(.paper-world) {

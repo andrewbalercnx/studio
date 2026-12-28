@@ -1,5 +1,7 @@
 
 'use client';
+import { useContext } from 'react';
+import { Illustrated } from '@/components/phase0/theme';
 
 import Link from 'next/link';
 import { Logo } from '@/components/icons';
@@ -41,10 +43,12 @@ type RoleClaims = {
 };
 
 export default function Header() {
+  const pilot = useContext(Illustrated);
   const auth = useAuth();
   const router = useRouter();
   const pathname = usePathname() ?? '';
-  const inParentArea = pathname === '/parent' || pathname.startsWith('/parent/');
+  const checkout = pilot && /^\/(?:books\/[^/]+\/order|orders\/[^/]+)$/.test(pathname);
+  const inParentArea = checkout || pathname === '/parent' || pathname.startsWith('/parent/');
   const { user, idTokenResult } = useUser();
   const { roleMode, switchToParentMode, activeChildId, startWizard } = useAppContext();
   const { isParentGuardValidated, requestParentAccess } = useParentGuard();
@@ -148,11 +152,11 @@ export default function Header() {
 
   return (
     <>
-    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className={`${checkout ? 'relative' : 'sticky top-0'} z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60`}>
       <div className="container flex h-14 max-w-screen-2xl items-center justify-between">
         <div className="flex items-center gap-4">
           <Link
-            href={roleMode === 'child' && activeChildId ? `/child/${activeChildId}` : inParentArea ? '/parent' : '/'}
+            href={!checkout && roleMode === 'child' && activeChildId ? `/child/${activeChildId}` : inParentArea ? '/parent' : '/'}
             className="flex items-center space-x-2"
             data-wiz-target="header-logo"
           >
@@ -161,7 +165,7 @@ export default function Header() {
         </div>
         <nav className="flex items-center gap-4">
           {/* Show "Switch child" + "Return to Parent" for child mode */}
-          {roleMode === 'child' && (
+          {!checkout && roleMode === 'child' && (
             <>
               <Button variant="ghost" onClick={handleSwitchChild} data-wiz-target="nav-switch-child">
                 <Users className="mr-2 h-4 w-4" />
