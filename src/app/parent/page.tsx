@@ -1,4 +1,5 @@
 'use client';
+import { FamilyStage } from '@/components/phase0/story-stage';
 
 /**
  * The parent home, built on the parent's jobs: what is waiting for them, their children (each
@@ -109,7 +110,7 @@ function Home() {
   if (!home) return <div className="flex justify-center py-12"><LoaderCircle className="h-6 w-6 animate-spin" /></div>;
 
   return (
-    <>
+    <FamilyStage>
       <UndoBanner
         deletedItem={removed ? { id: removed, name: params.get('name') ?? 'The child', type: 'child' } : null}
         onUndo={undo}
@@ -185,7 +186,7 @@ function Home() {
           )}
         </p>
       </div>
-    </>
+    </FamilyStage>
   );
 }
 

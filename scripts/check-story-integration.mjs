@@ -57,9 +57,9 @@ try {
   const compare=clip && process.env.STORY_COMPARE_MOTION==='1';
   const runs=compare
     ? [true,false,false,true,true,false,false,true,true,false].map(old=>({width:390,flag:true,old}))
-    : clip?[false,true,true,false,false,true].map(flag=>({width:390,flag})):[390,1180,320].map(width=>({width}));
+    : clip?[false,true,true,false,false,true].map(flag=>({width:390,flag})):[390,1180,320,768,1024].map(width=>({width}));
   for(const {width,flag,old} of runs) {
-    const page=await browser.newPage({viewport:{width,height:width===320?640:760}});
+    const page=await browser.newPage({viewport:{width,height:width===320?640:width===768?1024:width===1024?768:760}});
     page.setDefaultTimeout(5000);
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -216,7 +216,7 @@ try {
       await page.locator('[data-setting='+place+'] .story-landmark img').waitFor();
       await page.waitForFunction(()=>document.querySelector('.story-landmark img')?.naturalWidth>0);
       await check(place);
-      if(width<768){
+      if(width<768 || (width===768 && page.viewportSize().height>width)){
         const vista=page.locator('.painted-distance img');
         await page.waitForFunction(()=>document.querySelector('.painted-distance img')?.naturalWidth>0);
         const rect=await vista.boundingBox();

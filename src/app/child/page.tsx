@@ -1,4 +1,5 @@
 'use client';
+import { FamilyStage } from '@/components/phase0/story-stage';
 
 /**
  * "Who's reading?": the way into the one child app. Every child of the family is a big picture
@@ -54,6 +55,7 @@ export default function WhosReadingPage() {
   };
 
   return (
+    <FamilyStage>
     <div className="min-h-screen bg-cream px-4 py-10">
       <div className="mx-auto max-w-2xl space-y-8 text-center">
         <h1 className="font-kid text-4xl font-bold text-ink">Who&apos;s reading?</h1>
@@ -90,5 +92,6 @@ export default function WhosReadingPage() {
         )}
       </div>
     </div>
+    </FamilyStage>
   );
 }

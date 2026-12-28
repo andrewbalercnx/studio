@@ -68,7 +68,7 @@ export default function ChildHomePage({ params }: { params: Promise<{ childId: s
       <StoryStage turns={[]}>
         <div className="min-h-screen flex flex-col items-center justify-center gap-5 p-4 text-center text-ink">
           <h1 className="rounded-full bg-cream px-5 py-2 font-kid text-3xl font-bold">Hi, {name}!</h1>
-          <div aria-hidden="true" className="flex flex-col items-center">
+          <div aria-hidden="true" className="sp-home-art flex flex-col items-center">
             <Avatar className="h-36 w-36 shadow-xl">
               {activeChildProfile.likeness.avatar && <AvatarImage src={activeChildProfile.likeness.avatar} alt="" />}
               <AvatarFallback className="bg-sun text-4xl font-bold">{name.charAt(0)}</AvatarFallback>

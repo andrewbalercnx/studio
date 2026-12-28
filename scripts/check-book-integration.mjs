@@ -12,12 +12,17 @@ const mocks = {
   '@/components/entitlements/entitlement-summary':'export const StoriesLeftBadge=()=>null',
   '@/components/onboarding/onboarding-tip-trigger':'export const OnboardingTipTrigger=()=>null',
   '@/hooks/use-library-summary':'export const plural=(n,k)=>n+" "+k+"s";export const useLibrarySummary=()=>({summary:{},forChild:()=>({books:2,stories:0})})',
-  'next/navigation':'export const usePathname=()=>window.route',
+  'next/navigation':'export const usePathname=()=>window.route,useRouter=()=>({}),useSearchParams=()=>new URLSearchParams()',
+  '@/hooks/use-parent-guard':'export const useParentGuard=()=>({isParentGuardValidated:true})',
+  '@/hooks/use-hand-over':'export const useHandOver=()=>({})',
+  '@/components/shared/DeleteWithUndo':'export const UndoBanner=()=>null',
+  '@/components/parent/parent-book-row':'export const ParentBookRow=()=>null',
+  '@/lib/people/use-people':'export const useChildren=()=>({items:window.profiles})',
   'next/image':'export const getImageProps=props=>({props});export default "img"',
   'next/link':'export default "a"',
   '@/hooks/use-feature-flag':'export const useFeatureFlag=()=>({enabled:window.flag})',
   '@/lib/analytics':'export const track=()=>{}; export const ANALYTICS_EVENTS={}',
-  '@/lib/api':'export class StoryPicApiError extends Error{};export const kidSafeMessage=()=>"Try again";export const api={people:{listCharacters:async()=>["Pip","Sibling","Other","Hidden","Family"].map((id,i)=>({id,displayName:id,ownerUid:i===2?"other":"parent",childId:i===1?"brother":i===4?null:"sam",likeness:{avatar:"/phase0/forest.webp"},origin:i===4?"parent":"story",keep:i===3?"declined":"kept"})),update:async()=>{}}}',
+  '@/lib/api':'export class StoryPicApiError extends Error{};export const kidSafeMessage=()=>"Try again";export const api={parent:{home:async()=>({children:window.profiles,waiting:[],books:[],plan:{text:"Family"}})},people:{listCharacters:async()=>["Pip","Sibling","Other","Hidden","Family"].map((id,i)=>({id,displayName:id,ownerUid:i===2?"other":"parent",childId:i===1?"brother":i===4?null:"sam",likeness:{avatar:"/phase0/forest.webp"},origin:i===4?"parent":"story",keep:i===3?"declined":"kept"})),update:async()=>{}}}',
   '@/components/private-picture':'export const PrivatePicture=()=>null',
   '@/components/asks/ask-grown-up':'export const AskGrownUp=()=>null',
   './use-book-catalog':`export const useBookCatalog=()=>({
@@ -60,6 +65,10 @@ const bundle = await build({
     window.shelf=()=>{window.route='/child/sam/books';root.render(<PhaseShell><Shelf params={params}/></PhaseShell>)};
     import {ModeChooser} from '@/components/creation/mode-chooser';
     import Home from '@/app/child/[childId]/page';
+    import Picker from '@/app/child/page';
+    import Parent from '@/app/parent/page';
+    window.profiles=['Sam','Alex','June'].map(id=>({id,displayName:id,likeness:{},age:5,books:2}));
+    window.arrive=(path,flag)=>{window.flag=flag;window.route=path;root.render(<PhaseShell><main>{path==='/child'?<Picker/>:<Parent/>}</main></PhaseShell>)};
     window.home=flag=>{window.flag=flag;window.route='/child/sam';root.render(<PhaseShell><Home params={params}/></PhaseShell>)};
     window.choose=flag=>{window.flag=flag;window.route='/child/sam/create';location.hash='friends';root.render(<PhaseShell><ModeChooser childId="sam" child={{id:"sam",ownerUid:"parent",displayName:"Sam"}} homeHref="/child/sam" onCreated={()=>{}}/></PhaseShell>)};
     window.orders=[];
@@ -86,8 +95,8 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH ||
 const output=process.env.STORY_SHOTS;
 if(output) await mkdir(output,{recursive:true});
 try {
-  for(const width of [390,1180,320]) {
-    const page=await browser.newPage({viewport:{width,height:width===320?640:760}});
+  for(const width of [320,390,1180,768,1024]) {
+    const page=await browser.newPage({viewport:{width,height:width===320?640:width===768?1024:width===1024?768:760}});
     page.setDefaultTimeout(5000);
     const errors=[];
     page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
@@ -187,6 +196,15 @@ try {
     assert.equal(await page.getByTestId('book-card').nth(1).getAttribute('href'),'/child/sam/book/b');
     assert.equal(await page.getByText('Got stuck').count(),1);
     assert.equal(await page.getByText(/Being made/).count(),1);
+    for(const path of ['/child','/parent']){
+      await page.evaluate(path=>window.arrive(path,false),path);
+      const selector=path==='/child'?'whos-reading-child':'home-children';
+      await page.getByTestId(selector).first().waitFor();
+      assert.equal(await page.locator('.paper-sky').count(),0);
+      await page.evaluate(path=>window.arrive(path,true),path);
+      await page.locator('.woodland').waitFor();
+      await check(path.slice(1));
+    }
     await page.evaluate(()=>window.home(false));
     await page.getByText('New story',{exact:true}).waitFor();
     assert.equal(await page.getByTestId('home-friends').count(),0);
@@ -197,6 +215,25 @@ try {
       assert.equal(await page.getByTestId(id).getAttribute('href'),'/child'+path);
     }
     await check('home');
+    const positions=()=>page.evaluate(()=>['.woodland','.story-ferns','.sp-home-art > span','.sp-home-art > img','[data-testid=home-new-story]'].map(sel=>document.querySelector(sel).getBoundingClientRect().x));
+    await page.mouse.move(1,200);
+    await page.waitForTimeout(500);
+    const left=await positions();
+    await page.mouse.move(width-1,200);
+    await page.waitForTimeout(500);
+    const right=await positions();
+    const delta=right.map((x,i)=>Math.round(x-left[i]));
+    console.log('Pointer travel',width,delta);
+    assert(delta[0]<-15 && delta[1]>30 && delta[2]<-6 && delta[3]>10 && delta[4]===0);
+    await page.getByText('Pause scenery').click();
+    await page.waitForTimeout(100);
+    const still=await positions();
+    await page.mouse.move(2,200);
+    await page.waitForTimeout(350);
+    assert.deepEqual(await positions(),still);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForFunction(()=>document.querySelector('.sp-home-art img').getAnimations().length===0);
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await page.evaluate(()=>window.choose(true));
     await page.getByText('Pip',{exact:true}).click();
     assert.equal(await page.locator('#friends [aria-pressed]').count(),2);
