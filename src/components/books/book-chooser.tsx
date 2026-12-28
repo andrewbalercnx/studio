@@ -8,7 +8,9 @@
  * the plan) is made by the large "Make my book!" button, so nothing is spent
  * by a stray tap. Used by the kids PWA and the web child shell.
  */
-import { useState } from 'react';
+import { ArtTile, Illustrated } from '@/components/phase0/theme';
+import { BookStage } from '@/components/phase0/book-stage';
+import { useContext, useRef, useState } from 'react';
 import Image from 'next/image';
 import { ArrowLeft, Book, Check, Home, LoaderCircle, Palette, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -31,7 +33,12 @@ export type BookChooserProps = {
   onExit: () => void;
 };
 
-export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooserProps) {
+export function BookChooser(props: BookChooserProps) {
+  return <BookStage><Chooser {...props} /></BookStage>;
+}
+
+function Chooser({ storyId, childId, onCreated, onExit }: BookChooserProps) {
+  const illustrated = useContext(Illustrated);
   const { forms, styles, familyCount, loading, error } = useBookCatalog(childId);
   const { createBook, pending } = useCreateBook();
   const [form, setForm] = useState<FormOption | null>(null);
@@ -44,8 +51,10 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
 
   const chosenStyle = styles.find((style) => style.id === chosenStyleId) ?? null;
 
+  const creating = useRef(false);
   const makeBook = async () => {
-    if (!form || !chosenStyle || pending) return;
+    if (!form || !chosenStyle || pending || creating.current) return;
+    creating.current = true;
     setFailed(null);
     try {
       const result = await createBook({ storyId, formId: form.id, styleId: chosenStyle.id });
@@ -53,6 +62,7 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
       track(ANALYTICS_EVENTS.storybookGenerationStarted, { bookId: result.bookId, outputTypeId: form.id, styleId: chosenStyle.id });
       onCreated(result.bookId);
     } catch (err) {
+      creating.current = false;
       console.error('[BookChooser] Could not create the book', err);
       if (err instanceof StoryPicApiError && err.code === 'ENTITLEMENT_LIMIT') {
         setOutOfBooks(err.message);
@@ -123,12 +133,16 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
               <p className="text-sun-text">How would you like your story to look?</p>
             </div>
             <div className="space-y-3">
-              {forms.map((option) => (
+              {forms.map((option, i) => (
                 <button key={option.id} onClick={() => setForm(option)} className="w-full text-left">
                   <Card className="border-2 transition-all hover:shadow-lg border-sun-line hover:border-sun-edge bg-white">
-                    <CardContent className="p-5">
+                    <CardContent className={illustrated ? 'format-row' : 'p-5'}>
+                      {illustrated && <ArtTile name={(['book', 'books', 'paper'] as const)[i % 3]} />}
+                      <div>
                       <h3 className="text-lg font-bold text-ink">{option.childFacingLabel || option.name}</h3>
                       {option.shortDescription && <p className="text-sm text-muted-foreground mt-1">{option.shortDescription}</p>}
+                      {illustrated && !!option.layoutHints?.pageCount && <p>{option.layoutHints.pageCount} pages</p>}
+                      </div>
                     </CardContent>
                   </Card>
                 </button>
@@ -221,6 +235,7 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
           <div className="text-center space-y-2">
             <Palette className="h-12 w-12 mx-auto text-sun-text" />
             <h1 className="text-2xl font-bold text-ink">Pick Your Art Style</h1>
+            {illustrated && <p data-testid="chosen-form">{form.childFacingLabel || form.name}</p>}
             <p className="text-sun-text">Tap the look you like best, then make your book!</p>
           </div>
           {familyStyles.length > 0 && (
@@ -247,6 +262,7 @@ export function BookChooser({ storyId, childId, onCreated, onExit }: BookChooser
       {chosenStyle && (
         <footer className="sticky bottom-0 bg-cream/95 px-4 pb-6 pt-3 backdrop-blur">
           <div className="mx-auto max-w-lg space-y-3">
+            {illustrated && <p role="status" className="text-center font-bold">{form.childFacingLabel || form.name} · {chosenStyle.title}</p>}
             {failed && (
               <div className="space-y-2 text-center" role="alert">
                 <p className="text-ink" data-testid="book-make-error">{failed}</p>

@@ -35,14 +35,14 @@ async function fetchFlags(token: string | null): Promise<FlagMap> {
 }
 
 function getSharedFlags(uid: string | null, token: string | null): Promise<FlagMap> {
-  const cacheKey = uid ?? 'anonymous';
+  const cacheKey = uid && token ? 'user:' + uid : 'anonymous';
   const now = Date.now();
   if (cache && cache.key === cacheKey && now - cache.fetchedAtMs <= CACHE_TTL_MS) {
     return cache.promise;
   }
   const promise = fetchFlags(token).catch((error) => {
     console.warn('[useFeatureFlag] fetch failed; using defaults:', error);
-    cache = null; // allow retry on next read
+    if (cache?.promise === promise) cache = null; // A stale request must not evict the next account.
     return {} as FlagMap;
   });
   cache = { key: cacheKey, fetchedAtMs: now, promise };
@@ -58,7 +58,7 @@ export type UseFeatureFlagResult = {
 
 export function useFeatureFlag(key: FeatureFlagKey): UseFeatureFlagResult {
   const { user, loading: authLoading } = useUser();
-  const [state, setState] = useState<UseFeatureFlagResult>({
+  const [state, setState] = useState<UseFeatureFlagResult & { owner?: string | null }>({
     enabled: FLAG_DEFAULTS[key],
     loading: true,
   });
@@ -76,7 +76,7 @@ export function useFeatureFlag(key: FeatureFlagKey): UseFeatureFlagResult {
       }
       const flags = await getSharedFlags(user?.uid ?? null, token);
       if (cancelled) return;
-      setState({ enabled: flags[key] ?? FLAG_DEFAULTS[key], loading: false });
+      setState({ owner: user?.uid ?? null, enabled: flags[key] ?? FLAG_DEFAULTS[key], loading: false });
     })();
 
     return () => {
@@ -84,5 +84,9 @@ export function useFeatureFlag(key: FeatureFlagKey): UseFeatureFlagResult {
     };
   }, [key, user, authLoading]);
 
-  return state;
+  // A previous account's theme must never flash during account changes.
+  if (key === 'storypic_phase0' && (authLoading || state.owner !== (user?.uid ?? null))) {
+    return { enabled: false, loading: true };
+  }
+  return { enabled: state.enabled, loading: state.loading };
 }

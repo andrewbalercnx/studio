@@ -7,9 +7,13 @@
  * with `POST /api/stories` (one idempotency key per child + mode, so a double
  * tap starts one Story) and hands the new Story's id to the caller.
  */
-import { useState } from 'react';
+import { Illustrated } from '@/components/phase0/theme';
+import { FriendPicker } from '@/components/phase0/friend-picker';
+import type { CharacterView } from '@/lib/api';
+import { useContext, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, LoaderCircle, MessageCircle, Sparkles, Star, Users, Wand2, Compass } from 'lucide-react';
+import { ModeCard, ModeIcon } from './mode-card';
+import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -21,76 +25,11 @@ import type { CreationModeView } from '@/lib/stories/types';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { kidSafeMessage, StoryPicApiError } from '@/lib/api';
 
-const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
-  Wand2,
-  wand: Wand2,
-  MessageCircle,
-  chat: MessageCircle,
-  Sparkles,
-  sparkles: Sparkles,
-  BookOpen,
-  book: BookOpen,
-  Users,
-  users: Users,
-  Star,
-  star: Star,
-  Compass,
-  compass: Compass,
-};
 
-function ModeIcon({ iconName, className }: { iconName: string | null; className?: string }) {
-  const Icon = (iconName && ICON_MAP[iconName]) || Sparkles;
-  return <Icon className={className} />;
-}
-
-// Mode cards take the palette's three tints in turn (Sun, Sky, Leaf). The mode's stored gradient
-// (`mode.gradient`, Tailwind classes saved in Firestore) is no longer drawn: it came from the old
-// rainbow palette, and classes that are not in the source are not generated anyway.
-const CARD_TONES = [
-  'bg-sun-tint border-sun-edge',
-  'bg-sky-tint border-sky-edge',
-  'bg-leaf-tint border-leaf-edge',
-] as const;
-
-function ModeCard({ mode, onClick, disabled, tone }: { mode: CreationModeView; onClick: () => void; disabled?: boolean; tone: number }) {
-  const cardTone = CARD_TONES[tone % CARD_TONES.length];
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      data-testid="mode-card"
-      data-mode-id={mode.modeId}
-      className={`w-full text-left p-6 rounded-3xl ${cardTone} border-2 hover:shadow-xl active:scale-98 transition-all disabled:opacity-50 disabled:cursor-not-allowed`}
-    >
-      <div className="flex items-center gap-4">
-        <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-primary flex items-center justify-center shadow-lg">
-          <ModeIcon iconName={mode.icon} className="h-8 w-8 text-ink" />
-        </div>
-        <div className="flex-1">
-          {mode.recommended && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-sun-tint border border-sun-line px-2.5 py-0.5 text-xs font-semibold text-ink mb-1">
-              <Star className="h-3 w-3 fill-primary text-primary" />
-              Recommended for first-timers
-            </span>
-          )}
-          <h3 className="text-xl font-bold text-ink">{mode.name}</h3>
-          <p className="text-muted-foreground text-sm mt-1">{mode.description}</p>
-          {mode.guide?.about && <p className="text-ink text-sm mt-2">{mode.guide.about}</p>}
-          {mode.guide?.howTo && (
-            <p className="text-ink text-sm mt-1">
-              <span aria-hidden="true">💡 </span>
-              {mode.guide.howTo}
-            </p>
-          )}
-        </div>
-      </div>
-    </button>
-  );
-}
 
 export type ModeChooserProps = {
   childId: string;
-  child?: { displayName?: string | null; likeness?: { avatar: string | null } | null } | null;
+  child?: { id?: string; ownerUid?: string; displayName?: string | null; likeness?: { avatar: string | null } | null } | null;
   /** Where the back arrow and "Go Back Home" lead. */
   homeHref: string;
   /** Called with the new (or repeated) Story's id; the caller opens the play view. */
@@ -98,6 +37,10 @@ export type ModeChooserProps = {
 };
 
 export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooserProps) {
+  const illustrated = useContext(Illustrated);
+  const owner = illustrated && child?.id === childId ? child.ownerUid : undefined;
+  const [selection, select] = useState<{ childId: string; friend: CharacterView }>();
+  const friend = owner && selection?.childId === childId && selection.friend.ownerUid === owner ? selection.friend : undefined;
   const { modes, loading, error: loadError, reload } = useCreationModes(childId);
   const { createStory, pending } = useCreateStory();
   const [chosen, setChosen] = useState<CreationModeView | null>(null);
@@ -108,7 +51,7 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
     setChosen(mode);
     setError(null);
     try {
-      const result = await createStory({ childId, modeId: mode.modeId });
+      const result = await createStory({ childId, modeId: mode.modeId, ...(friend && { castIds: [friend.id] }) });
       // Funnel: story creation started (ids/enums only — no PII).
       if (result.created) track(ANALYTICS_EVENTS.storyStarted, { sessionId: result.storyId, storyTypeId: mode.modeId });
       onCreated(result.storyId);
@@ -239,6 +182,8 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
               <StoriesLeftBadge childId={childId} />
             </div>
           </div>
+          {owner && <FriendPicker key={owner + childId} childId={childId} ownerUid={owner}
+            selected={friend} choose={value => select(value ? { childId, friend: value } : undefined)} />}
           <div className="space-y-4">
             {modes.map((mode, i) => (
               <ModeCard key={mode.modeId} mode={mode} tone={i} disabled={pending} onClick={() => start(mode)} />

@@ -1,0 +1,58 @@
+.sp-ending {
+  min-height: calc(100dvh - 48px);
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 18px 12px;
+}
+.sp-ending .ending-paper {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: clamp(20px, 4vw, 44px);
+  background: #fff9edf5;
+  box-shadow: 0 8px 0 #ecdbba, 0 24px 34px #462c1b29;
+  border-radius: 36px;
+  width: min(100%, 38rem);
+  min-width: 0;
+}
+.sp-ending h1 { outline: none; }
+.sp-ending p { font-size: 1.25rem; }
+.sp-ending button { font-size: 1.15rem; min-height: 48px; }
+.sp-ending .ending-stars { color: #ec9d0b; font-size: 2rem; text-shadow: 0 2px #ae5300; }
+@media (prefers-reduced-motion: no-preference) {
+  .sp-ending .ending-stars { animation: sp-cheer .55s ease-out; }
+}
+@keyframes sp-cheer { from { transform: scale(.5); opacity: .3; } }
+.sp-ending .ending-cast { padding-top: 36px; }
+.sp-ending .sp-centre > div > :is(img,video) { max-width: 36vw; height: auto; aspect-ratio: 1; }
+.sp-ending .sp-dance > img { width: clamp(36px, 14vw, 98px); }
+.sp-ending .recap-desk { width: min(100%, 56rem); min-width: 0; display: grid; gap: 24px; justify-items: center; }
+.sp-ending .recap-desk h1 { padding: 8px 18px; background: #fff9ed; border-radius: 28px; font-size: clamp(22px,4vw,32px); }
+.sp-ending .decision-book {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 22px;
+  padding: 12px;
+  background: #fff9ed;
+  box-shadow: 0 4px #e7d6b0, 0 7px #fff9ed, 0 12px #203654, 0 18px 30px #13223c36;
+}
+.sp-ending .decision-art {
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  padding-bottom: 7%;
+  background: #d8e9e0 center / cover;
+  min-height: clamp(200px, 33vw, 360px);
+  border-radius: 15px 0 0 15px;
+}
+.sp-ending .decision-art img { width: 28%; max-width: 104px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 4px solid white; box-shadow: 0 6px 12px #1a331d55; }
+.sp-ending .decision-copy { padding: 22px; display: grid; gap: 12px; align-content: center; background: linear-gradient(90deg,#6a39151f,transparent 9%); }
+.sp-ending .decision-copy p:last-child { font-weight: 800; color: #0f635e; font-size: 1.5rem; }
+.sp-ending .ending-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 640px) {
+  .sp-ending .decision-book { grid-template-columns: minmax(0, 1fr); }
+  .sp-ending .decision-art { min-height: min(26dvh,200px); border-radius: 14px; }
+  .sp-ending .decision-copy { background: none; padding: 16px 6px; }
+}

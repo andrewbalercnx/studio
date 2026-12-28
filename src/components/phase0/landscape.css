@@ -1,0 +1,339 @@
+.paper-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(transparent, #fffaf1 72%), var(--paper-sky, #d4ecfb);
+  perspective: 1000px;
+}
+.paper-sky[data-place='castle'] {
+  --paper-sky: #ffe5bd;
+}
+.paper-sky[data-place='forest'] {
+  --paper-sky: #d1efdf;
+}
+.paper-sky[data-place='moon'] {
+  --paper-sky: #c5cef8;
+}
+.paper-sky[data-place='cave'] {
+  --paper-sky: #ffcfc6;
+}
+:where(.paper-world) .plane {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  transform: translateZ(var(--z, 0px));
+}
+:where(.paper-world) .paper-cloud {
+  top: 18%;
+  left: 7%;
+  width: min(13vw, 160px);
+  height: 3%;
+  border-radius: 50%;
+  background: #ffffff6b;
+  --z: -36px;
+  --travel: 20px;
+}
+:where(.paper-world) .hill {
+  width: 92%;
+  height: 18%;
+  bottom: -10%;
+  border-radius: 50% 50% 0 0;
+  box-shadow: inset 0 2px #fff9;
+}
+:where(.paper-world) .hill.far {
+  left: -26%;
+  background: #dae6d8;
+  --z: -16px;
+  --travel: 8px;
+}
+:where(.paper-world) .hill.middle {
+  right: -27%;
+  background: #f7e4cb;
+  --travel: -16px;
+}
+:where(.paper-world) .hill.near {
+  left: 8%;
+  bottom: -14%;
+  background: #d1e3eb;
+  --z: 18px;
+  --travel: 26px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .paper-world .plane {
+    animation: paper-drift var(--period, 12s) ease-in-out infinite alternate;
+  }
+  .paper-world[data-still='true'] .plane {
+    animation-play-state: paused;
+  }
+}
+@keyframes paper-drift {
+  from {
+    transform: translate3d(calc(-1 * var(--travel, 4px)), 0, var(--z, 0px));
+  }
+  to {
+    transform: translate3d(var(--travel, 4px), var(--lift, 0px), var(--z, 0px));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .paper-sky {
+    transition: background-color 0.65s ease-out;
+  }
+}
+
+/* Independent translate keeps the animated transform and the hit areas intact. */
+@media (prefers-reduced-motion: no-preference) {
+  .paper-world .plane {
+    --reach: 6px;
+    translate: calc(var(--view-x, 0) * var(--reach)) calc(var(--view-y, 0) * var(--reach));
+    transition: translate 320ms ease-out;
+  }
+  .paper-world .plane:is(.paper-cloud, .far) {
+    --reach: -3px;
+  }
+  .paper-world .plane.near {
+    --reach: 16px;
+  }
+  .paper-world .plane:is(.pop-pip, .pop-child) {
+    --reach: 10px;
+  }
+  .paper-world .plane.pop-pages {
+    --reach: min(3vw, 14px);
+  }
+  .paper-world .plane:is(.pop-friend, .peaks) {
+    --reach: -4px;
+  }
+  .paper-world .plane:is(.sprig, .egg-action, .paper-grass) {
+    --reach: 12px;
+  }
+  .paper-world .plane:is(.inset-picture, .shell-chip) {
+    --reach: -3px;
+  }
+  .paper-world[data-still='true'] .plane {
+    transition: none;
+    translate: none;
+  }
+}
+
+/* Keep the centre clear for the story. */
+:where(.paper-world) .paper-cloud {
+  width: min(11vw, 136px);
+  height: min(3vw, 36px);
+  background: #ffffffab;
+  border-radius: 60px;
+  box-shadow: 0 3px 3px #739bb51a;
+}
+:where(.paper-world) .paper-cloud:before,
+:where(.paper-world) .paper-cloud:after {
+  content: '';
+  position: absolute;
+  bottom: 25%;
+  background: #f5fbfc;
+  border-radius: 50%;
+  width: 44%;
+  aspect-ratio: 1;
+  left: 16%;
+}
+:where(.paper-world) .paper-cloud:after {
+  left: 48%;
+  width: 32%;
+}
+:where(.paper-world) .cloud-right {
+  left: auto;
+  right: 8%;
+  top: 30%;
+  scale: 0.7;
+  --travel: -16px;
+  --period: 16s;
+}
+:where(.paper-world) .peaks {
+  inset: auto -5% 2%;
+  height: min(26vh, 230px);
+  --z: -24px;
+  --travel: 5px;
+  background: linear-gradient(#bdd4df, #eaf0ea);
+  clip-path: polygon(
+    0 39%,
+    9% 18%,
+    13% 40%,
+    18% 27%,
+    34% 73%,
+    55% 94%,
+    76% 61%,
+    86% 13%,
+    90% 36%,
+    96% 4%,
+    100% 32%,
+    100% 100%,
+    0 100%
+  );
+}
+[data-place='forest'] .peaks {
+  background: linear-gradient(#a2cbbb, #eaf3dd);
+}
+[data-place='cave'] .peaks {
+  background: linear-gradient(#dbaaa7, #f9e2c4);
+}
+:where(.paper-world) .sprig {
+  z-index: 1;
+  bottom: -22px;
+  left: 4%;
+  height: clamp(75px, 11vh, 130px);
+  width: 5px;
+  border-radius: 10px;
+  background: #699484;
+  rotate: 26deg;
+  --travel: 5px;
+  --period: 7s;
+  --z: 24px;
+}
+:where(.paper-world) .sprig b,
+.paper-grass:before,
+.paper-grass:after {
+  content: '';
+  position: absolute;
+  width: 28px;
+  height: 46px;
+  left: -25px;
+  top: 8%;
+  border-radius: 100% 0;
+  background: linear-gradient(45deg, #70a08c 49%, #92b8a0 51%);
+  rotate: -52deg;
+  box-shadow: 0 2px 4px #29473122;
+}
+:where(.paper-world) .sprig b:nth-child(2) {
+  left: 5px;
+  top: 21%;
+  rotate: 14deg;
+}
+:where(.paper-world) .sprig b:last-child {
+  top: 39%;
+  rotate: -70deg;
+}
+/* A single painting behind the independent trail and near ferns. */
+.paper-world .plane.woodland {
+  --z: -24px;
+  --reach: -6px;
+  --travel: 8px;
+  --period: 24s;
+  inset: -5%;
+  background: url('/phase0/forest.webp') center / cover no-repeat;
+  mask-image: radial-gradient(ellipse 59% 94% at 50% 36%, transparent 31%, #0003 59%, black 96%);
+}
+
+/* Position artwork between the peaks and the rolling hills. */
+.paper-world .plane.painted-distance {
+  --z: -20px;
+  --reach: -7px;
+  --travel: 7px;
+  right: -6%;
+  bottom: 0;
+}
+:where(.paper-world) .painted-distance img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.78;
+}
+.paper-world .plane.story-landmark {
+  --z: -17px;
+  --travel: 8px;
+  --reach: 4px;
+}
+.paper-world .plane.story-ferns {
+  --z: 42px;
+  --reach: 19px;
+  --travel: 11px;
+  inset: auto -4% -5%;
+  height: min(35vw, 42dvh);
+  background: url(/phase0/ferns.webp) center bottom / 100% 100% no-repeat;
+}
+.paper-sky[data-meadow='true'],
+.paper-sky[data-setting] {
+  --meadow: #c9dba0;
+  --bank: #96bd8d;
+}
+.paper-sky[data-setting='forest'] {
+  --meadow: #b3d499;
+  --bank: #72ac90;
+}
+.paper-sky[data-setting] .hill.far {
+  background: linear-gradient(#e0eabf, var(--meadow));
+}
+.paper-sky[data-setting] .hill.middle {
+  background: linear-gradient(#eee4b5, var(--meadow));
+}
+.paper-world .plane.story-trail {
+  --z: 14px;
+  --reach: 10px;
+  --travel: 5px;
+  width: 110%;
+  left: -5%;
+  bottom: -1%;
+  height: 11%;
+  filter: drop-shadow(0 -2px 3px #61705024);
+}
+.paper-sky[data-setting] .story-ferns {
+  bottom: -2%;
+  height: min(47vw, 49dvh);
+}
+/* Reuse the illustrated edges at three depths, leaving the choice area clear. */
+.paper-world .plane.valley-edge {
+  --z: -9px;
+  --reach: 3px;
+  --travel: 5px;
+  --period: 17s;
+  inset: auto -3% 2%;
+  height: min(45vw, 48dvh);
+  background: url(/phase0/ferns.webp) center bottom / 100% 100% no-repeat;
+  filter: saturate(.65) blur(1px);
+  opacity: .54;
+  scale: -1 1;
+}
+.paper-world .paper-sky .story-ferns {
+  --z: 54px;
+  --reach: 25px;
+  --travel: 16px;
+  height: min(53vw, 58dvh);
+  bottom: -3%;
+}
+/* Two crops of one cached painting, with the centre left clear for text. */
+.paper-world .paper-sky[data-setting] .painted-distance {
+  --reach: -10px;
+  width: 72%;
+  height: 76%;
+  mask-image: radial-gradient(ellipse 66% 77% at 89% 76%, black 26%, transparent);
+}
+.paper-sky[data-setting] .painted-distance img { opacity: .94; object-position: right center; }
+.paper-world .paper-sky[data-setting] .story-landmark {
+  left: -5%;
+  bottom: 0;
+  width: 52%;
+  height: 70%;
+  overflow: hidden;
+  mask-image: radial-gradient(ellipse 78% 79% at 5% 78%, black 22%, transparent);
+}
+:where(.paper-world) .story-landmark > img {
+  width: 200%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: left center;
+}
+@media (max-width: 720px) {
+  .paper-world .paper-sky[data-setting] :is(.painted-distance, .story-landmark) {
+    height: 44%;
+  }
+}
+
+.paper-sky[data-setting='moon'] {
+  --paper-sky: #727bbf;
+  --meadow: #d1c8e5;
+  --bank: #9995bb;
+}
+.paper-sky[data-setting='cave'] {
+  --paper-sky: #9ec4cb;
+  --meadow: #b2b7a8;
+  --bank: #839690;
+}

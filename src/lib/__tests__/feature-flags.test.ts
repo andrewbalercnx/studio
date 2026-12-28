@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -17,6 +18,11 @@ const KEY = 'health_verbose' as const;
 const ENV_VAR = flagEnvVarName(KEY); // FLAG_HEALTH_VERBOSE
 
 describe('flag registry', () => {
+  it('keeps Phase 0 opt-in', () => {
+    expect(FLAG_DEFAULTS.storypic_phase0).toBe(false);
+    expect(FEATURE_FLAG_KEYS).toContain('storypic_phase0');
+  });
+
   it('health_verbose is registered with default true (worked example)', () => {
     expect(FLAG_DEFAULTS.health_verbose).toBe(true);
     expect(FEATURE_FLAG_KEYS).toContain('health_verbose');
@@ -178,5 +184,46 @@ describe('getFeatureFlag / getAllFeatureFlags (server wiring)', () => {
   it('getAllFeatureFlags returns an entry for every registered flag', async () => {
     const all = await getAllFeatureFlags({}, deps());
     expect(Object.keys(all).sort()).toEqual([...FEATURE_FLAG_KEYS].sort());
+  });
+});
+
+describe('StoryPic illustrated pilot', () => {
+  const pilot = 'storypic_phase0';
+  const remote = deps({
+    fetchRemoteValues: async ({ uid }) => ({ storypic_phase0: uid === 'pilot-parent' }),
+  });
+
+  it('evaluates separately for the pilot, another parent and signed-out visitors', async () => {
+    for (const uid of [undefined, 'pilot-parent', 'other-parent', undefined]) {
+      expect(await getFeatureFlag(pilot, { uid }, remote)).toBe(uid === 'pilot-parent');
+    }
+  });
+
+  it('supports an explicit rollback and stays off if the template is unavailable', async () => {
+    const parent = { uid: 'pilot-parent' };
+    expect(await getFeatureFlag(pilot, parent, { ...remote, env: { FLAG_STORYPIC_PHASE0: 'false' } })).toBe(false);
+    expect(await getFeatureFlag(pilot, parent, deps({ fetchRemoteValues: async () => { throw Error('offline'); } }))).toBe(false);
+  });
+});
+
+describe('production pilot boundary', () => {
+  const key = 'storypic_phase0';
+  const env = { NODE_ENV: 'production', STORYPIC_PILOT_UID_SHA256: createHash('sha256').update('pilot').digest('hex') };
+  it('only enables the matching authenticated UID, even with a global true', async () => {
+    const global = deps({ env: { ...env, FLAG_STORYPIC_PHASE0: 'true' },
+      fetchRemoteValues: async () => ({ storypic_phase0: true }) });
+    for (const uid of [undefined, '', 'Pilot', 'pilot ', 'other', 'pilot']) {
+      expect(await getFeatureFlag(key, { uid }, global)).toBe(uid === 'pilot');
+    }
+    expect(await getFeatureFlag(key, { uid: 'pilot' }, deps({ env }))).toBe(true);
+  });
+
+  it('stays off without the fingerprint and honours rollback switches', async () => {
+    for (const config of [
+      { env: { NODE_ENV: 'production', FLAG_STORYPIC_PHASE0: 'true' } },
+      { env: { ...env, FLAG_STORYPIC_PHASE0: 'false' } },
+      { env, fetchRemoteValues: async () => ({ storypic_phase0: false }) },
+      { env, fetchSystemConfigValues: async () => ({ storypic_phase0: false }) },
+    ]) expect(await getFeatureFlag(key, { uid: 'pilot' }, deps(config))).toBe(false);
   });
 });

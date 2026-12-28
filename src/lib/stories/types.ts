@@ -30,6 +30,12 @@ export { storyStatusLabel } from '@storypic/api-client';
 
 /** `stories/{storyId}` as the play screen reads it. */
 export type StoryDoc = {
+  cast?: Array<{
+    castId: string;
+    ref: { kind: 'child' | 'character'; id: string };
+    role: 'hero' | 'supporting';
+    addedBy: 'setup' | 'child' | 'ai';
+  }>;
   id: string;
   ownerUid: string;
   childId: string;
@@ -58,7 +64,9 @@ export type TurnDoc = {
   acceptsText?: boolean | null;
   progress: { step: number; of: number | null } | null;
   inputDisplay: string | null;
-  /** Characters this turn created: the play screen introduces them before the prompt. Absent on turns stored before the field existed. */
+  /** All cast members joining this turn, including returning friends. */
+  addedCast?: string[];
+  /** Newly created characters to introduce before displaying this prompt. */
   introducedCast?: string[];
   /** The prompt and options read aloud (while "Read to me" is on). Absent on turns stored before the field existed. */
   narration?: TurnNarration | null;

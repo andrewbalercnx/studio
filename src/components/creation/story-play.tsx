@@ -1,4 +1,8 @@
 'use client';
+import { StoryStage, StillStory } from '@/components/phase0/story-stage';
+import { useCompanions } from '@/components/phase0/use-companions';
+import { StoryEnding, celebrationSeen } from '@/components/phase0/story-ending';
+import { Companions, Illustrated, ThemePending } from '@/components/phase0/theme';
 
 /**
  * The play view for every creation mode (slice 5.4), shared by the kids PWA
@@ -20,7 +24,7 @@
  * Then `finishing` (title and synopsis on the server) → `complete`, when the
  * caller moves on to "make a book".
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check, LoaderCircle, Music, Send, VolumeX, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -57,7 +61,7 @@ const EMOJIS = ['🌟', '🦄', '🏰', '🎭', '✨', '🐉', '🚀', '🌈'];
 
 export type StoryPlayProps = {
   storyId: string;
-  child?: { displayName?: string | null; likeness?: { avatar: string | null } | null } | null;
+  child?: { id?: string; displayName?: string | null; likeness?: { avatar: string | null } | null } | null;
   /** Where "back" and "home" lead (the story stays and can be continued from the story list). */
   homeHref: string;
   /** Called once when the Story is `complete`; the caller opens the Form + Style chooser. */
@@ -71,11 +75,14 @@ function Centered({ children }: { children: React.ReactNode }) {
 /** What shows while the storyteller works: the child's waiting animation (chosen on the server) and their avatar. */
 type ThinkingChild = { avatar: string | null; animation: string | null } | null;
 
-function Thinking({ title, detail, writing, child }: { title: string; detail: string; writing?: boolean; child?: ThinkingChild }) {
+function Thinking({ title, detail, writing, child, companions }: { companions?: string[]; title: string; detail: string; writing?: boolean; child?: ThinkingChild }) {
+  const still = useContext(StillStory);
   return (
     <Centered>
       {child?.animation || child?.avatar ? (
-        <ChildAvatarAnimation avatarAnimationUrl={child.animation} avatarUrl={child.avatar} size="lg" />
+        <Companions urls={companions ?? []}>
+          <ChildAvatarAnimation avatarAnimationUrl={still ? null : child.animation} avatarUrl={child.avatar} size="lg" />
+        </Companions>
       ) : writing ? (
         <div className="w-24 h-24 rounded-full bg-sun flex items-center justify-center animate-pulse">
           <span className="text-5xl" role="img" aria-label="writing">
@@ -85,7 +92,7 @@ function Thinking({ title, detail, writing, child }: { title: string; detail: st
       ) : (
         <LoaderCircle className="h-16 w-16 text-primary animate-spin" />
       )}
-      <div className="space-y-2" data-testid="story-thinking">
+      <div className="space-y-2" role="status" data-testid="story-thinking">
         <p className="text-xl text-ink font-medium">{title}</p>
         <p className="text-sun-text">{detail}</p>
       </div>
@@ -106,7 +113,12 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
   // (an old prompt's buttons must never answer the next question).
   const [answeredIndex, setAnsweredIndex] = useState(-1);
   // Characters the child has already met on this screen (each is introduced once).
+  const illustrated = useContext(Illustrated);
   const [met, setMet] = useState<ReadonlySet<string>>(() => new Set());
+  const themePending = useContext(ThemePending);
+  const [flagTimedOut, setFlagTimedOut] = useState(false);
+  const [celebrate, setCelebrate] = useState(false);
+  const handedOff = useRef(false);
   const completedRef = useRef(false);
   // At the end: the characters this story made that the child is asked to keep (from the server).
   const [newFriends, setNewFriends] = useState<StoryNewFriend[] | null>(null);
@@ -117,23 +129,40 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
   const latestPrompt = useMemo(() => currentPrompt(turns), [turns]);
   const prompt = latestPrompt && latestPrompt.index > answeredIndex ? latestPrompt : null;
   const status = story?.status;
+  const portraits = useCompanions(
+    illustrated && story && !story.hiddenAt && (status === 'creating' || status === 'finishing' || status === 'complete') && !turnsLoading ? story : null,
+    turns, met, status === 'creating' ? animatingTurn?.index ?? latestPrompt?.index ?? answeredIndex : Infinity,
+  );
   const toMeet = prompt?.introducedCast?.find((id) => !met.has(id)) ?? null;
 
-  useEffect(() => {
-    if (status === 'complete' && !completedRef.current) {
-      completedRef.current = true;
-      // Funnel: narrative complete (ids/enums only — never the story text).
-      track(ANALYTICS_EVENTS.storyCompleted, { sessionId: storyId, storyTypeId: story?.modeId, beats: story?.turnCount });
-      // "Keep X as a friend?" comes before the book; without an answer list, go straight on.
-      api.stories
-        .get(storyId)
-        .then(({ story: view }) => view.newFriends)
-        .catch(() => [] as StoryNewFriend[])
-        .then((friends) => (friends.length > 0 ? setNewFriends(friends) : onComplete(storyId)));
-    }
-  }, [status, storyId, story?.modeId, story?.turnCount, onComplete]);
+  const marker = JSON.stringify(['storypic-ending', story?.ownerUid, story?.childId, storyId]);
+  const friendsAnswered = useCallback(() => {
+    if (handedOff.current) return;
+    handedOff.current = true;
+    onComplete(storyId);
+  }, [onComplete, storyId]);
 
-  const friendsAnswered = useCallback(() => onComplete(storyId), [onComplete, storyId]);
+  // A stalled feature-flag request must not block the standard book handoff.
+  useEffect(() => {
+    if (status !== 'complete' || !themePending) return;
+    const timeout = setTimeout(() => setFlagTimedOut(true), 2000);
+    return () => clearTimeout(timeout);
+  }, [status, themePending]);
+
+  useEffect(() => {
+    if (status !== 'complete' || completedRef.current || (themePending && !flagTimedOut) || story?.hiddenAt) return;
+    completedRef.current = true;
+    track(ANALYTICS_EVENTS.storyCompleted, { sessionId: storyId, storyTypeId: story?.modeId, beats: story?.turnCount });
+    setCelebrate(illustrated && !celebrationSeen(marker));
+    api.stories.get(storyId)
+      .then(({ story: view }) => view.newFriends ?? [])
+      .catch(() => [] as StoryNewFriend[])
+      .then(setNewFriends);
+  }, [status, storyId, story?.modeId, story?.turnCount, story?.hiddenAt, themePending, flagTimedOut, illustrated, marker]);
+
+  useEffect(() => {
+    if (status === 'complete' && !story?.hiddenAt && (!celebrate || !illustrated) && newFriends?.length === 0) friendsAnswered();
+  }, [status, story?.hiddenAt, celebrate, illustrated, newFriends, friendsAnswered]);
 
   // Finishing normally takes seconds. If it is still going after a while, nudge the
   // server: it re-sends the finish job if that job never reached the queue.
@@ -255,8 +284,14 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       return <Thinking writing child={thinkingChild} title="Adding the finishing touches!" detail="Your story is getting its title. Just a moment…" />;
     }
 
-    if (status === 'complete') {
-      if (newFriends) return <KeepFriend friends={newFriends} onDone={friendsAnswered} />;
+    if (status === 'complete' && !story.hiddenAt) {
+      if (celebrate && illustrated) {
+        return <StoryEnding turns={turns} marker={marker} name={child?.id === story.childId ? child?.displayName : null}
+          avatar={child?.id === story.childId ? thinkingChild.avatar : null}
+          animation={waitingUrl} portraits={portraits}
+          onContinue={() => setCelebrate(false)} />;
+      }
+      if (newFriends?.length) return <KeepFriend friends={newFriends} onDone={friendsAnswered} />;
       return <Thinking child={thinkingChild} title="Your story is ready!" detail="Let's make it into a book…" />;
     }
 
@@ -344,9 +379,9 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       const answeredTurn = turns.find((t) => t.index === answered);
       const last = !!answeredTurn?.progress?.of && answeredTurn.progress.step >= answeredTurn.progress.of;
       return last ? (
-        <Thinking writing child={thinkingChild} title="The storyteller is writing your whole story!" detail="All your answers are turning into a real story. This is the big one — it can take a minute!" />
+        <Thinking writing companions={portraits} child={thinkingChild} title="The storyteller is writing your whole story!" detail="All your answers are turning into a real story. This is the big one — it can take a minute!" />
       ) : (
-        <Thinking child={thinkingChild} title="The storyteller is thinking..." detail="Dreaming up what happens next — just a few seconds!" />
+        <Thinking companions={portraits} child={thinkingChild} title="The storyteller is thinking..." detail="Dreaming up what happens next — just a few seconds!" />
       );
     }
 
@@ -375,6 +410,11 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
                 {child?.displayName?.charAt(0).toUpperCase() || '?'}
               </AvatarFallback>
             </Avatar>
+            {illustrated && portraits.length > 0 && (
+              <div className="sp-cast" aria-hidden="true">
+                {portraits.map((url, i) => <img key={url + i} src={url} alt="" onError={e => { e.currentTarget.hidden = true; }} />)}
+              </div>
+            )}
             {shown.progress && (
               <p className="text-sm text-sun-text" data-testid="story-progress">
                 {shown.progress.of ? `Step ${shown.progress.step} of ${shown.progress.of}` : `Step ${shown.progress.step}`}
@@ -461,10 +501,10 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
   };
 
   return (
-    <>
+    <StoryStage turns={turns} through={animatingTurn?.index}>
       {render()}
       {musicButton}
-    </>
+    </StoryStage>
   );
 }
 

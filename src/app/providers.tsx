@@ -1,5 +1,6 @@
 
 'use client';
+import { PhaseShell } from '@/components/phase0/theme';
 
 import { usePathname } from 'next/navigation';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
@@ -46,10 +47,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <WizardTargetDiagnosticsProvider>
             <PathRecordingProvider>
               <ParentGuardProvider>
-              <div className="relative flex min-h-screen flex-col">
+              <PhaseShell>
                 <Header />
                 <main className="flex-1">{children}</main>
-              </div>
+              </PhaseShell>
               <Toaster />
               <FirebaseErrorListener />
               <HelpWizard />

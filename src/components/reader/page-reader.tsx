@@ -8,7 +8,8 @@
  * (the page's narration when it has one, else the browser's voice) and the reader turns the page
  * when the reading ends. The caller keeps the child's choice (`children.autoReadAloud`).
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Illustrated } from '@/components/phase0/theme';
+import { useContext, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -50,7 +51,8 @@ export function PageReader({ pages, readToMe, onReadToMeChange, pageExtra, endAc
   const page = atEnd ? null : pages[index];
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const turnTimer = useRef<number | null>(null);
-  const touchX = useRef<number | null>(null);
+  const illustrated = useContext(Illustrated);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const go = useCallback((to: number) => setIndex(Math.max(0, Math.min(pages.length, to))), [pages.length]);
 
@@ -103,15 +105,16 @@ export function PageReader({ pages, readToMe, onReadToMeChange, pageExtra, endAc
   }, [go, index, editing]);
 
   const onTouchStart = (e: React.TouchEvent) => {
-    touchX.current = e.touches[0]?.clientX ?? null;
+    const point = e.touches[0];
+    touchStart.current = point && (!illustrated || e.touches.length === 1) ? { x: point.clientX, y: point.clientY } : null;
   };
   const onTouchEnd = (e: React.TouchEvent) => {
-    const start = touchX.current;
-    touchX.current = null;
-    const end = e.changedTouches[0]?.clientX;
-    if (editing || start === null || end === undefined) return;
-    if (end - start < -SWIPE_PX) go(index + 1);
-    if (end - start > SWIPE_PX) go(index - 1);
+    const start = touchStart.current;
+    touchStart.current = null;
+    const end = e.changedTouches[0];
+    if (editing || !start || !end || (illustrated && e.touches.length)) return;
+    const dx = end.clientX - start.x;
+    if (Math.abs(dx) > SWIPE_PX && (!illustrated || Math.abs(dx) > Math.abs(end.clientY - start.y))) go(index + (dx < 0 ? 1 : -1));
   };
 
   return (

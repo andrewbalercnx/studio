@@ -6,7 +6,9 @@
  * way the lists count them), and each card is the link to its list. "Not {name}?" goes back to
  * Who's reading, which needs no PIN.
  */
-import { use } from 'react';
+import { Illustrated } from '@/components/phase0/theme';
+import { StoryStage } from '@/components/phase0/story-stage';
+import { use, useContext } from 'react';
 import Link from 'next/link';
 import { BookOpen, Library, LoaderCircle, Sparkles } from 'lucide-react';
 import { useUser } from '@/firebase/auth/use-user';
@@ -14,21 +16,12 @@ import { useAppContext } from '@/hooks/use-app-context';
 import { plural, useLibrarySummary } from '@/hooks/use-library-summary';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { HomeCard } from '@/components/child/home-card';
 
-function HomeCard({ href, icon, tint, title, line, testId, wizTarget }: { href: string; icon: React.ReactNode; tint: string; title: string; line: string; testId: string; wizTarget: string }) {
-  return (
-    <Link href={href} data-testid={testId} data-wiz-target={wizTarget} className="flex items-center gap-4 rounded-3xl border-2 border-sun-line bg-white p-5 transition-all hover:border-sun-edge hover:shadow-lg active:scale-98">
-      <span className={cn('flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-ink', tint)}>{icon}</span>
-      <span className="flex-1">
-        <span className="block text-xl font-bold text-ink">{title}</span>
-        <span className="block text-sun-text">{line}</span>
-      </span>
-    </Link>
-  );
-}
+
 
 export default function ChildHomePage({ params }: { params: Promise<{ childId: string }> }) {
+  const illustrated = useContext(Illustrated);
   const { childId } = use(params);
   const { user, loading: userLoading } = useUser();
   const { activeChildProfile, activeChildProfileLoading } = useAppContext();
@@ -54,7 +47,7 @@ export default function ChildHomePage({ params }: { params: Promise<{ childId: s
     );
   }
 
-  if (!activeChildProfile) {
+  if (!activeChildProfile || (illustrated && activeChildProfile.id !== childId)) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-cream p-4 text-center">
         <BookOpen className="h-12 w-12 text-sun-text" />
@@ -68,6 +61,38 @@ export default function ChildHomePage({ params }: { params: Promise<{ childId: s
 
   const counts = forChild(childId);
   const name = activeChildProfile.displayName;
+  if (illustrated) {
+    const base = `/child/${childId}`;
+    const link = 'flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 font-bold shadow-md';
+    return (
+      <StoryStage turns={[]}>
+        <div className="min-h-screen flex flex-col items-center justify-center gap-5 p-4 text-center text-ink">
+          <h1 className="rounded-full bg-cream px-5 py-2 font-kid text-3xl font-bold">Hi, {name}!</h1>
+          <div aria-hidden="true" className="flex flex-col items-center">
+            <Avatar className="h-36 w-36 shadow-xl">
+              {activeChildProfile.likeness.avatar && <AvatarImage src={activeChildProfile.likeness.avatar} alt="" />}
+              <AvatarFallback className="bg-sun text-4xl font-bold">{name.charAt(0)}</AvatarFallback>
+            </Avatar>
+            <img src="/phase0/pages.svg" alt="" className="relative -mt-9 w-72 max-w-full drop-shadow-lg" />
+          </div>
+          <Link href={base + '/create'} data-testid="home-new-story" data-wiz-target="child-new-story"
+            className="flex items-center gap-2 rounded-full border-b-4 border-amber-600 bg-amber-300 px-5 py-4 font-kid text-xl font-bold shadow-lg">
+            <Sparkles aria-hidden /> Make a new story
+          </Link>
+          <nav aria-label="My library" className="flex flex-wrap justify-center gap-3">
+            <Link className={link} href={base + '/create#friends'} data-testid="home-friends">My friends</Link>
+            <Link className={link} href={base + '/books'} data-testid="home-my-books" data-wiz-target="child-my-books">
+              <BookOpen aria-hidden /> My books {summary && `(${counts.books})`}
+            </Link>
+            <Link className={link} href={base + '/stories'} data-testid="home-my-stories" data-wiz-target="child-my-stories">
+              <Library aria-hidden /> My stories {summary && `(${counts.stories})`}
+            </Link>
+          </nav>
+          <Link className="rounded-full bg-cream px-4 py-3 underline" href="/child" data-testid="not-me">Not {name}?</Link>
+        </div>
+      </StoryStage>
+    );
+  }
   return (
     <div className="min-h-screen bg-cream px-4 py-8">
       <div className="mx-auto max-w-md space-y-6">

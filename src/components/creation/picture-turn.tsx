@@ -1,4 +1,5 @@
 'use client';
+import { ChoiceArt } from '@/components/phase0/theme';
 
 /**
  * A story turn a child who cannot read can play (issue #181): the storyteller's question and three
@@ -84,7 +85,7 @@ function Picture({ option, look }: { option: TurnOption; look: (typeof LOOKS)[nu
     );
   }
   const Icon = picture?.kind === 'icon' ? TURN_ICONS[picture.icon] : look.shape;
-  return <Icon className={cn('h-24 w-24 md:h-28 md:w-28 shrink-0', look.ink)} strokeWidth={1.75} aria-hidden="true" />;
+  return <ChoiceArt label={option.display}><Icon className={cn('h-24 w-24 md:h-28 md:w-28 shrink-0', look.ink)} strokeWidth={1.75} aria-hidden="true" /></ChoiceArt>;
 }
 
 export type PictureTurnProps = {
@@ -128,7 +129,7 @@ export function PictureTurn({ turn, child, disabled, onChoose, optionStyle, prom
   };
 
   return (
-    <div className="font-kid text-ink space-y-8 md:space-y-10">
+    <div className="sp-question font-kid text-ink space-y-8 md:space-y-10">
       <div className="flex items-center gap-4 md:gap-6" style={promptStyle}>
         <Avatar className="hidden sm:flex h-20 w-20 md:h-28 md:w-28 shrink-0 border-[5px] border-white bg-sun-tint shadow-[0_6px_0_hsl(var(--sun-line))]">
           {child?.avatar ? <AvatarImage src={child.avatar} alt="" className="object-cover" /> : null}

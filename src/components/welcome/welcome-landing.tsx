@@ -48,7 +48,7 @@ export function WelcomeLanding() {
   return (
     <div className="flex flex-col">
       {/* ---------- Hero ---------- */}
-      <section className="relative overflow-hidden">
+      <section className="relative overflow-hidden sp-hero">
         {/* Soft brand wash behind the hero */}
         <div
           aria-hidden

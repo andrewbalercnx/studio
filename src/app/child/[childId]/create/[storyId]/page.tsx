@@ -34,8 +34,6 @@ export default function ChildPlayStoryPage({ params }: { params: Promise<{ child
   }
 
   return (
-    <div className="bg-cream">
-      <StoryPlay storyId={storyId} child={activeChildProfile} homeHref={`/child/${childId}`} onComplete={onComplete} />
-    </div>
+    <StoryPlay key={storyId} storyId={storyId} child={activeChildProfile} homeHref={`/child/${childId}`} onComplete={onComplete} />
   );
 }

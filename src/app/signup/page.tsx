@@ -1,5 +1,6 @@
 
 'use client';
+import { Invitation } from '@/components/phase0/theme';
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -123,6 +124,7 @@ export default function SignUpPage() {
 
   return (
     <div className="container flex items-center justify-center min-h-[calc(100vh-3.5rem)]">
+      <Invitation signup={true} />
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Create an Account</CardTitle>

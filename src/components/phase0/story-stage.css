@@ -1,0 +1,197 @@
+/* Only the illustrated player owns this backdrop. Keep inputs outside the moving planes. */
+[data-scene='forest']:has(.sp-play) { background-image: none; }
+.sp-play {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  padding-top: 48px;
+  overflow-wrap: anywhere;
+}
+.sp-play > .paper-sky { position: fixed; }
+.sp-play > .min-h-screen { min-height: calc(100dvh - 48px); }
+.sp-view-controls {
+  position: absolute;
+  inset: 4px 12px auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.sp-view-controls button,
+.sp-play header :is(a,button),
+.sp-play header > div {
+  background: #fff9edf5;
+  border-radius: 100px;
+  box-shadow: var(--sp-shadow);
+}
+.sp-view-controls button { min-height: 40px; font-size: 14px; padding-inline: 14px; }
+.sp-view-controls small:not(:empty) {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 100%;
+  background: #fff9ed;
+  border-radius: 12px;
+  padding: 6px;
+}
+[data-scene='forest'] .sp-play .min-h-screen > header {
+  background: transparent;
+  padding-block: 6px;
+  justify-content: space-between;
+}
+.sp-play header > div { flex: 0 1 auto; padding: 5px 12px; }
+.sp-play header :is(button,a) { width: 44px; height: 44px; }
+.sp-play :is(button,a,textarea):focus-visible {
+  outline: 3px solid #124678;
+  outline-offset: 4px;
+}
+.sp-play main > .max-w-5xl { max-width: 56rem; }
+[data-scene] .sp-play .sp-question {
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+.sp-play .sp-question > :first-child,
+.sp-play .sp-question > p,
+.sp-play .sp-question + div,
+.sp-play footer {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  background: #fff9edf5;
+  border-radius: 26px;
+  padding: 12px 22px;
+  box-shadow: var(--sp-shadow);
+}
+.sp-play .sp-question > :first-child > span:first-child { display: none; }
+.sp-play .sp-question h1 { text-align: center; }
+.sp-play .sp-question + div { width: min(100%, 28rem); }
+.sp-play .sp-question > .grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 212px), 1fr));
+  max-width: 100%;
+  margin-top: 22px;
+}
+.sp-play [data-testid='story-option-card'] { min-width: 0; }
+.sp-play [data-testid='story-option'] { height: 100%; }
+.sp-play .sp-destination {
+  width: 100%;
+  height: clamp(110px, 21vh, 184px);
+  border-radius: 18px;
+  object-fit: cover;
+}
+.sp-play [data-testid='story-option'] > svg.absolute {
+  z-index: 1;
+  background: #fff9ed;
+  border-radius: 50%;
+  padding: 3px;
+}
+.sp-play footer { margin-bottom: 16px; flex-wrap: wrap; }
+.sp-play .sp-dance { isolation: isolate; }
+.sp-play .sp-dance::after {
+  content: '';
+  position: absolute;
+  inset: 70% -6% -10%;
+  z-index: -1;
+  background: radial-gradient(ellipse, #67864c99, transparent 70%);
+}
+@media (min-width: 768px) {
+  .sp-play .sp-question > .grid:has(> :only-child) { max-width: 320px; margin-inline: auto; }
+  .sp-play .sp-question > .grid:not(:has(> :nth-child(3))) { width: min(100%, 640px); margin-inline: auto; }
+}
+@media (max-width: 767px) {
+  .sp-play .sp-question > .grid { grid-template-columns: 1fr; gap: 14px; margin-top: 16px; }
+  .sp-play [data-testid='story-option'] { padding: 8px 36px 8px 8px; gap: 10px; }
+  .sp-play [data-testid='story-option'] > :nth-child(2) {
+    flex: none;
+    width: clamp(60px, 23vw, 104px);
+    height: clamp(60px, 23vw, 104px);
+  }
+  .sp-play .sp-question > :first-child { padding: 10px; gap: 6px; }
+  [data-scene='forest'] .sp-play .sp-question h1 { font-size: 1.35rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-play .sp-view-controls { display: none; }
+  .sp-play { padding-top: 0; }
+  .sp-play > .min-h-screen { min-height: 100dvh; }
+}
+
+.sp-play header .sp-cast { gap: 0; }
+.sp-play header .sp-cast img {
+  width: clamp(34px, 5vw, 54px);
+  border-width: 2px;
+  margin-left: -6px;
+}
+.sp-play header > div > span { width: clamp(34px, 5vw, 54px); height: auto; aspect-ratio: 1; }
+.sp-play main { padding-bottom: 16px; }
+.sp-play .sp-question + div { margin-top: 16px; padding: 10px 14px; }
+.sp-play .sp-question + div textarea { min-height: 44px; }
+.sp-play [data-testid='story-option-choose'] { height: 54px; font-size: 22px; }
+.sp-play header [data-testid='story-progress'] { line-height: 1.1; text-align: center; }
+@media (max-width: 440px) {
+  .sp-play header { gap: 4px; padding-inline: 8px; }
+  .sp-play header > div { padding-inline: 6px; }
+  .sp-play header :is(a, button) { flex-shrink: 0; }
+  .sp-play header [data-testid='story-progress'] { font-size: 12px; }
+}
+@media (min-width: 768px) {
+  .sp-play .sp-question + div { width: min(100%, 640px); }
+  .sp-play .sp-question + div form { display: flex; align-items: center; gap: 12px; }
+  .sp-play .sp-question + div form button { width: fit-content; margin: 0; }
+  .sp-play .sp-question + div textarea { height: 48px; }
+  .sp-play .sp-destination { height: clamp(106px, 18dvh, 172px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-play .sp-dance * { animation: none !important; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sp-play[data-still='false'] .paper-sky[data-setting] :is(.painted-distance, .story-landmark) img {
+    animation: sp-setting-arrive .45s ease-out;
+  }
+}
+@keyframes sp-setting-arrive {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.sp-play .sp-dance > img[hidden],
+.sp-play header img[hidden] { display: none; }
+.sp-play .sp-centre { position: relative; z-index: 1; filter: drop-shadow(0 7px 6px #34210b2b); }
+.sp-play .sp-dance > img { margin-top: -6%; }
+.sp-play[data-still='true'] .sp-dance > img { animation: none; }
+
+/* Keep the destination above the controls on narrow portrait screens.
+   Reframe the existing distant plane without adding an image request. */
+@media (max-width: 767px) and (orientation: portrait) {
+  .sp-play:has(.paper-sky[data-setting]):has(.sp-question) {
+    --vista: clamp(82px, 15svh, 142px);
+    padding-top: var(--vista);
+  }
+  .sp-play:has(.sp-question) .paper-sky[data-setting] .painted-distance {
+    inset: -16px -6% auto;
+    width: auto;
+    height: calc(var(--vista) + 44px);
+    mask-image: linear-gradient(black 72%, transparent);
+  }
+  .sp-play:has(.sp-question) .paper-sky[data-setting] .painted-distance img {
+    object-position: center 40%;
+  }
+  .sp-play:has(.sp-question) .paper-sky[data-setting='moon'] .painted-distance img {
+    object-position: center 22%;
+  }
+  .sp-play:has(.sp-question) .paper-sky[data-setting] + .sp-view-controls {
+    justify-content: flex-start;
+  }
+  .sp-play:has(.paper-sky[data-setting]) .sp-question > p {
+    font-size: 1rem;
+    padding: 6px 12px;
+    margin-top: 16px;
+  }
+}
+
+/* Keep first-tap targets stable while the scene settles. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-scene] .sp-play .sp-question { animation: sp-question-fade 110ms ease-out; }
+}
+@keyframes sp-question-fade { from { opacity: .72; } }
+.sp-play [data-testid='story-option-card']:has([aria-pressed='true']) {
+  --tw-translate-y: 0px;
+}

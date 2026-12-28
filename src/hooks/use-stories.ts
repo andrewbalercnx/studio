@@ -111,8 +111,8 @@ export function useCreationModes(childId?: string | null) {
 export function useCreateStory() {
   const [pending, setPending] = useState(false);
   const keys = useRef(new ChoiceKeys());
-  const create = useCallback(async (input: { childId: string; modeId: CreationModeId }): Promise<StoryTurnResult> => {
-    const idempotencyKey = keys.current.keyFor(`${input.childId}|${input.modeId}`);
+  const create = useCallback(async (input: { childId: string; modeId: CreationModeId; castIds?: string[] }): Promise<StoryTurnResult> => {
+    const idempotencyKey = keys.current.keyFor(`${input.childId}|${input.modeId}|${JSON.stringify(input.castIds ?? [])}`);
     setPending(true);
     try {
       return await api.stories.create({ ...input, idempotencyKey });
