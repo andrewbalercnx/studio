@@ -18,6 +18,10 @@
 
 ### 2026-12-28
 
+#### `#203` - Illustrated pilot motion and mobile layouts
+
+The existing single-account pilot now has layered scenery on the profile picker and parent home, independent book and portrait movement, and more visible destinations on portrait tablets. Buttons stay in place. Pause and reduced motion remain available. No changes to pilot eligibility.
+
 #### `#202` - Illustrated StoryPic web pilot for one parent account
 
 The authenticated web journey now includes layered scenery, friends, story choices, a personalised ending, book creation, a shelf and a reader. The server limits `storypic_phase0` to a single verified UID in production. The runtime setting `STORYPIC_PILOT_UID_SHA256` contains the SHA-256 hex digest of that UID. A global true cannot widen the pilot. Remove the runtime setting and redeploy to disable it, or explicitly set the flag false. Reload after the flag caches expire. Normal story and book actions still use the live account.
