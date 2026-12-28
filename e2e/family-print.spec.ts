@@ -116,7 +116,17 @@ test.describe('new family to print @family-print', () => {
     await btn('See all children').click();
     await page.locator('a[href^="/parent/children/"]').filter({ hasText: CHILD_NAME }).first().click();
     await expect(level).toHaveValue('growing');
+    const shortcuts = page.getByRole('navigation', { name: 'Profile shortcuts' });
+    await expect(shortcuts.getByRole('link')).toHaveCount(6);
+    await shortcuts.getByText('Reading level & voice').click();
+    await expect(level).toBeInViewport();
+    const compare = page.getByText('Compare reading levels');
+    await compare.click();
+    await expect(page.locator('.reading-choice dd')).toHaveCount(5);
+    await expect(page.locator('.reading-choice dd').last()).toBeVisible();
+    await expect(level).toHaveValue('growing');
     await shot('09-settings');
+    await compare.click();
     await level.selectOption('');
     await expect(level).toBeEnabled();
     await page.reload();
@@ -259,7 +269,8 @@ test.describe('new family to print @family-print', () => {
     await page.getByLabel('Town or city').fill('London');
     await page.getByLabel('Postcode').fill('SW1A 1AA');
     await expect(page.getByLabel('Email for order updates')).toHaveValue(account.email);
-    await expect(page.getByText('Ordering makes this book final')).toBeVisible();
+    await expect(page.getByText('Placing your order locks')).toBeVisible();
+    await expect(page.getByText('No payment now')).toBeVisible();
     await shot('20-order');
     await page.getByRole('button', { name: 'Place order' }).click();
     await passParentPinGuardIfPresent(page, account.pin, page.getByTestId('order-book-title'));
