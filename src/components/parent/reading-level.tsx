@@ -23,6 +23,18 @@ export function ReadingLevel({ value, onChange }: {
   return (
     <div className="reading-choice">
       <label htmlFor="reading-level" className="font-semibold">Reading level</label>
+      <details className="text-sm">
+        <summary className="cursor-pointer py-3 font-medium underline underline-offset-4">Compare reading levels</summary>
+        <p>Preview only. Automatic matches your child’s age.</p>
+        <dl className="mt-2 space-y-3 rounded-xl bg-white p-3">
+          {levels.map(level => (
+            <div key={level}>
+              <dt className="font-semibold">{examples[level][0]}</dt>
+              <dd>“{examples[level][1]}”</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
       <select id="reading-level" value={value ?? ''} disabled={saving} aria-describedby="level-note"
         onChange={async event => {
           setSaving(true);

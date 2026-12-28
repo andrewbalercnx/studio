@@ -238,8 +238,14 @@ export function OrderForm({ bookId, defaultEmail, requireGuard }: { bookId: stri
           )}
           <p className="flex items-start gap-2 text-sm text-muted-foreground">
             <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-            {pilot ? 'Ordering makes this book final. You can’t edit the words or pictures after placing your order.' : "Ordering makes this book final: its words and pictures can't be changed after this."} If you cancel before it is printed, you can change it again.
+            {pilot ? 'Placing your order locks the words and pictures.' : "Ordering makes this book final: its words and pictures can't be changed after this."} If you cancel before it is printed, you can change it again.
           </p>
+          {pilot && (
+            <div className="rounded-xl bg-teal-50 p-3 text-sm text-teal-950">
+              <p className="font-semibold">No payment now</p>
+              <p>Next, check the cover and pages in two PDF proofs. Then pay by card or use a print credit.</p>
+            </div>
+          )}
           <Button className="w-full" disabled={!complete || placing} onClick={place}>
             {placing ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
             Place order

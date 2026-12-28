@@ -1,4 +1,5 @@
 'use client';
+import { Illustrated } from '@/components/phase0/theme';
 import { ReadingLevel } from '@/components/parent/reading-level';
 
 /**
@@ -11,7 +12,7 @@ import { ReadingLevel } from '@/components/parent/reading-level';
  * /api/characters?childId=`). Only the parent shares a character with the other children ("Also in
  * Noah's stories" sets `childId` to null) or removes it ("Don't bring back").
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { BookOpen, ChevronDown, EyeOff, LoaderCircle, Pause, Play, Plus, Sparkles, Trash2 } from 'lucide-react';
@@ -55,6 +56,7 @@ function Section({ title, description, children, testId }: { title: string; desc
 }
 
 export default function ChildPage() {
+  const pilot = useContext(Illustrated);
   const { childId } = useParams<{ childId: string }>();
   const router = useRouter();
   const { toast } = useToast();
@@ -145,6 +147,21 @@ export default function ChildPage() {
         Hand over locks grown-up pages at once. “See {name}’s app” keeps them open for 5 minutes after your PIN, so you can look and come straight back.
       </p>
 
+      {pilot && (
+        <nav aria-label="Profile shortcuts" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {[
+            ['reading', 'Reading level & voice'], ['books', 'Books'],
+            ['looks', 'Photos'], ['world', 'Friends & family'],
+            ['about', 'About'], ['waiting-animation', 'Waiting animation'],
+          ].map(([id, label]) => (
+            <a key={id} href={`#child-${id}`}
+              className="flex min-h-12 items-center justify-center rounded-xl border border-teal-200 bg-white px-2 py-2 text-center text-sm font-semibold text-teal-900 shadow-sm hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-700">
+              {label}
+            </a>
+          ))}
+        </nav>
+      )}
+
       <Section title={`About ${name}`} testId="child-about">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
@@ -193,7 +210,7 @@ export default function ChildPage() {
 
       <World child={child} siblings={siblings} />
 
-      <Section title="Reading aloud" testId="child-reading">
+      <Section title={pilot ? "Reading level & voice" : "Reading aloud"} testId="child-reading">
         <ReadingLevel value={child.readingLevel} onChange={readingLevel => update({ readingLevel }, 'Could not save the reading level')} />
         <div className="space-y-1">
           <Label>Does the narrator say {name}’s name right?</Label>
