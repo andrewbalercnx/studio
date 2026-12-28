@@ -1,5 +1,6 @@
 'use client';
 import { Illustrated } from '@/components/phase0/theme';
+import { FamilyReview, ProfileShortcuts } from '@/components/parent/family-review';
 import { ReadingLevel } from '@/components/parent/reading-level';
 
 /**
@@ -66,6 +67,7 @@ export default function ChildPage() {
   const { summary, forChild, reload: reloadSummary } = useLibrarySummary();
   const [child, setChild] = useState<ChildView | null>(null);
   const [about, setAbout] = useState<About | null>(null);
+  const [reviewId, setReviewId] = useState<string | null>(null);
   const [savingAbout, setSavingAbout] = useState(false);
 
   useEffect(() => {
@@ -88,6 +90,10 @@ export default function ChildPage() {
         <Button asChild variant="outline"><Link href="/parent">Back to home</Link></Button>
       </div>
     );
+  }
+
+  if (pilot && reviewId === childId && child.id === childId) {
+    return <FamilyReview key={childId} child={child} onExit={() => setReviewId(null)} />;
   }
 
   const name = child.displayName;
@@ -148,18 +154,10 @@ export default function ChildPage() {
       </p>
 
       {pilot && (
-        <nav aria-label="Profile shortcuts" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {[
-            ['reading', 'Reading level & voice'], ['books', 'Books'],
-            ['looks', 'Photos'], ['world', 'Friends & family'],
-            ['about', 'About'], ['waiting-animation', 'Waiting animation'],
-          ].map(([id, label]) => (
-            <a key={id} href={`#child-${id}`}
-              className="flex min-h-12 items-center justify-center rounded-xl border border-teal-200 bg-white px-2 py-2 text-center text-sm font-semibold text-teal-900 shadow-sm hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-700">
-              {label}
-            </a>
-          ))}
-        </nav>
+        <>
+          <Button variant="outline" onClick={() => { setReviewId(child.id); window.scrollTo(0, 0); }}>Read-only review</Button>
+          <ProfileShortcuts />
+        </>
       )}
 
       <Section title={`About ${name}`} testId="child-about">

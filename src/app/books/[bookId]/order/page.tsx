@@ -34,7 +34,7 @@ export default function OrderBookPage({ params }: { params: Promise<{ bookId: st
           <h1 className="text-2xl font-bold">Order a printed copy</h1>
           <p className="text-sm">Check the details here. Review your PDF proofs before you pay.</p>
         </header> : <h1 className="mb-4 text-center text-2xl font-bold text-amber-900">Order a printed copy</h1>}
-        <OrderForm bookId={bookId} defaultEmail={user?.email ?? null} requireGuard={requireGuard} />
+        <OrderForm key={bookId} bookId={bookId} defaultEmail={user?.email ?? null} requireGuard={requireGuard} />
       </div>
     </div>
   );

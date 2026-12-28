@@ -1,0 +1,8 @@
+@media print {
+  /* Exclude the app shell, notifications and other family information. */
+  body:has(#family-review) :has(#family-review) > :not(#family-review):not(:has(#family-review)),
+  body:has(#family-review) > :not(#family-review):not(:has(#family-review)),
+  #family-review .print\:hidden { display: none !important; }
+  #family-review > div:first-child { background: white; color: black; }
+  #family-review section { break-inside: avoid; }
+}
