@@ -6,6 +6,8 @@
  * the Book and Manuscript documents the job runner writes (status, art rollup);
  * the page only watches, so closing it changes nothing.
  */
+import { useContext } from 'react';
+import { ArtTile, Illustrated } from '@/components/phase0/theme';
 import Link from 'next/link';
 import { BookOpen, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -30,6 +32,7 @@ export function BookProgress({
   /** Something to do while waiting: read the story the Book is made from. */
   storyHref?: string;
 }) {
+  const illustrated = useContext(Illustrated);
   const progress = bookProgress({ manuscriptStatus: manuscript?.status, pages, castSheets });
   const copy = STAGE_COPY[progress.stage];
   const count =
@@ -41,10 +44,12 @@ export function BookProgress({
 
   return (
     <div className="flex flex-col items-center gap-6 px-4 py-10 text-center" data-testid="book-progress">
-      <div className="text-6xl animate-bounce" role="img" aria-label={copy.aria}>
+      {illustrated ? (
+        <ArtTile className="progress-illustration" name={progress.stage === 'writing' ? 'paper' : progress.stage === 'characters' ? 'owl' : 'book'} />
+      ) : <div className="text-6xl animate-bounce"  role="img" aria-label={copy.aria}>
         {copy.emoji}
-      </div>
-      <div className="space-y-2">
+      </div>}
+      <div className="space-y-2" role="status" aria-atomic="true">
         <h1 className="text-2xl font-bold text-ink">{copy.label}</h1>
         {count && <p className="text-sun-text" data-testid="book-progress-count">{count}</p>}
       </div>

@@ -7,9 +7,10 @@
  *
  * The character is read with a live, read-only listener (owner-read rules) so
  * the avatar appears as soon as its job finishes. Continue waits for the
- * avatar, unless its job failed or it takes longer than `AVATAR_WAIT_MS`.
+ * avatar, unless its job failed or it takes longer than `AVATAR_WAIT_MS` (two seconds with the illustrated theme).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Illustrated } from '@/components/phase0/theme';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { doc } from 'firebase/firestore';
 import { ArrowRight, HelpCircle, LoaderCircle, Sparkles, UserPlus } from 'lucide-react';
 import { useFirestore } from '@/firebase';
@@ -41,6 +42,7 @@ export type CharacterIntroductionProps = {
 };
 
 export function CharacterIntroduction({ characterId, onContinue }: CharacterIntroductionProps) {
+  const illustrated = useContext(Illustrated);
   const firestore = useFirestore();
   const ref = useMemo(() => (firestore ? doc(firestore, 'characters', characterId) : null), [firestore, characterId]);
   const { data: character, loading, error } = useDocument<CharacterDoc>(ref);
@@ -48,9 +50,9 @@ export function CharacterIntroduction({ characterId, onContinue }: CharacterIntr
 
   useEffect(() => {
     setWaitedLongEnough(false);
-    const timer = setTimeout(() => setWaitedLongEnough(true), AVATAR_WAIT_MS);
+    const timer = setTimeout(() => setWaitedLongEnough(true), illustrated ? 2000 : AVATAR_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [characterId]);
+  }, [characterId, illustrated]);
 
   const displayName = character?.displayName?.trim() || 'a new friend';
   const description = character?.description?.trim() || null;

@@ -1,6 +1,8 @@
 'use client';
 
-import { use } from 'react';
+import { BookStage } from '@/components/phase0/book-stage';
+import { Illustrated } from '@/components/phase0/theme';
+import { use, useContext } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, BookOpen, LoaderCircle } from 'lucide-react';
 import { useUser } from '@/firebase/auth/use-user';
@@ -18,6 +20,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
  */
 export default function MyBooksPage({ params }: { params: Promise<{ childId: string }> }) {
   const { childId } = use(params);
+  return <ChildShelf childId={childId} />;
+}
+
+function ChildShelf({ childId }: { childId: string }) {
+  const illustrated = useContext(Illustrated);
   const { user, loading: userLoading } = useUser();
   const { activeChildProfile, activeChildProfileLoading } = useAppContext();
   const { books, loading: booksLoading } = useBooks({ childId });
@@ -58,8 +65,13 @@ export default function MyBooksPage({ params }: { params: Promise<{ childId: str
     );
   }
 
-  return (
-    <div className="min-h-[calc(100vh-56px)] bg-cream">
+  const titles = new Map<string, number>();
+  for (const book of books) {
+    const title = book.title || 'My Book';
+    titles.set(title, (titles.get(title) ?? 0) + 1);
+  }
+  const shelf = (
+    <div className={illustrated ? 'child-shelf' : 'min-h-[calc(100vh-56px)] bg-cream'}>
       <div className="container mx-auto px-4 py-10 space-y-8">
         <div className="flex items-center gap-4">
           <Button asChild variant="ghost" size="icon">
@@ -79,8 +91,9 @@ export default function MyBooksPage({ params }: { params: Promise<{ childId: str
           </div>
         ) : books.length > 0 ? (
           <div className="grid gap-6 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {books.map((book) => (
-              <BookCard key={book.id} book={book} href={`/child/${childId}/book/${book.id}`} />
+            {books.map((book, index) => (
+              <BookCard key={book.id}
+                number={illustrated && (titles.get(book.title || 'My Book') ?? 0) > 1 ? index + 1 : undefined} book={book} href={`/child/${childId}/book/${book.id}`} />
             ))}
           </div>
         ) : (
@@ -100,4 +113,5 @@ export default function MyBooksPage({ params }: { params: Promise<{ childId: str
       </div>
     </div>
   );
+  return illustrated ? <BookStage>{shelf}</BookStage> : shelf;
 }

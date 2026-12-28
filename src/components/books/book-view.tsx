@@ -8,7 +8,8 @@
  * (`useParentGuard` on the web). Share and Print open once the Book is checked.
  * There is no lock button: ordering locks the Book, and a cancelled order frees it.
  */
-import { useState } from 'react';
+import { Illustrated } from '@/components/phase0/theme';
+import { useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Copy, Link2, Link2Off, LoaderCircle, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -83,12 +84,21 @@ function BookSteps({ checked, printed }: { checked: boolean; printed: boolean })
 }
 
 export function BookView({ bookId, parent, admin = false, child }: { bookId: string; parent?: BookViewParentControls; admin?: boolean; child?: BookViewChildOptions }) {
+  const illustrated = useContext(Illustrated);
   const { toast } = useToast();
-  const { data: book, loading: bookLoading } = useBook(bookId);
-  const { pages } = useBookPages(book ? bookId : null);
+  const { data: book, loading: bookLoading, error: bookError } = useBook(bookId);
+  const { pages, error: pageError } = useBookPages(book ? bookId : null);
   const { castSheets } = useBookCastSheets(book && !isReadableStatus(book.status) ? bookId : null);
   const { data: manuscript } = useManuscript(book?.manuscriptId);
   const { pages: words } = useManuscriptPages(manuscript?.status === 'ready' ? manuscript.id : null);
+  const [awaitingReveal, setAwaitingReveal] = useState<string | null>(null);
+  const [failedCover, setFailedCover] = useState<string>();
+  // Only reveal a newly finished book. Reopening a saved book goes straight to the reader.
+  useEffect(() => {
+    if (illustrated && child && book && !isReadableStatus(book.status) && book.status !== 'failed') {
+      setAwaitingReveal(bookId);
+    }
+  }, [bookId, book?.status, illustrated, !!child]);
   const [busy, setBusy] = useState(false);
 
   if (bookLoading) {
@@ -96,6 +106,16 @@ export function BookView({ bookId, parent, admin = false, child }: { bookId: str
       <div className="flex items-center justify-center py-24">
         <LoaderCircle className="h-12 w-12 animate-spin text-primary" />
       </div>
+    );
+  }
+
+  if (illustrated && child && (bookError || pageError)) {
+    return (
+      <section data-testid="book-failed" className="text-center space-y-4">
+        <h1>We lost our place</h1>
+        <p>Check your connection and open this book again.</p>
+        <Button onClick={() => window.location.reload()}>Try again</Button>
+      </section>
     );
   }
 
@@ -156,6 +176,20 @@ export function BookView({ bookId, parent, admin = false, child }: { bookId: str
         await run(() => api.books.retryPage(bookId, pageNumber), 'Drawing that picture again');
       }
     : undefined;
+
+  if (child && illustrated && awaitingReveal === bookId && isReadableStatus(book.status)) {
+    const cover = pages.find(page => page.kind === 'cover')?.artUrl;
+    return (
+      <section data-testid="book-reveal">
+        <p role="status">Your book is ready!</p>
+        {cover && failedCover !== cover && (
+          <img src={cover} alt="" onError={() => setFailedCover(cover)} />
+        )}
+        <h1>{title}</h1>
+        <Button onClick={() => setAwaitingReveal(null)}>Open my book</Button>
+      </section>
+    );
+  }
 
   let body: React.ReactNode;
   if (book.status === 'failed' && manuscript?.status === 'failed') {

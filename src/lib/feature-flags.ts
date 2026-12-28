@@ -27,6 +27,7 @@
 /** All known flags and their in-code defaults. Keep keys snake_case to match
  *  Remote Config parameter naming. */
 export const FLAG_DEFAULTS = {
+  storypic_phase0: false,
   /**
    * Worked example (see docs/DEPLOYMENT.md): when true, GET /api/health
    * returns the full body (uptime, dependency probes). When false it returns

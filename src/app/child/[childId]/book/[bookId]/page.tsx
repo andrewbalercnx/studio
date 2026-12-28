@@ -4,6 +4,7 @@ import { use, useCallback } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { BookStage } from '@/components/phase0/book-stage';
 import { BookView } from '@/components/books';
 import { useAppContext } from '@/hooks/use-app-context';
 import { api } from '@/lib/api';
@@ -25,7 +26,8 @@ export default function ChildBookPage({ params }: { params: Promise<{ childId: s
     [childId]
   );
   return (
-    <div className="min-h-screen flex flex-col bg-cream">
+    <BookStage>
+    <div className="min-h-screen flex flex-col">
       <header className="px-4 py-4 flex items-center gap-2">
         <Button asChild variant="ghost" size="icon" className="text-sun-text">
           <Link href={`/child/${childId}/books`} aria-label="Back to My Books">
@@ -44,5 +46,6 @@ export default function ChildBookPage({ params }: { params: Promise<{ childId: s
         />
       </main>
     </div>
+    </BookStage>
   );
 }
