@@ -101,7 +101,7 @@ test.describe('new family to print @family-print', () => {
     const level = page.getByLabel('Reading level', { exact: true });
     await expect(level).toHaveValue('');
     await level.selectOption('growing');
-    await expect(page.getByText(/fox follows a bright moon/)).toBeVisible();
+    await expect(page.locator('.reading-choice [aria-live]').filter({ hasText: /fox follows a bright moon/ })).toBeVisible();
     await shot('07-reading');
     await next();
     await page.getByTestId('setup-hand-over').waitFor();
