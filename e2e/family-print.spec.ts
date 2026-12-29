@@ -321,6 +321,15 @@ test.describe('new family to print @family-print', () => {
     await expect(review.getByText('£19.99 including UK delivery')).toBeVisible();
     await expect(review.locator('section[aria-live]')).toContainText(STORY_TITLE);
     await expect(review.locator('section[aria-live]')).toContainText(bookId.slice(-6));
+    const file = page.waitForEvent('download');
+    await btn('Download PDF').click();
+    const download = await file;
+    expect(download.suggestedFilename()).toBe('StoryPic-review.pdf');
+    expect(await download.failure()).toBeNull();
+    const bytes = await (await import('node:fs/promises')).readFile(await download.path());
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    await expect(review.getByRole('link', {name: 'Open PDF'})).toHaveAttribute('href', /^blob:/);
+    if (process.env.JOURNEY_SCREENSHOTS) await download.saveAs(info.outputPath('download.pdf'));
     await shot('22-review');
     await page.emulateMedia({ media: 'print' });
     await expect(review.getByRole('button')).toHaveCount(0);
