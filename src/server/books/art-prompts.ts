@@ -177,6 +177,14 @@ function sceneBlock(scene: Scene, present: PresentMember[], detailed: boolean): 
   const continuity = continuityBlock(scene);
   const night = nightRule(scene);
   const setting = `Location: ${scene.location}\nAtmosphere: ${scene.mood}${continuity ? `\n\n${continuity}` : ''}${night ? `\n\n${night}` : ''}`;
+  if (scene.supportingFigures?.length) {
+    const figures = scene.supportingFigures.map(f => `• ${f.label}: ${f.action}. Appearance: ${f.appearance}`).join('\n');
+    return `${setting}
+
+Show ALL the following participants together. Include every listed group visibly, with multiple distinct members. Keep the hero prominent without cropping out the supporting figures. No unlisted characters.
+${lines}
+${figures}`;
+  }
   if (count === 0) {
     return `${setting}\n\nNo characters appear in this illustration.`;
   }

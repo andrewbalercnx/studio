@@ -62,8 +62,9 @@ import {
   type PaginationOutput,
   type RawPage,
 } from './pagination';
+import { figureInstructions, figuresSchema, oneStory, restoreFigures } from './story-fidelity';
 import { loadStorySource } from './story-source';
-import { applyContinuity, buildContinuityPrompt, continuityOutputSchema, type ContinuityOutput } from './continuity';
+import { applyContinuity, buildContinuityPrompt, continuityOutputSchema } from './continuity';
 
 export const BOOK_JOB_KINDS = {
   paginate: 'manuscript.paginate',
@@ -207,7 +208,7 @@ const PAGINATION_TEMPERATURES = [0.3, 0.7, 0.9];
 
 async function paginateWithModel(
   deps: BookJobDeps,
-  args: { job: WithId<Job>; manuscript: WithId<Manuscript>; cast: Cast; text: string; title: string | null; synopsis: string | null; db: Firestore }
+  args: { pilot: boolean; job: WithId<Job>; manuscript: WithId<Manuscript>; cast: Cast; text: string; title: string | null; synopsis: string | null; db: Firestore }
 ): Promise<{ pages: ManuscriptPageData[]; cover: Scene; backCover: Scene }> {
   const form = await loadForm(args.db, args.manuscript.form);
   if (!form) throw new JobFailure('FORM_MISSING', `Form ${args.manuscript.form} not found`, { retryable: false });
@@ -234,7 +235,7 @@ async function paginateWithModel(
         purpose: 'manuscript.text',
         flowName: 'manuscript.paginate',
         ownerUid: args.job.ownerUid,
-        prompt,
+        prompt: args.pilot ? prompt + '\nUse the story exactly once. Never restart or repeat passages to fill the page count. Split longer pages instead.' : prompt,
         output: { schema: paginationOutputSchema },
         // A 24-page book measured 7,042 output tokens (trace, 2026-11-03): 8,000 left
         // too little room, and a cut-off reply fails to parse and burns an attempt.
@@ -252,7 +253,16 @@ async function paginateWithModel(
       console.warn(`[manuscript.paginate] unreadable output on attempt ${attempt}`);
       continue;
     }
-    const pages = rawPagesFrom(output);
+    const raw = rawPagesFrom(output);
+    const pages = args.pilot ? oneStory(raw, args.text, args.cast) : raw;
+    if (!pages) {
+      console.warn('[manuscript.paginate] page text diverged from source on attempt', attempt);
+      continue;
+    }
+    if (args.pilot && pages.length < raw.length && pages.some(p => p.scene?.locationDescription) && fitPageCount(pages, args.manuscript.length)) {
+      chosen = { output, pages };
+      break;
+    }
     const reason = degenerateReason(pages, args.manuscript.length);
     if (!reason) {
       chosen = { output, pages };
@@ -279,11 +289,12 @@ async function paginateWithModel(
 
 type Paginated = { pages: ManuscriptPageData[]; cover: Scene; backCover: Scene };
 
-function parseContinuity(text: string): ContinuityOutput | null {
+const pilotPlan = continuityOutputSchema.extend({supportingFigures: figuresSchema.optional()});
+function parseContinuity(text: string, pilot: boolean) {
   if (!text?.trim()) return null;
   const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
   try {
-    const parsed = continuityOutputSchema.safeParse(JSON.parse((fenced ? fenced[1] : text).trim()));
+    const parsed = (pilot ? pilotPlan : continuityOutputSchema).safeParse(JSON.parse((fenced ? fenced[1] : text).trim()));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
@@ -297,7 +308,7 @@ function parseContinuity(text: string): ContinuityOutput | null {
  */
 async function withContinuity(
   deps: BookJobDeps,
-  args: { job: WithId<Job>; cast: Cast; title: string | null; synopsis: string | null },
+  args: { pilot: boolean; job: WithId<Job>; cast: Cast; title: string | null; synopsis: string | null },
   paginated: Paginated
 ): Promise<Paginated & { setting: Manuscript['setting'] }> {
   try {
@@ -305,11 +316,17 @@ async function withContinuity(
       purpose: 'manuscript.text',
       flowName: 'manuscript.continuity',
       ownerUid: args.job.ownerUid,
-      prompt: buildContinuityPrompt({ ...paginated, cast: args.cast, title: args.title, synopsis: args.synopsis }),
-      output: { schema: continuityOutputSchema },
+      prompt: buildContinuityPrompt({ ...paginated, pilot: args.pilot, cast: args.cast, title: args.title, synopsis: args.synopsis })
+        + (args.pilot ? figureInstructions : ''),
+      output: { schema: args.pilot ? pilotPlan : continuityOutputSchema },
       config: { temperature: 0.3, maxOutputTokens: 16000 },
     });
-    const applied = applyContinuity(response.output ?? parseContinuity(response.text), { ...paginated, cast: args.cast });
+    const plan = response.output ?? parseContinuity(response.text, args.pilot);
+    if (args.pilot && plan && 'supportingFigures' in plan) {
+      const figures = figuresSchema.safeParse(plan.supportingFigures);
+      if (figures.success) restoreFigures(paginated.pages, args.cast, figures.data);
+    }
+    const applied = applyContinuity(plan, { ...paginated, cast: args.cast });
     if (applied) return applied;
     console.warn('[manuscript.continuity] unusable plan; keeping the pagination scenes');
   } catch (error) {
@@ -380,7 +397,9 @@ function paginateHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['ru
         const pages = testModePages(story.text, manuscript.length, cast);
         result = { pages, cover: coverScene(null, pages, cast), backCover: backCoverScene(null, pages, cast), setting: null };
       } else {
+        const pilot = await deps.readingPilot?.(story.ownerUid) ?? false;
         const paginated = await paginateWithModel(deps, {
+          pilot,
           job: ctx.job,
           manuscript,
           cast,
@@ -389,7 +408,7 @@ function paginateHandler(getDeps: () => Promise<BookJobDeps>): JobDefinition['ru
           synopsis: story.synopsis,
           db: ctx.db,
         });
-        result = await withContinuity(deps, { job: ctx.job, cast, title: story.title, synopsis: story.synopsis }, paginated);
+        result = await withContinuity(deps, { pilot, job: ctx.job, cast, title: story.title, synopsis: story.synopsis }, paginated);
       }
     } catch (error) {
       if (isFinalAttempt(ctx.job, error)) await failManuscript(ctx.db, manuscriptId);
