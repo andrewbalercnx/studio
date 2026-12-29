@@ -124,7 +124,8 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
   const [newFriends, setNewFriends] = useState<StoryNewFriend[] | null>(null);
   // The prompt on screen while the choice animation plays (it stays up even once the answer is sent).
   const [animatingTurn, setAnimatingTurn] = useState<TurnDoc | null>(null);
-  const choiceAnimation = useChoiceAnimation();
+  const choiceAnimation = useChoiceAnimation(illustrated);
+  const [title, setTitle] = useState<string | null>(null);
 
   const latestPrompt = useMemo(() => currentPrompt(turns), [turns]);
   const prompt = latestPrompt && latestPrompt.index > answeredIndex ? latestPrompt : null;
@@ -155,7 +156,10 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
     track(ANALYTICS_EVENTS.storyCompleted, { sessionId: storyId, storyTypeId: story?.modeId, beats: story?.turnCount });
     setCelebrate(illustrated && !celebrationSeen(marker));
     api.stories.get(storyId)
-      .then(({ story: view }) => view.newFriends ?? [])
+      .then(({ story: view }) => {
+        setTitle(view.title);
+        return view.newFriends ?? [];
+      })
       .catch(() => [] as StoryNewFriend[])
       .then(setNewFriends);
   }, [status, storyId, story?.modeId, story?.turnCount, story?.hiddenAt, themePending, flagTimedOut, illustrated, marker]);
@@ -281,12 +285,12 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
     }
 
     if (status === 'finishing') {
-      return <Thinking writing child={thinkingChild} title="Adding the finishing touches!" detail="Your story is getting its title. Just a moment…" />;
+      return <Thinking writing companions={portraits} child={thinkingChild} title="Adding the finishing touches!" detail="Your story is getting its title. Just a moment…" />;
     }
 
     if (status === 'complete' && !story.hiddenAt) {
       if (celebrate && illustrated) {
-        return <StoryEnding turns={turns} marker={marker} name={child?.id === story.childId ? child?.displayName : null}
+        return <StoryEnding title={title} story={story} met={met} hasNewFriends={!!newFriends?.length} turns={turns} marker={marker} name={child?.id === story.childId ? child?.displayName : null}
           avatar={child?.id === story.childId ? thinkingChild.avatar : null}
           animation={waitingUrl} portraits={portraits}
           onContinue={() => setCelebrate(false)} />;
@@ -381,12 +385,12 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
       return last ? (
         <Thinking writing companions={portraits} child={thinkingChild} title="The storyteller is writing your whole story!" detail="All your answers are turning into a real story. This is the big one — it can take a minute!" />
       ) : (
-        <Thinking companions={portraits} child={thinkingChild} title="The storyteller is thinking..." detail="Dreaming up what happens next — just a few seconds!" />
+        <Thinking companions={portraits} child={thinkingChild} title={illustrated ? 'What happens next?' : 'The storyteller is thinking...'} detail={illustrated ? 'Your story is growing…' : 'Dreaming up what happens next — just a few seconds!'} />
       );
     }
 
     if (!animatingTurn && toMeet) {
-      return <CharacterIntroduction key={toMeet} characterId={toMeet} onContinue={() => setMet((current) => new Set(current).add(toMeet))} />;
+      return <CharacterIntroduction spoken={illustrated && !!prompt?.narration} key={toMeet} characterId={toMeet} onContinue={() => setMet((current) => new Set(current).add(toMeet))} />;
     }
 
     const shown = (animatingTurn ?? prompt)!;
@@ -435,6 +439,7 @@ export function StoryPlay({ storyId, child, homeHref, onComplete }: StoryPlayPro
                 child={{ displayName: child?.displayName, avatar: child?.likeness?.avatar ?? null }}
                 disabled={pending || choiceAnimation.running}
                 onChoose={(optionId) => submitChoice(shown, optionId)}
+                confirmed={choiceAnimation.confirmed}
                 optionStyle={choiceAnimation.optionStyle}
                 promptStyle={choiceAnimation.promptStyle}
               />

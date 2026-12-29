@@ -140,12 +140,15 @@ test.describe('new family to print @family-print', () => {
     await page.getByTestId('home-new-story').waitFor();
     await shot('10-home');
     await page.getByTestId('home-new-story').click();
-    await expect(page.getByRole('heading', { name: 'How do you want to create your story?' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'How shall we start?' })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByText(SEED.secondGeneratorName)).toBeVisible();
+    await expect(page.getByTestId('mode-card').filter({ hasText: SEED.secondGeneratorName })).toBeVisible();
     const wizardCard = page.getByTestId('mode-card').filter({ hasText: SEED.generatorName });
     await expect(wizardCard).toBeVisible();
+    await page.getByText('Help me choose').click();
+    await expect(page.locator('details[open]')).toContainText(SEED.generatorName);
+    await page.getByText('Help me choose').click();
     await shot('11-modes');
     await wizardCard.click();
 
@@ -176,8 +179,18 @@ test.describe('new family to print @family-print', () => {
         .waitFor({ timeout: 60000 })
         .then(() => page.getByTestId('story-ending').isVisible())
     ) {
+      await expect(page.getByTestId('story-ending')).toContainText(STORY_TITLE);
       await shot('12-ending');
-      await btn('Continue').click();
+      await btn('My choices').click();
+      const recap = page.getByTestId('choice-recap');
+      for (const [i, question] of WIZARD_FIXTURE.questions.entries()) {
+        await expect(recap).toContainText(question);
+        await expect(recap).toContainText(CHILD_NAME);
+        await expect(btn('Read to me')).toBeVisible();
+        if (!i) await shot('12-recap');
+        if (i < WIZARD_FIXTURE.questions.length - 1) await btn('Next').click();
+      }
+      await btn('Make my book').click();
     }
     await expect(page.getByRole('heading', { name: 'Choose Your Book Type' })).toBeVisible({
       timeout: 60_000,

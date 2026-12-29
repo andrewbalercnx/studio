@@ -41,7 +41,8 @@ function styleOf(animation: AnswerAnimationView | null | undefined): CSSProperti
   return { animation: `${animation.cssAnimationName} ${animation.durationMs}ms ${animation.easing} forwards` };
 }
 
-export function useChoiceAnimation() {
+export function useChoiceAnimation(quick = false) {
+  const [confirmed, setConfirmed] = useState<string | null>(null);
   const { user } = useUser();
   const [set, setSet] = useState<AnswerAnimationSet | null>(null);
   const [running, setRunning] = useState(false);
@@ -57,7 +58,7 @@ export function useChoiceAnimation() {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || quick) return;
     let cancelled = false;
     authFetch('/api/answer-animations')
       .then((response) => response.json())
@@ -68,11 +69,23 @@ export function useChoiceAnimation() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, quick]);
 
   /** Play the whole sequence for a pick; resolves when it has finished. */
   const run = useCallback(
     async (optionIds: string[], pickedId: string) => {
+      // Submit concurrently. One short acknowledgement regardless of option count.
+      if (quick) {
+        if (prefersReducedMotion()) return;
+        setRunning(true);
+        setConfirmed(pickedId);
+        await wait(260);
+        if (mounted.current) {
+          setConfirmed(null);
+          setRunning(false);
+        }
+        return;
+      }
       const exits = set?.exit ?? [];
       const selection = set?.selection ?? null;
       if ((exits.length === 0 && !selection) || prefersReducedMotion()) return;
@@ -113,7 +126,7 @@ export function useChoiceAnimation() {
         }
       }
     },
-    [set]
+    [set, quick]
   );
 
   const used = [...optionAnimations.values(), ...(promptAnimation ? [promptAnimation] : [])];
@@ -123,6 +136,7 @@ export function useChoiceAnimation() {
   return {
     run,
     running,
+    confirmed,
     keyframes,
     optionStyle: (optionId: string) => styleOf(optionAnimations.get(optionId)),
     promptStyle: styleOf(promptAnimation),
