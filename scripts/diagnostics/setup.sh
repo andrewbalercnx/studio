@@ -8,30 +8,49 @@ pool=storypic-d1
 repo=1105737362
 ref=andrewbalercnx/studio/.github/workflows/storypic-diagnostics.yml@refs/heads/main
 condition="assertion.repository_id=='$repo' && assertion.repository_owner_id=='231169130' && assertion.actor_id=='231169130' && assertion.ref=='refs/heads/main' && assertion.event_name=='workflow_dispatch' && assertion.workflow_ref=='$ref' && assertion.run_attempt=='1'"
-[[ $(gcloud projects describe "$p" --format='value(projectNumber)') == "$num" ]] || { echo "Project number mismatch"; exit 1; }
+stop() { echo "STOP: $*" >&2; exit 1; }
+trap 'echo "STOP: Cloud Shell failed at line $LINENO. Check the preceding Google Cloud error." >&2' ERR
+actual=$(gcloud projects describe "$p" --format='value(projectNumber)')
+[[ "$actual" == "$num" ]] || stop "Project $p is number $actual, workflow expects $num"
 gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project="$p"
-gcloud iam service-accounts describe "$sa" --project="$p" >/dev/null
-roles=$(gcloud projects get-iam-policy "$p" --flatten='bindings[].members' \
-  --filter="bindings.members=serviceAccount:$sa" --format='value(bindings.role)' | sort -u)
-[[ "$roles" == roles/datastore.viewer ]] || { echo "Check direct project roles for $sa. Expected only roles/datastore.viewer. Found: $roles"; exit 1; }
+account=$(gcloud iam service-accounts describe "$sa" --project="$p" --format=json)
+jq -e '.disabled != true' <<<"$account" >/dev/null || stop "Service account disabled"
+policy=$(gcloud projects get-iam-policy "$p" --format=json)
+roles=$(jq -r --arg who "serviceAccount:$sa" '[.bindings[] | select(.members | index($who)) | .role] | unique | join(",")' <<<"$policy")
+[[ "$roles" == roles/datastore.viewer ]] || stop "Expected only roles/datastore.viewer directly assigned to $sa. Found: ${roles:-none}"
+base="projects/$num/locations/global/workloadIdentityPools/$pool"
+issuer=https://token.actions.githubusercontent.com
 wif=(gcloud iam workload-identity-pools)
 opts=(--location=global --project="$p")
-if ! "${wif[@]}" describe "$pool" "${opts[@]}" >/dev/null 2>&1; then
+prov=("${wif[@]}" providers)
+flags=("${opts[@]}" --workload-identity-pool="$pool")
+pools=$("${wif[@]}" list "${opts[@]}" --show-deleted --format=json)
+poolcfg=$(jq -c --arg name "$base" '.[]|select(.name==$name)' <<<"$pools")
+if [[ -z "$poolcfg" ]]; then
   "${wif[@]}" create "$pool" "${opts[@]}" --display-name='StoryPic diagnostic workflow'
-fi
-opts+=(--workload-identity-pool="$pool")
-providers=$("${wif[@]}" providers list "${opts[@]}" --format='value(name)')
-if [[ -z "$providers" ]]; then
-  "${wif[@]}" providers create-oidc github "${opts[@]}" \
-    --issuer-uri=https://token.actions.githubusercontent.com \
-    --attribute-mapping="google.subject=assertion.repository_id" \
-    --attribute-condition="$condition"
 else
-  [[ "$providers" == "projects/$num/locations/global/workloadIdentityPools/$pool/providers/github" ]] || { echo "Unexpected provider in dedicated pool"; exit 1; }
-  cfg=$("${wif[@]}" providers describe github "${opts[@]}" --format=json)
-  jq -e --arg c "$condition" '.attributeCondition==$c and .attributeMapping=={"google.subject":"assertion.repository_id"} and .oidc.issuerUri=="https://token.actions.githubusercontent.com" and ((.oidc.allowedAudiences // [])|length==0)' <<<"$cfg" >/dev/null || { echo "Unexpected trust configuration"; exit 1; }
+  jq -e '.state=="ACTIVE" and ((.mode // "FEDERATION")=="FEDERATION")' <<<"$poolcfg" >/dev/null || stop "Pool deleted or incompatible. No pool restored."
 fi
+providers=$("${prov[@]}" list "${flags[@]}" --show-deleted --format=json)
+trust=(--issuer-uri="$issuer" --attribute-mapping="google.subject=assertion.repository_id" --attribute-condition="$condition")
+if jq -e 'length==0' <<<"$providers" >/dev/null; then
+  "${prov[@]}" create-oidc github "${flags[@]}" "${trust[@]}"
+else
+  jq -e --arg n "$base/providers/github" --arg i "$issuer" 'length==1 and .[0].name==$n and .[0].state=="ACTIVE" and .[0].oidc.issuerUri==$i and (.[0].oidc.jwksJson // "")==""' <<<"$providers" >/dev/null || stop "Unexpected, deleted or unrelated provider in dedicated pool"
+  "${prov[@]}" update-oidc github "${flags[@]}" "${trust[@]}" --no-disabled --allowed-audiences="https://iam.googleapis.com/$base/providers/github"
+fi
+cfg=$("${prov[@]}" describe github "${flags[@]}" --format=json)
+jq -e --arg c "$condition" --arg i "$issuer" --arg n "$base/providers/github" '
+  .name==$n and .state=="ACTIVE" and .disabled!=true and .attributeCondition==$c
+  and .attributeMapping=={"google.subject":"assertion.repository_id"} and .oidc.issuerUri==$i
+  and ((.oidc.allowedAudiences // [])==[] or .oidc.allowedAudiences==[("https://iam.googleapis.com/"+$n)])
+' <<<"$cfg" >/dev/null || stop "Provider verification failed"
+if jq -e '.disabled==true' <<<"${poolcfg:-null}" >/dev/null; then
+  "${wif[@]}" update "$pool" "${opts[@]}" --no-disabled
+fi
+"${wif[@]}" describe "$pool" "${opts[@]}" --format=json | jq -e '.state=="ACTIVE" and .disabled!=true' >/dev/null || stop "Pool inactive"
+principal="principal://iam.googleapis.com/$base/subject/$repo"
 gcloud iam service-accounts add-iam-policy-binding "$sa" --project="$p" \
-  --role=roles/iam.workloadIdentityUser --condition=None \
-  --member="principal://iam.googleapis.com/projects/$num/locations/global/workloadIdentityPools/$pool/subject/$repo" >/dev/null
-echo 'D1 federation configured. Allow five minutes for IAM propagation.'
+  --role=roles/iam.workloadIdentityUser --condition=None --member="$principal" --format=json |
+  jq -e --arg m "$principal" 'any(.bindings[]; .role=="roles/iam.workloadIdentityUser" and .condition==null and (.members|index($m)!=null))' >/dev/null || stop "Binding verification failed"
+echo "D1 READY: provider active and IAM binding verified. Allow five minutes for propagation."
