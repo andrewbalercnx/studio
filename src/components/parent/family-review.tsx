@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { api, formatMoney, type ChildView, type PrintOption } from '@/lib/api';
 import { levels } from '@/lib/reading-level';
 import { Button } from '@/components/ui/button';
@@ -55,6 +55,57 @@ function PrintPreview({ book }: { book: Edition }) {
   );
 }
 
+function DownloadReview({ name, book }: { name: string; book?: Edition }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [url, setUrl] = useState('');
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+
+  async function download() {
+    setBusy(true);
+    setMessage('Preparing PDF…');
+    setUrl('');
+    try {
+      // Only the visible sample text and selected preview belong in the file.
+      const lines = (selector: string) => Array.from(
+        document.querySelectorAll<HTMLElement>('#family-review ' + selector),
+        element => element.innerText
+      ).join('\n');
+      const reading = lines('#child-reading :is(p, dt, dd)');
+      const checkout = lines('#child-books section[aria-live] p');
+      const { reviewPdf } = await import('./review-pdf');
+      const result = await reviewPdf(name, reading, checkout, book?.coverUrl);
+      if (!active.current) return;
+      const href = URL.createObjectURL(result.blob);
+      setUrl(href);
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = 'StoryPic-review.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setMessage(result.missing ? 'PDF ready without the cover image. Check Downloads.' : 'PDF ready. Check Downloads or open it here.');
+    } catch {
+      if (active.current) setMessage('Could not create the PDF. Try again or use your browser’s Print menu.');
+    } finally {
+      if (active.current) setBusy(false);
+    }
+  }
+
+  return <>
+    <Button type="button" disabled={busy} onClick={download}>Download PDF</Button>
+    <div role="status" className="basis-full text-sm">
+      {message}{' '}
+      {url && <a className="underline" href={url} target="_blank" rel="noopener noreferrer">Open PDF</a>}
+    </div>
+  </>;
+}
+
 // No edit, address, payment or order components are mounted in this view.
 export function FamilyReview({ child, onExit }: { child: ChildView; onExit: () => void }) {
   const [books, setBooks] = useState<Edition[] | null>(null);
@@ -79,12 +130,12 @@ export function FamilyReview({ child, onExit }: { child: ChildView; onExit: () =
     <div id="family-review" className="mx-auto max-w-2xl space-y-4 text-slate-900">
       <div className="rounded-2xl bg-teal-900 p-5 text-white">
         <h1 className="text-2xl font-bold">{child.displayName} · Read-only review</h1>
-        <p>Nothing can be saved or ordered here.</p>
+        <p>Review settings without changing them or placing an order.</p>
         <div className="mt-3 flex flex-wrap gap-2 print:hidden">
           <Button variant="outline" className="bg-white text-teal-900" onClick={onExit}>Exit review</Button>
-          <Button onClick={() => window.print()}>Print or save PDF</Button>
+          <DownloadReview key={selected?.id ?? 'profile'} name={child.displayName} book={selected} />
         </div>
-        <p className="mt-2 text-sm print:hidden">The PDF includes your child’s name, reading settings and selected cover. Turn off browser headers and footers to omit the page URL. Share only if you choose.</p>
+        <p className="mt-2 text-sm print:hidden">The PDF includes your child’s name, reading settings and selected cover. Open the downloaded file to print it. Share only if you choose.</p>
       </div>
       <div className="print:hidden"><ProfileShortcuts /></div>
       <section id="child-reading" className="scroll-mt-20 rounded-xl bg-white p-4">
