@@ -1,0 +1,37 @@
+name: StoryPic read-only diagnostics
+on: workflow_dispatch
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  diagnose:
+    if: github.repository_id == '1105737362' && github.ref == 'refs/heads/main' && github.actor_id == '231169130' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          workload_identity_provider: projects/682539229514/locations/global/workloadIdentityPools/storypic-d1/providers/github
+          service_account: storypic-diagnostics@studio-6508342045-13669.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 300s
+          access_token_scopes: https://www.googleapis.com/auth/datastore
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Read one pilot book and encrypt diagnostics
+        env:
+          READ_TOKEN: ${{ steps.google.outputs.access_token }}
+          BOOK_ID: ${{ secrets.STORYPIC_DIAGNOSTIC_BOOK }}
+        run: |
+          set -eo pipefail
+          python3 -I scripts/diagnostics/report.py | openssl cms -encrypt -binary -aes-256-gcm -outform DER -out report.cms scripts/diagnostics/recipient.pem
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: encrypted-report
+          path: report.cms
+          if-no-files-found: error
+          retention-days: 1
