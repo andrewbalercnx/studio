@@ -27,6 +27,7 @@ export const STORY_TYPE_STATUSES = ['live', 'draft'] as const;
 export const STORY_TYPE_PACINGS = ['slow', 'moderate', 'fast'] as const;
 export const STORY_TYPE_TONES = ['gentle', 'playful', 'adventurous', 'calm'] as const;
 export const MUSIC_GENERATION_STATUSES = ['idle', 'pending', 'generating', 'ready', 'error'] as const;
+export const CHARACTER_TYPES = ['Family', 'Friend', 'Pet', 'Toy', 'Other'] as const;
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const age = z.number().int().min(0).max(18).nullable();
@@ -66,6 +67,16 @@ function build(mode: Mode) {
       .boolean()
       .optional()
       .describe("true: the engine asks that at least one of this beat's three options brings in a new named character, whom the child can add to the story by choosing it."),
+  });
+
+  /** The story type's own characters (src/server/creation/engines/newcomers.ts), cast when the story starts. */
+  const character = obj(mode, {
+    role: text(80).describe('The part they play, as the arc and rules name it, e.g. "the dance coach" or "the first bandmate". Each role once.'),
+    type: z.enum(CHARACTER_TYPES).describe('Family, Friend, Pet, Toy or Other.'),
+    look: text(400).describe('What they are and how they look, kept word for word for every picture: kind of person or animal, colours, clothes, anything that must never change.'),
+    name: text(40)
+      .optional()
+      .describe("A fixed name. Leave it out to give them the next name from the story's own list, which changes from story to story (recommended: fixed names repeat across books)."),
   });
 
   /** What the story ledger tracks (src/server/creation/ledger.ts): threads the ending must close. */
@@ -161,6 +172,13 @@ function build(mode: Mode) {
         .describe('One beat per step, in order: the storyteller writes a paragraph and three options, the child picks or types. After the last step come three endings.'),
     }),
     promptConfig,
+    characters: z
+      .array(character)
+      .max(4)
+      .default([])
+      .describe(
+        "This story type's own characters (a coach, bandmates, a guide): each joins the story's cast when it starts, so the child meets them, the text names them and every picture draws them. The storyteller is told which character plays each role, so arc guidance and rules refer to them by role (\"the dance coach\"), never by a name. Anyone else comes in as a new character the storyteller names, or one the child picks."
+      ),
     backgroundMusic: obj(mode, {
       prompt: text(1000).describe('What the music service composes the background track from (generate_story_type_music). It loops while the child creates.'),
     }).optional(),
@@ -189,14 +207,15 @@ function build(mode: Mode) {
     updatedAt: z.unknown().optional(),
   };
 
-  return { arcStep, ledger, promptConfig, authoredShape, storedShape };
+  return { arcStep, ledger, promptConfig, character, authoredShape, storedShape };
 }
 
-type AgeChecked = { ageFrom: number | null; ageTo: number | null; arcTemplate: { steps: Array<{ id: string }> } };
+type AgeChecked = { ageFrom: number | null; ageTo: number | null; arcTemplate: { steps: Array<{ id: string }> }; characters: Array<{ role: string }> };
 function checkWhole<T extends z.ZodTypeAny>(schema: T) {
   return schema
     .refine((d: AgeChecked) => d.ageFrom === null || d.ageTo === null || d.ageFrom <= d.ageTo, { message: 'ageFrom must not be above ageTo', path: ['ageFrom'] })
-    .refine((d: AgeChecked) => new Set(d.arcTemplate.steps.map((s) => s.id)).size === d.arcTemplate.steps.length, { message: 'arc step ids must be unique', path: ['arcTemplate'] });
+    .refine((d: AgeChecked) => new Set(d.arcTemplate.steps.map((s) => s.id)).size === d.arcTemplate.steps.length, { message: 'arc step ids must be unique', path: ['arcTemplate'] })
+    .refine((d: AgeChecked) => new Set(d.characters.map((c) => c.role.toLowerCase())).size === d.characters.length, { message: 'each character role once', path: ['characters'] });
 }
 
 const strictParts = build('strict');
@@ -213,6 +232,7 @@ export const storyLedgerSchema = readParts.ledger;
 
 export type ArcStep = z.output<typeof strictParts.arcStep>;
 export type StoryLedgerConfig = z.output<typeof strictParts.ledger>;
+export type StoryTypeCharacter = z.output<typeof strictParts.character>;
 export type StoryTypePromptConfig = z.output<typeof strictParts.promptConfig>;
 export type StoryTypeAuthored = z.output<typeof storyTypeAuthoredSchema>;
 /** What a writer may send (defaults not yet applied). */

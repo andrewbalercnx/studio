@@ -18,24 +18,33 @@
 
 ### 2026-12-30
 
-#### `#209` - Draw every character a story names, and never tell its ending twice
+#### `#211` - The cast is the only way into a story, and a story's ending is told once
 
 Fixes two faults in one Book: the other dancers and the tiger dance master were in the text but
-never drawn, and the Book told its ending again after the story had ended.
+never drawn, and the Book told its ending again after the story had ended. Replaces the closed #209,
+whose end-of-story cast check patched the first fault after the fact.
 
-- **Cast check** (`src/server/creation/engines/cast-check.ts`, new): after the simplify pass, one
-  `creation.castCheck` call lists who takes part in the finished story but is not cast (at most 4;
-  no crowds, no one only spoken of). Each becomes a story character with an avatar job; a named one
-  gets a token, an unnamed one stays in the cast through `Done.castWithoutToken`
-  (`engine.ts`, `service.ts` `record`).
+- **Story type characters** (`src/lib/story-type-schema.ts` `characters`, `creation/story-types.ts`,
+  admin Story Types "Characters" tab `components/admin/story-types/characters-editor.tsx`): up to
+  four of role, type, look and optional name, each role once. The adventure casts them before beat 1
+  and lists them with their tokens in the beat and ending prompts.
+- **Newcomers cast on the turn** (`src/server/creation/engines/newcomers.ts`, new): every
+  story-writing call (adventure beats, freeplay, guided, wizard, friends) answers `newCharacters`;
+  each is introduced (or joined from the roster) on that turn. A no-call sweep, per turn and after
+  simplify, casts story-list names written without being declared ("Coach Percy" is one character)
+  and joins roster members named without a token. `introduceCharacter` takes a fixed `look`.
 - **Page text from the story** (`src/server/books/pagination.ts` `pagesFromStory`, `jobs.ts`): the
   pagination model chooses page breaks only; each page's text is cut from the story, and a page not
   found later in the story is dropped before the page count is fitted.
 - **Lengthen** (`engines/simplify.ts`): the prompt says the ending is told once, and a lengthen or
   simplify rewrite that tells more of the story twice than the story did is dropped (`repeatsMore`).
-- Tests: `creation/__tests__/model-calls.test.ts`, `books/__tests__/cast-and-pagination.test.ts`;
-  the books test story now holds the fixture's page text (`books/__tests__/helpers.ts`).
-- Docs: `docs/SYSTEM_DESIGN.md` §3 Manuscript, §13 cast check and lengthen.
+- Tests: `creation/__tests__/newcomers.test.ts` (new), `creation/__tests__/model-calls.test.ts`,
+  `books/__tests__/cast-and-pagination.test.ts`; the books test story now holds the fixture's page
+  text (`books/__tests__/helpers.ts`).
+- Docs: `docs/SYSTEM_DESIGN.md` §3 Manuscript, §13 cast and lengthen; `docs/SCHEMA.md`
+  `storyTypes.characters`, `modeState.storyTypeCast`; `docs/API.md` story type document.
+- After merge: story types with their own characters (dance-debut first) move them into
+  `characters`, each with a judged test before it goes live again. Existing stories are unchanged.
 - Follow-up: #210 (unnamed groups such as a crowd or other dancers are still not drawn).
 
 ### 2026-12-28

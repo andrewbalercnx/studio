@@ -320,7 +320,14 @@ const profileSchema = z.object({
 export async function introduceCharacter(
   deps: EngineDeps,
   ctx: StoryContext,
-  intro: { name?: string | null; label?: string | null; type?: unknown; storyContext: string }
+  intro: {
+    name?: string | null;
+    label?: string | null;
+    type?: unknown;
+    storyContext: string;
+    /** How they look, kept word for word as their description (a story type's own character): every picture draws it. */
+    look?: string | null;
+  }
 ): Promise<NewCastMember> {
   const label = intro.label?.trim() || 'A new friend';
   const displayName = displayNameFrom(label, intro.name);
@@ -361,6 +368,7 @@ Generate realistic, story-appropriate likes and dislikes that match the characte
     // As today: a failed profile never blocks the story.
     profile = { description: `A ${label} who appears in the story`, pronouns: 'they/them', likes: [], dislikes: [] };
   }
+  if (intro.look?.trim()) profile = { ...profile, description: intro.look.trim() };
   let dateOfBirth: string | null = null;
   if (profile.age && profile.age > 0 && type !== 'Pet' && type !== 'Toy') {
     const now = ctx.now;

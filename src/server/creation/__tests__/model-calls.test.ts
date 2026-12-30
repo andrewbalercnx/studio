@@ -518,34 +518,6 @@ describe('reading level (no TEST_MODE)', () => {
     expect(repeatedShare(`${told}${ending}${ending}`)).toBeGreaterThan(repeatedShare(told) + 0.05);
   });
 
-  it('cast check: characters the finished story names but never cast join the cast, so the book can draw them', async () => {
-    const DANCE = '[[cast:c1]] danced with Odo on the big stage. The tiger dance master clapped his paws. Odo bowed to [[cast:c1]] and everyone cheered.';
-    bench.ai.respond('creation.castCheck', {
-      characters: [
-        { name: 'Odo', called: 'Odo', look: 'a small boy bandmate in a silver shirt', type: 'Friend' },
-        { name: null, called: 'the tiger dance master', look: 'a friendly orange tiger with black stripes', type: 'Other' },
-        { name: 'Emma', called: 'Emma', look: 'the main child', type: 'Friend' }, // already the hero: skipped
-      ],
-    });
-    const text = await finishGuided(DANCE);
-    const story = (await stories.using(bench.db).where({})).find((s) => s.text === text)!;
-    const ids = story.cast.map((m) => m.castId).filter((id) => id !== 'c1');
-    expect(ids).toHaveLength(2);
-    const [odo, tiger] = await Promise.all(ids.map(async (id) => (await bench.db.collection('characters').doc(id).get()).data()!));
-    expect([odo.displayName, tiger.displayName].sort()).toEqual(['Odo', 'Tiger dance master']);
-    expect(odo.origin).toBe('story');
-    // Odo is named, so the text carries his token; the unnamed tiger keeps the story's words and stays in the cast.
-    const odoId = ids.find((id) => text.includes(`[[cast:${id}]]`))!;
-    expect(text).toBe(DANCE.replaceAll('Odo', `[[cast:${odoId}]]`));
-    expect(text).toContain('The tiger dance master clapped');
-    expect(flowCall('creation.castCheck')!.prompt).toContain('crowds and groups where nobody is singled out');
-  });
-
-  it('cast check: a failed call leaves the story and its cast as they were', async () => {
-    bench.ai.respond('creation.castCheck', new Error('upstream 500'));
-    expect(await finishGuided(EASY)).toBe(EASY);
-  });
-
   it('a story long enough for the age is not lengthened', async () => {
     await finishGuided(`${LONG}\n\n${scene(11)}\n\n${scene(12)}`);
     expect(bench.ai.mock.calls.some(([o]) => (o as { flowName: string }).flowName === 'creation.lengthen')).toBe(false);

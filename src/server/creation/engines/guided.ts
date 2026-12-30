@@ -21,6 +21,7 @@ import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, T
 import { storyLengthGuidance } from '../reading';
 import { castToken } from '../tokens';
 import { introduceFromOption } from './freeplay';
+import { castNewcomers, NEW_CHARACTERS_RULE, newCharactersSchema } from './newcomers';
 import { addExistingToCast, chosenOption, fillTemplate, generate, inputNotExpected, inputWords, modePrompt, storySystemMessage, toOptions, turnsAsMessages } from './shared';
 
 export const DEFAULT_GUIDED_PROMPT = `{{systemMessage}}
@@ -88,6 +89,7 @@ const outputSchema = z.object({
   isStoryComplete: z.boolean(),
   finalStory: z.string(),
   questionPhase: z.string(),
+  newCharacters: newCharactersSchema,
 });
 
 type GuidedOption = z.infer<typeof optionSchema>;
@@ -128,7 +130,7 @@ export function createGuidedEngine(deps: EngineDeps): CreationModeEngine {
       systemMessage: storySystemMessage(ctx),
       phaseGuidance: phaseGuidance(ctx, questionCount),
       childPreferenceSummary: ctx.preferenceSummary,
-    }) + `\n\nWhen you write the finalStory: ${storyLengthGuidance(ctx.childAge)}`;
+    }) + `\n\nWhen you write the finalStory: ${storyLengthGuidance(ctx.childAge)}\n\n${NEW_CHARACTERS_RULE}`;
     // Chat history: the opening request, then the recorded turns, then the child's new message.
     const messages: MessageData[] = [
       { role: 'user', content: [{ text: START_MESSAGE }] },
@@ -137,7 +139,7 @@ export function createGuidedEngine(deps: EngineDeps): CreationModeEngine {
     if (ctx.turns.length > 0) messages.push({ role: 'user', content: [{ text: message }] });
 
     const maxQuestions = maxGuidedQuestions(ctx.childAge);
-    const output = await generate(deps, ctx, {
+    const output = await generate<z.infer<typeof outputSchema>>(deps, ctx, {
       flowName: 'guided.respond',
       system,
       messages,
@@ -162,15 +164,18 @@ export function createGuidedEngine(deps: EngineDeps): CreationModeEngine {
     });
 
     if (output.isStoryComplete && output.finalStory.trim()) {
-      return { kind: 'done', text: normalizeText(ctx, output.finalStory), addCast };
+      const cast = await castNewcomers(deps, ctx, [normalizeText(ctx, output.finalStory)], output.newCharacters);
+      return { kind: 'done', text: cast.texts[0], addCast: [...addCast, ...cast.addCast] };
     }
-    ctx.modeState.lastOptions = output.options;
+    const cast = await castNewcomers(deps, ctx, [normalizeText(ctx, output.question), ...output.options.map((o) => o.text)], output.newCharacters);
+    const options = output.options.map((o, i) => ({ ...o, text: cast.texts[i + 1] ?? o.text }));
+    ctx.modeState.lastOptions = options;
     ctx.modeState.questionPhase = output.questionPhase || 'opening';
     return {
-      prompt: normalizeText(ctx, output.question),
-      options: toOptions(ctx, output.options),
-      addCast,
-      expects: output.options.length > 0 ? 'choice' : 'text',
+      prompt: cast.texts[0],
+      options: toOptions(ctx, options),
+      addCast: [...addCast, ...cast.addCast],
+      expects: options.length > 0 ? 'choice' : 'text',
       acceptsText: true,
       progress: { step: questionCount + 1, of: maxQuestions },
     };

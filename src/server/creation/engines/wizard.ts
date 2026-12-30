@@ -13,6 +13,7 @@ import { ageDescription, formatStoryContext, normalizeText, type StoryContext } 
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, Turn } from '../engine';
 import { castToken } from '../tokens';
 import { fillTemplate, generate, inputWords, modePrompt, toOptions } from './shared';
+import { castNewcomers, NEW_CHARACTERS_RULE, newCharactersSchema } from './newcomers';
 import { storyLengthGuidance } from '../reading';
 
 export const WIZARD_QUESTIONS = 4;
@@ -67,6 +68,7 @@ const storySchema = z.object({
   title: z.string().min(1),
   vibe: z.string().default('magical'),
   storyText: z.string().min(1),
+  newCharacters: newCharactersSchema,
 });
 
 type Answer = { question: string; answer: string };
@@ -122,7 +124,7 @@ export function createWizardEngine(deps: EngineDeps): CreationModeEngine {
 
   async function write(ctx: StoryContext, answers: Answer[]): Promise<Done> {
     // The length follows the template, so an edited template still gets it.
-    const system = `${fill(ctx, modePrompt(ctx, 'storyGeneration', DEFAULT_WIZARD_STORY_PROMPT))}\n\n${storyLengthGuidance(ctx.childAge)}`;
+    const system = `${fill(ctx, modePrompt(ctx, 'storyGeneration', DEFAULT_WIZARD_STORY_PROMPT))}\n\n${storyLengthGuidance(ctx.childAge)}\n\n${NEW_CHARACTERS_RULE}`;
     const output = await generate(deps, ctx, {
       flowName: 'wizard.generateStory',
       system,
@@ -136,7 +138,8 @@ export function createWizardEngine(deps: EngineDeps): CreationModeEngine {
       }),
     });
     ctx.modeState.vibe = output.vibe;
-    return { kind: 'done', text: normalizeText(ctx, output.storyText), titleHint: output.title.trim() };
+    const cast = await castNewcomers(deps, ctx, [normalizeText(ctx, output.storyText)], output.newCharacters);
+    return { kind: 'done', text: cast.texts[0], titleHint: output.title.trim(), addCast: cast.addCast };
   }
 
   return {

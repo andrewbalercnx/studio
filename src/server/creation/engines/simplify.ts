@@ -37,7 +37,7 @@ import type { CreationModeEngine, Done, EngineDeps } from '../engine';
 import { isDone } from '../engine';
 import { readability, readingTarget, storyLength, storyWordRange, targetGradeFor } from '../reading';
 import { castToken, extractCastIds } from '../tokens';
-import { castCheckDone } from './cast-check';
+import { castNewcomers } from './newcomers';
 import { reviewDone } from './review';
 import { ageWords, generate } from './shared';
 
@@ -196,9 +196,9 @@ Respond with a single JSON object: {"storyText": "the rewritten story"}`;
 /**
  * The engine with its finished stories passed through `reviewDone` (the child's
  * ideas kept, stand-ins distinct, no instruction wording), then `lengthenDone`,
- * then `simplifyDone`, then `castCheckDone`: content first, then length, then
- * the reading level, so the level is checked on the words the child will read,
- * and the cast last, from those same words.
+ * then `simplifyDone`: content first, then length, then the reading level last,
+ * so the level is checked on the words the child will read. Last, anyone the
+ * final words name who is not in the cast joins it (`castNewcomers`).
  */
 export function withSimplify(engine: CreationModeEngine, deps: EngineDeps): CreationModeEngine {
   return {
@@ -209,7 +209,9 @@ export function withSimplify(engine: CreationModeEngine, deps: EngineDeps): Crea
       if (!isDone(result)) return result;
       const reviewed = await reviewDone(deps, ctx, result, input);
       const levelled = await simplifyDone(deps, ctx, await lengthenDone(deps, ctx, reviewed));
-      return castCheckDone(deps, ctx, levelled);
+      // The rewrites add no one, but whoever the final words name is in the cast.
+      const cast = await castNewcomers(deps, ctx, [levelled.text], []);
+      return cast.addCast.length > 0 ? { ...levelled, text: cast.texts[0], addCast: [...(levelled.addCast ?? []), ...cast.addCast] } : levelled;
     },
   };
 }

@@ -197,9 +197,8 @@ export function record(
 
   if (isDone(result)) {
     // The final cast is who the final text names: the hero, family members the
-    // text mentions (they join now), earlier cast members still in it, and the
-    // unnamed characters the cast check added (engines/cast-check.ts).
-    const named = new Set([...extractCastIds(result.text), ...(result.castWithoutToken ?? [])]);
+    // text mentions (they join now), and earlier cast members still in it.
+    const named = new Set(extractCastIds(result.text));
     for (const castId of named) {
       const person = ctx.roster.find((p) => p.castId === castId);
       if (person && !person.isHero) join({ castId, ref: person.ref, role: 'supporting', addedBy: 'ai' });

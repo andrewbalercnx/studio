@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import type { ArcStep, StoryTypeAuthored, StoryTypeDocument, StoryTypePromptConfig } from '@/lib/story-type-schema';
 import { ArcStepEditor } from './arc-step-editor';
+import { CharactersEditor } from './characters-editor';
 import { BackgroundMusicEditor } from './background-music-editor';
 import { PromptConfigEditor } from './prompt-config-editor';
 import { SettingsEditor } from './settings-editor';
@@ -25,10 +26,10 @@ export function StoryTypeCard({
   onUpdateMusic: (storyTypeId: string, musicConfig: { prompt: string }) => Promise<void>;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [activeTab, setActiveTab] = useState<'settings' | 'arc' | 'prompt' | 'music'>('settings');
-  const [dirtyState, setDirtyState] = useState({ settings: false, arc: false, prompt: false, music: false });
+  const [activeTab, setActiveTab] = useState<'settings' | 'arc' | 'characters' | 'prompt' | 'music'>('settings');
+  const [dirtyState, setDirtyState] = useState({ settings: false, arc: false, characters: false, prompt: false, music: false });
 
-  const hasUnsavedChanges = dirtyState.settings || dirtyState.arc || dirtyState.prompt || dirtyState.music;
+  const hasUnsavedChanges = dirtyState.settings || dirtyState.arc || dirtyState.characters || dirtyState.prompt || dirtyState.music;
 
   // Browser beforeunload warning
   useEffect(() => {
@@ -53,7 +54,7 @@ export function StoryTypeCard({
     setExpanded(!expanded);
   }, [expanded, hasUnsavedChanges]);
 
-  const handleTabChange = useCallback((newTab: 'settings' | 'arc' | 'prompt' | 'music') => {
+  const handleTabChange = useCallback((newTab: 'settings' | 'arc' | 'characters' | 'prompt' | 'music') => {
     // Check if current tab has unsaved changes
     const currentTabDirty = dirtyState[activeTab];
     if (currentTabDirty) {
@@ -119,6 +120,14 @@ export function StoryTypeCard({
             </button>
             <button
               className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                activeTab === 'characters' ? 'border-primary text-link' : 'border-transparent text-muted-foreground hover:text-foreground'
+              } ${dirtyState.characters ? 'text-yellow-600' : ''}`}
+              onClick={() => handleTabChange('characters')}
+            >
+              Characters{dirtyState.characters ? ' *' : ''}
+            </button>
+            <button
+              className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
                 activeTab === 'prompt' ? 'border-primary text-link' : 'border-transparent text-muted-foreground hover:text-foreground'
               } ${dirtyState.prompt ? 'text-yellow-600' : ''}`}
               onClick={() => handleTabChange('prompt')}
@@ -149,6 +158,14 @@ export function StoryTypeCard({
               storyType={storyType}
               onSave={(steps) => onUpdateArcSteps(storyType.id, steps)}
               onDirtyChange={(isDirty) => setDirtyState(prev => ({ ...prev, arc: isDirty }))}
+            />
+          )}
+
+          {activeTab === 'characters' && (
+            <CharactersEditor
+              storyType={storyType}
+              onSave={(characters) => onUpdateSettings(storyType.id, { characters })}
+              onDirtyChange={(isDirty) => setDirtyState(prev => ({ ...prev, characters: isDirty }))}
             />
           )}
 

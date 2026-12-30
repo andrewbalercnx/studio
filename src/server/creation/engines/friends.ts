@@ -27,6 +27,7 @@ import { temperatureFor } from '../modes';
 import type { ChildInput, CreationModeEngine, Done, EngineDeps, NewCastMember, Turn } from '../engine';
 import { castToken } from '../tokens';
 import { addExistingToCast, chosenOption, fillTemplate, generate, inputNotExpected, modePrompt } from './shared';
+import { castNewcomers, NEW_CHARACTERS_RULE, newCharactersSchema } from './newcomers';
 import { storyLengthGuidance } from '../reading';
 
 const ENTITY_ID_RULE = `CRITICAL: Use $$id$$ placeholders for ALL character references. Never use display names directly.
@@ -167,7 +168,7 @@ const DEFAULT_TEMPERATURES: Record<string, number> = {
 const proposalSchema = z.object({ proposedCharacterIds: z.array(z.string()), rationale: z.string() });
 const scenariosSchema = z.object({ scenarios: z.array(z.object({ id: z.string(), title: z.string(), description: z.string() })).min(2).max(5) });
 const synopsesSchema = z.object({ synopses: z.array(z.object({ id: z.string(), title: z.string(), summary: z.string() })).min(2).max(4) });
-const storySchema = z.object({ title: z.string().min(1), vibe: z.string().default('adventurous'), storyText: z.string().min(1) });
+const storySchema = z.object({ title: z.string().min(1), vibe: z.string().default('adventurous'), storyText: z.string().min(1), newCharacters: newCharactersSchema });
 
 type Scenario = z.infer<typeof scenariosSchema>['scenarios'][number];
 type Synopsis = z.infer<typeof synopsesSchema>['synopses'][number];
@@ -323,7 +324,7 @@ export function createFriendsEngine(deps: EngineDeps): CreationModeEngine {
   async function story(ctx: StoryContext, synopsis: Synopsis): Promise<Done> {
     const output = await generate(deps, ctx, {
       flowName: 'friends.storyGeneration',
-      prompt: fillTemplate(prompt(ctx, 'storyGeneration') + childIdeasBlock(ctx) + `\n\n${storyLengthGuidance(ctx.childAge)}`, {
+      prompt: fillTemplate(prompt(ctx, 'storyGeneration') + childIdeasBlock(ctx) + `\n\n${storyLengthGuidance(ctx.childAge)}\n\n${NEW_CHARACTERS_RULE}`, {
         ageDescription: ageDescription(ctx.childAge),
         selectedCharacters: selectedText(ctx),
         selectedSynopsis: `${synopsis.title}: ${synopsis.summary}`,
@@ -335,7 +336,8 @@ export function createFriendsEngine(deps: EngineDeps): CreationModeEngine {
     });
     ctx.modeState.phase = 'complete';
     ctx.modeState.vibe = output.vibe;
-    return { kind: 'done', text: normalizeText(ctx, output.storyText), titleHint: output.title.trim() };
+    const cast = await castNewcomers(deps, ctx, [normalizeText(ctx, output.storyText)], output.newCharacters);
+    return { kind: 'done', text: cast.texts[0], titleHint: output.title.trim(), addCast: cast.addCast };
   }
 
   return {
