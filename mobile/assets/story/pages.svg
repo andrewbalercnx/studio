@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 148">
+ <defs>
+  <linearGradient id="leaf"><stop stop-color="#fee7be"/><stop offset=".28" stop-color="#fffdf3"/><stop offset=".8" stop-color="#fff1ce"/><stop offset="1" stop-color="#d9ad75"/></linearGradient>
+  <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#bc7b40"/><stop offset="1" stop-color="#ffdead"/></linearGradient>
+  <path id="sheet" d="M250 46 Q193 -6 63 15 L18 94 Q165 76 250 115Z"/>
+  <g id="half">
+   <path fill="#174577" stroke="#12335a" stroke-width="4" d="M250 63 L50 28 4 119 Q2 132 14 130 Q142 114 229 139 Q236 147 250 146"/>
+   <path fill="url(#edge)" d="M250 55 L56 26 12 106 12 122 Q160 108 250 137"/>
+   <g stroke="#cf9754" stroke-width="1.5" fill="#ffefcb">
+    <use href="#sheet" transform="translate(-5 18)"/><use href="#sheet" transform="translate(-3 13)"/>
+    <use href="#sheet" transform="translate(-2 8)"/><use href="#sheet" transform="translate(0 4)"/>
+   </g>
+   <use href="#sheet" fill="url(#leaf)" stroke="#fff7e0" stroke-width="2"/>
+   <path d="M242 48 Q210 -3 89 4 L70 13 Q183 -1 242 48" fill="#ffedc4"/>
+  </g>
+ </defs>
+ <use href="#half"/><use href="#half" transform="translate(500) scale(-1 1)"/>
+ <path fill="#b13d3d" d="M284 105 L301 101 308 143 298 138 291 147Z"/>
+</svg>

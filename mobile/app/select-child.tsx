@@ -1,3 +1,4 @@
+import { Scenery } from '../src/components/scenery';
 import { useState } from 'react';
 import {
   View,
@@ -52,9 +53,10 @@ export default function SelectChildScreen() {
 
   return (
     <View style={styles.container}>
+      <Scenery />
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Who's Reading Today?</Text>
+        <Text style={styles.title}>Who’s reading?</Text>
         <Text style={styles.subtitle}>Select a child to continue</Text>
       </View>
 

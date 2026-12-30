@@ -1,3 +1,4 @@
+import { Scenery } from '../../src/components/scenery';
 import { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -123,6 +124,7 @@ export default function CreateBookScreen() {
   if (!form) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
+        <Scenery place="dusk" />
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
             <Text style={styles.backText}>← Back</Text>
@@ -189,6 +191,7 @@ export default function CreateBookScreen() {
   // Step 2: choose the Style (tapping one creates the Book).
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <Scenery place="dusk" />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => !creating && setForm(null)} style={styles.backButton} disabled={creating}>
           <Text style={[styles.backText, creating && styles.disabledText]}>← Back</Text>

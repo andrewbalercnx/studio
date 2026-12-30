@@ -1,3 +1,4 @@
+import { Scenery } from '../src/components/scenery';
 import { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -114,6 +115,7 @@ export default function StoriesScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <Scenery place="dusk" />
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>

@@ -1,22 +1,15 @@
-/**
- * Shared visual identity for the StoryPic Kids app: the website's one warm palette (the theme
- * variables in `src/app/globals.css`, docs/SYSTEM_DESIGN.md "Look and feel"). Paper and Cream
- * grounds, Ink text, Amber for the one action (Ink on Amber, never white), Sun, Sky and Leaf for the
- * children's cards; PT Sans for text, Baloo 2 for headings.
- */
-
+/** Native counterpart of the illustrated web palette. */
 export const colors = {
-  // the one action
-  primary: '#F2A93B',       // Amber (--primary)
-  onPrimary: '#3A2A12',     // Ink on Amber, 6.9:1 (--primary-foreground)
-  primaryEdge: '#C9821C',   // under the Amber button (--amber-edge)
-  primaryText: '#7A4A00',   // words in Amber's family that pass on Paper and Cream (--link)
-  primaryLight: '#FFF1C2',  // Sun tint: tinted cards and fills (--secondary)
-  accent: '#7CC4F2',        // Sky (--sky)
-  accentText: '#1F5F8B',    // (--sky-text)
-  spark: '#F2A93B',         // the logo glint
+  primary: '#FFCC33',
+  onPrimary: '#101B3D',
+  primaryEdge: '#D79D09',
+  primaryText: '#0F6B64',
+  primaryLight: '#FFF1C2',
+  accent: '#7CC4F2',
+  accentText: '#1F5F8B',
+  spark: '#FFCC33',
 
-  // children's colours
+
   sun: '#FFE07A',
   sunEdge: '#E0A800',
   sky: '#7CC4F2',
@@ -24,23 +17,23 @@ export const colors = {
   leaf: '#8FD18A',
   leafTint: '#E3F5E0',
   leafText: '#2F6B2C',
-  go: '#2E9E5B',            // "This one!"
+  go: '#2E9E5B',
 
-  // surfaces
-  background: '#FFF4DC',    // Cream: the children's ground (--cream)
-  paper: '#FFFBF3',         // Paper (--background)
+
+  background: '#FFF9ED',
+  paper: '#FFFCF6',
   surface: '#ffffff',
-  muted: '#F6ECD8',         // (--muted)
-  border: '#EADFCB',        // (--border)
+  muted: '#F6ECD8',
+  border: '#DED9CA',
 
-  // text
-  ink: '#3A2A12',           // Ink (--foreground)
-  inkSoft: '#6B5A44',       // muted text (--muted-foreground)
-  inkFaint: '#8C7A62',
 
-  // semantic
+  ink: '#101B3D',
+  inkSoft: '#47516B',
+  inkFaint: '#596480',
+
+
   success: '#2E9E5B',
-  danger: '#B42318',        // (--destructive)
+  danger: '#B42318',
   dangerDark: '#B42318',
   white: '#ffffff',
 } as const;

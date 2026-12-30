@@ -1,3 +1,5 @@
+import { storySetting } from '../../../packages/shared-types/src/story-setting';
+import { Scenery } from '../../src/components/scenery';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
@@ -220,6 +222,7 @@ export default function PlayScreen() {
     }
   };
 
+  const companions = story?.cast.filter(c => c.role === 'supporting' && c.avatarUrl).slice(0, 2) ?? [];
   const avatar = childProfile?.likeness?.avatar ? (
     <Image source={{ uri: childProfile.likeness.avatar }} style={styles.loadingAvatar} />
   ) : (
@@ -231,6 +234,7 @@ export default function PlayScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
+        <Scenery place={storySetting(turns)} />
         <View style={styles.avatarContainer}>{avatar}</View>
         <Text style={styles.loadingTitle}>Setting up your story...</Text>
         <ActivityIndicator size="large" color={colors.primaryText} style={styles.spinner} />
@@ -258,6 +262,7 @@ export default function PlayScreen() {
   if (newFriend) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <Scenery place={storySetting(turns)} />
         <View style={styles.introContainer} testID="keep-friend">
           {newFriend.avatarUrl ? (
             <Image source={{ uri: newFriend.avatarUrl }} style={styles.loadingAvatar} />
@@ -293,6 +298,7 @@ export default function PlayScreen() {
   if (story.status === 'finishing' || story.status === 'complete') {
     return (
       <View style={styles.loadingContainer}>
+        <Scenery place={storySetting(turns)} />
         <View style={styles.avatarContainer}>{avatar}</View>
         <Text style={styles.loadingTitle}>Adding the finishing touches!</Text>
         <ActivityIndicator size="large" color={colors.primaryText} style={styles.spinner} />
@@ -338,6 +344,7 @@ export default function PlayScreen() {
     const name = newcomer?.displayName ?? 'a new friend';
     return (
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <Scenery place={storySetting(turns)} />
         <ScrollView contentContainerStyle={styles.introContainer}>
           <Text style={styles.introBadge}>New character</Text>
           <Text style={styles.introTitle}>Meet {name}!</Text>
@@ -369,6 +376,7 @@ export default function PlayScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <Scenery place={storySetting(turns)} />
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={handleCancel} style={styles.cancelButton}>
@@ -392,7 +400,9 @@ export default function PlayScreen() {
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer} keyboardShouldPersistTaps="handled">
         <View style={styles.avatarSection}>
+          {companions[0] && <Image accessibilityLabel={companions[0].displayName} source={{ uri: companions[0].avatarUrl! }} style={styles.friend} />}
           {sending || !prompt ? <WaitingAnimation childId={story.childId} size={WAITING_SIZE} fallback={avatar} /> : avatar}
+          {companions[1] && <Image accessibilityLabel={companions[1].displayName} source={{ uri: companions[1].avatarUrl! }} style={styles.friend} />}
         </View>
 
         {sending || !prompt ? (
@@ -614,7 +624,11 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 40,
   },
+  friend: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: colors.paper },
   avatarSection: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
     alignItems: 'center',
     marginBottom: 32,
   },
@@ -735,6 +749,9 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   introContainer: {
+    margin: 16,
+    backgroundColor: colors.paper,
+    borderRadius: 28,
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',

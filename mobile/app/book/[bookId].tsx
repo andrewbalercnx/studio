@@ -1,3 +1,4 @@
+import { Scenery } from '../../src/components/scenery';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Image, ScrollView, useWindowDimensions } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -122,6 +123,7 @@ export default function BookScreen() {
   if (book.status === 'failed') {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
+        <Scenery place="dusk" />
         {header}
         <View style={styles.centered}>
           <Text style={styles.bigIcon}>😕</Text>
@@ -135,6 +137,7 @@ export default function BookScreen() {
   if (isBookInProgress(book.status) || !book.isReady) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
+        <Scenery place="dusk" />
         {header}
         <View style={styles.centered}>
           <Text style={styles.bigIcon}>🎨</Text>
@@ -154,6 +157,7 @@ export default function BookScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <Scenery place="dusk" />
       {header}
       <ScrollView contentContainerStyle={styles.readerContent}>
         {page?.artUrl ? (
@@ -213,7 +217,7 @@ const styles = StyleSheet.create({
   readerContent: { alignItems: 'center', padding: 16, paddingBottom: 24 },
   pageImage: { borderRadius: 16, backgroundColor: '#ffffff' },
   missingImage: { justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: colors.primaryLight, borderStyle: 'dashed' },
-  pageText: { fontSize: 20, lineHeight: 30, color: colors.ink, textAlign: 'center', marginTop: 20, paddingHorizontal: 8 },
+  pageText: { backgroundColor: colors.paper, paddingVertical: 16, borderRadius: 20, fontSize: 20, lineHeight: 30, color: colors.ink, textAlign: 'center', marginTop: 20, paddingHorizontal: 8 },
   pager: {
     flexDirection: 'row',
     alignItems: 'center',

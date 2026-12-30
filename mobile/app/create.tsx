@@ -1,3 +1,4 @@
+import { Scenery } from '../src/components/scenery';
 import { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -8,7 +9,9 @@ import {
   ActivityIndicator,
   Image,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useAuth } from '../src/contexts/AuthContext';
+import type { CharacterView } from '@storypic/shared-types';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChild } from '../src/contexts/ChildContext';
 import { AskGrownUp } from '../src/components/ask-grown-up';
@@ -31,6 +34,25 @@ export default function CreateScreen() {
   const router = useRouter();
   const { childId, childProfile } = useChild();
   const apiClient = useApiClient();
+
+  const { user } = useAuth();
+  const { friends } = useLocalSearchParams<{ friends?: string }>();
+  const [open, setOpen] = useState(friends === '1');
+  const [list, setList] = useState<CharacterView[]>();
+  const [failed, setFailed] = useState(false);
+  const [chosen, choose] = useState<string>();
+  const visible = list?.filter(f => f.ownerUid === user?.uid && (f.childId === null || f.childId === childId)
+    && (f.origin === 'parent' || f.keep === 'kept'));
+  const friend = visible?.find(f => f.id === chosen);
+  useEffect(() => {
+    if (!open || !childId) return;
+    let active = true;
+    setFailed(false);
+    apiClient.people.listCharacters({ childId })
+      .then(data => { if (active) setList(data); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [open, childId, apiClient]);
 
   const [modes, setModes] = useState<CreationMode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,14 +81,14 @@ export default function CreateScreen() {
 
   const handleSelectMode = async (mode: CreationMode) => {
     if (!childId || creating) return;
-    const keyName = `${childId}|${mode.modeId}`;
+    const keyName = `${childId}|${mode.modeId}|${friend?.id ?? ""}`;
     const idempotencyKey = keys.current.get(keyName) ?? newIdempotencyKey();
     keys.current.set(keyName, idempotencyKey);
 
     setCreating(mode.modeId);
     setError(null);
     try {
-      const result = await apiClient.stories.create({ childId, modeId: mode.modeId, idempotencyKey });
+      const result = await apiClient.stories.create({ childId, modeId: mode.modeId, ...(friend && { castIds: [friend.id] }), idempotencyKey });
       router.push(`/play/${result.storyId}`);
     } catch (e) {
       console.error('Error starting story:', e);
@@ -122,6 +144,7 @@ export default function CreateScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <Scenery />
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
@@ -153,6 +176,26 @@ export default function CreateScreen() {
       {outOfStories && childId && <AskGrownUp childId={childId} kind="stories" />}
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.generatorGrid}>
+        <View style={styles.friends}>
+          <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}>
+            <Text style={styles.friendsTitle}>My friends{friend ? ' · ' + friend.displayName : ''} {open ? '−' : '+'}</Text>
+          </TouchableOpacity>
+          {open && (failed ? <Text>Close and reopen to try again.</Text> : !visible ? <ActivityIndicator /> :
+            !visible.length ? <Text>Your friends will appear here.</Text> :
+            <>
+              <Text style={styles.friendName}>Pick a friend, then choose how to start.</Text>
+              <ScrollView horizontal contentContainerStyle={{ paddingVertical: 10 }}>
+                {visible.map(f => (
+                  <TouchableOpacity key={f.id} disabled={!!creating} accessibilityState={{selected: friend?.id === f.id}}
+                    onPress={() => choose(friend?.id === f.id ? undefined : f.id)}
+                    style={[styles.friend, friend?.id === f.id && { backgroundColor: colors.sun }]}>
+                    {f.likeness.avatar ? <Image source={{uri: f.likeness.avatar}} style={styles.portrait} /> : <Text style={styles.friendsTitle}>{f.displayName.charAt(0)}</Text>}
+                    <Text numberOfLines={2} style={styles.friendName}>{f.displayName}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </>)}
+        </View>
         {modes.length === 0 && !error && (
           <Text style={styles.generatorDescription}>No story adventures available right now. Please ask a grown-up to check the settings.</Text>
         )}
@@ -192,6 +235,11 @@ export default function CreateScreen() {
 }
 
 const styles = StyleSheet.create({
+  friends: { width: '100%', backgroundColor: colors.paper, paddingHorizontal: 12, borderRadius: 24, marginBottom: 14 },
+  friendsTitle: { textAlign: 'center', fontFamily: font.heading, color: colors.ink, fontSize: 19, paddingVertical: 12 },
+  friend: { alignItems: 'center', padding: 6, width: 90, borderRadius: 20 },
+  friendName: { color: colors.ink, fontFamily: font.bold, textAlign: 'center' },
+  portrait: { width: 62, height: 62, borderRadius: 31 },
   container: {
     flex: 1,
     backgroundColor: colors.background,

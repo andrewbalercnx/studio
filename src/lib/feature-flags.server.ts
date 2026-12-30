@@ -23,7 +23,6 @@
  * See docs/DEPLOYMENT.md "Feature flags" for copy-pasteable patterns.
  */
 
-import { createHash } from 'node:crypto';
 import {
   FLAG_DEFAULTS,
   FEATURE_FLAG_KEYS,
@@ -177,15 +176,6 @@ export async function getAllFeatureFlags(
       firestoreValue: firestoreValues[key],
       defaultValue: FLAG_DEFAULTS[key],
     });
-  }
-  // Live pilot is capped at one verified Firebase identity. No global override
-  // may expand it. An explicit false from any source is an emergency stop.
-  if (env.NODE_ENV === 'production') {
-    const key = 'storypic_phase0';
-    const eligible = !!ctx.uid && createHash('sha256').update(ctx.uid).digest('hex') === env.STORYPIC_PILOT_UID_SHA256;
-    const stopped = parseFlagEnvValue(env[flagEnvVarName(key)]) === false ||
-      remoteValues[key] === false || firestoreValues[key] === false;
-    resolved[key] = { value: eligible && !stopped, source: eligible ? 'env' : 'default' };
   }
   return resolved;
 }

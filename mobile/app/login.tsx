@@ -1,3 +1,4 @@
+import { Scenery } from '../src/components/scenery';
 import { useState } from 'react';
 import {
   View,
@@ -6,6 +7,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
+  ScrollView,
   Platform,
   Alert,
   ActivityIndicator,
@@ -48,12 +50,13 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
-      <View style={styles.content}>
+      <Scenery />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* Logo */}
         <View style={styles.logoContainer}>
           <BrandMark size={76} style={styles.logo} />
           <Text style={styles.title}>StoryPic Kids</Text>
-          <Text style={styles.subtitle}>Parent Login</Text>
+          <Text style={styles.subtitle}>Welcome back</Text>
         </View>
 
         {/* Form */}
@@ -109,7 +112,7 @@ export default function LoginScreen() {
           Use your parent account to log in.{'\n'}
           Your children will be available after login.
         </Text>
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -120,7 +123,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
+    paddingVertical: 48,
     justifyContent: 'center',
     paddingHorizontal: 24,
   },
@@ -143,7 +147,7 @@ const styles = StyleSheet.create({
   },
   form: {
     backgroundColor: '#ffffff',
-    borderRadius: 16,
+    borderRadius: 26,
     padding: 24,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -163,7 +167,7 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 8,
+    borderRadius: 24,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 16,
@@ -172,7 +176,7 @@ const styles = StyleSheet.create({
   },
   button: {
     backgroundColor: colors.primary,
-    borderRadius: 8,
+    borderRadius: 24,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
@@ -186,6 +190,7 @@ const styles = StyleSheet.create({
     fontWeight: '600', fontFamily: font.bold,
   },
   info: {
+    backgroundColor: colors.paper, borderRadius: 18, padding: 12,
     textAlign: 'center',
     color: colors.ink,
     fontSize: 14,

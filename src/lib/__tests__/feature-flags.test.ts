@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -206,24 +205,16 @@ describe('StoryPic illustrated pilot', () => {
   });
 });
 
-describe('production pilot boundary', () => {
-  const key = 'storypic_phase0';
-  const env = { NODE_ENV: 'production', STORYPIC_PILOT_UID_SHA256: createHash('sha256').update('pilot').digest('hex') };
-  it('only enables the matching authenticated UID, even with a global true', async () => {
-    const global = deps({ env: { ...env, FLAG_STORYPIC_PHASE0: 'true' },
-      fetchRemoteValues: async () => ({ storypic_phase0: true }) });
-    for (const uid of [undefined, '', 'Pilot', 'pilot ', 'other', 'pilot']) {
-      expect(await getFeatureFlag(key, { uid }, global)).toBe(uid === 'pilot');
-    }
-    expect(await getFeatureFlag(key, { uid: 'pilot' }, deps({ env }))).toBe(true);
-  });
-
-  it('stays off without the fingerprint and honours rollback switches', async () => {
-    for (const config of [
-      { env: { NODE_ENV: 'production', FLAG_STORYPIC_PHASE0: 'true' } },
-      { env: { ...env, FLAG_STORYPIC_PHASE0: 'false' } },
-      { env, fetchRemoteValues: async () => ({ storypic_phase0: false }) },
-      { env, fetchSystemConfigValues: async () => ({ storypic_phase0: false }) },
-    ]) expect(await getFeatureFlag(key, { uid: 'pilot' }, deps(config))).toBe(false);
-  });
+describe('production illustrated release', () => {
+  for (const enabled of [true, false]) {
+    it(`sets the public theme to ${enabled} for visitors and every family`, async () => {
+      const config = deps({
+        env: { NODE_ENV: 'production', FLAG_STORYPIC_PHASE0: String(enabled) },
+        fetchRemoteValues: async () => ({ storypic_phase0: !enabled }),
+      });
+      for (const uid of [undefined, 'first-family', 'second-family']) {
+        expect(await getFeatureFlag('storypic_phase0', { uid }, config)).toBe(enabled);
+      }
+    });
+  }
 });
