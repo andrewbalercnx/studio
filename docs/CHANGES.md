@@ -22,7 +22,7 @@
 
 **Type**: Security hardening
 
-The external rcnx.io header review found storypic sending no security headers and `X-Powered-By: Next.js`. Every route now gets a Content-Security-Policy fitted to what the app loads (Firebase Auth, Firestore and Storage, PostHog, Google Fonts), HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` and a Permissions-Policy that keeps the camera and microphone for this site. `poweredByHeader: false`. The `/oauth/*` entry keeps only `no-referrer`, since framing is now refused everywhere. No CDN scripts exist to pin with SRI.
+The external rcnx.io header review found storypic sending no security headers and `X-Powered-By: Next.js`. Every route now gets a Content-Security-Policy fitted to what the app loads (Firebase Auth, Firestore and Storage, PostHog, Google Fonts), HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` and a Permissions-Policy that keeps the camera and microphone for this site. `poweredByHeader: false`. The `/oauth/*` entry keeps only `no-referrer`, since framing is now refused everywhere. No CDN scripts exist to pin with SRI. Follow-up: #214 (nonce instead of `'unsafe-inline'` scripts).
 
 - Created: `src/config/security-headers.ts`, `src/config/__tests__/security-headers.test.ts`
 - Modified: `next.config.ts`, `docs/SYSTEM_DESIGN.md`
