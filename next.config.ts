@@ -1,6 +1,8 @@
 
 import type {NextConfig} from 'next';
 import { execSync } from 'child_process';
+import { securityHeaders } from './src/config/security-headers';
+import { firebaseConfig } from './src/firebase/config';
 
 // Get git commit SHA at build time.
 // Precedence: GIT_COMMIT_SHA env (set by Docker build-arg in CI, where there
@@ -24,6 +26,8 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_GIT_COMMIT_SHA: gitCommitSha,
   },
+  // Don't announce the framework (X-Powered-By: Next.js).
+  poweredByHeader: false,
   // Enable standalone output for Docker deployment
   output: 'standalone',
   // Transpile workspace packages so they work with Next.js bundler
@@ -46,8 +50,6 @@ const nextConfig: NextConfig = {
     // In production, type errors will fail the build unless IGNORE_BUILD_ERRORS is set
     ignoreBuildErrors: shouldIgnoreTypeErrors,
   },
-  // The MCP consent page must never be framed: a framed Allow button could be
-  // clicked by a page the writer cannot see (clickjacking).
   // The old kids app moved into the one child app (`/child`); installed apps and saved links land
   // on Who's reading.
   async redirects() {
@@ -58,15 +60,24 @@ const nextConfig: NextConfig = {
       { source: '/stories', destination: '/parent', permanent: true },
     ];
   },
+  // Security headers on every route (src/config/security-headers.ts). They include
+  // frame-ancestors 'none' and X-Frame-Options DENY, so no page can be framed.
   async headers() {
     return [
       {
+        source: '/:path*',
+        headers: securityHeaders({
+          dev: process.env.NODE_ENV === 'development',
+          useEmulator: process.env.NEXT_PUBLIC_FIREBASE_USE_EMULATOR === 'true',
+          emulatorHost: process.env.NEXT_PUBLIC_FIREBASE_EMULATOR_HOST || '127.0.0.1',
+          firebaseProjectId: firebaseConfig.projectId!,
+          posthogHost: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? 'https://eu.i.posthog.com',
+        }),
+      },
+      {
+        // The MCP consent page sends no referrer, so the authorization code never leaves in one.
         source: '/oauth/:path*',
-        headers: [
-          { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-        ],
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
       },
     ];
   },
