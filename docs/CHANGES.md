@@ -16,6 +16,27 @@
 
 ## Changes
 
+### 2026-12-30
+
+#### `#209` - Draw every character a story names, and never tell its ending twice
+
+Fixes two faults in one Book: the other dancers and the tiger dance master were in the text but
+never drawn, and the Book told its ending again after the story had ended.
+
+- **Cast check** (`src/server/creation/engines/cast-check.ts`, new): after the simplify pass, one
+  `creation.castCheck` call lists who takes part in the finished story but is not cast (at most 4;
+  no crowds, no one only spoken of). Each becomes a story character with an avatar job; a named one
+  gets a token, an unnamed one stays in the cast through `Done.castWithoutToken`
+  (`engine.ts`, `service.ts` `record`).
+- **Page text from the story** (`src/server/books/pagination.ts` `pagesFromStory`, `jobs.ts`): the
+  pagination model chooses page breaks only; each page's text is cut from the story, and a page not
+  found later in the story is dropped before the page count is fitted.
+- **Lengthen** (`engines/simplify.ts`): the prompt says the ending is told once, and a lengthen or
+  simplify rewrite that tells more of the story twice than the story did is dropped (`repeatsMore`).
+- Tests: `creation/__tests__/model-calls.test.ts`, `books/__tests__/cast-and-pagination.test.ts`;
+  the books test story now holds the fixture's page text (`books/__tests__/helpers.ts`).
+- Docs: `docs/SYSTEM_DESIGN.md` §3 Manuscript, §13 cast check and lengthen.
+
 ### 2026-12-28
 
 #### `#204` - Parent pilot reading preferences and print review

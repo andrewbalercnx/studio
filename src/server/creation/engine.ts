@@ -49,7 +49,14 @@ export type Turn = {
   acceptsText?: boolean;
 };
 
-export type Done = { kind: 'done'; text: string; titleHint?: string; addCast?: NewCastMember[] };
+export type Done = {
+  kind: 'done';
+  text: string;
+  titleHint?: string;
+  addCast?: NewCastMember[];
+  /** Cast members the text describes without a token (an unnamed character the cast check added): they stay in the cast. */
+  castWithoutToken?: string[];
+};
 
 export interface CreationModeEngine {
   readonly modeId: CreationModeId;

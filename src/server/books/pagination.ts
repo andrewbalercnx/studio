@@ -21,6 +21,8 @@
  *   (retried by the runner) and then the Manuscript.
  * - Page text is stored resolved (names, no tokens); `presentCast` lists cast
  *   ids, so image prompts never scrape text.
+ * - Page text is cut from the story (`pagesFromStory`), never taken from the model, which
+ *   padded a short story by telling its ending again.
  */
 import { z } from 'zod';
 import type { Scene } from '../data/schemas/manuscript';
@@ -135,6 +137,74 @@ export function fillMissingScenes(pages: RawPage[]): RawPage[] {
       },
     };
   });
+}
+
+// ---------------------------------------------------------------------------
+// The story's own words on every page
+// ---------------------------------------------------------------------------
+
+type SourceWord = { word: string; start: number };
+
+/** Words with their offsets; a cast token in any form is one word, its id. */
+const WORD_PATTERN = /\[\[cast:([^\]\s]+)\]\]|\$\$([^$]+)\$\$|\$([a-zA-Z0-9_-]{15,})\$|[\p{L}\p{N}]+/gu;
+
+function sourceWords(text: string): SourceWord[] {
+  return [...text.matchAll(WORD_PATTERN)].map((m) => ({
+    word: (m[1] ?? m[2] ?? m[3] ?? m[0]).trim().toLowerCase(),
+    start: m.index ?? 0,
+  }));
+}
+
+/**
+ * Words a page's opening must share with the story to be placed there: the longest that matches,
+ * so a phrase the story uses twice is told apart by the words after it (fewer for a short page).
+ */
+const ANCHOR_WORDS = [12, 8, 6, 4, 3];
+
+function startsAt(source: SourceWord[], at: number, opening: string[]): boolean {
+  return opening.every((w, k) => source[at + k]?.word === w);
+}
+
+/**
+ * Every page's text cut from the story itself; the model chooses only where pages break.
+ *
+ * Asked for more pages than a short story fills, the pagination model wrote pages of its own:
+ * on 2026-12-30 a book told its ending again after the story had ended. "Copy verbatim" in the
+ * prompt did not stop it, so its text is not used. Each page is placed where its opening words
+ * come next in the story, nearest to where the page before it ends; a page whose opening is not
+ * found later in the story (a page told again, or made up) is dropped, and `fitPageCount` splits
+ * pages to make up the count. The first page starts at the story's start and the last runs to
+ * its end, so nothing of the story is lost.
+ */
+export function pagesFromStory(pages: RawPage[], story: string): { pages: RawPage[]; dropped: number } {
+  const source = sourceWords(story);
+  if (source.length === 0 || pages.length === 0) return { pages, dropped: 0 };
+  const kept: Array<{ page: RawPage; at: number; length: number }> = [];
+  for (const page of pages) {
+    const words = sourceWords(page.text).map((w) => w.word);
+    if (words.length === 0) continue;
+    if (kept.length === 0) {
+      kept.push({ page, at: 0, length: words.length });
+      continue;
+    }
+    const previous = kept[kept.length - 1];
+    const expected = previous.at + previous.length;
+    let at = -1;
+    for (const size of [...new Set(ANCHOR_WORDS.map((n) => Math.min(n, words.length)))]) {
+      const opening = words.slice(0, size);
+      for (let i = previous.at + 1; i < source.length; i++) {
+        if (startsAt(source, i, opening) && (at < 0 || Math.abs(i - expected) < Math.abs(at - expected))) at = i;
+      }
+      if (at >= 0) break;
+    }
+    if (at >= 0) kept.push({ page, at, length: words.length });
+  }
+  const result = kept.map((k, i) => {
+    const from = i === 0 ? 0 : source[k.at].start;
+    const to = i + 1 < kept.length ? source[kept[i + 1].at].start : story.length;
+    return { ...k.page, text: story.slice(from, to).trim() };
+  });
+  return { pages: result, dropped: pages.length - result.length };
 }
 
 // ---------------------------------------------------------------------------
