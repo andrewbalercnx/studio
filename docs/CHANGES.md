@@ -36,6 +36,7 @@ never drawn, and the Book told its ending again after the story had ended.
 - Tests: `creation/__tests__/model-calls.test.ts`, `books/__tests__/cast-and-pagination.test.ts`;
   the books test story now holds the fixture's page text (`books/__tests__/helpers.ts`).
 - Docs: `docs/SYSTEM_DESIGN.md` §3 Manuscript, §13 cast check and lengthen.
+- Follow-up: #210 (unnamed groups such as a crowd or other dancers are still not drawn).
 
 ### 2026-12-28
 
