@@ -133,7 +133,7 @@ video:not([controls])::-webkit-media-controls-panel {
   pointer-events: none !important;
 }
 
-/* Parent pilot only */
+/* Illustrated parent experience */
 [data-scene="parent"] {
 [data-testid="guided-setup"] > .bg-card, .family-checkout .bg-card {
   border: 1px solid #e9e1cc;

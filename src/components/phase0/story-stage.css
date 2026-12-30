@@ -272,3 +272,25 @@
   .sp-family [data-testid^='home-child-'] > div > div:first-child { flex-wrap: wrap; }
   .sp-family [data-testid^='home-child-'] > div > div:first-child > button { width: 100%; }
 }
+
+/* Feedback is concurrent with the answer request and never moves a tap target. */
+.sp-play [data-confirmed='true'] [data-testid='story-option'] {
+  outline: 4px solid #06725f;
+  outline-offset: 3px;
+}
+.sp-play [data-confirmed='false'] { opacity: .3; }
+.sp-play .sp-dance > img { position: relative; z-index: 0; }
+.sp-play .sp-dance:has(> img) { gap: 0; }
+.sp-play .sp-dance:has(> img) .sp-centre { margin-inline: -5%; }
+.sp-play .sp-dance > img:first-child { rotate: -8deg; }
+.sp-play .sp-centre + img { rotate: 8deg; }
+.sp-play [data-testid='character-introduction'] { border-radius: 2rem; box-shadow: 0 8px 0 #ebd9ad, 0 22px 48px #35210724; }
+.sp-play .sp-ending .sp-story-title { font-size: clamp(1.25rem,4vw,1.8rem); font-weight: 800; color: #115b51; }
+.sp-play .sp-ending .sp-byline { font-size: 1rem; }
+.sp-play .ending-actions button { white-space: normal; height: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .sp-play[data-still='false'] [data-confirmed='true'] { animation: sp-confirm 250ms ease-out; }
+  .sp-play[data-still='false'] .decision-book { animation: sp-page-in 220ms ease-out; }
+}
+@keyframes sp-confirm { 45% { scale: 1.025; } }
+@keyframes sp-page-in { from { opacity: .65; translate: 0 6px; } }

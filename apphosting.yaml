@@ -25,9 +25,9 @@ runConfig:
 # Secrets are stored in Google Cloud Secret Manager
 # Grant access with: firebase apphosting:secrets:grantaccess
 env:
-  # Illustrated web pilot. Remove this runtime value to disable the pilot.
-  - variable: STORYPIC_PILOT_UID_SHA256
-    value: "d7f79b9ee0a66e063beb8d3caa1d8cfeaf77cafbbc70345e44f52f5689ef71ed"
+  # Public illustrated experience. Set false to roll back without changing user data.
+  - variable: FLAG_STORYPIC_PHASE0
+    value: "true"
     availability:
       - RUNTIME
 

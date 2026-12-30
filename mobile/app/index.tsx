@@ -1,3 +1,4 @@
+import { Scenery } from '../src/components/scenery';
 import { useEffect } from 'react';
 import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -27,6 +28,7 @@ export default function Index() {
 
   return (
     <View style={styles.container}>
+      <Scenery />
       <View style={styles.logoContainer}>
         <Text style={styles.logo}>📚</Text>
         <Text style={styles.title}>StoryPic Kids</Text>

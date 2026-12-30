@@ -34,6 +34,8 @@ export const sceneSchema = z.object({
   location: z.string(),
   /** castIds of the Story's cast members on this page. */
   presentCast: z.array(z.string().min(1)),
+  /** Story-only individuals or groups. No profile IDs or likeness references. */
+  supportingFigures: z.array(z.object({label: z.string(), appearance: z.string(), action: z.string()})).optional(),
   /** What happens, with display names (one line per cast member). */
   action: z.string(),
   /** Short stable label for the setting, so pages at one place are drawn alike. */

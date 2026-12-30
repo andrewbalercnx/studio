@@ -89,3 +89,12 @@ Update the API key in `src/contexts/AuthContext.tsx`:
 ```typescript
 const FIREBASE_API_KEY = 'your-firebase-api-key';
 ```
+
+### Illustrated Android release
+
+Build from the updated repository root checkout, including the adjacent `packages` folder.
+From `mobile`, run `npm ci` and `npm run build:android` for the installable EAS preview APK.
+The production EAS profile produces an AAB. Existing installs need an updated build.
+The native theme and artwork ship inside the binary. The website feature flag does not switch the native theme.
+To check the bundle locally, run `npx expo export --platform android --output-dir /tmp/storypic-export`
+then `node scripts/verify-art.mjs /tmp/storypic-export`.

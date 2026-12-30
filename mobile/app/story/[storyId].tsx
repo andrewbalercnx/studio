@@ -1,3 +1,4 @@
+import { Scenery } from '../../src/components/scenery';
 import { useState, useEffect, useRef } from 'react';
 import * as Speech from 'expo-speech';
 import {
@@ -132,6 +133,7 @@ export default function StoryScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <Scenery place="dusk" />
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.headerBackButton}>

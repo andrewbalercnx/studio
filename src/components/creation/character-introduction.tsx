@@ -9,6 +9,7 @@
  * the avatar appears as soon as its job finishes. Continue waits for the
  * avatar, unless its job failed or it takes longer than `AVATAR_WAIT_MS` (two seconds with the illustrated theme).
  */
+import { HearStory } from '@/components/phase0/hear-story';
 import { Illustrated } from '@/components/phase0/theme';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { doc } from 'firebase/firestore';
@@ -36,12 +37,13 @@ type CharacterDoc = {
 const TYPE_LABELS: Record<string, string> = { Family: 'Family', Friend: 'Friend', Pet: 'Pet', Toy: 'Toy', Other: 'New friend' };
 
 export type CharacterIntroductionProps = {
+  spoken?: boolean;
   characterId: string;
   /** Called when the child taps Continue. */
   onContinue: () => void;
 };
 
-export function CharacterIntroduction({ characterId, onContinue }: CharacterIntroductionProps) {
+export function CharacterIntroduction({ spoken, characterId, onContinue }: CharacterIntroductionProps) {
   const illustrated = useContext(Illustrated);
   const firestore = useFirestore();
   const ref = useMemo(() => (firestore ? doc(firestore, 'characters', characterId) : null), [firestore, characterId]);
@@ -61,7 +63,7 @@ export function CharacterIntroduction({ characterId, onContinue }: CharacterIntr
   const avatarStatus = character?.likeness?.likenessJob?.avatar?.status;
   const avatarGaveUp = avatarStatus === 'failed' || avatarStatus === 'cancelled';
   const avatarComing = !error && !avatarUrl && !avatarGaveUp && !waitedLongEnough;
-  const canContinue = (!loading || !!error) && !avatarComing;
+  const canContinue = (illustrated && waitedLongEnough) || ((!loading || !!error) && !avatarComing);
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
@@ -111,6 +113,7 @@ export function CharacterIntroduction({ characterId, onContinue }: CharacterIntr
           )}
         </CardContent>
         <CardFooter className="flex flex-col items-center gap-2 pt-2">
+          {spoken && character?.displayName && <HearStory text={`Meet ${displayName}! ${description || ''}`} />}
           <Button
             size="lg"
             onClick={onContinue}

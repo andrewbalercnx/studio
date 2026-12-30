@@ -1,5 +1,6 @@
+import { Scenery } from '../src/components/scenery';
 import { useCallback, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
+import { Image, View, Text, TouchableOpacity, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChild } from '../src/contexts/ChildContext';
@@ -43,6 +44,7 @@ export default function BooksScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <Scenery place="dusk" />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Text style={styles.backText}>← Back</Text>
@@ -74,7 +76,7 @@ export default function BooksScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
           renderItem={({ item }) => (
             <TouchableOpacity style={styles.card} onPress={() => router.push(`/book/${item.id}`)}>
-              <Text style={styles.cardIcon}>{item.isReady ? '📖' : item.status === 'failed' ? '😕' : '🎨'}</Text>
+              {item.coverUrl ? <Image source={{ uri: item.coverUrl }} style={styles.cover} resizeMode="contain" /> : <Text style={styles.cardIcon}>{item.isReady ? '📖' : item.status === 'failed' ? '😕' : '🎨'}</Text>}
               <View style={styles.cardContent}>
                 <Text style={styles.cardTitle} numberOfLines={2}>{item.title || 'My Book'}</Text>
                 <Text style={styles.cardSubtitle}>{bookStatusLabel(item)}</Text>
@@ -167,8 +169,10 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
+    borderBottomWidth: 5,
     borderColor: colors.primaryLight,
   },
+  cover: { width: 84, height: 84, marginRight: 12, borderRadius: 12 },
   cardIcon: {
     fontSize: 32,
     marginRight: 12,

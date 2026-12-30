@@ -72,6 +72,7 @@ export const CONTINUITY_PROMPT_TITLE = 'SCENE CONTINUITY PLAN';
 // ---------------------------------------------------------------------------
 
 export type ContinuityPromptInput = {
+  pilot?: boolean;
   pages: ReadonlyArray<Pick<ManuscriptPageData, 'pageNumber' | 'text' | 'scene'>>;
   cover: Scene;
   backCover: Scene;
@@ -140,13 +141,13 @@ DECIDE, READING THE WHOLE STORY:
 6. cover and backCover: the same fields (no pageNumber). Use a story location's key where the cover is set there; the covers may choose the most appealing time of day the story has.
 
 RULES:
-- Never change what happens or who is present; you decide only place, time, season, weather, light, feeling and clothes.
+- Never change what happens or who is present; ${input.pilot ? "report missing participants separately and decide" : "you decide only"} place, time, season, weather, light, feeling and clothes.
 - No people, names or actions in location descriptions.
 - Write plain visual English an illustrator can follow; no camera jargon beyond "from the left", "in the background".
 
 Return a JSON object with exactly this structure:
 {
-  "setting": { "season": "early autumn: golden leaves, a few on the ground", "timeline": "one Saturday, from breakfast (page 1) to bedtime (page 12)", "tone": "warm, cosy and gently funny", "feelingArc": "playful (1-5), worried when the kite is lost (6-8), proud and golden (9-12)" },
+  ${input.pilot ? '"supportingFigures": [],\n  ' : ''}"setting": { "season": "early autumn: golden leaves, a few on the ground", "timeline": "one Saturday, from breakfast (page 1) to bedtime (page 12)", "tone": "warm, cosy and gently funny", "feelingArc": "playful (1-5), worried when the kite is lost (6-8), proud and golden (9-12)" },
   "locations": [
     { "key": "garden", "description": "a long, narrow back garden behind a red-brick terraced house. Seen from the house: a crooked blue wooden gate in the left-hand fence, an old gnarled apple tree in the middle with a rope swing on its lowest branch, a small wooden shed with a green door and a tin roof at the far end, a winding grey stone path between beds of orange marigolds, a low brick wall on the right with ivy along its top" }
   ],

@@ -11,6 +11,7 @@ import { fetchImageAsDataUri, firebaseBlobStore, type BlobStore, type FetchImage
 export type TextToSpeech = (input: { text: string; voiceId: string; modelId: string }) => Promise<Buffer>;
 
 export type BookJobDeps = {
+  readingPilot?: (uid: string) => Promise<boolean>;
   ai: Pick<AIHarness, 'generateText' | 'generateImage' | 'call'>;
   blobs: BlobStore;
   fetchImage: FetchImage;
@@ -56,6 +57,7 @@ export async function defaultBookJobDeps(): Promise<BookJobDeps> {
     import('@/lib/test-mode'),
   ]);
   defaults = {
+    readingPilot: (await import("../reading-pilot")).readingPilot,
     ai: getAIHarness(),
     blobs: firebaseBlobStore,
     fetchImage: fetchImageAsDataUri,

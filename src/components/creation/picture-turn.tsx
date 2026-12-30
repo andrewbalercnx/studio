@@ -15,7 +15,8 @@ import { ChoiceArt } from '@/components/phase0/theme';
  *
  * Pictures come from the server (`option.picture`): the cast member the choice names, else an icon.
  */
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Illustrated } from '@/components/phase0/theme';
+import { useContext, useEffect, useState, type CSSProperties } from 'react';
 import { Check, Circle, Star, Triangle, Volume2, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -94,11 +95,13 @@ export type PictureTurnProps = {
   disabled: boolean;
   onChoose: (optionId: string) => void;
   /** The choice animation's styles (use-choice-animation). */
+  confirmed?: string | null;
   optionStyle: (optionId: string) => CSSProperties | undefined;
   promptStyle?: CSSProperties;
 };
 
-export function PictureTurn({ turn, child, disabled, onChoose, optionStyle, promptStyle }: PictureTurnProps) {
+export function PictureTurn({ turn, child, disabled, onChoose, confirmed, optionStyle, promptStyle }: PictureTurnProps) {
+  const illustrated = useContext(Illustrated);
   const narration = turn.narration ?? null;
   const readAloud = narration !== null;
   const options = turn.options ?? [];
@@ -141,6 +144,7 @@ export function PictureTurn({ turn, child, disabled, onChoose, optionStyle, prom
         {readAloud && (
           <button
             type="button"
+            disabled={!!confirmed}
             onClick={hearPrompt}
             aria-label="Hear it again"
             data-testid="story-hear-prompt"
@@ -169,6 +173,7 @@ export function PictureTurn({ turn, child, disabled, onChoose, optionStyle, prom
                 isPicked && '-translate-y-2',
               )}
               style={optionStyle(option.id)}
+              data-confirmed={confirmed ? option.id === confirmed : undefined}
               data-testid="story-option-card"
             >
               <button
@@ -211,7 +216,7 @@ export function PictureTurn({ turn, child, disabled, onChoose, optionStyle, prom
 
       {readAloud && !picked && (
         <p className="text-center text-xl font-semibold text-sun-text" aria-hidden="true">
-          Tap to hear it. Tap again to pick it.
+          {illustrated && blocked ? 'Tap the speaker to hear the question.' : 'Tap to hear it. Tap again to pick it.'}
         </p>
       )}
     </div>

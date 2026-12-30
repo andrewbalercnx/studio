@@ -32,8 +32,31 @@ const CARD_TONES = [
   'bg-leaf-tint border-leaf-edge',
 ] as const;
 
-export function ModeCard({ mode, onClick, disabled, tone }: { mode: CreationModeView; onClick: () => void; disabled?: boolean; tone: number }) {
+const hints: Record<CreationModeView['modeId'], string> = {
+  wizard: 'Pick pictures and answer questions.',
+  freeplay: 'Tell me your own ideas.',
+  guided: 'We’ll build a story one step at a time.',
+  adventure: 'Choose what happens next.',
+  friends: 'Make a story with friends.',
+};
+
+export function ModeCard({ mode, onClick, disabled, tone, compact }: { compact?: boolean; mode: CreationModeView; onClick: () => void; disabled?: boolean; tone: number }) {
   const cardTone = CARD_TONES[tone % CARD_TONES.length];
+  if (compact) return (
+    <button type="button" data-testid="mode-card" data-mode-id={mode.modeId}
+      disabled={disabled} onClick={onClick}
+      className={`flex w-full items-center gap-3 rounded-3xl border-2 p-4 text-left text-ink shadow-md motion-safe:transition-transform motion-safe:active:scale-95 ${cardTone}`}>
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white/80 shadow-sm">
+        <ModeIcon iconName={mode.icon} className="size-7" />
+      </span>
+      <span className="min-w-0 flex-1">
+        {mode.recommended && <span className="block text-sm font-bold text-teal-900">Great first story</span>}
+        <span className="block text-xl font-bold">{mode.name}</span>
+        <span className="block text-base leading-snug">{hints[mode.modeId] ?? mode.description}</span>
+      </span>
+      <span aria-hidden="true" className="text-2xl">›</span>
+    </button>
+  );
   return (
     <button
       onClick={onClick}

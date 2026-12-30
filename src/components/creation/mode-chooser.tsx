@@ -175,9 +175,9 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
       <main className="flex-1 flex flex-col items-center justify-center px-4 pb-8">
         <div className="w-full max-w-md space-y-6">
           <div className="text-center space-y-2">
-            <div className="text-5xl mb-4">✨</div>
-            <h1 className="text-2xl font-bold text-ink leading-tight">How do you want to create your story?</h1>
-            <p className="text-sun-text">Pick your favorite way to begin!</p>
+            {!illustrated && <div className="text-5xl mb-4">✨</div>}
+            <h1 className="text-2xl font-bold text-ink leading-tight">{illustrated ? 'How shall we start?' : 'How do you want to create your story?'}</h1>
+            {!illustrated && <p className="text-sun-text">Pick your favorite way to begin!</p>}
             <div className="flex justify-center pt-1">
               <StoriesLeftBadge childId={childId} />
             </div>
@@ -186,8 +186,16 @@ export function ModeChooser({ childId, child, homeHref, onCreated }: ModeChooser
             selected={friend} choose={value => select(value ? { childId, friend: value } : undefined)} />}
           <div className="space-y-4">
             {modes.map((mode, i) => (
-              <ModeCard key={mode.modeId} mode={mode} tone={i} disabled={pending} onClick={() => start(mode)} />
+              <ModeCard compact={illustrated} key={mode.modeId} mode={mode} tone={i} disabled={pending} onClick={() => start(mode)} />
             ))}
+            {illustrated && <details className="rounded-2xl bg-white/90 px-4 text-ink">
+              <summary className="cursor-pointer py-3 font-semibold">Help me choose</summary>
+              {modes.map(mode => <div key={mode.modeId} className="pb-4 text-left">
+                <strong>{mode.name}</strong>
+                <p>{mode.guide?.about || mode.description}</p>
+                {mode.guide?.howTo && <p>{mode.guide.howTo}</p>}
+              </div>)}
+            </details>}
           </div>
         </div>
       </main>

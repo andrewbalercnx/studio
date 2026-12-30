@@ -9,7 +9,7 @@ import { TEST_MODE_AUDIO_DATA_URL, TEST_MODE_IMAGE_DATA_URL } from '@/lib/test-m
 import { NoImageReturnedError } from '../../ai/harness';
 import { bookPages, books, castSheets, jobs, manuscriptPages, manuscripts } from '../../data/repositories';
 import { createBook, createManuscript, reillustrateBook, retryPage, setBookLayout } from '../service';
-import { createBench, seed, user, type Bench } from './helpers';
+import { completeStory, continuityResponse, paginationResponse, createBench, seed, user, type Bench } from './helpers';
 import { ledgerSpent } from '../../testing/free-plan';
 
 const p1 = user('p1');
@@ -656,4 +656,36 @@ it('ignores a stored preference outside the pilot', async () => {
   const manuscript = await manuscripts.using(bench.db).require(book.manuscriptId);
   expect(manuscript.readingLevel).not.toBe('fluent');
   expect(manuscript.length).toBe(12);
+});
+
+it('keeps the coach and dancers in the pilot art brief only on supported pages', async () => {
+  bench.deps.readingPilot = async uid => uid === 'p1';
+  const split = paginationResponse(12);
+  split.pages[0].text = 'Emma danced with Coach Bodhi and the other dancers.';
+  split.pages[1].text = 'They bowed together.';
+  await bench.db.collection('stories').doc('s1').set(completeStory({
+    text: split.pages.map(p => p.text).join(' '), castIds: ['ch1'],
+  }));
+  const supportingFigures = ['Coach Bodhi', 'the other dancers', 'a pirate'].map(label => ({
+    label, appearance: 'in purple',
+    appearances: [
+      {pageNumber: 1, evidence: 'Emma danced with Coach Bodhi', action: 'dancing'},
+      {pageNumber: 2, evidence: 'They bowed together', action: 'bowing'},
+      {pageNumber: 3, evidence: 'They bowed together', action: 'bowing'},
+    ],
+  }));
+  bench.ai.generateText.mockResolvedValueOnce({output: split})
+    .mockResolvedValueOnce({output: {...continuityResponse(12), supportingFigures}});
+  const result = await makeBook();
+  const pages = await manuscriptPages.using(bench.db).of(result.manuscriptId).where({});
+  expect(pages.filter(p => p.scene.supportingFigures?.length)).toHaveLength(2);
+  const prompts = bench.ai.generateImage.mock.calls.filter(([o]) => o.flowName === 'book.pageArt')
+    .map(([o]) => JSON.stringify(o.prompt)).filter(text => text.includes('Coach Bodhi'));
+  expect(prompts).toHaveLength(2);
+  for (const prompt of prompts) {
+    expect(prompt).toContain('Emma');
+    expect(prompt).toContain('the other dancers');
+    expect(prompt).not.toContain('a pirate');
+    expect(prompt).not.toContain('EXACTLY 2 characters');
+  }
 });
