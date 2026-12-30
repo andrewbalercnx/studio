@@ -2038,7 +2038,7 @@ admin, else 403) and the document against the one schema (`src/lib/story-type-sc
 `{ ok: true, data }`. A write that leaves the type `live` (a live type replaced, or `status: "live"`) needs a judged
 story test of exactly the content it saves, else 409 `NOT_TESTED` (tests are made over MCP; §"MCP and OAuth
 Routes"). `summary.warnings` lists save-time checks: unfilled `$$` placeholders, output-format or
-`storyContinuation` text, `warmupData`, ages named outside the type's band, no `ageFrom`/`ageTo`, more than 5 arc steps.
+`storyContinuation` text, `warmupData`, ages named outside the type's band, no `ageFrom`/`ageTo`, more than 5 arc steps, and guidance or rules that ask the storyteller to name or introduce the type's own characters (declare them in `characters`).
 
 | Route | Body | What it does |
 |-------|------|--------------|

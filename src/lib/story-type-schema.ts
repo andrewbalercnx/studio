@@ -177,7 +177,7 @@ function build(mode: Mode) {
       .max(4)
       .default([])
       .describe(
-        "This story type's own characters (a coach, bandmates, a guide): each joins the story's cast when it starts, so the child meets them, the text names them and every picture draws them. The storyteller is told which character plays each role, so arc guidance and rules refer to them by role (\"the dance coach\"), never by a name. Anyone else comes in as a new character the storyteller names, or one the child picks."
+        "This story type's own characters (a coach, bandmates, a guide): each joins the story's cast when it starts, so the child meets them, the text names them and every picture draws them. The storyteller is told which character plays each role, so arc guidance and rules refer to them by role (\"the dance coach\"), never by a name. Pictures draw only the cast, so a character the guidance or rules ask the storyteller to name or introduce belongs here: listed, it is cast before the first beat with this look; left to the storyteller, it gets a look from a sentence or two and may drift. Anyone else comes in as a new character the storyteller names, or one the child picks."
       ),
     backgroundMusic: obj(mode, {
       prompt: text(1000).describe('What the music service composes the background track from (generate_story_type_music). It loops while the child creates.'),

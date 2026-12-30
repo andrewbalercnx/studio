@@ -33,6 +33,10 @@ whose end-of-story cast check patched the first fault after the fact.
   each is introduced (or joined from the roster) on that turn. A no-call sweep, per turn and after
   simplify, casts story-list names written without being declared ("Coach Percy" is one character)
   and joins roster members named without a token. `introduceCharacter` takes a fixed `look`.
+- **Authoring advice** (`src/server/catalog/story-type-warnings.ts`, `src/server/mcp/server.ts`,
+  `characters` description): a save-time warning when guidance or rules ask the storyteller to name
+  or introduce the type's own characters ("a name from the story's list", "introduce their dance
+  coach"); the MCP instructions say pictures draw only the cast and judging does not check them.
 - **Page text from the story** (`src/server/books/pagination.ts` `pagesFromStory`, `jobs.ts`): the
   pagination model chooses page breaks only; each page's text is cut from the story, and a page not
   found later in the story is dropped before the page count is fitted.
