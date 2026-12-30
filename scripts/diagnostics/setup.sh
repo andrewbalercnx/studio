@@ -13,10 +13,30 @@ trap 'echo "STOP: Cloud Shell failed at line $LINENO. Check the preceding Google
 actual=$(gcloud projects describe "$p" --format='value(projectNumber)')
 [[ "$actual" == "$num" ]] || stop "Project $p is number $actual, workflow expects $num"
 gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project="$p"
+accounts=$(gcloud iam service-accounts list --project="$p" --format=json)
+if ! jq -e --arg sa "$sa" 'any(.[]; .email==$sa)' <<<"$accounts" >/dev/null; then
+  echo "Creating dedicated account $sa"
+  gcloud iam service-accounts create storypic-diagnostics --project="$p" --display-name="StoryPic diagnostics" --quiet
+  for delay in 2 4 8 16 30; do
+    sleep "$delay"
+    if gcloud iam service-accounts describe "$sa" --project="$p" >/dev/null 2>&1; then break; fi
+  done
+fi
 account=$(gcloud iam service-accounts describe "$sa" --project="$p" --format=json)
-jq -e '.disabled != true' <<<"$account" >/dev/null || stop "Service account disabled"
-policy=$(gcloud projects get-iam-policy "$p" --format=json)
-roles=$(jq -r --arg who "serviceAccount:$sa" '[.bindings[] | select(.members | index($who)) | .role] | unique | join(",")' <<<"$policy")
+jq -e --arg sa "$sa" '.email==$sa and .disabled!=true' <<<"$account" >/dev/null || stop "Service account disabled or address mismatch"
+direct_roles() {
+  jq -r --arg who "serviceAccount:$sa" '[.bindings[] | select(.members | index($who)) | .role] | unique | join(",")'
+}
+roles=$(gcloud projects get-iam-policy "$p" --format=json | direct_roles)
+if [[ -z "$roles" ]]; then
+  keys=$(gcloud iam service-accounts keys list --iam-account="$sa" --project="$p" --managed-by=user --format=json)
+  jq -e 'length==0' <<<"$keys" >/dev/null || stop "Unexpected user-managed keys"
+  bindings=$(gcloud iam service-accounts get-iam-policy "$sa" --project="$p" --format=json)
+  jq -e '(.bindings // [])|length==0' <<<"$bindings" >/dev/null || stop "Unexpected pre-existing account bindings"
+  echo "Granting Cloud Datastore Viewer to $sa"
+  roles=$(gcloud projects add-iam-policy-binding "$p" --member="serviceAccount:$sa" \
+    --role=roles/datastore.viewer --condition=None --format=json | direct_roles)
+fi
 [[ "$roles" == roles/datastore.viewer ]] || stop "Expected only roles/datastore.viewer directly assigned to $sa. Found: ${roles:-none}"
 base="projects/$num/locations/global/workloadIdentityPools/$pool"
 issuer=https://token.actions.githubusercontent.com
