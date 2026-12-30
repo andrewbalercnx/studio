@@ -22,6 +22,7 @@ export const EVAL_STORY_TYPES: StoryTypeConfig[] = [
       { id: 'challenge', label: 'The big challenge', guidance: 'An obstacle the friends must solve together.' },
       { id: 'resolve', label: 'Home again', guidance: 'The problem is solved and everyone heads home.' },
     ],
+    characters: [],
     promptConfig: {
       roleDefinition: 'You are a warm storyteller guiding a young child through a brave quest they help to shape.',
       behaviorRules: ['Keep every beat short and vivid', 'Offer choices that genuinely change what happens', 'Nothing frightening or violent'],
@@ -48,6 +49,7 @@ export const EVAL_STORY_TYPES: StoryTypeConfig[] = [
       { id: 'twist', label: 'The twist', guidance: 'The truth is not what it seemed.' },
       { id: 'solve', label: 'Case closed', guidance: 'The hero explains the mystery.' },
     ],
+    characters: [],
     promptConfig: {
       roleDefinition: 'You are a storyteller writing a mystery that an older child solves with you.',
       behaviorRules: ['Plant fair clues', 'Suspense without gore or real danger', 'Respect the child as a capable reader'],

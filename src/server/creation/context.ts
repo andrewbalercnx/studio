@@ -443,7 +443,7 @@ export function storyRuleLines(ctx: RulesContext, rulesFor: 'write' | 'rewrite')
 }
 
 /** The names this story's made-up characters take (names.ts), leaving out the family's. */
-function madeUpNames(ctx: Pick<StoryContext, 'storyId' | 'roster'>): string[] {
+export function madeUpNames(ctx: Pick<StoryContext, 'storyId' | 'roster'>): string[] {
   return storyNames(ctx.storyId, ctx.roster.map((p) => p.displayName));
 }
 

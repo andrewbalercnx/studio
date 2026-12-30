@@ -55,6 +55,7 @@ import {
   degenerateReason,
   fitPageCount,
   paginationOutputSchema,
+  pagesFromStory,
   rawPagesFrom,
   testModePages,
   toManuscriptPages,
@@ -252,7 +253,9 @@ async function paginateWithModel(
       console.warn(`[manuscript.paginate] unreadable output on attempt ${attempt}`);
       continue;
     }
-    const pages = rawPagesFrom(output);
+    const fromStory = pagesFromStory(rawPagesFrom(output), args.text);
+    if (fromStory.dropped > 0) console.warn(`[manuscript.paginate] ${fromStory.dropped} page(s) not in the story dropped on attempt ${attempt}`);
+    const pages = fromStory.pages;
     const reason = degenerateReason(pages, args.manuscript.length);
     if (!reason) {
       chosen = { output, pages };

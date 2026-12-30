@@ -32,6 +32,7 @@ import {
   toOptions,
   turnWords,
 } from './shared';
+import { castNewcomers, NEW_CHARACTERS_RULE, newCharactersSchema } from './newcomers';
 
 export const DEFAULT_FREEPLAY_PROMPT = `{{systemMessage}}
 
@@ -63,6 +64,7 @@ const outputSchema = z.object({
   options: z.array(optionSchema).describe('2-4 choices during story development. Empty array when story is complete.'),
   isStoryComplete: z.boolean().optional().describe('Set to true if the story has reached a natural conclusion.'),
   finalStory: z.string().nullable().optional().describe('If isStoryComplete is true, the complete story text with [[cast:id]] tokens.'),
+  newCharacters: newCharactersSchema,
 });
 
 export type ModelOption = z.infer<typeof optionSchema>;
@@ -129,7 +131,7 @@ export function createFreeplayEngine(deps: EngineDeps): CreationModeEngine {
       temperatureGuidance,
       childPreferenceSummary: ctx.preferenceSummary,
       sessionContext,
-    });
+    }) + `\n\n${NEW_CHARACTERS_RULE}`;
 
     const askedSoFar = ctx.turns.filter((t) => t.kind === 'prompt').length;
     const output = await generate(deps, ctx, {
@@ -154,14 +156,16 @@ export function createFreeplayEngine(deps: EngineDeps): CreationModeEngine {
     });
 
     if (output.isStoryComplete && output.finalStory?.trim()) {
-      return { kind: 'done', text: normalizeText(ctx, output.finalStory), addCast };
+      const cast = await castNewcomers(deps, ctx, [normalizeText(ctx, output.finalStory)], output.newCharacters);
+      return { kind: 'done', text: cast.texts[0], addCast: [...addCast, ...cast.addCast] };
     }
-    const options = output.options ?? [];
+    const cast = await castNewcomers(deps, ctx, [normalizeText(ctx, output.question), ...(output.options ?? []).map((o) => o.text)], output.newCharacters);
+    const options = (output.options ?? []).map((o, i) => ({ ...o, text: cast.texts[i + 1] ?? o.text }));
     ctx.modeState.lastOptions = options;
     return {
-      prompt: normalizeText(ctx, output.question),
+      prompt: cast.texts[0],
       options: toOptions(ctx, options),
-      addCast,
+      addCast: [...addCast, ...cast.addCast],
       expects: options.length > 0 ? 'choice' : 'text',
       acceptsText: true,
       progress: { step: askedSoFar + 1 },

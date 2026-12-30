@@ -9,6 +9,7 @@ import {
   degenerateReason,
   fitPageCount,
   outfitsFrom,
+  pagesFromStory,
   rawPagesFrom,
   repairScene,
   toManuscriptPages,
@@ -89,6 +90,44 @@ describe('pagination repair and fitting', () => {
     expect(split.map((p) => p.text).join(' ')).toBe('One. Two. Three. Four.');
     expect(fitPageCount([page('Hi')], 2)).toBeNull();
     expect(degenerateReason(merged, 3)).toBe('no text page has a usable scene');
+  });
+});
+
+describe('page text from the story', () => {
+  const page = (text: string): RawPage => ({ text, actors: [], scene: null });
+  const STORY =
+    '[[cast:c1]] meets Coach Otto at the stage door.\n\nThey learn the Bunny Hop and the Star Twirl together.\n\nShowtime! The crowd cheers as [[cast:c1]] takes a bow. The end.';
+
+  it('cuts every page from the story, keeping its tokens and paragraph breaks, whatever the model wrote', () => {
+    const { pages, dropped } = pagesFromStory(
+      [page('$$c1$$ meets Coach Otto at the stage door, happily.'), page('They learn the Bunny Hop and the Star Twirl'), page('Showtime! The crowd cheers as $$c1$$ takes a bow.')],
+      STORY
+    );
+    expect(dropped).toBe(0);
+    expect(pages.map((p) => p.text)).toEqual([
+      '[[cast:c1]] meets Coach Otto at the stage door.',
+      'They learn the Bunny Hop and the Star Twirl together.',
+      'Showtime! The crowd cheers as [[cast:c1]] takes a bow. The end.',
+    ]);
+  });
+
+  it('drops a page that tells the ending again or is made up, so the book never repeats itself', () => {
+    const { pages, dropped } = pagesFromStory(
+      [
+        page('[[cast:c1]] meets Coach Otto at the stage door.'),
+        page('They learn the Bunny Hop and the Star Twirl together.'),
+        page('Showtime! The crowd cheers as [[cast:c1]] takes a bow.'),
+        page('Showtime! The crowd cheers as [[cast:c1]] takes a bow. The end.'),
+        page('The next day they all had ice cream.'),
+      ],
+      STORY
+    );
+    expect(dropped).toBe(2);
+    expect(pages.map((p) => p.text).join('\n\n')).toBe(STORY);
+    // The count is made up from the story's own sentences.
+    const fitted = fitPageCount(pages, 5)!;
+    expect(fitted).toHaveLength(5);
+    expect(fitted.map((p) => p.text).join(' ').split(/\s+/)).toEqual(STORY.split(/\s+/));
   });
 });
 

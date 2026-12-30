@@ -5,7 +5,7 @@
  * type sets only temperature and token limits.
  */
 import type { Firestore } from 'firebase-admin/firestore';
-import { storyTypeStoredSchema, type ArcStep, type StoryTypeAuthored, type StoryTypePromptConfig } from '@/lib/story-type-schema';
+import { storyTypeStoredSchema, type ArcStep, type StoryTypeAuthored, type StoryTypeCharacter, type StoryTypePromptConfig } from '@/lib/story-type-schema';
 
 export const STORY_TYPES_COLLECTION = 'storyTypes';
 
@@ -18,6 +18,8 @@ export type StoryTypeConfig = {
   ageTo: number | null;
   arcSteps: ArcStep[];
   promptConfig: StoryTypePromptConfig;
+  /** Its own characters, cast when the story starts (engines/newcomers.ts). */
+  characters: StoryTypeCharacter[];
 };
 
 /**
@@ -45,6 +47,7 @@ export function storyTypeConfigOf(storyTypeId: string, doc: StoryTypeAuthored): 
     ageTo: doc.ageTo,
     arcSteps: doc.arcTemplate.steps,
     promptConfig: doc.promptConfig,
+    characters: doc.characters,
   };
 }
 

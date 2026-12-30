@@ -11,6 +11,19 @@ const doc = (over: Record<string, unknown> = {}, promptConfig: Record<string, un
   }) as unknown as Parameters<typeof storyTypeWarnings>[0];
 
 describe('story type warnings', () => {
+  it("a type that has the storyteller name its own characters is told to declare them", () => {
+    const dance = doc(
+      {},
+      { behaviorRules: ['The bandmates and the tiger coach take their names from the story\'s list of names'] }
+    );
+    expect(storyTypeWarnings(dance)).toEqual([
+      expect.stringMatching(/^Asks the storyteller to name or bring in characters of its own \("names from the story's list"\)\. Declare them in characters/),
+    ]);
+    const coach = doc({ arcTemplate: { steps: [{ id: 'a', label: 'A', guidance: 'Then introduce their dance coach: a tiger.' }] } });
+    expect(storyTypeWarnings(coach)).toHaveLength(1);
+    expect(storyTypeWarnings(doc({}, { roleDefinition: 'A new character takes a name the child gives.' }))).toEqual([]);
+  });
+
   it('a clean, bounded, short type has none', () => {
     expect(storyTypeWarnings(doc())).toEqual([]);
   });

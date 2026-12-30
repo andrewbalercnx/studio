@@ -214,7 +214,8 @@ export async function seed(db: Firestore): Promise<void> {
   await seedFreePlan(db);
   await db.collection('stories').doc('s1').set(
     completeStory({
-      text: '[[cast:c1]] found [[cast:ch1]] in the garden. [[cast:stranger1234567890]] waved. They had a lovely day.',
+      // The story the pagination fixture (`paginationResponse`) cuts into pages: page text is the story's own.
+      text: `[[cast:c1]] found [[cast:ch1]] in the garden. [[cast:stranger1234567890]] waved. They had a lovely day. ${Array.from({ length: 12 }, (_, i) => `[[cast:c1]] and [[cast:ch1]] play on page ${i + 1}. [giggles] They laugh.`).join(' ')}`,
       castIds: ['ch1', 'stranger1234567890'],
       synopsis: 'Emma and Rex have a lovely day.',
       title: 'The Big Day',

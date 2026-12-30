@@ -9,8 +9,8 @@ import { readingAge } from '@/lib/reading-level';
  * words a page instead of 45-70. A story under `LENGTHEN_BELOW` of the lower
  * target gets one rewrite that writes its scenes out more fully, with nothing
  * new. The rewrite is kept only if it is longer, keeps every cast token, brings
- * in no name from the story's list of made-up names (`namesMadeUp`) and reads
- * no harder than the band allows.
+ * in no name from the story's list of made-up names (`namesMadeUp`), tells no
+ * part of the story twice (`repeatsMore`) and reads no harder than the band allows.
  *
  * Simplify: one simplify pass. Every mode's prompt carries the
  * reading level for the child's age (reading.ts `readingGuidance`), but models
@@ -37,6 +37,7 @@ import type { CreationModeEngine, Done, EngineDeps } from '../engine';
 import { isDone } from '../engine';
 import { readability, readingTarget, storyLength, storyWordRange, targetGradeFor } from '../reading';
 import { castToken, extractCastIds } from '../tokens';
+import { castNewcomers } from './newcomers';
 import { reviewDone } from './review';
 import { ageWords, generate } from './shared';
 
@@ -69,6 +70,7 @@ export async function lengthenDone(deps: EngineDeps, ctx: StoryContext, done: Do
 ${storyRuleLines(ctx, 'rewrite')}
 - LENGTH: the story is ${before} words now. Write it out to ${length.paragraphs} paragraphs and about ${length.words} words in all: about ${times} times as long. Count as you go; a rewrite much under ${target.min} words is too short.
 - Give each scene more: what the characters see, hear and feel, what they say to each other, and how one moment leads to the next. Keep every event, character, name and the ending as they are, in the same order. Add no new events, characters, places or twists, and only the characters already in a scene speak in it.
+- Tell each event once. The ending is the last thing that happens and is told once: nothing comes after it, and no part of the story is told again.
 - Keep the reading level the story has now: the same kind of sentences and words, no harder.
 - Keep every character token such as ${castToken('abc123')} exactly as written. Do not replace tokens with names.
 - Keep the paragraph breaks between scenes; a long scene may become two paragraphs.
@@ -94,12 +96,41 @@ Respond with a single JSON object: {"storyText": "the longer story"}`;
     if (!extractCastIds(done.text).every((id) => after.has(id))) return done;
     if (wordsOf(ctx, text) <= before) return done;
     if (namesMadeUp(ctx, done.text, text).length > 0) return done;
+    if (repeatsMore(ctx, done.text, text)) return done;
     // Longer but harder than the band allows and harder than before: the simplify pass would undo it.
     if (needsSimplifying(ctx, text) && gradeOf(ctx, text) > gradeOf(ctx, done.text)) return done;
     return { ...done, text };
   } catch {
     return done;
   }
+}
+
+/** Words in a run that counts as told again: longer than a refrain ("Bunny Hop! Star Twirl! Finger Heart!"). */
+const REPEAT_RUN = 8;
+/** How much more of a rewrite may be told-again runs than the story it rewrote. */
+export const REPEAT_MARGIN = 0.05;
+
+/** The share of the text's words that start a run of `REPEAT_RUN` words already told earlier in it. */
+export function repeatedShare(text: string): number {
+  const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (words.length < REPEAT_RUN * 2) return 0;
+  const seen = new Set<string>();
+  let repeated = 0;
+  for (let i = 0; i + REPEAT_RUN <= words.length; i++) {
+    const run = words.slice(i, i + REPEAT_RUN).join(' ');
+    if (seen.has(run)) repeated++;
+    else seen.add(run);
+  }
+  return repeated / words.length;
+}
+
+/**
+ * A rewrite that tells part of the story again: on 2026-12-30 a story's ending
+ * came round a second time after it had ended. Measured against the story it
+ * rewrote, so a story's own refrains do not count against it.
+ */
+export function repeatsMore(ctx: StoryContext, before: string, after: string): boolean {
+  return repeatedShare(displayText(ctx, after)) > repeatedShare(displayText(ctx, before)) + REPEAT_MARGIN;
 }
 
 /** The grade the finished text measures at, with tokens shown as names. */
@@ -154,6 +185,7 @@ Respond with a single JSON object: {"storyText": "the rewritten story"}`;
     const after = new Set(extractCastIds(text));
     if (!extractCastIds(done.text).every((id) => after.has(id))) return done;
     if (namesMadeUp(ctx, done.text, text).length > 0) return done;
+    if (repeatsMore(ctx, done.text, text)) return done;
     if (offBand(gradeOf(ctx, text), band) >= offBand(before, band)) return done;
     return { ...done, text };
   } catch {
@@ -165,7 +197,8 @@ Respond with a single JSON object: {"storyText": "the rewritten story"}`;
  * The engine with its finished stories passed through `reviewDone` (the child's
  * ideas kept, stand-ins distinct, no instruction wording), then `lengthenDone`,
  * then `simplifyDone`: content first, then length, then the reading level last,
- * so the level is checked on the words the child will read.
+ * so the level is checked on the words the child will read. Last, anyone the
+ * final words name who is not in the cast joins it (`castNewcomers`).
  */
 export function withSimplify(engine: CreationModeEngine, deps: EngineDeps): CreationModeEngine {
   return {
@@ -175,7 +208,10 @@ export function withSimplify(engine: CreationModeEngine, deps: EngineDeps): Crea
       const result = await engine.respond(ctx, input);
       if (!isDone(result)) return result;
       const reviewed = await reviewDone(deps, ctx, result, input);
-      return simplifyDone(deps, ctx, await lengthenDone(deps, ctx, reviewed));
+      const levelled = await simplifyDone(deps, ctx, await lengthenDone(deps, ctx, reviewed));
+      // The rewrites add no one, but whoever the final words name is in the cast.
+      const cast = await castNewcomers(deps, ctx, [levelled.text], []);
+      return cast.addCast.length > 0 ? { ...levelled, text: cast.texts[0], addCast: [...(levelled.addCast ?? []), ...cast.addCast] } : levelled;
     },
   };
 }

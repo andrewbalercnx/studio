@@ -42,6 +42,27 @@ function stringsIn(value: unknown): string[] {
 
 type Checked = Pick<StoryTypeAuthored, 'ageFrom' | 'ageTo' | 'arcTemplate' | 'promptConfig'>;
 
+/**
+ * Text that asks the storyteller to name or bring in the story type's own
+ * characters ("a name from the story's list", "introduce their dance coach").
+ * Pictures draw only the cast, and a character the storyteller makes up gets a
+ * look from one sentence; a declared one (`characters`) is cast before the
+ * first beat with its look word for word. On 2026-12-30 dance-debut named its
+ * coach and bandmates this way and their pictures came out without them.
+ */
+const OWN_CHARACTER_PATTERNS = [
+  /\bnames?\b[^.\n]{0,60}\bstory's (?:own )?list\b/i,
+  /\bintroduce\b[^.\n]{0,50}\b(?:coach|guide|mentor|helper|friend|bandmates?|teammates?|sidekick|companion|partner)s?\b/i,
+];
+
+function ownCharacterAsk(text: string): string | null {
+  for (const pattern of OWN_CHARACTER_PATTERNS) {
+    const m = pattern.exec(text);
+    if (m) return m[0];
+  }
+  return null;
+}
+
 export function storyTypeWarnings(doc: Checked): string[] {
   const text = stringsIn({ promptConfig: doc.promptConfig, arc: doc.arcTemplate.steps }).join('\n');
   const warnings: string[] = [];
@@ -59,6 +80,12 @@ export function storyTypeWarnings(doc: Checked): string[] {
   if (outside.length) warnings.push(`Writes for age ${outside.join(', ')}, outside its age band (${band}). The engine already sets the reading level from each child's own age.`);
   if (doc.ageFrom === null) warnings.push('No lower age bound (ageFrom): it is offered to the youngest children too.');
   if (doc.ageTo === null) warnings.push('No upper age bound (ageTo): it is offered to the oldest children too.');
+  const ask = ownCharacterAsk(text);
+  if (ask) {
+    warnings.push(
+      `Asks the storyteller to name or bring in characters of its own ("${ask}"). Declare them in characters (role, type, look) and refer to them by role, so each is cast with the same look from the first beat and drawn in every picture.`
+    );
+  }
   if (doc.arcTemplate.steps.length > STEPS_TESTED) {
     warnings.push(`${doc.arcTemplate.steps.length} arc steps; the tested story types use 4 or 5, and longer arcs lose the child's interest.`);
   }

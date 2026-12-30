@@ -9,6 +9,7 @@ import { stories } from '../../data/repositories';
 import { createStory, submitTurn } from '../service';
 import { storyLengthGuidance, storyWordRange } from '../reading';
 import { createBench, key, seed, user, type Bench } from './helpers';
+import { repeatedShare } from '../engines/simplify';
 import { childIdeas, leakedWording } from '../engines/review';
 
 const p1 = user('p1');
@@ -480,7 +481,8 @@ describe('reading level (no TEST_MODE)', () => {
     expect(await finishGuided(HARD)).toBe(HARD.replace('$$c1$$', '[[cast:c1]]'));
   });
 
-  const scene = (n: number) => `[[cast:c1]] saw star number ${n} in the sky. It was big and bright and it made her smile. She waved at it and it seemed to wink back.`;
+  // Each scene names its own star every few words, so no run of eight words is told twice (`repeatsMore`).
+  const scene = (n: number) => `[[cast:c1]] saw star number ${n} in the sky. Star ${n} was big and bright. Star ${n} made her smile. She waved at star ${n} and star ${n} seemed to wink back.`;
   const LONG = Array.from({ length: 10 }, (_, i) => scene(i + 1)).join('\n\n');
 
   it('a story well under the length for the age gets one lengthen pass, kept when longer and every token survives', async () => {
@@ -505,6 +507,15 @@ describe('reading level (no TEST_MODE)', () => {
   it('a lengthen rewrite that is no longer leaves the original', async () => {
     bench.ai.respond('creation.lengthen', { storyText: '[[cast:c1]] looked up at the stars and went home.' });
     expect(await finishGuided(EASY)).toBe(EASY);
+  });
+
+  it('a lengthen rewrite that tells the ending again leaves the original', async () => {
+    const ending = '\n\nAt last [[cast:c1]] climbed into bed, hugged her teddy and whispered goodnight to every single star.';
+    const told = `${LONG}${ending}`;
+    bench.ai.respond('creation.lengthen', { storyText: `${told}${ending}${ending}` });
+    expect(await finishGuided(EASY)).toBe(EASY);
+    expect(flowCall('creation.lengthen')!.prompt).toContain('The ending is the last thing that happens and is told once');
+    expect(repeatedShare(`${told}${ending}${ending}`)).toBeGreaterThan(repeatedShare(told) + 0.05);
   });
 
   it('a story long enough for the age is not lengthened', async () => {

@@ -36,6 +36,7 @@ import { applyLedgerUpdate, DEFAULT_LEDGER_CONFIG, kindsOverLimit, overLimitRetr
 import { beatLengthGuidance, storyLength } from '../reading';
 import { castToken, extractCastIds, toCastTokenPrompt, tokenizeNames } from '../tokens';
 import { introduceFromOption } from './freeplay';
+import { castNewcomers, castStoryTypeCharacters, NEW_CHARACTERS_RULE, newCharactersSchema, storyTypeCastSection, type StoryTypeCast } from './newcomers';
 import { addExistingToCast, ageWords, chosenOption, generate, inputNotExpected, turnWords, withPrefix } from './shared';
 
 /** Ported from the former src/lib/schemas/story-beat-output.ts. */
@@ -58,6 +59,7 @@ const beatSchema = z.object({
     })
     .describe('Scene state for this beat — who is present and where.'),
   options: z.array(beatOptionSchema).min(3).max(3).describe('Exactly 3 choices for the child'),
+  newCharacters: newCharactersSchema,
 });
 
 const endingSchema = z.object({
@@ -181,11 +183,11 @@ ${config.storyBeatInstructions}`;
 
 function newlyIntroducedSection(text: string): string {
   return `=== NEWLY INTRODUCED STORY CHARACTERS ===
-The following characters were introduced BY THE CHILD during this story session. These are special characters that the child chose to add to their story, so they should continue to play an important role:
+The following characters joined this story during this session, chosen by the child or brought in by the story, so they should continue to play an important role:
 
 ${text}
 
-IMPORTANT: Continue to feature these newly introduced characters in the story! The child specifically chose to add them, so:
+IMPORTANT: Continue to feature these newly introduced characters in the story:
 • Include them in the story continuation when narratively appropriate
 • Give them actions, dialogue, or presence that advances the plot
 • Consider including options that involve these characters
@@ -246,10 +248,12 @@ export function buildBeatPrompt(ctx: StoryContext, type: StoryTypeConfig, step: 
     currentBeatSection(type, step, progress),
     beatLengthGuidance(ctx.childAge),
   ];
+  const parts = storyTypeCastSection(ctx, ctx.modeState.storyTypeCast as StoryTypeCast | undefined);
+  if (parts) sections.push(parts);
   const introduced = formatStoryContext(ctx).newlyIntroducedContext;
   if (introduced) sections.push(newlyIntroducedSection(introduced));
   if (world && (world.presentCastIds.length || world.location)) sections.push(worldStateSection(world));
-  sections.push(SCENE_SECTION);
+  sections.push(SCENE_SECTION, NEW_CHARACTERS_RULE);
   return oneTokenForm(ctx, sections.join('\n\n'));
 }
 
@@ -264,8 +268,11 @@ export function buildEndingPrompt(ctx: StoryContext, type: StoryTypeConfig): str
       `=== OBJECTIVE ===\nGenerate three possible endings for "${type.name}".\n${type.shortDescription}`,
       roleSection(config),
       contextSection(ctx),
+      storyTypeCastSection(ctx, ctx.modeState.storyTypeCast as StoryTypeCast | undefined),
       `=== YOUR TASK ===\n${instructions}\n\nChild's Inspirations: ${ctx.preferenceSummary}`,
-    ].join('\n\n')
+    ]
+      .filter(Boolean)
+      .join('\n\n')
   );
 }
 
@@ -354,6 +361,12 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     const recent = history.slice(-CONTEXT_WINDOW);
     const earlier = history.slice(0, Math.max(0, history.length - CONTEXT_WINDOW)).filter((h) => h.isBeat);
 
+    // The story type's own characters are in the story from its first beat.
+    if (ctx.modeState.storyTypeCast === undefined) {
+      const own = await castStoryTypeCharacters(deps, ctx, type.characters);
+      ctx.modeState.storyTypeCast = own.parts;
+      addCast = [...addCast, ...own.addCast];
+    }
     const world = (ctx.modeState.worldState as WorldState | undefined) ?? null;
     let system = buildBeatPrompt(ctx, type, step, progress, world);
     const ledger = ledgerOf(ctx.modeState);
@@ -397,6 +410,17 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
       nextLedger = await record(continuation);
     }
 
+    // Everyone the beat brings in joins the cast now, with a token from their first mention.
+    const cast = await castNewcomers(deps, ctx, [continuation, ...output.options.map((o) => o.text)], output.newCharacters);
+    continuation = cast.texts[0];
+    const optionTexts = cast.texts.slice(1);
+    addCast = [...addCast, ...cast.addCast];
+    nextLedger = {
+      ...nextLedger,
+      characters: nextLedger.characters.map((c) => ({ name: cast.tokenize(c.name), note: cast.tokenize(c.note) })),
+      threads: nextLedger.threads.map((t) => ({ ...t, text: cast.tokenize(t.text) })),
+    };
+
     const present = output.scene.presentActors
       .map((raw) => normalizeText(ctx, castToken(stripId(raw))))
       .flatMap((text) => extractCastIds(text));
@@ -408,7 +432,7 @@ export function createAdventureEngine(deps: EngineDeps & { storyTypes: Adventure
     ctx.modeState.beatTurnIndexes = [...beatIndexes, replyIndex];
     return {
       prompt: continuation,
-      options: output.options.map((o) => ({ id: o.id, text: normalizeText(ctx, o.text) })),
+      options: output.options.map((o, i) => ({ id: o.id, text: normalizeText(ctx, optionTexts[i] ?? o.text) })),
       addCast,
       expects: 'choice',
       acceptsText: true,
